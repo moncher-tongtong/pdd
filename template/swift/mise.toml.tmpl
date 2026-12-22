@@ -12,7 +12,8 @@ APP_SCHEME = "__NAME__"
 TEST_SCHEME = "__NAME__-Workspace"
 SIMULATOR = "iPhone 17e"
 TEST_DERIVED_DATA = ".build/dd-test"
-# 맵이 읽는 제품 코드와 테스트 코드예요. 테스트용 가짜는 읽지 않아요. 태스크가 따옴표 없이 풀어 써요.
+# 맵이 읽는 제품 코드와 테스트 코드예요. 테스트용 가짜는 읽지 않아요. 태스크는 `set -f`로 셸이 `*`를 펼치지 않게 하고
+# codemap이 읽을 때마다 펼쳐요. 그래야 맵을 띄워 둔 동안 새로 만든 기능 폴더도 잡혀요.
 APP_SOURCES = "App/Sources Core/Sources Features/*/Sources Features/*/Interface"
 TEST_SOURCES = "Features/*/Tests Tests/Sources"
 MAP_PORT = "8765"
@@ -63,12 +64,13 @@ run = """
 set -e
 latest=$(ls -td "$TEST_DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -n 1)
 set -o pipefail
+set -f
 codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$latest"} \
   | npx --no-install pdd check product/map.json
 """
 
 [tasks.start]
-description = "워크스페이스를 만들고 맵 서버를 띄워 브라우저에 맵을 열어요. 새로 깔았거나 클론했을 때 이것부터 돌려요."
+description = "워크스페이스를 만들고 맵 서버를 띄워 브라우저에 맵을 열어요. `pdd start`가 이 태스크를 불러요."
 depends = ["generate"]
 run = "mise run map:live"
 
@@ -82,6 +84,7 @@ server=$!
 trap "kill $server" EXIT
 until curl -s -o /dev/null "http://127.0.0.1:$MAP_PORT"; do kill -0 "$server"; sleep 0.2; done
 open "http://127.0.0.1:$MAP_PORT"
+set -f
 codemap --sources $APP_SOURCES --tests $TEST_SOURCES --results "$TEST_DERIVED_DATA/Logs/Test" \
   --definition product/map.json --send "http://127.0.0.1:$MAP_PORT" --watch
 """
