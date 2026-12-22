@@ -3,6 +3,7 @@ import type { Charted, MapView, Remote } from '@/entities/map';
 import { ThemeButton } from '@/features/switch-theme';
 import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
+import { RequestsPage } from '@/pages/requests';
 import { UI } from '@/shared/config/ui';
 import { ROUTES, useRoute } from '@/shared/lib/route';
 import { Sidebar } from '@/widgets/sidebar';
@@ -34,24 +35,30 @@ export function Shell({ charted: { problems, map }, remote }: { charted: Charted
   );
 }
 
+const TITLES: Record<string, string> = {
+  [ROUTES.map]: UI.pages.map,
+  [ROUTES.requests]: UI.pages.requests,
+};
+
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
   const route = useRoute();
-  const onMap = route === ROUTES.map;
   const product = view.products.find((item) => ROUTES.product(item.id) === route);
   return (
     <div className="shell">
       <Sidebar view={view} route={route} product={product?.id} />
       <main className="shell-main">
         <header className="shell-head">
-          <h1>{product?.label ?? (onMap ? UI.pages.map : UI.pages.features)}</h1>
+          <h1>{product?.label ?? TITLES[route] ?? UI.pages.features}</h1>
           <span className="shell-note">{product?.problem}</span>
           <span className="fm-run">{view.ranAt === undefined ? UI.noRun : UI.ranAt(ranAt(view.ranAt))}</span>
           <ThemeButton />
         </header>
         <div key={route} className="shell-body">
           {children}
-          {onMap ? (
+          {route === ROUTES.map ? (
             <MapPage view={view} remote={remote} />
+          ) : route === ROUTES.requests ? (
+            <RequestsPage view={view} />
           ) : (
             <FeaturesPage view={view} product={product?.id} />
           )}

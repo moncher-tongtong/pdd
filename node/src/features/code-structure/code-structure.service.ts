@@ -31,7 +31,8 @@ export class CodeStructureService {
     return this.codeStructureRepository.find();
   }
 
-  private errors(value: unknown): string[] {
+  /** 약속한 모양과 다른 곳이에요. */
+  errors(value: unknown): string[] {
     const errors = shapeErrors(value, CODE_STRUCTURE_SPECS, 'structure', '$');
     if (errors.length) return errors;
     const { nodes, links } = value as CodeStructure;

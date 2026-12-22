@@ -47,7 +47,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 
 | 명령 | 하는 일 |
 |---|---|
-| `git init` | git 저장소가 아닐 때만 돌려요 |
+| `git init -b main` | git 저장소가 아닐 때만 돌려요 |
 | `mise trust`, `mise install` | 앱의 `mise.toml`에 고정한 Tuist, xcsift, Node, 스캐너를 받아요 |
 | `mise exec -- npm install` | 앱의 `package.json`에 고정한 서버와 화면을 받아요 |
 | `claude plugin marketplace add`, `claude plugin install` | 같은 버전의 플러그인 `pdd-swift`를 프로젝트 설정에 깔아요 |
@@ -68,8 +68,10 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | `Project.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
 | `Tests/Sources/` | 뷰와 모델의 짝을 검사하는 테스트예요 |
+| `UITests/Sources/` | 앱을 직접 움직여 규칙을 확인하고 화면을 남기는 테스트예요 |
+| `fastlane/`, `Gemfile` | App Store 심사에 제출하는 순서와 fastlane의 버전이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `test`, `map`, `map:live`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `test`, `qa`, `structure`, `map`, `map:live`, `check`, `deploy` 태스크예요 |
 
 ## 설치하기
 
@@ -126,6 +128,31 @@ mise run build
 3. 브라우저에서 `http://127.0.0.1:3000`을 열어요. 스캐너가 다시 보내면 열린 화면이 알아서 새로 고쳐져요.
 
 서버는 마지막으로 받은 것을 메모리에만 들고 있어요. 서버를 다시 띄우면 스캐너도 다시 돌려요.
+
+## 새 기능 요청하기
+
+맵 화면의 **요청**에서 새 기능을 적어 보내면 서버가 구현부터 App Store 심사 제출까지 이어 가요. 앱 저장소에서 띄운 서버만 할 수 있어요. 서버를 띄운 컴퓨터에서만 요청을 받아요.
+
+시작하기 전에 다음을 갖춰요.
+
+- 앱의 `main`에 커밋이 하나 이상 있어야 해요. 커밋하지 않은 변경은 구현에 들어가지 않아요.
+- `claude`에 로그인돼 있고 `pdd-swift` 플러그인의 마켓플레이스가 등록돼 있어야 해요. `pdd init`이 등록해요.
+- 배포까지 하려면 앱 `README.md`의 배포 준비를 마쳐요.
+
+| 단계 | 하는 일 | 걸리면 |
+|---|---|---|
+| 구현 | Claude가 `add-feature` 스킬로 코드와 테스트를 만들어요 | 사용자가 정해야 할 것이 있으면 묻고 멈춰요 |
+| 검사 | 서버가 `mise run check`를 돌려요 | 구현으로 되돌려요 |
+| 화면 확인 | 다른 Claude가 규칙마다 `UITests`를 쓰고, 서버가 `mise run qa`를 다시 돌려 화면을 남겨요 | 구현으로 되돌려요 |
+| 승인 | 사람이 규칙마다 찍은 화면과 맵에서 바뀌는 것을 보고 정해요 | 고칠 것을 적어 구현으로 되돌려요 |
+| 배포 | `main`에 넣고, `origin`이 있으면 푸시하고, `mise run deploy`를 돌려요 | 멈추고 까닭을 보여 줘요 |
+
+- 요청은 한 번에 하나씩 돌아요.
+- 검사나 화면 확인에서 두 번 넘게 되돌아오면 멈추고 사람에게 맡겨요.
+- 승인을 기다리는 사이에 `main`이 바뀌면 배포하지 않고 합친 뒤 구현부터 다시 해요. 배포되는 것은 늘 확인한 커밋이에요.
+- 요청, 로그(`log.txt`), 스크린샷, 작업용 워크트리는 앱 저장소의 `.pdd/requests/<id>/`에 있어요. git에는 올라가지 않아요.
+
+0.0.4까지의 `pdd init`으로 만든 앱에는 `qa`, `structure`, `deploy` 태스크와 `UITests` 타깃이 없어요. `template/swift`의 `mise.toml.tmpl`, `Project.swift`, `UITests/`, `fastlane/`, `Gemfile`에서 옮겨 와요.
 
 ## 코드와 맵이 맞는지 검사하기
 
@@ -194,9 +221,11 @@ node/src/
 │   ├── product-map/                   GET /api/map, /api/events  둘을 합쳐 맵을 계산해요
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
+│   ├── feature-request/               /api/requests       새 기능을 요청받아 AppWorkspace 포트로 구현, QA, 배포를 이어 가요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
+│   ├── workspace/                     요청을 파일로 두고, 워크트리에서 Claude와 mise를 돌려요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -220,6 +249,13 @@ node/src/
 | `GET /api/events` | 새로 받을 때마다 열린 화면에 알려요 |
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
+| `GET /api/requests`, `POST /api/requests` | 기능 요청을 내놓고 새로 받아요 |
+| `DELETE /api/requests/:id` | 하던 일을 멈추고 요청을 지워요 |
+| `POST /api/requests/:id/approval` | QA를 마친 요청의 배포를 승인해요 |
+| `POST /api/requests/:id/retry` | 멈춘 단계를 다시 해요 |
+| `POST /api/requests/:id/revision` | 고칠 것을 적어 다시 구현하게 해요 |
+| `GET /api/requests/:id/screenshots/:rule` | 규칙을 확인한 화면을 내놓아요 |
+| `GET /api/requests/events` | 요청이 바뀔 때마다 열린 화면에 알려요 |
 
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
@@ -247,8 +283,8 @@ mise run dev
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
 | `pages` | 화면 한 장. 기능 목록과 맵이 있어요 |
 | `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
-| `features` | 맵에서 고르기, 색 바꾸기, 서버의 알림 따라가기 |
-| `entities` | 맵. 맵을 놓는 계산과 그리는 SVG |
+| `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기와 승인하기, 서버의 알림 따라가기 |
+| `entities` | 맵과 기능 요청. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기

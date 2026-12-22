@@ -94,6 +94,13 @@ describe('서버', () => {
     await other.close();
   });
 
+  it('다른 웹사이트가 시킨 기능 요청은 받지 않아요', async () => {
+    const ask = () => request(app.getHttpServer()).post('/api/requests/abc/approval');
+    await ask().set('Origin', 'https://evil.example').expect(403);
+    await ask().set('Host', 'evil.example').expect(403);
+    await ask().set('Origin', 'http://localhost:5173').expect(404);
+  });
+
   it('맵의 모양을 OpenAPI로 적어요', () => {
     const { paths, components } = describeApi(app);
     expect(Object.keys(paths)).toEqual([
@@ -102,6 +109,11 @@ describe('서버', () => {
       '/api/map',
       '/api/flags',
       '/api/metrics',
+      '/api/requests',
+      '/api/requests/{id}/approval',
+      '/api/requests/{id}/retry',
+      '/api/requests/{id}/revision',
+      '/api/requests/{id}',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');
     const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;

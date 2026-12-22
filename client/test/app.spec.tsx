@@ -16,11 +16,12 @@ const pressed = (): string =>
 const remote: Record<string, unknown> = {
   flags: { flags: [], stale: [], notes: [] },
   metrics: { events: [], notes: [] },
+  requests: [],
 };
 
 /** 서버 대신 맵을 내놓고, 새로 받았다고 알리는 길을 돌려줘요. */
 function serve(charted: () => Charted): { changed(): void } {
-  const events: { onmessage?: () => void } = {};
+  const listeners: Record<string, () => void> = {};
   vi.stubGlobal('fetch', async (url: string) => ({
     ok: true,
     status: 200,
@@ -29,13 +30,14 @@ function serve(charted: () => Charted): { changed(): void } {
   vi.stubGlobal(
     'EventSource',
     class {
+      constructor(private readonly url: string) {}
       set onmessage(listener: () => void) {
-        events.onmessage = listener;
+        listeners[this.url] = listener;
       }
       close(): void {}
     },
   );
-  return { changed: () => events.onmessage!() };
+  return { changed: () => listeners['api/events']() };
 }
 
 beforeEach(() => {

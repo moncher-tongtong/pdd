@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { merge } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
+import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { ProductMapResponse } from './interfaces/product-map-response.interface.js';
 import { chart } from './product-map-view.js';
@@ -29,5 +30,11 @@ export class ProductMapService {
     ];
     if (!definition || !structure) return { problems: waiting };
     return chart(definition.value, structure);
+  }
+
+  /** 받아 둔 것이 아니라 건네받은 제품 정의와 코드 구조로 계산해요. */
+  chartOf(definition: unknown, structure: unknown): ProductMapResponse {
+    const errors = this.codeStructureService.errors(structure);
+    return errors.length ? { problems: errors } : chart(definition, structure as CodeStructure);
   }
 }

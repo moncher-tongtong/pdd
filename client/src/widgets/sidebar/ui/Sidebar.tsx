@@ -1,4 +1,4 @@
-import { LayoutList, Network } from 'lucide-react';
+import { LayoutList, ListPlus, Network } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StateIcon, worst } from '@/entities/map';
 import type { MapView } from '@/entities/map';
@@ -38,7 +38,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
       <div className="side-group">
         <Item
           href={ROUTES.features}
-          current={route !== ROUTES.map && !product}
+          current={route !== ROUTES.map && route !== ROUTES.requests && !product}
           icon={<LayoutList size={16} />}
           label={UI.pages.features}
           count={view.features.length}
@@ -48,6 +48,12 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
           current={route === ROUTES.map}
           icon={<Network size={16} />}
           label={UI.pages.map}
+        />
+        <Item
+          href={ROUTES.requests}
+          current={route === ROUTES.requests}
+          icon={<ListPlus size={16} />}
+          label={UI.pages.requests}
         />
       </div>
       {view.lines.map((line) => (

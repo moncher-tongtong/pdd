@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 export const ROUTES = {
   features: '#/',
   map: '#/map',
+  requests: '#/requests',
   product: (id: string): string => `#/products/${encodeURIComponent(id)}`,
 };
 
