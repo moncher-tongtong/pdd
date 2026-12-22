@@ -8,7 +8,7 @@ python = "3.13.15"
 swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 
 [tasks.build]
-description = "서버와 화면, Swift 스캐너를 빌드해요. 화면과 앱 템플릿은 서버 패키지 안에 들어가요."
+description = "서버와 화면, Swift 스캐너를 빌드해요. 화면은 서버 패키지 안에 들어가요."
 run = [
   "npm --prefix server ci",
   "npm --prefix server run build",

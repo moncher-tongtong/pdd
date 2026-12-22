@@ -10,7 +10,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `server/` | 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버예요. 코드와 맵이 맞는지 검사하고, 앱의 뼈대를 까는 `pdd init`과 맵을 여는 `pdd start`도 들어 있어요 | 서버. 서버가 없으면 로컬 |
 | `web/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 서버 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
 | `scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
-| `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. 서버 패키지 안에 들어가요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
+| `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code |
 
 앱의 제품 정의인 `product/map.json`은 앱 저장소에 둬요.
@@ -43,7 +43,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
    pdd start
    ```
 
-`pdd init`은 파일을 적은 뒤 다음을 차례로 돌려요. 하나가 실패하면 멈추고 남은 명령을 알려 줘요. `--no-install`을 붙이면 파일만 적어요.
+`pdd init`은 PDD 저장소의 같은 버전 태그에서 템플릿을 받아 파일을 적은 뒤 다음을 차례로 돌려요. 하나가 실패하면 멈추고 남은 명령을 알려 줘요. `--no-install`을 붙이면 파일만 적어요.
 
 | 명령 | 하는 일 |
 |---|---|
@@ -102,7 +102,7 @@ mise install
 mise run build
 ```
 
-서버의 명령은 `server/dist/main.js`에, 화면은 `server/dist/client`에, 앱 템플릿은 `server/dist/template`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
+서버의 명령은 `server/dist/main.js`에, 화면은 `server/dist/client`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
 
 아래에서는 `pdd`와 `codemap`으로 적어요.
 
@@ -161,9 +161,9 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 | `__BUNDLE__` | 번들 ID의 앞부분 |
 | `__PDD_VERSION__` | `pdd init`을 돌린 서버 패키지의 버전. 앱은 같은 버전의 `@moncher-tongtong/pdd`, 스캐너, 플러그인을 받아요 |
 
-`dot-`과 `.tmpl`은 npm과 mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
+`dot-`과 `.tmpl`은 이 저장소에서 git, npm, mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
 
-템플릿을 고치면 빈 폴더에 깔아서 `mise run check`가 통과하는지 직접 봐요. 이 검사는 Xcode와 시뮬레이터가 필요해서 `mise run check`에 들어 있지 않아요.
+템플릿을 고치면 빈 폴더에서 `pdd init --template <이 저장소>/template/swift`로 깔아서 `mise run check`가 통과하는지 직접 봐요. 이 검사는 Xcode와 시뮬레이터가 필요해서 `mise run check`에 들어 있지 않아요.
 
 ### 플러그인
 

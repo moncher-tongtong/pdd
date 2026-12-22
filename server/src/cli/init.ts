@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { OWN_PACKAGE } from './local.js';
 import * as scaffold from './scaffold.js';
+import { fetchTemplate } from './template.js';
 
 export async function init(args: string[]): Promise<number> {
   const { values } = parseArgs({
@@ -12,6 +13,7 @@ export async function init(args: string[]): Promise<number> {
       platform: { type: 'string', default: 'swift' },
       name: { type: 'string' },
       bundle: { type: 'string' },
+      template: { type: 'string' },
       install: { type: 'boolean', default: true },
     },
   });
@@ -29,7 +31,11 @@ export async function init(args: string[]): Promise<number> {
     version: string;
   };
   const bundle = values.bundle ?? `com.example.${name.toLowerCase()}`;
-  const template = join(OWN_PACKAGE, 'dist', 'template', values.platform);
+  const template = values.template ?? fetchTemplate(values.platform, version);
+  if (!template) {
+    console.error(`v${version}의 템플릿을 받지 못했어요. 네트워크를 확인하고 다시 해요.`);
+    return 1;
+  }
   const { written, kept } = await scaffold.init(template, into, { name, bundle, version });
   console.log(`${name}(${bundle})의 뼈대를 깔았어요. 적은 파일 ${written.length}개`);
   if (kept.length) {

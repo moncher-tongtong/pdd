@@ -29,8 +29,8 @@ export function appName(folder: string): string {
 /**
  * 템플릿의 파일을 앱 저장소에 적어요. 이미 있는 파일은 덮어쓰지 않아요.
  *
- * 템플릿의 이름 `dot-x`는 `.x`로, `x.tmpl`은 `x`로 적어요. npm과 mise가 템플릿을 설정으로 읽지 않게 하려고
- * 그렇게 둬요.
+ * 템플릿의 이름 `dot-x`는 `.x`로, `x.tmpl`은 `x`로 적어요. PDD 저장소에서 git, npm, mise가 템플릿을 설정으로
+ * 읽지 않게 하려고 그렇게 둬요.
  */
 export async function init(template: string, into: string, names: Names): Promise<Scaffold> {
   const fill = (text: string): string =>

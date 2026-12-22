@@ -19,7 +19,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "nest build && rm -rf dist/template && cp -R ../template dist/template",
+    "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" && oxlint --type-aware --deny-warnings src/ test/",
     "test": "vitest run"

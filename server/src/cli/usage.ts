@@ -1,6 +1,7 @@
 const USAGE = `쓰는 법:
-  pdd init [--platform swift] [--name <이름>] [--bundle <번들 ID>] [--no-install]
-                                               빈 폴더에 PDD로 만드는 앱의 뼈대를 깔아요
+  pdd init [--platform swift] [--name <이름>] [--bundle <번들 ID>] [--template <폴더>] [--no-install]
+                                               빈 폴더에 PDD로 만드는 앱의 뼈대를 깔아요. 템플릿은 이 버전의 태그에서
+                                               받고, --template을 주면 그 폴더의 것을 써요
   pdd start                                    워크스페이스를 만들고 맵 서버를 띄워 브라우저에 맵을 열어요
   pdd serve [--port 3000] [--host 127.0.0.1]   맵을 보여 주는 서버를 띄워요
   pdd check <제품 정의> [구조]                 코드와 맵이 맞는지 봐요. 구조를 주지 않으면 표준 입력에서 읽어요
