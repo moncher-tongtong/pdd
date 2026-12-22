@@ -7,50 +7,59 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | 자리 | 무엇 | 도는 곳 |
 |---|---|---|
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
-| `server/` | 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버예요. 코드와 맵이 맞는지도 검사해요 | 서버. 서버가 없으면 로컬 |
+| `server/` | 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버예요. 코드와 맵이 맞는지 검사하고, 앱의 뼈대를 까는 `pdd init`과 맵을 여는 `pdd start`도 들어 있어요 | 서버. 서버가 없으면 로컬 |
 | `web/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 서버 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
 | `scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
-| `pdd-init/` | 빈 폴더에 `template/`의 뼈대를 까는 명령 `pdd-init`이에요. 템플릿과 함께 스캐너와 같은 GitHub Release 묶음에 들어가요 | 앱을 처음 만드는 개발자 컴퓨터 |
-| `template/swift/` | `pdd-init`이 앱 저장소에 까는 뼈대예요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
+| `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. 서버 패키지 안에 들어가요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code |
 
 앱의 제품 정의인 `product/map.json`은 앱 저장소에 둬요.
 
 ## 새 앱 시작하기
 
-PDD를 설치하고 빈 폴더에서 `pdd-init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. 지금은 Swift 앱만 돼요.
+PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. 지금은 Swift 앱만 돼요.
 
-1. [mise](https://mise.jdx.dev)를 설치해요.
-2. PDD를 설치해요. 스캐너 `codemap`과 뼈대를 까는 `pdd-init`이 함께 깔려요.
+1. [mise](https://mise.jdx.dev)와 Node 24를 설치해요. mise로 Node를 깔려면 `mise use -g node@24`를 돌려요.
+2. PDD를 설치해요.
 
    ```sh
-   mise use -g node@24 github:moncher-tongtong/pdd@0.0.1
+   npm install -g @moncher-tongtong/pdd
    ```
 
-   버전은 정확히 적어요. mise는 나온 지 얼마 안 된 Release를 `latest`에서 숨겨서, 버전을 빼면 옛 버전이 깔릴 수 있어요. 새 버전이 나오면 버전만 바꿔 다시 돌려요.
+   전역에 깔지 않으려면 3번에서 `pdd init` 대신 `npx @moncher-tongtong/pdd init`을 돌려요.
 
 3. 앱을 둘 빈 폴더에서 뼈대를 깔아요.
 
    ```sh
-   pdd-init --platform swift --name Shop --bundle dev.example.shop
+   mkdir Shop && cd Shop
+   pdd init
    ```
 
-   `--platform`을 주지 않으면 `swift`로, `--name`을 주지 않으면 폴더 이름으로, `--bundle`을 주지 않으면 `com.example.<이름>`으로 깔아요.
+   `--name`을 주지 않으면 폴더 이름이 앱 이름이 되고, `--bundle`을 주지 않으면 번들 ID가 `com.example.<이름>`이 돼요. `--platform`은 지금 `swift`만 받아요.
 
 4. Xcode 워크스페이스를 만들고 맵을 브라우저에 열어요.
 
    ```sh
-   mise start
+   pdd start
    ```
 
-`pdd-init`은 파일을 적은 뒤 다음을 차례로 돌려요. 하나가 실패하면 멈추고 남은 명령을 알려 줘요. `--no-install`을 붙이면 파일만 적어요.
+`pdd init`은 파일을 적은 뒤 다음을 차례로 돌려요. 하나가 실패하면 멈추고 남은 명령을 알려 줘요. `--no-install`을 붙이면 파일만 적어요.
 
 | 명령 | 하는 일 |
 |---|---|
 | `git init` | git 저장소가 아닐 때만 돌려요 |
-| `mise trust`, `mise install` | Tuist, Node, 스캐너를 받아요 |
-| `mise exec -- npm install` | 서버와 화면을 받아요 |
+| `mise trust`, `mise install` | 앱의 `mise.toml`에 고정한 Tuist, xcsift, Node, 스캐너를 받아요 |
+| `mise exec -- npm install` | 앱의 `package.json`에 고정한 서버와 화면을 받아요 |
 | `claude plugin marketplace add`, `claude plugin install` | 같은 버전의 플러그인 `pdd-swift`를 프로젝트 설정에 깔아요 |
+
+`pdd start`는 앱의 mise 태스크 `start`를 불러요. 워크스페이스를 만들고 맵 서버를 띄운 뒤 브라우저를 열고, 코드가 바뀔 때마다 맵을 다시 보내요.
+
+앱이 쓰는 도구는 모두 앱 저장소 안에 버전이 고정돼요. 앱 저장소에서 전역에 깐 `pdd`를 불러도, 앱의 `node_modules`에 있는 버전이 대신 돌아요.
+
+| 도구 | 고정하는 곳 |
+|---|---|
+| `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
+| 스캐너 `codemap`, Tuist, xcsift, Node | 앱의 `mise.toml` |
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
@@ -63,6 +72,8 @@ PDD를 설치하고 빈 폴더에서 `pdd-init`을 돌리면 PDD로 만드는 �
 | `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `test`, `map`, `map:live`, `check` 태스크예요 |
 
 ## 설치하기
+
+`pdd init`이 만든 앱에는 이미 들어 있어요. 이미 있는 앱 저장소에 넣을 때 써요.
 
 서버와 화면은 npm 패키지 하나로, 스캐너는 GitHub Release의 바이너리로 받아요. 둘 다 같은 버전으로 나가요.
 
@@ -79,7 +90,7 @@ npx pdd serve
 
 ```toml
 [tools]
-"github:moncher-tongtong/pdd" = "0.0.1"
+"github:moncher-tongtong/pdd" = "0.0.2"
 ```
 
 ## 빌드하기
@@ -91,7 +102,7 @@ mise install
 mise run build
 ```
 
-서버의 명령은 `server/dist/main.js`에, 화면은 `server/dist/client`에, 뼈대를 까는 명령은 `pdd-init/dist/pdd-init`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
+서버의 명령은 `server/dist/main.js`에, 화면은 `server/dist/client`에, 앱 템플릿은 `server/dist/template`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
 
 아래에서는 `pdd`와 `codemap`으로 적어요.
 
@@ -148,7 +159,7 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 | 이름이 `.tmpl`로 끝나는 파일 | `.tmpl`을 떼요 |
 | `__NAME__` | 앱 이름 |
 | `__BUNDLE__` | 번들 ID의 앞부분 |
-| `__PDD_VERSION__` | `pdd-init`이 들어 있던 Release의 버전. 앱은 같은 버전의 `@moncher-tongtong/pdd`, 스캐너, 플러그인을 받아요 |
+| `__PDD_VERSION__` | `pdd init`을 돌린 서버 패키지의 버전. 앱은 같은 버전의 `@moncher-tongtong/pdd`, 스캐너, 플러그인을 받아요 |
 
 `dot-`과 `.tmpl`은 npm과 mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
 

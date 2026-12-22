@@ -17,7 +17,7 @@ paths:
 |---|---|---|
 | TypeScript 파일을 고친 직후 | `.claude/hooks/lint_edited_typescript.py` | 이번 편집이 쓴 줄의 oxlint 위반을 에이전트에게 돌려줘요. 편집을 되돌리지는 않아요. 그 패키지에 `npm ci`를 하지 않았으면 아무것도 하지 않아요 |
 | TypeScript 파일을 고친 직후 | `.claude/hooks/flag_added_comments.py` | 이번 편집으로 늘어난 주석 줄을 알려요 |
-| 작업을 마칠 때 | `mise run check` | 서버, 화면, pdd-init은 Prettier, oxlint, tsc로, 스캐너는 SwiftFormat으로 검사하고 테스트를 모두 돌려요. 하나라도 실패하면 실패해요 |
+| 작업을 마칠 때 | `mise run check` | 서버와 화면은 Prettier, oxlint, tsc로, 스캐너는 SwiftFormat으로 검사하고 테스트를 모두 돌려요. 하나라도 실패하면 실패해요 |
 | PR과 main 푸시 | `.github/workflows/check.yml` | GitHub Actions의 Linux 러너에서 `mise run check`를 돌려요 |
 
 편집 훅 둘은 `.claude/settings.json`의 `PostToolUse`에 등록돼 있어요.

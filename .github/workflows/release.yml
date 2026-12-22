@@ -1,6 +1,7 @@
 # `v0.1.0` 같은 태그를 올리면 그 버전을 내보내요.
 # 서버와 화면은 `@moncher-tongtong/pdd`로 npm에 나가요. 저장소 시크릿 `NPM_TOKEN`에 npm 게시 토큰이 있어야 해요.
-# 스캐너, 뼈대를 까는 `pdd-init`, 템플릿은 GitHub Release의 묶음 하나로 나가요. mise가 이 묶음을 받아요.
+# 서버 패키지에는 `pdd init`이 까는 앱 템플릿도 들어 있어요.
+# 스캐너는 GitHub Release에 묶음으로 나가요. 앱의 mise가 이 묶음을 받아요.
 name: release
 
 on:
@@ -57,13 +58,12 @@ jobs:
           name: codemap
           path: .build/macos
 
-      - name: 스캐너와 pdd-init을 Release에 올려요
+      - name: 스캐너를 Release에 올려요
         run: |
           asset="codemap-$VERSION-macos-arm64.tar.gz"
           mkdir .build/asset
           cp .build/macos/codemap .build/asset/
           chmod +x .build/asset/codemap
-          cp -R pdd-init/dist/. .build/asset/
           tar -czf "$asset" -C .build/asset .
           gh release create "$TAG" "$asset" --title "$TAG" --generate-notes
 

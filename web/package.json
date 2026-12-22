@@ -1,6 +1,6 @@
 {
   "name": "@moncher-tongtong/pdd-web",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "서버가 계산한 제품 맵을 브라우저에 그려요.",
   "private": true,
   "license": "MIT",

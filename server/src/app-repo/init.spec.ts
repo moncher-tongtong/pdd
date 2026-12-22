@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appName, init, steps } from './init.js';
 
-const TEMPLATE = join(import.meta.dirname, '../../template/swift');
+const TEMPLATE = join(import.meta.dirname, '../../../template/swift');
 const NAMES = { name: 'Shop', bundle: 'dev.shop', version: '1.2.3' };
 
 describe('init', () => {
