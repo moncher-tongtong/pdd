@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   base: './',
-  build: { outDir: '../server/dist/client', emptyOutDir: true },
+  build: { outDir: '../node/dist/client', emptyOutDir: true },
   server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
   test: { globals: true, environment: 'jsdom', include: ['test/**/*.spec.{ts,tsx}'] },
 });

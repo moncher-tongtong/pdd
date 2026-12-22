@@ -3,7 +3,7 @@ paths:
   - "**/*.spec.ts"
   - "**/*.spec.tsx"
   - "**/test/**"
-  - "scanner/**/Tests/**"
+  - "local/scanner/**/Tests/**"
 ---
 
 # 테스트
@@ -20,9 +20,9 @@ paths:
 | 대상 | 자리 |
 |---|---|
 | 서버의 계산과 서비스 | 그 파일 옆의 `*.spec.ts` |
-| 서버의 HTTP 응답 | `server/test/*.e2e-spec.ts` |
-| 서버 폴더가 지킬 모양 | `server/test/layers.spec.ts` |
-| 화면 | `web/test` |
-| 뼈대 깔기 | `server/src/cli`의 파일 옆 `*.spec.ts` |
-| 스캐너 | `scanner/swift/codemap/Tests/codemapTests` |
+| 서버의 HTTP 응답 | `node/test/*.e2e-spec.ts` |
+| 서버 폴더가 지킬 모양 | `node/test/layers.spec.ts` |
+| 화면 | `client/test` |
+| 뼈대 깔기 | `node/src/cli`의 파일 옆 `*.spec.ts` |
+| 스캐너 | `local/scanner/swift/codemap/Tests/codemapTests` |
 | 편집 훅 | `.claude/hooks/test_*.py` |

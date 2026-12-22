@@ -3,8 +3,8 @@ import { App } from '@/app/App';
 import type { Charted } from '@/entities/map';
 import { useSelectionStore } from '@/features/select-on-map';
 import { ChartedMap as Page } from '@/pages/map';
-import { chart } from '../../server/src/features/product-map/product-map-view.js';
-import { node, split, view } from '../../server/test/base.js';
+import { chart } from '../../node/src/features/product-map/product-map-view.js';
+import { node, split, view } from '../../node/test/base.js';
 
 const text = (id: string): string => document.getElementById(id)!.textContent;
 const click = (selector: string): void => {

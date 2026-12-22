@@ -6,7 +6,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/moncher-tongtong/pdd.git",
-    "directory": "server"
+    "directory": "node"
   },
   "publishConfig": {
     "access": "public"

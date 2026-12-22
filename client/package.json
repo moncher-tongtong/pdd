@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "api": "node ../server/dist/main.js openapi > openapi.json && orval",
+    "api": "node ../node/dist/main.js openapi > openapi.json && orval",
     "dev": "vite",
     "build": "vite build",
     "format": "prettier --write index.html \"src/**/*.{ts,tsx,css}\" \"test/**/*.{ts,tsx}\"",

@@ -11,9 +11,9 @@ import {
   treeShape,
 } from '@/entities/map/model/layout';
 import type { Card } from '@/entities/map/model/layout';
-import { STATES } from '../../server/src/features/product-map/constants/product-map.constant.js';
-import { NODE_KINDS } from '../../server/src/features/code-structure/constants/code-structure.constant.js';
-import { link, view } from '../../server/test/base.js';
+import { STATES } from '../../node/src/features/product-map/constants/product-map.constant.js';
+import { NODE_KINDS } from '../../node/src/features/code-structure/constants/code-structure.constant.js';
+import { link, view } from '../../node/test/base.js';
 
 function placed(map: MapView, depth = 2): Map<string, Card> {
   const { cards, seen } = mapTree(map, depth);

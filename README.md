@@ -7,9 +7,9 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | 자리 | 무엇 | 도는 곳 |
 |---|---|---|
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
-| `server/` | 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버예요. 코드와 맵이 맞는지 검사하고, 앱의 뼈대를 까는 `pdd init`과 맵을 여는 `pdd start`도 들어 있어요 | 서버. 서버가 없으면 로컬 |
-| `web/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 서버 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
-| `scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
+| `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
+| `client/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 `node/` 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
+| `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code |
 
@@ -102,7 +102,7 @@ mise install
 mise run build
 ```
 
-서버의 명령은 `server/dist/main.js`에, 화면은 `server/dist/client`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
+서버의 명령은 `node/dist/main.js`에, 화면은 `node/dist/client`에, 스캐너는 `.build/codemap/release/codemap`에 생겨요.
 
 아래에서는 `pdd`와 `codemap`으로 적어요.
 
@@ -137,7 +137,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 
 ## 다른 플랫폼의 스캐너 만들기
 
-서버는 코드를 읽지 않아서 그대로 써요. 스캐너만 `scanner/<플랫폼>/`에 새로 만들어요. 스캐너는 `server/src/features/code-structure/entities/code-structure.entity.ts`의 `CodeStructure` 모양으로 JSON을 내놓으면 돼요. 서버는 받을 때 이 모양을 검사하고 틀리면 받지 않아요.
+서버는 코드를 읽지 않아서 그대로 써요. 스캐너만 `local/scanner/<플랫폼>/`에 새로 만들어요. 스캐너는 `node/src/features/code-structure/entities/code-structure.entity.ts`의 `CodeStructure` 모양으로 JSON을 내놓으면 돼요. 서버는 받을 때 이 모양을 검사하고 틀리면 받지 않아요.
 
 ## 고치기
 
@@ -183,10 +183,11 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 서버는 맵 서버 하나예요. 루트 모듈 `AppModule` 아래에 기능은 `features`에 마이크로 피처로 나눠 두고, 바깥을 잇는 구현은 `infrastructure`에 둬요. `test/layers.spec.ts`가 이 모양과 피처 사이의 의존을 검사해요.
 
 ```
-server/src/
+node/src/
 ├── main.ts                            pdd 명령의 진입점
+├── cli/                               명령마다 파일 하나. 인자를 읽고 끝날 코드를 돌려줘요. init과 start는 서버 없이 돌아요
 ├── app.module.ts                      루트 모듈 (pdd serve)
-├── commands/                          serve, check, openapi. 터미널에서 받아 AppModule의 서비스를 불러요
+├── commands/                          serve, check, openapi가 AppModule의 서비스를 불러서 하는 일
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .controller.ts, .service.ts
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
@@ -236,10 +237,10 @@ mise run dev
 
 서버는 3000에, 화면은 5173에 떠요. 화면은 고치면 바로 바뀌고 `/api`는 서버로 넘어가요.
 
-- 서버를 부르는 코드와 맵의 타입은 손으로 쓰지 않아요. 서버가 `pdd openapi`로 적은 OpenAPI에서 Orval이 `web/src/shared/api/generated`에 태그별로 만들어요. 서버를 부를 때는 모두 `web/src/shared/api/http.ts`를 지나요. 저장소에 올리지 않으니 서버의 API를 고치면 `npm --prefix web run api`로 다시 만들어요.
+- 서버를 부르는 코드와 맵의 타입은 손으로 쓰지 않아요. 서버가 `pdd openapi`로 적은 OpenAPI에서 Orval이 `client/src/shared/api/generated`에 태그별로 만들어요. 서버를 부를 때는 모두 `client/src/shared/api/http.ts`를 지나요. 저장소에 올리지 않으니 서버의 API를 고치면 `npm --prefix client run api`로 다시 만들어요.
 - 서버에서 받은 맵은 TanStack Query가 들고 있고, 무엇을 고르고 어느 깊이를 보는지는 여러 위젯이 함께 봐서 Zustand가 들고 있어요. 한 곳에서만 쓰는 상태는 그 컴포넌트에 둬요.
 - 컨트롤러의 `operationId`가 화면의 훅 이름이 돼요. `getMap`이면 `useGetMap`이에요. 엔티티가 이것을 `entities/map/api/useMap.ts`처럼 얇게 감싸 내놓아요.
-- `web/src`는 FSD를 따라요. 위층은 아래층만 가져오고, 조각은 `index.ts`로 내놓은 것만 가져와요.
+- `client/src`는 FSD를 따라요. 위층은 아래층만 가져오고, 조각은 `index.ts`로 내놓은 것만 가져와요.
 
 | 층 | 담는 것 |
 |---|---|
@@ -252,7 +253,7 @@ mise run dev
 
 ## 내보내기
 
-1. `server/package.json`의 `version`을 올려 `main`에 넣어요.
+1. `node/package.json`의 `version`을 올려 `main`에 넣어요.
 2. 그 커밋에 같은 버전의 태그를 달아 올려요.
 
    ```sh
