@@ -32,10 +32,29 @@ struct FilesTests {
     #expect(try Files.stamp([path]) != before)
   }
 
+  @Test
+  func `별 자리는 읽을 때마다 지금 있는 폴더로 풀어요`() throws {
+    try make("Hello/Sources/Hello.swift", modified: 100)
+    try make("Notes/Readme.md", modified: 100)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let pattern = "\(folder.path)/*/Sources"
+    #expect(Files.expand(pattern) == ["\(folder.path)/Hello/Sources"])
+
+    try make("Mood/Sources/Mood.swift", modified: 100)
+
+    #expect(try Files.swift(in: [pattern]) == [
+      "\(folder.path)/Hello/Sources/Hello.swift",
+      "\(folder.path)/Mood/Sources/Mood.swift",
+    ])
+  }
+
   private func make(_ name: String, modified seconds: TimeInterval) throws {
     let manager = FileManager.default
-    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
     let path = folder.appending(path: name).path
+    try manager.createDirectory(
+      atPath: (path as NSString).deletingLastPathComponent,
+      withIntermediateDirectories: true,
+    )
     manager.createFile(atPath: path, contents: nil)
     try manager.setAttributes(
       [.modificationDate: Date(timeIntervalSince1970: seconds)],

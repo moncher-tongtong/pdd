@@ -2,10 +2,10 @@ import Foundation
 
 /// 읽을 파일을 찾아요.
 enum Files {
-  /// 폴더는 그 아래의 Swift 파일로 풀어요.
+  /// 폴더는 그 아래의 Swift 파일로 풀어요. 경로의 `*` 자리는 ``expand(_:)``로 풀어요.
   static func swift(in paths: [String]) throws -> [String] {
     let manager = FileManager.default
-    return try paths.flatMap { path in
+    return try paths.flatMap(expand).flatMap { path in
       var isFolder: ObjCBool = false
       guard manager.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
         return [path]
@@ -15,6 +15,27 @@ enum Files {
         .sorted()
         .map { "\(path)/\($0)" }
     }
+  }
+
+  /// 경로 조각 `*`를 그 폴더에 지금 있는 항목마다 풀고, 풀어서 없는 경로는 빼요. 셸이 아니라 여기서 풀어야
+  /// `--watch` 중에 새로 생긴 폴더도 다음에 읽을 때 잡혀요.
+  static func expand(_ pattern: String) -> [String] {
+    let parts = pattern.components(separatedBy: "/")
+    guard parts.contains("*") else { return [pattern] }
+    var paths = parts[0] == "*" ? entries(in: ".") : [parts[0]]
+    for part in parts.dropFirst() {
+      paths = paths.flatMap { base in
+        part == "*"
+          ? entries(in: base.isEmpty ? "/" : base).map { "\(base)/\($0)" }
+          : ["\(base)/\(part)"]
+      }
+    }
+    return paths.filter { FileManager.default.fileExists(atPath: $0) }
+  }
+
+  private static func entries(in folder: String) -> [String] {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+    return names.filter { !$0.hasPrefix(".") }.sorted()
   }
 
   /// 폴더를 받으면 그 안에서 가장 늦게 바뀐 xcresult 묶음을 골라요.
