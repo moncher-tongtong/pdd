@@ -25,7 +25,8 @@ tuist = "4.214.0"
 xcsift = "1.7.5"
 node = "24.24.0"
 # Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
-"github:moncher-tongtong/pdd" = "__PDD_VERSION__"
+# mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
+"http:codemap" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
 
 # ---------------------------------------------------------------------------------------------------
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
