@@ -1,6 +1,7 @@
 # `v0.1.0` 같은 태그를 올리면 그 버전을 내보내요.
 # 서버와 화면은 `@moncher-tongtong/pdd`로 npm에 나가요. 저장소 시크릿 `NPM_TOKEN`에 npm 게시 토큰이 있어야 해요.
-# 스캐너, 뼈대를 까는 `pdd-init`, 템플릿은 GitHub Release의 묶음 하나로 나가요. mise가 이 묶음을 받아요.
+# `pdd init`이 까는 앱 템플릿과 플러그인은 앱이 이 태그에서 git으로 받아요.
+# 스캐너는 GitHub Release에 묶음으로 나가요. 앱의 mise가 이 묶음을 받아요.
 name: release
 
 on:
@@ -18,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스캐너를 빌드해요
-        run: swift build -c release --package-path scanner/swift/codemap --scratch-path .build/codemap -q
+        run: swift build -c release --package-path local/scanner/swift/codemap --scratch-path .build/codemap -q
 
       - uses: actions/upload-artifact@v4
         with:
@@ -38,9 +39,9 @@ jobs:
 
       - name: 태그와 패키지 버전이 같은지 봐요
         run: |
-          version=$(node -p "require('./server/package.json').version")
+          version=$(node -p "require('./node/package.json').version")
           if [ "v$version" != "$TAG" ]; then
-            echo "::error::태그는 $TAG 인데 server/package.json의 버전은 $version 이에요"
+            echo "::error::태그는 $TAG 인데 node/package.json의 버전은 $version 이에요"
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -48,7 +49,7 @@ jobs:
       - name: 빌드해요
         run: mise run build
 
-      # 검사는 끝에 화면을 다시 빌드해서 server/dist가 내보낼 모양으로 남아요.
+      # 검사는 끝에 화면을 다시 빌드해서 node/dist가 내보낼 모양으로 남아요.
       - name: 검사해요
         run: mise run check
 
@@ -57,13 +58,12 @@ jobs:
           name: codemap
           path: .build/macos
 
-      - name: 스캐너와 pdd-init을 Release에 올려요
+      - name: 스캐너를 Release에 올려요
         run: |
           asset="codemap-$VERSION-macos-arm64.tar.gz"
           mkdir .build/asset
           cp .build/macos/codemap .build/asset/
           chmod +x .build/asset/codemap
-          cp -R pdd-init/dist/. .build/asset/
           tar -czf "$asset" -C .build/asset .
           gh release create "$TAG" "$asset" --title "$TAG" --generate-notes
 
@@ -72,4 +72,4 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           echo "//registry.npmjs.org/:_authToken=$NODE_AUTH_TOKEN" >> "$HOME/.npmrc"
-          npm publish ./server
+          npm publish ./node

@@ -1,0 +1,59 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { appName, init, steps } from './scaffold.js';
+
+const TEMPLATE = join(import.meta.dirname, '../../../template/swift');
+const NAMES = { name: 'Shop', bundle: 'dev.shop', version: '1.2.3' };
+
+describe('init', () => {
+  it('폴더 이름을 앱 이름으로 바꿔요', () => {
+    expect(appName('/work/my-shop')).toBe('MyShop');
+  });
+
+  it('템플릿의 이름을 앱 저장소의 이름으로 적어요', async () => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    const { written, kept } = await init(TEMPLATE, into, NAMES);
+    expect(kept).toEqual([]);
+    expect(written).toEqual(
+      expect.arrayContaining([
+        '.gitignore',
+        '.npmrc',
+        'App/Sources/ShopApp.swift',
+        'mise.toml',
+        'package.json',
+        'product/map.json',
+      ]),
+    );
+    expect(written.filter((path) => /^dot-|\.tmpl$|__/.test(path))).toEqual([]);
+  });
+
+  it('빈칸을 앱의 값으로 채워요', async () => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    const { written } = await init(TEMPLATE, into, NAMES);
+    const left = written.filter((path) => /__[A-Z_]+__/.test(readFileSync(join(into, path), 'utf8')));
+    expect(left).toEqual([]);
+    expect(readFileSync(join(into, 'App/Sources/ShopApp.swift'), 'utf8')).toContain('struct ShopApp: App');
+    expect(readFileSync(join(into, 'Tuist/ProjectDescriptionHelpers/Modules.swift'), 'utf8')).toContain(
+      'bundlePrefix = "dev.shop"',
+    );
+    expect(readFileSync(join(into, 'package.json'), 'utf8')).toContain('"@moncher-tongtong/pdd": "1.2.3"');
+  });
+
+  it('이미 있는 파일은 덮어쓰지 않아요', async () => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    writeFileSync(join(into, 'README.md'), '내 글');
+    const { written, kept } = await init(TEMPLATE, into, NAMES);
+    expect(kept).toEqual(['README.md']);
+    expect(written).not.toContain('README.md');
+    expect(readFileSync(join(into, 'README.md'), 'utf8')).toBe('내 글');
+  });
+
+  it('이 버전의 플러그인을 프로젝트 설정에 깔아요', () => {
+    const commands = steps(mkdtempSync(join(tmpdir(), 'pdd-')), '1.2.3').map((command) => command.join(' '));
+    expect(commands).toContain(
+      'claude plugin marketplace add moncher-tongtong/pdd#v1.2.3 --scope project --sparse .claude-plugin plugins',
+    );
+    expect(commands.at(-1)).toBe('claude plugin install pdd-swift@pdd --scope project');
+  });
+});
