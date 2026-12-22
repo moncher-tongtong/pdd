@@ -1,0 +1,116 @@
+import type { ProductDefinition } from '../src/features/product-definition/entities/product-definition.entity.js';
+import type { ProductMap } from '../src/features/product-map/interfaces/product-map-response.interface.js';
+import type { Link, Model, Node } from '../src/features/product-map/entities/product-map-model.entity.js';
+import { abstract } from '../src/features/product-map/product-map-abstract.js';
+import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
+import { validate } from '../src/features/product-map/product-map-validate.js';
+import type { Checked } from '../src/features/product-map/product-map-validate.js';
+import { mapView } from '../src/features/product-map/product-map-view.js';
+import type {
+  LinkKind,
+  CodeStructure,
+} from '../src/features/code-structure/entities/code-structure.entity.js';
+
+export const BASE: Model = {
+  title: '맵',
+  lines: [{ id: 'cam', label: '카메라', goal: 'g' }],
+  products: [{ id: 'film', line: 'cam', label: '필름', problem: 'p' }],
+  features: [
+    { id: 'shoot', product: 'film', label: '촬영', can: 'c', hypothesis: 'h' },
+    { id: 'style', product: 'film', label: '스타일', can: 'c', hypothesis: 'h' },
+  ],
+  nodes: [
+    { id: 'icon', kind: 'entry', label: '아이콘', feature: 'shoot', summary: 's' },
+    { id: 'camera', kind: 'screen', label: '카메라', feature: 'shoot', summary: 's' },
+    { id: 'camera.shutter', kind: 'element', label: '셔터', parent: 'camera', summary: 's' },
+    { id: 'develop', kind: 'process', label: '현상', feature: 'shoot', summary: 's' },
+    { id: 'camera.dial', kind: 'element', label: '다이얼', parent: 'camera', feature: 'style', summary: 's' },
+    { id: 'styles', kind: 'screen', label: '스타일 목록', feature: 'style', summary: 's' },
+    { id: 'store', kind: 'store', label: '목록', feature: 'style', summary: 's' },
+    { id: 'web', kind: 'external', label: '웹', summary: 's' },
+  ],
+  links: [
+    { from: 'icon', to: 'camera', kind: 'navigate', label: '열기' },
+    { from: 'camera.shutter', to: 'develop', kind: 'trigger', label: '찍기' },
+    { from: 'camera.dial', to: 'styles', kind: 'navigate', label: '고르기' },
+    { from: 'styles', to: 'store', kind: 'data', label: '저장' },
+    { from: 'store', to: 'develop', kind: 'data', label: '고른 스타일' },
+    { from: 'styles', to: 'web', kind: 'navigate', label: '만든 사람' },
+  ],
+  rules: [
+    { id: 'keeps-order', text: '순서를 지켜요', targets: ['store'], tests: ['StoreTests/keeps order'] },
+  ],
+  decisions: [{ id: 1, label: '결정', text: '정해요', targets: ['styles'] }],
+};
+
+/** 스캐너가 작은 앱에서 읽어 보낼 만한 구조예요. */
+export const FOUND: CodeStructure = {
+  nodes: [
+    { anchor: 'ShopApp', kind: 'entry', name: 'ShopApp' },
+    { anchor: 'HomeView', kind: 'screen', name: 'HomeView' },
+    { anchor: 'HomeView>Button(Buy)', kind: 'element', name: 'Buy', parent: 'HomeView' },
+    { anchor: 'HomeView>ErrorView', kind: 'element', name: 'ErrorView', parent: 'HomeView' },
+    { anchor: 'HomeModel.buy', kind: 'process', name: 'HomeModel.buy' },
+  ],
+  links: [
+    { from: 'ShopApp', to: 'HomeView', kind: 'navigate' },
+    { from: 'HomeView>Button(Buy)', to: 'HomeModel.buy', kind: 'trigger', when: '누르면' },
+  ],
+  tests: [],
+};
+
+export type Mutate = (model: Model) => void;
+
+export const node = (model: Model, id: string): Node => model.nodes.find((found) => found.id === id)!;
+
+export const link = (from: string, to: string, kind: LinkKind): Link => ({ from, to, kind, label: 'x' });
+
+function mutated(mutate?: Mutate): Model {
+  const model = structuredClone(BASE);
+  mutate?.(model);
+  return model;
+}
+
+export const checked = (mutate?: Mutate): Checked => validate(mutated(mutate));
+
+export function featureMap(mutate?: Mutate): { model: Model; made: FeatureMap } {
+  const model = mutated(mutate);
+  return { model, made: abstract(model, validate(model).areas) };
+}
+
+export function view(mutate?: Mutate): ProductMap {
+  const { model, made } = featureMap(mutate);
+  return mapView(model, made);
+}
+
+/** 모델을 스캐너가 보낼 구조와 사람이 적을 정의로 갈라요. */
+export function split(mutate?: Mutate): { definition: ProductDefinition; structure: CodeStructure } {
+  const { nodes, links, ...rest } = mutated(mutate);
+  const anchor = (id: string): string => `Code:${id}`;
+  return {
+    definition: {
+      ...rest,
+      nodes: nodes.map(({ id, label, summary, feature, details }) => ({
+        id,
+        code: anchor(id),
+        label,
+        summary,
+        ...(feature ? { feature } : {}),
+        ...(details ? { details } : {}),
+      })),
+      links: links.map(({ from, to, label }) => ({ from, to, label })),
+    },
+    structure: {
+      nodes: nodes.map(({ id, kind, label, parent, flags, events }) => ({
+        anchor: anchor(id),
+        kind,
+        name: label,
+        ...(parent ? { parent: anchor(parent) } : {}),
+        ...(flags ? { flags } : {}),
+        ...(events ? { events } : {}),
+      })),
+      links: links.map(({ from, to, kind }) => ({ from: anchor(from), to: anchor(to), kind })),
+      tests: ['StoreTests/keeps order'],
+    },
+  };
+}

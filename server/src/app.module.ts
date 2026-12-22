@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import { CodeStructureModule } from './features/code-structure/code-structure.module.js';
+import { EventMetricModule } from './features/event-metric/event-metric.module.js';
+import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
+import { ProductMapModule } from './features/product-map/product-map.module.js';
+import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
+
+/** 맵 서버예요. */
+@Module({
+  imports: [
+    ProductDefinitionModule,
+    CodeStructureModule,
+    ProductMapModule,
+    RemoteFlagModule,
+    EventMetricModule,
+  ],
+})
+export class AppModule {}

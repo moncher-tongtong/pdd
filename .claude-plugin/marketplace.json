@@ -1,0 +1,12 @@
+{
+  "name": "pdd",
+  "owner": { "name": "moncher-tongtong" },
+  "description": "PDD로 만드는 앱에 까는 Claude Code 플러그인이에요.",
+  "plugins": [
+    {
+      "name": "pdd-swift",
+      "source": "./plugins/swift",
+      "description": "PDD로 만드는 Swift 앱에서 제품군, 제품, 기능을 코드 구조로 지키게 해요."
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "title": "__NAME__",
+  "lines": [
+    { "id": "start", "label": "시작", "goal": "앱이 내 손에서 움직이는지 확인하고 싶어요." }
+  ],
+  "products": [
+    {
+      "id": "welcome",
+      "line": "start",
+      "label": "환영",
+      "problem": "앱을 처음 열었을 때 눌러 볼 것이 있어야 해요."
+    }
+  ],
+  "features": [
+    {
+      "id": "hello",
+      "product": "welcome",
+      "label": "인사하기",
+      "can": "사용자가 버튼을 눌러 인사말을 볼 수 있어요.",
+      "hypothesis": "그래서 사용자는 앱이 반응한다는 것을 알 거예요."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "home-icon",
+      "code": "__NAME__App",
+      "label": "홈 화면 아이콘",
+      "feature": "hello",
+      "summary": "앱을 여는 아이콘이에요."
+    },
+    {
+      "id": "home",
+      "code": "ContentView",
+      "label": "첫 화면",
+      "feature": "hello",
+      "summary": "앱을 열면 바로 나오는 화면이에요."
+    },
+    {
+      "id": "home.hello",
+      "code": "ContentView>HelloButton",
+      "label": "인사 버튼",
+      "feature": "hello",
+      "summary": "누르면 아래에 인사말이 나와요."
+    },
+    {
+      "id": "say-hello",
+      "code": "HelloButtonModel.sayHello",
+      "label": "인사말 만들기",
+      "feature": "hello",
+      "summary": "보여 줄 인사말을 정해요."
+    }
+  ],
+  "links": [{ "from": "home-icon", "to": "home", "label": "앱 열기" }],
+  "rules": [
+    {
+      "id": "hello-on-ask",
+      "targets": ["say-hello"],
+      "text": "사용자가 인사를 청하면 인사말을 볼 수 있어요.",
+      "tests": ["HelloButtonModelTests/인사하면 인사말이 보여요"]
+    }
+  ]
+}

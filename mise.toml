@@ -1,0 +1,58 @@
+# 도구 버전은 여기에 고정하고 mise.lock으로 잠가요. 도구를 추가하거나 바꿀 때는 `mise use <tool>@<version>`만 써요.
+[settings]
+lockfile = true
+
+[tools]
+node = "24.24.0"
+python = "3.13.15"
+swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
+
+[tasks.hooks]
+description = "git이 저장소의 .githooks를 쓰게 해요. build가 먼저 돌려요."
+run = "git config core.hooksPath .githooks"
+
+[tasks.build]
+description = "서버와 화면, 뼈대를 까는 pdd-init, Swift 스캐너를 빌드해요. 화면은 서버 패키지 안에 들어가요."
+depends = ["hooks"]
+run = [
+  "npm --prefix server ci",
+  "npm --prefix server run build",
+  "npm --prefix web ci",
+  "npm --prefix web run api",
+  "npm --prefix web run build",
+  "npm --prefix pdd-init ci",
+  "npm --prefix pdd-init run build",
+  "swift build -c release --package-path scanner/swift/codemap --scratch-path .build/codemap -q",
+]
+
+[tasks.check]
+description = "서버, 화면, pdd-init, 스캐너의 포맷, 린트, 타입, 테스트와 편집 훅의 테스트를 돌려요. 푸시할 때 pre-push 훅이 돌려요."
+run = [
+  "python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'",
+  "npm --prefix server run lint",
+  "npm --prefix server exec -- tsc --noEmit -p server/tsconfig.json",
+  "npm --prefix server test",
+  # 화면의 API 코드는 서버가 적은 OpenAPI에서 만들어서 서버를 먼저 빌드해요.
+  "npm --prefix server run build",
+  "npm --prefix web run api",
+  "npm --prefix web run lint",
+  "npm --prefix web exec -- tsc --noEmit -p web/tsconfig.json",
+  "npm --prefix web test",
+  "npm --prefix web run build",
+  "npm --prefix pdd-init run lint",
+  "npm --prefix pdd-init exec -- tsc --noEmit -p pdd-init/tsconfig.json",
+  "npm --prefix pdd-init test",
+  "swiftformat --lint --quiet scanner",
+  "swift test --package-path scanner/swift/codemap --scratch-path .build/codemap -q",
+]
+
+[tasks.dev]
+description = "화면을 고치면서 봐요. 서버는 3000에, 화면은 5173에 떠요. 화면은 고치면 바로 바뀌어요."
+run = """
+set -e
+npm --prefix server run build
+npm --prefix web run api
+node server/dist/main.js serve &
+trap "kill $!" EXIT
+npm --prefix web run dev
+"""

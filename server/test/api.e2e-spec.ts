@@ -1,0 +1,141 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { ProductMapService } from '../src/features/product-map/product-map.service.js';
+import { CodeStructureRepository } from '../src/features/code-structure/interfaces/code-structure-repository.interface.js';
+import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
+import { describe as describeApi } from '../src/commands/openapi.command.js';
+import { FOUND, split } from './base.js';
+import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
+
+describe('서버', () => {
+  let app: INestApplication<App>;
+
+  beforeEach(async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = module.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('받은 것이 없으면 무엇을 기다리는지 알려요', async () => {
+    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    expect(body.map).toBeUndefined();
+    expect(body.problems).toHaveLength(2);
+  });
+
+  it('정의와 구조를 받으면 맵을 내놓아요', async () => {
+    const { definition, structure } = split();
+    await request(app.getHttpServer()).put('/api/definition').send(definition).expect(204);
+    await request(app.getHttpServer()).put('/api/structure').send(structure).expect(204);
+    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    expect(body.map.features.map((feature: { id: string }) => feature.id)).toEqual(['shoot', 'style']);
+    expect(body.problems).toEqual([
+      'features (style): 구성요소를 모두 끄는 원격 플래그가 없어서 거둘 수 없어요 (camera.dial, styles, store)',
+    ]);
+  });
+
+  it('깨진 정의는 받아 두고 문제로 보여 줘요', async () => {
+    await request(app.getHttpServer()).put('/api/definition').send({ title: '맵' }).expect(204);
+    await request(app.getHttpServer()).put('/api/structure').send(split().structure).expect(204);
+    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    expect(body.map).toBeUndefined();
+    expect(body.problems).toContain('$.lines: 꼭 적어야 해요');
+  });
+
+  it('약속한 모양이 아닌 구조는 받지 않아요', async () => {
+    const { body } = await request(app.getHttpServer()).put('/api/structure').send({ nodes: [] }).expect(400);
+    expect(body.message).toContain('$.links: 꼭 적어야 해요');
+  });
+
+  it('새로 받을 때마다 열린 화면에 알려요', async () => {
+    let told = 0;
+    app.get(ProductMapService).changes.subscribe(() => (told += 1));
+    await request(app.getHttpServer()).put('/api/definition').send(split().definition).expect(204);
+    await request(app.getHttpServer()).put('/api/structure').send(split().structure).expect(204);
+    expect(told).toBe(2);
+  });
+
+  it('원격을 잇지 않으면 플래그 상태를 모른다고 내놓아요', async () => {
+    const structure = {
+      ...FOUND,
+      flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
+    };
+    await request(app.getHttpServer()).put('/api/structure').send(structure).expect(204);
+    const { body: flags } = await request(app.getHttpServer()).get('/api/flags').expect(200);
+    expect(flags).toEqual({
+      flags: [{ key: 'hello', state: 'unknown' }],
+      stale: [],
+      notes: ['플래그를 읽을 원격을 잇지 않았어요'],
+    });
+    const { body: metrics } = await request(app.getHttpServer()).get('/api/metrics').expect(200);
+    expect(metrics).toEqual({ events: [], notes: ['지표를 읽을 원격을 잇지 않았어요'] });
+  });
+
+  it('잇는 원격은 바꿔 끼울 수 있어요', async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FlagSource)
+      .useValue({ read: async () => ({ hello: 'off' }) })
+      .compile();
+    const other = module.createNestApplication();
+    await other.init();
+    const structure = {
+      ...FOUND,
+      flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
+    };
+    await request(other.getHttpServer()).put('/api/structure').send(structure).expect(204);
+    const { body } = await request(other.getHttpServer()).get('/api/flags').expect(200);
+    expect(body.flags).toEqual([{ key: 'hello', state: 'off' }]);
+    await other.close();
+  });
+
+  it('맵의 모양을 OpenAPI로 적어요', () => {
+    const { paths, components } = describeApi(app);
+    expect(Object.keys(paths)).toEqual([
+      '/api/definition',
+      '/api/structure',
+      '/api/map',
+      '/api/flags',
+      '/api/metrics',
+    ]);
+    expect(paths['/api/map'].get!.operationId).toBe('getMap');
+    const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;
+    expect(schemas.ChartedDto.required).toEqual(['problems']);
+    expect(Object.keys(schemas.MapViewDto.properties)).toEqual([
+      'title',
+      'ranAt',
+      'lines',
+      'products',
+      'features',
+      'outside',
+      'parts',
+      'links',
+      'bonds',
+      'rules',
+      'decisions',
+      'flags',
+      'events',
+    ]);
+    expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass'] });
+  });
+
+  it('맵은 메모리에 둔 정의와 구조를 읽어 계산해요', async () => {
+    const { definition, structure } = split();
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ProductDefinitionRepository)
+      .useValue({ find: () => ({ value: definition }) })
+      .overrideProvider(CodeStructureRepository)
+      .useValue({ find: () => structure })
+      .compile();
+    const other = module.createNestApplication();
+    await other.init();
+    const { body } = await request(other.getHttpServer()).get('/api/map').expect(200);
+    expect(body.map.title).toBe('맵');
+    await other.close();
+  });
+});

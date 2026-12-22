@@ -1,0 +1,92 @@
+# 모든 도구 버전은 여기에 고정하고 mise.lock으로 잠가요. 도구를 추가하거나 바꿀 때는
+# `mise use <tool>@<version>`만 써요. Homebrew, Mint, 전역 설치는 쓰지 않아요. 새로 클론했으면 `mise trust`와 `mise install`을 차례로 돌려요.
+min_version = "2026.9.1"
+
+[settings]
+lockfile = true
+
+# 태스크가 쓰는 프로젝트 이름이에요. 프로젝트 구조가 바뀌면 여기만 고쳐요.
+[env]
+WORKSPACE = "__NAME__.xcworkspace"
+APP_SCHEME = "__NAME__"
+TEST_SCHEME = "__NAME__-Workspace"
+SIMULATOR = "iPhone 17e"
+TEST_DERIVED_DATA = ".build/dd-test"
+# 맵이 읽는 제품 코드와 테스트 코드예요. 테스트용 가짜는 읽지 않아요. 태스크가 따옴표 없이 풀어 써요.
+APP_SOURCES = "App/Sources Core/Sources Features/*/Sources Features/*/Interface"
+TEST_SOURCES = "Features/*/Tests Tests/Sources"
+MAP_PORT = "8765"
+# Firebase의 플래그와 지표를 맵에 보이려면 커밋하지 않는 mise.local.toml의 [env]에 FIREBASE_PROJECT_ID,
+# GA4_PROPERTY_ID를 적어요. 그러면 맵 서버가 Firebase를 읽어요. 방법은 connect-remote 스킬에 있어요.
+
+[tools]
+tuist = "4.214.0"
+xcsift = "1.7.5"
+node = "24.24.0"
+# Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
+"github:moncher-tongtong/pdd" = "__PDD_VERSION__"
+
+# ---------------------------------------------------------------------------------------------------
+# 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
+# xcodebuild 출력은 xcsift를 거쳐 오류, 경고, 실패한 테스트만 짧게 요약돼요.
+
+[tasks.generate]
+description = "Tuist로 워크스페이스를 만들어요. 새로 클론했거나 프로젝트 매니페스트를 바꿨을 때 돌려요."
+run = "tuist generate --no-open"
+
+[tasks.build]
+description = "모든 타깃을 iOS 시뮬레이터용으로 빌드해요. 경고가 0개여야 해요."
+run = """
+set -o pipefail
+xcodebuild -workspace "$WORKSPACE" -scheme "$APP_SCHEME" \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/dd-arch \
+  CODE_SIGNING_ALLOWED=NO build 2>&1 | xcsift --warnings --Werror
+"""
+
+[tasks.test]
+description = "시뮬레이터에서 테스트 스킴 전체를 돌려요. 경고가 0개여야 해요. 일부만 돌리려면 --only <Target>/<Suite>를 넘겨요."
+usage = 'flag "--only <id>" help="xcodebuild -only-testing에 넘길 테스트 식별자예요. 예: __NAME__Tests/ViewModelPairTests"'
+run = """
+set -o pipefail
+xcodebuild test -workspace "$WORKSPACE" -scheme "$TEST_SCHEME" \
+  -destination "platform=iOS Simulator,name=$SIMULATOR" -derivedDataPath "$TEST_DERIVED_DATA" \
+  ${usage_only:+"-only-testing:$usage_only"} CODE_SIGNING_ALLOWED=NO 2>&1 | xcsift --warnings --Werror
+"""
+
+[tasks.lint]
+description = "Project.swift에 선언하지 않은 모듈을 import했는지 Tuist로 검사해요."
+run = "tuist inspect dependencies --only implicit"
+
+[tasks.map]
+description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
+run = """
+set -e
+latest=$(ls -td "$TEST_DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -n 1)
+set -o pipefail
+codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$latest"} \
+  | npx --no-install pdd check product/map.json
+"""
+
+[tasks.start]
+description = "워크스페이스를 만들고 맵 서버를 띄워 브라우저에 맵을 열어요. 새로 깔았거나 클론했을 때 이것부터 돌려요."
+depends = ["generate"]
+run = "mise run map:live"
+
+[tasks."map:live"]
+description = "맵 서버를 http://127.0.0.1:8765 에 띄우고 브라우저에 열어요. Swift 코드나 product/map.json이 바뀔 때마다 다시 보내요. 열린 탭은 알아서 새로 고쳐져요."
+run = """
+set -e
+mkdir -p "$TEST_DERIVED_DATA/Logs/Test"
+npx --no-install pdd serve --port "$MAP_PORT" &
+server=$!
+trap "kill $server" EXIT
+until curl -s -o /dev/null "http://127.0.0.1:$MAP_PORT"; do kill -0 "$server"; sleep 0.2; done
+open "http://127.0.0.1:$MAP_PORT"
+codemap --sources $APP_SOURCES --tests $TEST_SOURCES --results "$TEST_DERIVED_DATA/Logs/Test" \
+  --definition product/map.json --send "http://127.0.0.1:$MAP_PORT" --watch
+"""
+
+[tasks.check]
+description = "lint, build, test, map을 차례로 돌려요."
+depends = ["lint"]
+run = ["mise run build", "mise run test", "mise run map"]
