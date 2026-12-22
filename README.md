@@ -240,13 +240,13 @@ mise run dev
 - 서버를 부르는 코드와 맵의 타입은 손으로 쓰지 않아요. 서버가 `pdd openapi`로 적은 OpenAPI에서 Orval이 `client/src/shared/api/generated`에 태그별로 만들어요. 서버를 부를 때는 모두 `client/src/shared/api/http.ts`를 지나요. 저장소에 올리지 않으니 서버의 API를 고치면 `npm --prefix client run api`로 다시 만들어요.
 - 서버에서 받은 맵은 TanStack Query가 들고 있고, 무엇을 고르고 어느 깊이를 보는지는 여러 위젯이 함께 봐서 Zustand가 들고 있어요. 한 곳에서만 쓰는 상태는 그 컴포넌트에 둬요.
 - 컨트롤러의 `operationId`가 화면의 훅 이름이 돼요. `getMap`이면 `useGetMap`이에요. 엔티티가 이것을 `entities/map/api/useMap.ts`처럼 얇게 감싸 내놓아요.
-- `client/src`는 FSD를 따라요. 위층은 아래층만 가져오고, 조각은 `index.ts`로 내놓은 것만 가져와요.
+- `client/src`는 FSD를 따라요. 위층은 아래층만 가져오고, 조각은 `index.ts`로 내놓은 것만 가져와요. 어기면 `client/test/layers.spec.ts`가 실패해요.
 
 | 층 | 담는 것 |
 |---|---|
-| `app` | 시작하는 자리와 전체에 거는 것 |
-| `pages` | 화면 한 장. 서버에서 맵을 받아 위젯을 놓아요 |
-| `widgets` | 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
+| `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
+| `pages` | 화면 한 장. 기능 목록과 맵이 있어요 |
+| `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
 | `features` | 맵에서 고르기, 색 바꾸기, 서버의 알림 따라가기 |
 | `entities` | 맵. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |

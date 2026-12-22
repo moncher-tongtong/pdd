@@ -1,6 +1,6 @@
 import type { FlagState, MapView, Remote } from '@/entities/map';
 import { UI } from '@/shared/config/ui';
-import { Section } from '@/shared/ui/panel';
+import { ListSection } from '@/shared/ui/panel';
 
 const BADGE: Record<FlagState, string> = {
   on: 's-pass',
@@ -13,12 +13,14 @@ const BADGE: Record<FlagState, string> = {
 type Signal = MapView['flags'][number];
 
 function Places({ signal }: { signal: Signal }) {
-  return <span className="fm-muted">{signal.uses.map((use) => `${use.file}:${use.line}`).join(', ')}</span>;
+  return (
+    <span className="panel-muted">{signal.uses.map((use) => `${use.file}:${use.line}`).join(', ')}</span>
+  );
 }
 
 function Notes({ notes = [] }: { notes?: string[] }) {
   return notes.map((note) => (
-    <p key={note} className="fm-muted">
+    <p key={note} className="panel-muted">
       {note}
     </p>
   ));
@@ -41,16 +43,16 @@ export function FeatureSignals({
   const events = here(view.events);
   return (
     <>
-      <Section
+      <ListSection
         title={UI.remoteFlags}
         items={flags.map((flag) => (
           <li key={flag.key}>
-            <span className={`fm-badge ${BADGE[state(flag.key)]}`}>{UI.flagStates[state(flag.key)]}</span>
+            <span className={`chip ${BADGE[state(flag.key)]}`}>{UI.flagStates[state(flag.key)]}</span>
             <code>{flag.key}</code> <Places signal={flag} />
           </li>
         ))}
       />
-      <Section
+      <ListSection
         title={UI.events}
         items={events.map((event) => (
           <li key={event.key}>

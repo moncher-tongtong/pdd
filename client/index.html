@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PDD</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <script>
       // 화면이 뜨기 전에 색을 정해서 어두운 화면에서 흰 바탕이 번쩍이지 않게 해요. 그 뒤로는 src/features/switch-theme이 맡아요.
       document.documentElement.dataset.viz = matchMedia('(prefers-color-scheme: dark)').matches
@@ -12,7 +13,7 @@
     </script>
   </head>
   <body>
-    <main class="fm" id="fm"></main>
+    <div class="fm" id="fm"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

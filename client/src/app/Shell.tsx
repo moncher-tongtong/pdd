@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react';
+import type { Charted, MapView, Remote } from '@/entities/map';
+import { ThemeButton } from '@/features/switch-theme';
+import { FeaturesPage } from '@/pages/features';
+import { MapPage } from '@/pages/map';
+import { UI } from '@/shared/config/ui';
+import { ROUTES, useRoute } from '@/shared/lib/route';
+import { Sidebar } from '@/widgets/sidebar';
+
+function ranAt(seconds: number): string {
+  const time = new Date(seconds * 1000);
+  const two = (value: number): string => String(value).padStart(2, '0');
+  const day = `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())}`;
+  return `${day} ${two(time.getHours())}:${two(time.getMinutes())}`;
+}
+
+/** 문제가 있으면 화면 위에 보여요. 그릴 수 없을 만큼 틀렸으면 문제만 보여요. */
+export function Shell({ charted: { problems, map }, remote }: { charted: Charted; remote?: Remote }) {
+  const notice = problems.length > 0 && (
+    <section className="fm-problems">
+      <h2>{UI.problems(problems.length)}</h2>
+      <ul>
+        {problems.map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+      </ul>
+    </section>
+  );
+  if (!map) return notice;
+  return (
+    <Frame view={map} remote={remote}>
+      {notice}
+    </Frame>
+  );
+}
+
+function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
+  const route = useRoute();
+  const onMap = route === ROUTES.map;
+  const product = view.products.find((item) => ROUTES.product(item.id) === route);
+  return (
+    <div className="shell">
+      <Sidebar view={view} route={route} product={product?.id} />
+      <main className="shell-main">
+        <header className="shell-head">
+          <h1>{product?.label ?? (onMap ? UI.pages.map : UI.pages.features)}</h1>
+          <span className="shell-note">{product?.problem}</span>
+          <span className="fm-run">{view.ranAt === undefined ? UI.noRun : UI.ranAt(ranAt(view.ranAt))}</span>
+          <ThemeButton />
+        </header>
+        <div key={route} className="shell-body">
+          {children}
+          {onMap ? (
+            <MapPage view={view} remote={remote} />
+          ) : (
+            <FeaturesPage view={view} product={product?.id} />
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

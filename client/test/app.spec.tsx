@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '@/app/App';
+import { Shell as Page } from '@/app/Shell';
 import type { Charted } from '@/entities/map';
 import { useSelectionStore } from '@/features/select-on-map';
-import { ChartedMap as Page } from '@/pages/map';
 import { chart } from '../../node/src/features/product-map/product-map-view.js';
 import { node, split, view } from '../../node/test/base.js';
 
@@ -39,6 +39,7 @@ function serve(charted: () => Charted): { changed(): void } {
 }
 
 beforeEach(() => {
+  window.location.hash = '#/map';
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => {
@@ -47,6 +48,28 @@ afterEach(() => {
 });
 
 describe('화면', () => {
+  it('처음에는 기능을 상태별로 모아 보여 주고 누르면 맵에서 골라 보여 줘요', async () => {
+    window.location.hash = '';
+    const map = view();
+    map.features.find((feature) => feature.id === 'style')!.state = 'fail';
+    render(<Page charted={{ problems: [], map }} />);
+    expect(within(screen.getByRole('region', { name: '실패' })).getAllByRole('link')).toHaveLength(1);
+
+    fireEvent.click(within(screen.getByRole('region', { name: '실패' })).getByRole('link'));
+    await waitFor(() => expect(text('fm-panel')).toContain('스타일'));
+  });
+
+  it('제품을 고르면 그 제품의 기능만 보여요', () => {
+    window.location.hash = '#/products/album';
+    const map = view((m) => {
+      m.products.push({ id: 'album', line: 'cam', label: '앨범', problem: 'p' });
+      m.features[1].product = 'album';
+    });
+    render(<Page charted={{ problems: [], map }} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('앨범');
+    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(1);
+  });
+
   it('맵을 받아 그리고 누른 것의 정의를 보여 줘요', async () => {
     const { definition, structure } = split();
     serve(() => chart(definition, structure));

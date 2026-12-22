@@ -1,7 +1,9 @@
-import { UI } from '@/shared/config/ui';
 import { pressable } from '@/shared/lib/pressable';
-import { PILL_HEIGHT } from '../model/layout';
-import type { TreeShape } from '../model/layout';
+import type { TreeShape } from '../model/tree';
+import { pathOf } from '../model/route';
+import { Canvas } from './Canvas';
+import { LinkLine } from './LinkLine';
+import { NodeCard } from './NodeCard';
 
 interface Props {
   shape: TreeShape;
@@ -17,26 +19,21 @@ export function TreeSvg({ shape, lit, picked, onLight, onPick }: Props) {
   const touching = shape.links.filter((link) => link.from === lit || link.to === lit);
   const near = new Set([lit, ...touching.flatMap((link) => [link.from, link.to])]);
   return (
-    <svg
-      className={`mm${lit ? ' mm-focus' : ''}`}
-      viewBox={`-8 0 ${shape.width.toFixed(0)} ${shape.height.toFixed(0)}`}
-      style={{ maxWidth: `${shape.width.toFixed(0)}px` }}
-    >
-      <g className="mm-links">
-        {shape.links.map((link) => (
-          <path
-            key={link.path}
-            className={`mm-link l-${link.kind}${touching.includes(link) ? ' on' : ''}`}
-            d={link.path}
-          />
-        ))}
-      </g>
-      {shape.branches.map((path) => (
-        <path key={path} className="mm-branch" d={path} />
+    <Canvas bounds={shape.bounds} className={`mm${lit ? ' mm-focus' : ''}`}>
+      {shape.branches.map(({ key, points }) => (
+        <path key={key} className="mm-branch" d={pathOf(points)} />
       ))}
-      {shape.nodes.map((branch) => {
+      {shape.links.map((link) => (
+        <g
+          key={`${link.from} ${link.to} ${link.kind}`}
+          className={`mm-link${touching.includes(link) ? ' on' : ''}`}
+        >
+          <LinkLine points={link.points} kind={link.kind} />
+        </g>
+      ))}
+      {shape.nodes.map(({ key, ...branch }) => {
         // 맨 왼쪽의 기능은 가지의 뿌리일 뿐이라 고를 수 없어요.
-        const part = branch.key.startsWith('$') ? null : branch.key;
+        const part = key.startsWith('$') ? null : key;
         const marks = `${part && near.has(part) ? ' on' : ''}${part && part === picked ? ' picked' : ''}`;
         const press =
           part &&
@@ -46,29 +43,15 @@ export function TreeSvg({ shape, lit, picked, onLight, onPick }: Props) {
           );
         return (
           <g
-            key={branch.key}
-            className={`mm-node ${branch.css}${marks}`}
+            key={key}
+            className={`mm-node${part ? '' : ' root'}${marks}`}
             data-id={part ?? undefined}
             {...press}
           >
-            <rect
-              x={branch.x}
-              y={branch.y - PILL_HEIGHT / 2}
-              width={branch.width}
-              height={PILL_HEIGHT}
-              rx={PILL_HEIGHT / 2}
-            />
-            <text x={branch.x + 13} y={branch.y}>
-              {branch.label}
-            </text>
-            {branch.state && (
-              <circle className={`s-${branch.state}`} cx={branch.x + branch.width - 14} cy={branch.y} r={4}>
-                <title>{UI.states[branch.state]}</title>
-              </circle>
-            )}
+            <NodeCard {...branch} />
           </g>
         );
       })}
-    </svg>
+    </Canvas>
   );
 }

@@ -1,9 +1,13 @@
+import { Waypoints } from 'lucide-react';
 import { useMemo } from 'react';
-import { Flags, lookup, partTree, RuleList, treeShape, TreeSvg } from '@/entities/map';
+import { Flags, LinkLegend, lookup, partTree, RuleList, treeShape, TreeSvg } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { useSelection } from '@/features/select-on-map';
 import { UI } from '@/shared/config/ui';
+import { IconButton } from '@/shared/ui/IconButton';
 import { Head } from '@/shared/ui/panel';
+
+const LINK_KINDS = ['navigate', 'trigger', 'data'] as const;
 
 /** 고른 기능을 열어 구성요소를 보여 줘요. 연결은 기능 안에서 끝나는 것만 그려요. */
 export function FeatureParts({ view }: { view: MapView }) {
@@ -18,20 +22,25 @@ export function FeatureParts({ view }: { view: MapView }) {
   if (!shape) return null;
 
   return (
-    <section className={`fm-panel fm-inside${allLinks ? ' mm-all' : ''}`} id="fm-inside">
+    <section className={`parts${allLinks ? ' mm-all' : ''}`} id="fm-inside">
       <div className="fm-head">
         <h3>{UI.parts}</h3>
-        <label className="fm-chip">
-          <input
-            type="checkbox"
-            checked={allLinks}
-            onChange={(event) => showAllLinks(event.target.checked)}
-          />{' '}
-          {UI.allLinks}
-        </label>
+        <div className="fm-tools">
+          <LinkLegend kinds={LINK_KINDS} />
+          <IconButton
+            icon={Waypoints}
+            label={UI.allLinks}
+            pressed={allLinks}
+            onClick={() => showAllLinks(!allLinks)}
+          />
+        </div>
       </div>
       <TreeSvg shape={shape} lit={litPart} picked={part} onLight={lightPart} onPick={togglePart} />
-      <div id="fm-part">{part && <PartDetail id={part} view={view} />}</div>
+      {part && (
+        <div className="parts-detail" id="fm-part">
+          <PartDetail id={part} view={view} />
+        </div>
+      )}
     </section>
   );
 }
@@ -41,14 +50,13 @@ function PartDetail({ id, view }: { id: string; view: MapView }) {
   const part = lookup(view).parts.get(id)!;
   return (
     <>
-      <Head>
-        <strong>{part.label}</strong>
-        <span className="fm-kind">{UI.kinds[part.kind]}</span>
-      </Head>
+      <Head kicker={UI.sorts[part.kind]}>{part.label}</Head>
+      <div className="panel-chips">
+        <Flags flags={part.flags} />
+      </div>
       <p>{part.summary}</p>
-      <Flags flags={part.flags} />
       {part.details && (
-        <ul className="fm-details">
+        <ul className="parts-notes">
           {part.details.map((detail) => (
             <li key={detail}>{detail}</li>
           ))}
