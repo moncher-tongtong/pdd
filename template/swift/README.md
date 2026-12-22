@@ -18,7 +18,7 @@
    claude plugin install pdd-swift@pdd --scope project
    ```
 
-4. Xcode 워크스페이스를 만들고 맵을 열어요. Xcode 버전이 `Tuist.swift`의 범위를 벗어나면 이 단계가 실패해요.
+4. 워크스페이스를 만들어 Xcode로 열고, 맵을 브라우저에 열어요. Xcode 버전이 `Tuist.swift`의 범위를 벗어나면 이 단계가 실패해요.
 
    ```sh
    npx pdd start
@@ -36,7 +36,7 @@
 
 ## 맵 보기
 
-`pdd start`는 워크스페이스를 만든 뒤 맵 서버를 `http://127.0.0.1:8765`에 띄우고 브라우저에 열어요. 워크스페이스가 이미 있으면 `mise run map:live`로 맵만 열어요. Swift 코드나 `product/map.json`을 고치면 열린 화면이 알아서 새로 고쳐져요. 맵을 띄워 둔 동안 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
+`pdd start`는 워크스페이스를 만들어 Xcode로 연 뒤 맵 서버를 `http://127.0.0.1:8765`에 띄우고 브라우저에 열어요. 워크스페이스가 이미 있으면 `mise run map:live`로 맵만 열어요. Swift 코드나 `product/map.json`을 고치면 열린 화면이 알아서 새로 고쳐져요. 맵을 띄워 둔 동안 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
 
 ## 처음 들어 있는 것
 

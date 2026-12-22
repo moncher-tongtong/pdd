@@ -1,16 +1,9 @@
 import type { MapView } from '@/entities/map';
-import {
-  KIND_ORDER,
-  lay,
-  layOut,
-  mapShape,
-  mapTree,
-  partTree,
-  settle,
-  STATE_ORDER,
-  treeShape,
-} from '@/entities/map/model/layout';
-import type { Card } from '@/entities/map/model/layout';
+import { lay, mapTree, settle } from '@/entities/map/model/cards';
+import type { Card } from '@/entities/map/model/cards';
+import { mapShape } from '@/entities/map/model/map';
+import { STATE_ORDER } from '@/entities/map/model/state';
+import { KIND_ORDER, layOut, partTree, treeShape } from '@/entities/map/model/tree';
 import { STATES } from '../../node/src/features/product-map/constants/product-map.constant.js';
 import { NODE_KINDS } from '../../node/src/features/code-structure/constants/code-structure.constant.js';
 import { link, view } from '../../node/test/base.js';
@@ -63,7 +56,7 @@ describe('맵 놓기', () => {
     const at = placed(view());
     expect(at.get('shoot')!.x).toBeLessThan(at.get('style')!.x);
     expect(at.get('style')!.x).toBeLessThan(at.get('web')!.x);
-    expect([at.get('style')!.note, at.get('style')!.state]).toEqual(['검증', 'unknown']);
+    expect(at.get('style')!.state).toBe('unknown');
   });
 
   it('묶음은 안에 든 것을 감싸고 바깥은 묶음 오른쪽에 놓여요', () => {
@@ -77,7 +70,7 @@ describe('맵 놓기', () => {
     const map = view();
     const { cards, seen } = mapTree(map, 0);
     expect(cards.map((card) => [card.key, card.note])).toEqual([
-      ['line:cam', '제품 1개 · 검증'],
+      ['line:cam', '제품 1개'],
       ['web', ''],
     ]);
     expect(['shoot', 'style', 'web'].map((key) => seen.get(key))).toEqual(['line:cam', 'line:cam', 'web']);
@@ -108,11 +101,11 @@ describe('맵 놓기', () => {
     ]);
   });
 
-  it('규칙이 걸린 결합에는 규칙의 상태를 찍어요', () => {
+  it('규칙이 걸린 결합에는 규칙의 상태를 적어요', () => {
     const map = view((m) => m.rules!.push({ id: 'opens', text: '열려요', targets: ['styles', 'web'] }));
-    const dots = mapShape(map, 'feature').bonds.map((bond) => [bond.from, bond.to, bond.dot?.state]);
-    expect(dots).toContainEqual(['style', 'web', 'none']);
-    expect(dots).toContainEqual(['shoot', 'style', undefined]);
+    const states = mapShape(map, 'feature').bonds.map((bond) => [bond.from, bond.to, bond.state]);
+    expect(states).toContainEqual(['style', 'web', 'none']);
+    expect(states).toContainEqual(['shoot', 'style', undefined]);
   });
 
   it('기능 안의 연결은 구성요소 사이에 그려요', () => {
@@ -129,5 +122,47 @@ describe('맵 놓기', () => {
     expect(shape.links.map((found) => [found.from, found.to, found.kind])).toEqual([
       ['styles', 'store', 'data'],
     ]);
+  });
+
+  it('선은 가로와 세로로만 가고 노드를 지나지 않아요', () => {
+    const map = view((m) => {
+      for (let index = 0; index < 12; index += 1) {
+        const id = `more${index}`;
+        m.features.push({ id, product: 'film', label: id, can: 'c', hypothesis: 'h' });
+        m.nodes.push({ id: `${id}-view`, kind: 'screen', label: id, feature: id, summary: 's' });
+        m.links.push(link(index < 3 ? 'camera' : `more${index % 3}-view`, `${id}-view`, 'navigate'));
+        m.links.push(link(`${id}-view`, 'store', 'data'));
+        m.links.push(link(`${id}-view`, 'camera', 'navigate'));
+      }
+    });
+    const { bonds, nodes } = mapShape(map, 'feature');
+    expect(bonds.length).toBeGreaterThan(30);
+    for (const { points } of bonds) {
+      points.slice(1).forEach((end, index) => {
+        const start = points[index];
+        expect(start.x === end.x || start.y === end.y).toBe(true);
+        const through = nodes.filter(
+          ({ card }) =>
+            Math.min(start.x, end.x) < card.x + card.width &&
+            Math.max(start.x, end.x) > card.x &&
+            Math.min(start.y, end.y) < card.y + card.height &&
+            Math.max(start.y, end.y) > card.y,
+        );
+        expect(through).toEqual([]);
+      });
+    }
+  });
+
+  it('두 노드가 서로 이어져도 두 선이 같은 길로 겹치지 않아요', () => {
+    const map = view((m) => m.links.push(link('styles', 'camera', 'navigate')));
+    const between = mapShape(map, 'feature').bonds.filter(
+      (bond) => bond.kind === 'flow' && bond.from !== 'web' && bond.to !== 'web',
+    );
+    expect(between.map((bond) => [bond.from, bond.to])).toEqual([
+      ['shoot', 'style'],
+      ['style', 'shoot'],
+    ]);
+    const ends = between.flatMap(({ points }) => [points[0], points.at(-1)]);
+    expect(new Set(ends.map((point) => JSON.stringify(point))).size).toBe(4);
   });
 });

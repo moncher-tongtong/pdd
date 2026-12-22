@@ -1,26 +1,33 @@
 import type { ReactNode } from 'react';
 
-/** 패널에서 정의를 적는 조각이에요. */
-export function Head({ children }: { children: ReactNode }) {
-  return <div className="fm-panel-head">{children}</div>;
+/** 패널의 머리예요. kicker에 무엇인지와 어디에 든 것인지를 적고, 그 아래에 이름을 크게 적어요. */
+export function Head({ kicker, children }: { kicker: string; children: ReactNode }) {
+  return (
+    <header className="panel-head">
+      <p className="panel-kicker">{kicker}</p>
+      <h2>{children}</h2>
+    </header>
+  );
 }
 
-export function Row({ title, text }: { title: string; text: string }) {
+export function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
-    <div className="fm-row">
-      <span className="fm-muted">{title}</span>
-      <span>{text}</span>
-    </div>
+    <section className="panel-section">
+      <h3>
+        {title}
+        {count !== undefined && <span>{count}</span>}
+      </h3>
+      {children}
+    </section>
   );
 }
 
 /** 적을 것이 없으면 제목도 보이지 않아요. */
-export function Section({ title, items }: { title: string; items: ReactNode[] }) {
+export function ListSection({ title, items }: { title: string; items: ReactNode[] }) {
   if (!items.length) return null;
   return (
-    <section>
-      <h3>{title}</h3>
+    <Section title={title} count={items.length}>
       <ul>{items}</ul>
-    </section>
+    </Section>
   );
 }

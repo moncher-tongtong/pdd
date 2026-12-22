@@ -1,114 +1,7 @@
-:root {
-  color-scheme: light;
-  --r: 12px;
-  --page: #fafafa;
-  --surface: #ffffff;
-  --ink: #191919;
-  --ink-2: #666666;
-  --ink-3: #4a4a4a;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --hair: rgba(11, 11, 11, 0.1);
-  --area: #f0f0f0;
-  --fm-navigate: #257de0;
-  --fm-trigger: #f47230;
-  --fm-data: #8a8a8a;
-  --fm-accent: #257de0;
-  --fm-accent-strong: #1b64be;
-  --fm-on-accent: #ffffff;
-  --fm-hover: rgba(37, 125, 224, 0.1);
-  --fm-good: #0aac23;
-  --fm-critical: #dc3c3d;
-}
-:root[data-viz='dark'] {
-  color-scheme: dark;
-  --page: #0b0b0b;
-  --surface: #1c1c1c;
-  --ink: #efefef;
-  --ink-2: #9c9c9c;
-  --ink-3: #bdbdbd;
-  --grid: #303030;
-  --axis: #474747;
-  --hair: rgba(255, 255, 255, 0.1);
-  --area: #141414;
-  --fm-navigate: #338ced;
-  --fm-trigger: #e76624;
-  --fm-data: #8f8f8f;
-  --fm-accent: #338ced;
-  --fm-accent-strong: #6aabf1;
-  --fm-on-accent: #0b0b0b;
-  --fm-hover: rgba(51, 140, 237, 0.16);
-}
-body {
-  margin: 0;
-  background: var(--page);
-  font:
-    14px/1.55 system-ui,
-    -apple-system,
-    'Apple SD Gothic Neo',
-    'Segoe UI',
-    sans-serif;
-}
-.fm {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 20px 20px 40px;
-  color: var(--ink);
-  word-break: keep-all;
-}
-.fm *,
-.fm *::before,
-.fm *::after {
-  box-sizing: border-box;
-}
-.fm button {
-  font: inherit;
-  color: inherit;
-}
-.fm :focus-visible {
-  outline: 2px solid var(--fm-accent);
-  outline-offset: 2px;
-}
-.fm-muted {
-  color: var(--ink-2);
-}
-
-.fm-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.fm-run {
-  color: var(--ink-2);
-  margin: 0;
-  font-size: 12.5px;
-}
-.fm-tools {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.fm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--hair);
-  background: var(--surface);
-  font-size: 13px;
-  cursor: pointer;
-}
-.fm-title {
-  font-size: 18px;
-}
 .fm-depth {
   display: inline-flex;
   border: 1px solid var(--hair);
-  border-radius: 999px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--surface);
 }
@@ -120,10 +13,9 @@ body {
   cursor: pointer;
 }
 .fm-depth button[aria-pressed='true'] {
-  background: var(--fm-accent);
-  color: var(--fm-on-accent);
+  background: var(--ink);
+  color: var(--page);
 }
-
 .fm-key {
   display: inline-flex;
   align-items: center;
@@ -132,346 +24,138 @@ body {
   color: var(--ink-2);
 }
 .fm-key svg {
-  width: 26px;
-  height: 8px;
+  width: 34px;
+  height: 10px;
 }
 
-.pm {
+.fm-canvas {
+  overflow-x: auto;
+}
+.fm-canvas > svg {
   display: block;
-  width: 100%;
   height: auto;
-  overflow: visible;
-  margin: 8px 0;
 }
-.pm[hidden] {
-  display: none;
-}
-.pm text {
-  font-size: 13px;
+.fm-canvas text {
   dominant-baseline: central;
   fill: var(--ink);
   pointer-events: none;
 }
-.pm text.pm-label {
-  font-size: 14px;
-  font-weight: 650;
-}
-.pm text.pm-note {
-  font-size: 11.5px;
+.fm-canvas .node-sort {
+  font: 11.5px var(--mono);
   fill: var(--ink-2);
+}
+.fm-canvas .node-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.fm-canvas .node-state {
+  font-size: 11.5px;
+  text-anchor: end;
+}
+.fm-canvas .node-state {
+  fill: var(--state);
+}
+.node-frame {
+  fill: var(--surface);
+  stroke: var(--edge);
+}
+.f-dashed .node-frame {
+  fill: var(--panel);
+  stroke-dasharray: 4 3;
+}
+.node-rule {
+  stroke: var(--hair);
+}
+.pm-switch rect {
+  fill: var(--good);
+}
+.pm-switch circle {
+  fill: var(--surface);
 }
 .pm-node,
 .pm-bond,
-.pm-box {
+.pm-box,
+.mm-node[data-id] {
   cursor: pointer;
 }
 .pm-box > rect {
-  fill: var(--area);
-  stroke: var(--grid);
-  stroke-width: 1;
-}
-.pm-box.line > rect {
-  fill: none;
-  stroke: var(--axis);
+  fill: transparent;
+  stroke: var(--hair);
 }
 .pm-box:hover > rect,
-.pm-box.picked > rect {
-  stroke: var(--fm-accent);
+.pm-box.picked > rect,
+:is(.pm-node, .mm-node[data-id]):hover .node-frame,
+.on .node-frame {
+  stroke: var(--accent);
 }
-.pm-box.picked > rect {
-  stroke-width: 2.5;
+.pm-box.picked > rect,
+.picked .node-frame {
+  stroke: var(--accent);
+  stroke-width: 2;
 }
-.pm-node rect {
-  fill: var(--surface);
-  stroke: var(--axis);
-  stroke-width: 1;
+
+.link-line {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 1.5;
 }
-.pm-node.group rect {
-  fill: var(--area);
+.l-dashed {
+  stroke-dasharray: 5 4;
 }
-.pm-node.outside rect {
-  fill: var(--area);
-  stroke: var(--axis);
-  stroke-dasharray: 4 3;
+.l-dotted {
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: round;
 }
-.pm-node.outside text {
-  fill: var(--ink-2);
+.link-head {
+  stroke: var(--wire);
+  stroke-width: 1.5;
 }
-.pm-node:hover rect,
-.pm-node.on rect {
-  stroke: var(--fm-accent);
-}
-.pm-node.picked rect {
-  stroke: var(--fm-accent);
-  stroke-width: 2.5;
-}
-.pm .pm-switch rect {
-  fill: var(--fm-good);
+.h-filled {
+  fill: var(--wire);
   stroke: none;
 }
-.pm .pm-switch circle {
-  fill: var(--surface);
-}
-.pm-line {
+.h-open {
   fill: none;
-  stroke-width: 1.75;
+}
+:is(.pm-bond:hover, .on) :is(.link-line, .link-head) {
+  stroke: var(--accent);
+}
+:is(.pm-bond:hover, .on) .h-filled {
+  fill: var(--accent);
+  stroke: none;
+}
+:is(.pm-bond:hover, .pm-bond.picked) .link-line {
+  stroke-width: 2.5;
+}
+.link-tag rect {
+  fill: var(--panel);
+}
+.fm-canvas .link-tag text {
+  font-size: 11.5px;
+  text-anchor: middle;
+  fill: var(--ink-2);
 }
 .pm-hit {
   fill: none;
   stroke: transparent;
   stroke-width: 16;
 }
-.b-flow .pm-line {
-  stroke: var(--fm-navigate);
-}
-.b-data .pm-line {
-  stroke: var(--fm-data);
-  stroke-dasharray: 2 4;
-}
-.a-flow {
-  fill: var(--fm-navigate);
-}
-.a-data {
-  fill: var(--fm-data);
-}
-.pm-bond:hover .pm-line,
-.pm-bond.picked .pm-line {
-  stroke-width: 3;
-}
-.pm-dot {
-  stroke: var(--page);
-  stroke-width: 2;
-}
-.pm-focus .pm-node:not(.on),
-.pm-focus .pm-bond:not(.on) {
-  opacity: 0.3;
-}
-
-.mm {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.mm[hidden] {
-  display: none;
-}
-.mm text {
-  font-size: 13px;
-  dominant-baseline: central;
-  fill: var(--ink);
-  pointer-events: none;
-}
-.mm-node rect {
-  fill: var(--surface);
-  stroke: var(--hair);
-  stroke-width: 1;
-}
-.mm-node[data-id] {
-  cursor: pointer;
-}
-.mm-node[data-id]:hover rect,
-.mm-node.on rect {
-  stroke: var(--fm-accent);
-}
-.mm-node.picked rect {
-  stroke: var(--fm-accent);
-  stroke-width: 2;
-}
-.mm-node.area rect {
-  fill: var(--area);
-  stroke: none;
-}
-.mm-node.area text {
-  font-weight: 650;
-}
-.mm-node.k-screen rect,
-.mm-node.k-overlay rect {
-  stroke: var(--fm-navigate);
-}
-.mm-node.k-process rect {
-  stroke: var(--fm-trigger);
-  stroke-dasharray: 4 3;
-}
-.mm-node.k-store rect {
-  fill: var(--area);
-}
-.mm-node.k-entry text {
-  fill: var(--ink-2);
+.pm-focus :is(.pm-node, .pm-bond):not(.on),
+.mm-focus .mm-node:not(.on, .root) {
+  opacity: 0.35;
 }
 .mm-branch {
   fill: none;
-  stroke: var(--axis);
+  stroke: var(--hair);
   stroke-width: 1.5;
-}
-.mm-focus .mm-node:not(.on):not(.area) {
-  opacity: 0.35;
 }
 .mm-link {
-  fill: none;
-  stroke-width: 1.5;
   opacity: 0;
-  transition: opacity 0.15s;
+  pointer-events: none;
 }
 .mm-all .mm-link {
-  opacity: 0.35;
+  opacity: 0.5;
 }
-.mm-link.on {
+.mm .mm-link.on {
   opacity: 1;
-}
-.l-navigate {
-  stroke: var(--fm-navigate);
-}
-.l-trigger {
-  stroke: var(--fm-trigger);
-  stroke-dasharray: 5 4;
-}
-.l-data {
-  stroke: var(--fm-data);
-  stroke-dasharray: 1.5 3.5;
-}
-.s-pass {
-  fill: var(--fm-good);
-}
-.s-fail {
-  fill: var(--fm-critical);
-}
-.s-none {
-  fill: var(--fm-critical);
-}
-.s-unknown {
-  fill: var(--ink-2);
-}
-
-.fm-panel {
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: var(--r);
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  min-height: 52px;
-}
-.fm-panel p {
-  margin: 6px 0 0;
-}
-.fm-row {
-  display: grid;
-  grid-template-columns: 9em 1fr;
-  gap: 10px;
-  margin-top: 6px;
-}
-.fm-inside .fm-head {
-  margin-bottom: 8px;
-}
-.fm-inside .fm-head h3 {
-  margin: 0;
-}
-.fm-panel hr {
-  border: 0;
-  border-top: 1px solid var(--hair);
-  margin: 14px 0;
-}
-#fm-part:not(:empty) {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hair);
-}
-.fm-panel-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.fm-panel-head strong {
-  font-size: 16px;
-}
-.fm-kind {
-  font-size: 12px;
-  color: var(--ink-2);
-  border: 1px solid var(--hair);
-  border-radius: 999px;
-  padding: 0 8px;
-}
-.fm-panel h3 {
-  font-size: 13px;
-  margin: 12px 0 4px;
-  color: var(--ink-2);
-  font-weight: 600;
-}
-.fm-panel ul {
-  margin: 0;
-  padding-left: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-.fm-details {
-  margin-top: 6px !important;
-  padding-left: 18px !important;
-  list-style: disc !important;
-  color: var(--ink-3);
-}
-.fm-panel li {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-.fm-panel li > :last-child {
-  flex: 1;
-}
-.fm-jump {
-  border: none;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  font-weight: 600;
-  text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--axis);
-  text-underline-offset: 2px;
-}
-.fm-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--hair);
-  white-space: nowrap;
-}
-.fm-badge::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-}
-.fm-badge.s-pass::before {
-  background: var(--fm-good);
-}
-.fm-badge.s-fail::before {
-  background: var(--fm-critical);
-}
-.fm-badge.s-none::before {
-  background: var(--fm-critical);
-}
-.fm-badge.s-unknown::before {
-  background: var(--ink-2);
-}
-
-.fm-problems {
-  border: 1px solid var(--fm-critical);
-  border-radius: var(--r);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  background: var(--surface);
-  color: var(--ink);
-}
-.fm-problems h2 {
-  font-size: 15px;
-  margin: 0 0 6px;
-}
-.fm-problems ul {
-  margin: 0;
-  padding-left: 18px;
 }

@@ -1,4 +1,4 @@
-import { kindOf, keyOf, LEVELS, lookup, opened, shows } from '@/entities/map';
+import { LEVELS, lookup, opened, shows, targetOf } from '@/entities/map';
 import type { Level, MapView } from '@/entities/map';
 import { useSelectionStore } from './store';
 
@@ -15,8 +15,8 @@ export function useSelection(view: MapView) {
   const depth = state.depth ?? opened(view);
   const shape = found.shapes[depth];
   const picked = state.picked && shows(shape, state.picked) ? state.picked : null;
-  const feature =
-    picked && kindOf(picked, found) === 'feature' ? found.features.get(keyOf(picked)!) : undefined;
+  const target = picked ? targetOf(picked, view) : undefined;
+  const feature = target?.kind === 'feature' ? target.feature : undefined;
   const part = feature && state.part && found.parts.get(state.part)?.area === feature.id ? state.part : null;
 
   const pick = (token: string | null): void => {

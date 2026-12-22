@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
-import { MapPage } from '@/pages/map';
+import { useEffect, useState } from 'react';
+import { useMap, useRemote } from '@/entities/map';
+import { useFollowMap } from '@/features/follow-map';
+import { UI } from '@/shared/config/ui';
+import { Shell } from './Shell';
 
 /**
  * 맵은 서버가 바뀌었다고 알릴 때만 다시 받아요. 그래서 받은 것을 낡았다고 보지 않아요.
@@ -16,7 +19,22 @@ export function App() {
   const [client] = useState(newClient);
   return (
     <QueryClientProvider client={client}>
-      <MapPage />
+      <Served />
     </QueryClientProvider>
   );
+}
+
+/** 서버가 계산한 맵을 받아 보여 줘요. 서버가 새로 받았다고 알리면 다시 받아요. */
+function Served() {
+  const { data, isError } = useMap();
+  const remote = useRemote();
+  useFollowMap();
+
+  const title = data?.map?.title;
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+
+  if (data) return <Shell charted={data} remote={remote} />;
+  return isError ? <Shell charted={{ problems: [UI.loadFailed] }} /> : null;
 }
