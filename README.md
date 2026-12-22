@@ -261,4 +261,4 @@ mise run dev
    git push origin v0.1.0
    ```
 
-태그가 올라오면 `.github/workflows/release.yml`이 빌드하고 검사한 뒤 스캐너를 GitHub Release에, 서버와 화면을 GitHub Packages에 올려요. 태그와 `version`이 다르면 올리지 않아요.
+태그가 올라오면 `.github/workflows/release.yml`이 npm 패키지와 스캐너를 만들고, 둘 다 되면 서버와 화면을 npm에, 스캐너를 GitHub Release에 올려요. 태그와 `version`이 다르면 올리지 않아요.
