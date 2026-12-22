@@ -90,7 +90,7 @@ npx pdd serve
 
 ```toml
 [tools]
-"github:moncher-tongtong/pdd" = "0.0.2"
+"http:codemap" = { version = "0.0.3", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
 ```
 
 ## 빌드하기
