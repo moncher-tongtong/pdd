@@ -1,6 +1,6 @@
 {
   "name": "@moncher-tongtong/pdd",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "코드에서 읽은 구조로 제품 맵을 만들어 보여 주고 코드와 맵이 맞는지 검사해요.",
   "license": "MIT",
   "repository": {
