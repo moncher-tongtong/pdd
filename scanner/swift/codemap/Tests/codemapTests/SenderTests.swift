@@ -24,7 +24,7 @@ struct SenderTests {
           String(decoding: body, as: UTF8.self),
         ].joined(separator: " ")
       )
-      return (Data(), Self.response(request, status: 204))
+      return (Data(), try Self.response(request, status: 204))
     }
 
     try await sender.send(structure: Data("{}".utf8), definition: Data("[]".utf8))
@@ -40,7 +40,7 @@ struct SenderTests {
     var paths = [String]()
     let sender = Sender(server: server) { request, _ in
       paths.append(request.url?.path ?? "")
-      return (Data(), Self.response(request, status: 204))
+      return (Data(), try Self.response(request, status: 204))
     }
 
     try await sender.send(structure: Data("{}".utf8), definition: nil)
@@ -51,7 +51,7 @@ struct SenderTests {
   @Test
   func `서버가 받지 않으면 서버가 적은 이유를 알려요`() async {
     let sender = Sender(server: server) { request, _ in
-      (Data("nodes[0].anchor가 없어요".utf8), Self.response(request, status: 400))
+      (Data("nodes[0].anchor가 없어요".utf8), try Self.response(request, status: 400))
     }
 
     await #expect {
@@ -61,12 +61,14 @@ struct SenderTests {
     }
   }
 
-  private static func response(_ request: URLRequest, status: Int) -> URLResponse {
-    HTTPURLResponse(
-      url: request.url ?? URL(filePath: "/"),
-      statusCode: status,
-      httpVersion: nil,
-      headerFields: nil,
-    ) ?? URLResponse()
+  private static func response(_ request: URLRequest, status: Int) throws -> URLResponse {
+    try #require(
+      HTTPURLResponse(
+        url: request.url ?? URL(filePath: "/"),
+        statusCode: status,
+        httpVersion: nil,
+        headerFields: nil,
+      )
+    )
   }
 }
