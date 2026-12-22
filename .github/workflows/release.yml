@@ -11,9 +11,23 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    # 스캐너가 macOS에서 빌드돼서 전부 여기서 해요. 이 러너는 Apple silicon이에요.
+  # 앱 개발자의 Mac에서 도는 스캐너만 macOS에서 빌드해요. 이 러너는 Apple silicon이에요.
+  scanner:
     runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 스캐너를 빌드해요
+        run: swift build -c release --package-path scanner/swift/codemap --scratch-path .build/codemap -q
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codemap
+          path: .build/codemap/release/codemap
+
+  release:
+    needs: scanner
+    runs-on: ubuntu-latest
     env:
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -38,13 +52,19 @@ jobs:
       - name: 검사해요
         run: mise run check
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: codemap
+          path: .build/macos
+
       - name: 스캐너와 pdd-init을 Release에 올려요
         run: |
           asset="codemap-$VERSION-macos-arm64.tar.gz"
           mkdir .build/asset
-          cp .build/codemap/release/codemap .build/asset/
+          cp .build/macos/codemap .build/asset/
+          chmod +x .build/asset/codemap
           cp -R pdd-init/dist/. .build/asset/
-          COPYFILE_DISABLE=1 tar -czf "$asset" -C .build/asset .
+          tar -czf "$asset" -C .build/asset .
           gh release create "$TAG" "$asset" --title "$TAG" --generate-notes
 
       - name: 서버와 화면을 npm에 올려요

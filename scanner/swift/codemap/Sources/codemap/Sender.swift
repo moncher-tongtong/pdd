@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// 읽은 구조와 제품 정의를 PDD 서버에 보내요.
 struct Sender {
