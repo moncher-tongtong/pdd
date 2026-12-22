@@ -71,9 +71,8 @@ codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$lates
 """
 
 [tasks.start]
-description = "워크스페이스를 만들고 맵 서버를 띄워 브라우저에 맵을 열어요. `pdd start`가 이 태스크를 불러요."
-depends = ["generate"]
-run = "mise run map:live"
+description = "워크스페이스를 만들어 Xcode로 열고, 맵 서버를 띄워 브라우저에 맵을 열어요. `pdd start`가 이 태스크를 불러요."
+run = ["tuist generate", "mise run map:live"]
 
 [tasks."map:live"]
 description = "맵 서버를 http://127.0.0.1:8765 에 띄우고 브라우저에 열어요. Swift 코드나 product/map.json이 바뀔 때마다 다시 보내요. 열린 탭은 알아서 새로 고쳐져요."

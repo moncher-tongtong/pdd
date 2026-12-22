@@ -37,7 +37,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 
    `--name`을 주지 않으면 폴더 이름이 앱 이름이 되고, `--bundle`을 주지 않으면 번들 ID가 `com.example.<이름>`이 돼요. `--platform`은 지금 `swift`만 받아요.
 
-4. Xcode 워크스페이스를 만들고 맵을 브라우저에 열어요.
+4. 워크스페이스를 만들어 Xcode로 열고, 맵을 브라우저에 열어요.
 
    ```sh
    pdd start
@@ -52,7 +52,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | `mise exec -- npm install` | 앱의 `package.json`에 고정한 서버와 화면을 받아요 |
 | `claude plugin marketplace add`, `claude plugin install` | 같은 버전의 플러그인 `pdd-swift`를 프로젝트 설정에 깔아요 |
 
-`pdd start`는 앱의 mise 태스크 `start`를 불러요. 워크스페이스를 만들고 맵 서버를 띄운 뒤 브라우저를 열고, 코드가 바뀔 때마다 맵을 다시 보내요.
+`pdd start`는 앱의 mise 태스크 `start`를 불러요. 워크스페이스를 만들어 Xcode로 열고, 맵 서버를 띄운 뒤 브라우저를 열고, 코드가 바뀔 때마다 맵을 다시 보내요.
 
 앱이 쓰는 도구는 모두 앱 저장소 안에 버전이 고정돼요. 앱 저장소에서 전역에 깐 `pdd`를 불러도, 앱의 `node_modules`에 있는 버전이 대신 돌아요.
 
