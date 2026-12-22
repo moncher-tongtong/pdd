@@ -134,7 +134,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 mise run check
 ```
 
-`mise run build`를 한 번 돌리면 pre-push 훅이 켜져요. 그 뒤로는 푸시할 때마다 `mise run check`가 돌고 실패하면 푸시가 막혀요.
+PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를 돌려요.
 
 에이전트가 따를 지침은 `CLAUDE.md`와 `.claude/rules/`에 있어요. `.claude/hooks/`의 훅은 에이전트가 TypeScript 파일을 고칠 때마다 린트 위반과 새로 늘어난 주석을 알려 줘요.
 

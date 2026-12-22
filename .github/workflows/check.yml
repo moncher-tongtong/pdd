@@ -1,0 +1,25 @@
+# PR과 main에 올라간 커밋이 `mise run check`를 통과하는지 봐요.
+# macOS 러너는 대기가 길어서 Linux에서 돌려요. 스캐너도 Linux에서 빌드하고 테스트해요.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Swift 버전을 남겨요
+        run: swift --version
+
+      - name: 빌드해요
+        run: mise run build
+
+      - name: 검사해요
+        run: mise run check
