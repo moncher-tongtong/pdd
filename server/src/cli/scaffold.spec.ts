@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appName, init, steps } from './init.js';
+import { appName, init, steps } from './scaffold.js';
 
 const TEMPLATE = join(import.meta.dirname, '../../../template/swift');
 const NAMES = { name: 'Shop', bundle: 'dev.shop', version: '1.2.3' };

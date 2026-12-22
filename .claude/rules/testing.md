@@ -23,6 +23,6 @@ paths:
 | 서버의 HTTP 응답 | `server/test/*.e2e-spec.ts` |
 | 서버 폴더가 지킬 모양 | `server/test/layers.spec.ts` |
 | 화면 | `web/test` |
-| 뼈대 깔기 | `server/src/app-repo`의 파일 옆 `*.spec.ts` |
+| 뼈대 깔기 | `server/src/cli`의 파일 옆 `*.spec.ts` |
 | 스캐너 | `scanner/swift/codemap/Tests/codemapTests` |
 | 편집 훅 | `.claude/hooks/test_*.py` |

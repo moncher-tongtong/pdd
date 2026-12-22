@@ -95,11 +95,11 @@ describe('서버의 층', () => {
     expect(reached).toEqual([]);
   });
 
-  it('앱 저장소를 까고 띄우는 곳은 Node 내장 모듈만 써서 NestJS 없이 돌아요', () => {
+  it('터미널에서 받는 곳은 Node 내장 모듈과 명령만 알아서 NestJS 없이 시작해요', () => {
     const reached = sources
-      .filter(({ file }) => inside(file, 'app-repo'))
-      .filter(({ from }) => !from.startsWith('node:') && !inside(from, 'app-repo'));
-    expect(reached).toEqual([]);
+      .filter(({ file }) => inside(file, 'cli'))
+      .filter(({ from }) => !from.startsWith('node:') && !inside(from, 'cli'));
+    expect(reached.filter(({ from }) => !/^commands\/[^/]+\.command\.js$/.test(from))).toEqual([]);
   });
 
   it('맵의 계산은 NestJS도 두는 곳도 몰라요', () => {
