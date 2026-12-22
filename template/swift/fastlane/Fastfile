@@ -1,0 +1,43 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "아카이브해서 App Store에 올리고 심사에 제출해요"
+  lane :release do
+    missing = %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH RELEASE_NOTES].reject { |name| ENV[name] }
+    UI.user_error!("#{missing.join(', ')}가 없어요. README의 배포 준비를 봐요.") if missing.any?
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH")
+    )
+    # 같은 커밋을 다시 올려도 겹치지 않게 빌드 번호는 시각으로 매겨요.
+    version = "1.#{sh('git rev-list --count HEAD').strip}"
+    build = Time.now.utc.strftime("%Y%m%d%H%M")
+    signing = [
+      "-allowProvisioningUpdates",
+      "-authenticationKeyPath '#{File.expand_path(ENV.fetch('ASC_KEY_PATH'))}'",
+      "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID')}",
+      "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID')}"
+    ].join(" ")
+
+    build_app(
+      workspace: ENV.fetch("WORKSPACE"),
+      scheme: ENV.fetch("APP_SCHEME"),
+      export_method: "app-store",
+      output_directory: ".build/release",
+      xcargs: "#{signing} MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}",
+      export_xcargs: signing
+    )
+    upload_to_app_store(
+      api_key: api_key,
+      app_version: version,
+      submit_for_review: true,
+      automatic_release: false,
+      force: true,
+      release_notes: { "default" => ENV.fetch("RELEASE_NOTES") },
+      skip_screenshots: true,
+      precheck_include_in_app_purchases: false
+    )
+  end
+end

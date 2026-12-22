@@ -70,6 +70,9 @@ DerivedData/
 # 내려받은 것
 node_modules/
 
+# 컴퓨터마다 다른 mise 설정
+mise.local.toml
+
 # macOS
 .DS_Store
 

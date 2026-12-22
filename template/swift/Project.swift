@@ -25,6 +25,8 @@ let baseSettings: SettingsDictionary = [
   "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
   "CODE_SIGN_STYLE": "Automatic",
   "DEVELOPMENT_TEAM": "",
+  "MARKETING_VERSION": "1.0",
+  "CURRENT_PROJECT_VERSION": "1",
 ]
 
 let app: [Target] = [
@@ -34,7 +36,11 @@ let app: [Target] = [
     product: .app,
     bundleId: bundlePrefix,
     deploymentTargets: deployment,
-    infoPlist: .extendingDefault(with: ["UILaunchScreen": [:]]),
+    infoPlist: .extendingDefault(with: [
+      "UILaunchScreen": [:],
+      "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+      "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+    ]),
     buildableFolders: ["App/Sources"],
     dependencies: [
       .target(name: "Core"),
@@ -48,6 +54,15 @@ let app: [Target] = [
     bundleId: "\(bundlePrefix).tests",
     deploymentTargets: deployment,
     buildableFolders: ["Tests/Sources"],
+    dependencies: [.target(name: "__NAME__")],
+  ),
+  .target(
+    name: "__NAME__UITests",
+    destinations: destinations,
+    product: .uiTests,
+    bundleId: "\(bundlePrefix).uitests",
+    deploymentTargets: deployment,
+    buildableFolders: ["UITests/Sources"],
     dependencies: [.target(name: "__NAME__")],
   ),
 ]

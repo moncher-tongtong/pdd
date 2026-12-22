@@ -69,5 +69,6 @@ PDD는 뷰의 버튼과 변화가 부르는 모델 메서드를 처리로 읽어
 - Swift Testing의 `@Test`로 써요. PDD는 `@Test`가 붙은 함수만 테스트로 읽어요.
 - 모델 테스트는 그 기능의 `Tests`에 둬요. `Testing`의 가짜를 넣고 모델의 메서드를 부른 뒤 상태나 가짜에 남은 기록을 확인해요.
 - 가짜는 그 프로토콜을 가진 기능의 `Testing`에 하나만 두고 다른 기능의 테스트도 그것을 써요.
+- 앱을 직접 움직여 화면을 확인하는 XCUITest는 `UITests/Sources`에 둬요. 규칙의 `tests`에는 적지 않아요.
 - 저장소 전체가 지킬 규칙은 `Tests/Sources`에서 `Repository`로 Swift 파일을 읽어 검사해요.
 - 테스트가 `product/map.json`의 규칙을 검증하면 그 규칙의 `tests`에 `스위트/함수 이름`으로 적어요. 함수 이름을 바꾸면 여기도 함께 바꿔요. 없는 테스트를 적으면 `mise run map`이 실패해요.

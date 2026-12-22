@@ -68,7 +68,7 @@ export async function init(template: string, into: string, names: Names): Promis
 export function steps(into: string, version: string): string[][] {
   const inRepository = spawnSync('git', ['rev-parse', '--git-dir'], { cwd: into }).status === 0;
   return [
-    ...(inRepository ? [] : [['git', 'init']]),
+    ...(inRepository ? [] : [['git', 'init', '-b', 'main']]),
     ['mise', 'trust'],
     ['mise', 'install'],
     ['mise', 'exec', '--', 'npm', 'install'],
