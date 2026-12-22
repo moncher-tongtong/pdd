@@ -38,7 +38,7 @@ run = [
   "npm --prefix pdd-init exec -- tsc --noEmit -p pdd-init/tsconfig.json",
   "npm --prefix pdd-init test",
   "swiftformat --lint --quiet scanner",
-  "swift test --package-path scanner/swift/codemap --scratch-path .build/codemap -q",
+  "swift test --package-path scanner/swift/codemap --scratch-path .build/codemap",
 ]
 
 [tasks.dev]
