@@ -3,6 +3,7 @@ import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
+import { AgentService } from '../agent/agent.service.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
@@ -11,7 +12,7 @@ import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js'
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { TaskService } from '../task/task.service.js';
-import { BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
+import { BUILD_SPECS, LOCKED_PATHS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type {
   Build,
   BuildOutcome,
@@ -20,8 +21,7 @@ import type {
   FileChange,
 } from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
-import { BuildAgent } from './interfaces/build-agent.interface.js';
-import type { BuildTurn } from './interfaces/build-agent.interface.js';
+import type { BuildAgent, BuildTurn } from './interfaces/build-agent.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type { RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 
@@ -39,6 +39,8 @@ const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기
 interface Running {
   id: number;
   requestId: string;
+  /** 만드는 사이에 다시 고르더라도 시작한 에이전트가 마쳐요. */
+  agent: BuildAgent;
   prdVersion: number;
   startedAt: number;
   state: 'building' | 'checking';
@@ -67,7 +69,7 @@ export class RequestBuildService implements OnModuleDestroy {
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly codeStructureService: CodeStructureService,
     private readonly appWorkspace: AppWorkspace,
-    private readonly buildAgent: BuildAgent,
+    private readonly agentService: AgentService,
   ) {
     taskService.settled.subscribe((requestId) => this.enqueue(requestId, false));
   }
@@ -199,6 +201,7 @@ export class RequestBuildService implements OnModuleDestroy {
       this.running = {
         id,
         requestId,
+        agent: this.agentService.chosen().build,
         prdVersion: version,
         startedAt: now(),
         state: 'building',
@@ -226,21 +229,27 @@ export class RequestBuildService implements OnModuleDestroy {
    * `made`면 이미 만든 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요.
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<ChangeRange> {
-    const { requestId, abort } = running;
+    const { requestId, agent, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
-    const folder = await this.appWorkspace.open(requestId, prd, abort.signal);
-    if (made && !(await this.check(running))) return this.appWorkspace.range(requestId, abort.signal);
+    const prepare = (copy: string): Promise<void> => agent.prepare(copy, abort.signal);
+    const folder = await this.appWorkspace.open(requestId, prd, LOCKED_PATHS, prepare, abort.signal);
+    if (made) {
+      const problem = await this.check(running);
+      if (!problem) return this.appWorkspace.range(requestId, abort.signal);
+      this.note(running, 'failed', problem);
+    }
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
-      const { outcome, session } = await this.buildAgent.build(
-        { folder, requestId, policies: this.teamService.find().policies, rework },
+      const { outcome, session } = await agent.build(
+        { folder, requestId, policies: this.teamService.find().policies, locked: LOCKED_PATHS, rework },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
       );
+      const restored = await this.appWorkspace.restore(requestId, LOCKED_PATHS, abort.signal);
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
       this.assertSettled(running);
       const { covered, counted, ask } = checked(outcome);
@@ -248,11 +257,15 @@ export class RequestBuildService implements OnModuleDestroy {
         this.taskService.askFromBuild(requestId, ask);
         throw new Error(`막혀서 결정할 일에 물었어요: ${ask.question}`);
       }
-      const problem = await this.check(running, (structure) =>
-        [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
-      );
+      // 고친 것을 되돌렸으면 나머지도 거기에 기대고 있을 수 있어서, 검사하지 않고 다시 고치게 해요.
+      const problem = restored.length
+        ? `고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\n${restored.join('\n')}`
+        : await this.check(running, (structure) =>
+            [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
+          );
       if (!problem) return this.appWorkspace.range(requestId, abort.signal);
       if (!left) throw new Error(problem);
+      this.note(running, 'failed', problem);
       rework = { session, problem };
     }
   }
@@ -273,8 +286,7 @@ export class RequestBuildService implements OnModuleDestroy {
     this.note(running, 'stage', '서버가 앱의 검사를 다시 돌려요.');
     const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : more(result);
-    if (problem) this.note(running, 'failed', problem);
-    else this.note(running, 'stage', '검사를 모두 통과했어요.');
+    if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');
     return problem;
   }
 

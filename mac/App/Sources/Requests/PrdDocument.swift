@@ -6,39 +6,37 @@ struct PrdDocument: View {
   let prd: Prd
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 22) {
-      PrdSection(title: "할 수 있게 되는 일", lines: [prd.can].compactMap(\.self))
-      PrdSection(title: "가설", lines: [prd.hypothesis].compactMap(\.self))
-      PrdSection(title: "규칙", items: prd.rules) { rule in
-        HStack(alignment: .firstTextBaseline) {
-          Text(rule.text)
-          Spacer(minLength: 16)
-          Text(rule.check.value1 == .test ? "테스트로 확인" : "화면으로 확인")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .overlay { Capsule().strokeBorder(Theme.hairline) }
+    VStack(alignment: .leading, spacing: 30) {
+      PrdSection(.can, items: [prd.can].compactMap(\.self)) {
+        Text($0).font(.title2)
+      }
+      PrdSection(.hypothesis, items: [prd.hypothesis].compactMap(\.self)) { Text($0) }
+      PrdSection(.rules, items: prd.rules) { rule in
+        PrdRule(rule: rule)
+        if rule != prd.rules.last {
+          Theme.hairline.frame(height: 1)
         }
       }
-      PrdSection(title: "화면", items: prd.screens) { screen in
-        VStack(alignment: .leading, spacing: 2) {
-          Text(screen.label).fontWeight(.medium)
-          Text(screen.place)
-          ForEach(screen.states, id: \.self) { Text($0).foregroundStyle(.secondary) }
-        }
+      PrdSection(.screens, items: prd.screens) { PrdScreen(screen: $0) }
+      PrdSection(.excluded, items: prd.excluded) {
+        PrdLine(text: $0, symbol: "minus").foregroundStyle(.secondary)
       }
-      PrdSection(title: "이번에 하지 않는 것", lines: prd.excluded)
-      PrdSection(title: "셀 행동", lines: prd.events)
+      PrdSection(.events, items: prd.events) {
+        PrdLine(text: $0, symbol: "cursorarrow.click")
+      }
       if prd.events.isEmpty {
-        PrdSection(title: "셀 것이 없는 까닭", lines: [prd.uncounted].compactMap(\.self))
+        PrdSection(.uncounted, items: [prd.uncounted].compactMap(\.self)) { Text($0) }
       }
-      PrdSection(title: "정한 것", items: prd.decided) {
-        PrdAnswer(question: $0.question, answer: $0.answer)
+      PrdSection(.decided, items: prd.decided) {
+        PrdAnswer(question: $0.question, answer: $0.answer, color: Theme.edge)
       }
-      PrdSection(title: "결정할 일에서 정한 것", items: prd.asks.filter { $0.answer != nil }) {
-        PrdAnswer(question: $0.question, answer: $0.answer ?? "")
+      PrdSection(.answered, items: prd.asks.filter { $0.answer != nil }) { ask in
+        if let answer = ask.answer {
+          PrdAnswer(question: ask.question, answer: answer, color: Theme.accent)
+        }
       }
     }
+    .font(.title3)
+    .lineSpacing(4)
   }
 }

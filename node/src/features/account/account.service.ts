@@ -22,7 +22,12 @@ import {
 } from './constants/account.constant.js';
 import type { AccountForm, Pass } from './entities/account.entity.js';
 import { AccountRepository } from './interfaces/account-repository.interface.js';
-import type { InviteResponse, SessionResponse, SignedIn } from './interfaces/account-response.interface.js';
+import type {
+  AccountResponse,
+  InviteResponse,
+  SessionResponse,
+  SignedIn,
+} from './interfaces/account-response.interface.js';
 
 const now = (): number => Date.now() / 1000;
 const hashOf = (secret: string): string => createHash('sha256').update(secret).digest('hex');
@@ -99,6 +104,17 @@ export class AccountService {
     assertLong(next);
     this.accountRepository.setPassword(me, await hashedPassword(next));
     return this.signedIn(me);
+  }
+
+  list(): AccountResponse[] {
+    return this.teamService.find().members.map(({ id }) => {
+      const invite = this.accountRepository.inviteFor(id);
+      return {
+        member: id,
+        opened: this.accountRepository.password(id) !== undefined,
+        invitedUntil: invite && invite.expiresAt > now() ? invite.expiresAt : undefined,
+      };
+    });
   }
 
   /** 팀에 더한 사람이 자기 계정을 만들 코드예요. 다시 만들면 앞의 것은 쓸 수 없어요. */

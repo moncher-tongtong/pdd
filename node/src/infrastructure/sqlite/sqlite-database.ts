@@ -57,7 +57,8 @@ export const TABLES = `
   ) STRICT;
   CREATE TABLE IF NOT EXISTS chat_session (
     request_id TEXT PRIMARY KEY REFERENCES feature_request (id),
-    session TEXT
+    session TEXT,
+    agent TEXT NOT NULL DEFAULT 'claude'
   ) STRICT;
   CREATE TABLE IF NOT EXISTS prd (
     id INTEGER PRIMARY KEY,
@@ -100,6 +101,12 @@ export const TABLES = `
     created_at REAL NOT NULL,
     author TEXT NOT NULL,
     body TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS agent_choice (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    agent TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS account (
     member TEXT PRIMARY KEY,
@@ -153,6 +160,8 @@ const ADDED = [
   ['feature_request', 'participants', `TEXT NOT NULL DEFAULT '["owner"]'`],
   ['feature_request', 'place', 'TEXT'],
   ['chat_message', 'name', 'TEXT'],
+  ['chat_session', 'agent', "TEXT NOT NULL DEFAULT 'claude'"],
+  ['chat_message', 'member', 'TEXT'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */

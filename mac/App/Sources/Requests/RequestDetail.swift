@@ -5,7 +5,7 @@ import SwiftUI
 struct RequestDetail: View {
   let request: Request
   let workspace: Workspace
-  @Bindable var desk: RequestDesk
+  let desk: RequestDesk
 
   var body: some View {
     Group {
@@ -24,29 +24,21 @@ struct RequestDetail: View {
             .buttonStyle(.pill(isSelected: section == desk.section))
         }
         Spacer()
+        if !desk.panel.isShowing(.properties) {
+          BuildActions(request: request, workspace: workspace, place: .bar).id(request.id)
+        }
       }
       .padding(.horizontal, 20)
       .padding(.vertical, 8)
     }
-    .inspector(isPresented: $desk.showsPanel) {
-      Group {
-        switch desk.panel {
-        case .properties: RequestProperties(request: request, workspace: workspace)
-        case .chat: ChatPane(requestId: request.id, workspace: workspace)
-        }
-      }
-      .id(request.id)
-      .inspectorColumnWidth(min: 240, ideal: 320, max: 640)
-    }
+    .modifier(SidePanelView(
+      requestId: request.id,
+      chatTitle: "AI와 이야기하기",
+      panel: desk.panel,
+      workspace: workspace,
+    ) {
+      RequestProperties(request: request, workspace: workspace)
+    })
     .navigationTitle(request.label)
-    .toolbar {
-      ToolbarSpacer(.fixed)
-      ToolbarItemGroup {
-        Button("AI와 이야기하기", systemImage: "bubble.left.and.text.bubble.right") {
-          desk.toggle(.chat)
-        }
-        Button("속성", systemImage: "sidebar.trailing") { desk.toggle(.properties) }
-      }
-    }
   }
 }

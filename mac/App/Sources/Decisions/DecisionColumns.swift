@@ -1,0 +1,25 @@
+import SwiftUI
+
+/// 목록과 고른 결정이에요. 옆 패널까지 펼쳐서 좁아지면 목록을 감추고 읽던 것을 보여 줘요.
+struct DecisionColumns: View {
+  let decision: Decision
+  let workspace: Workspace
+
+  var body: some View {
+    GeometryReader { geometry in
+      HStack(spacing: 0) {
+        if geometry.size.width >= 620 {
+          DecisionList(desk: workspace.desk)
+            .overlay {
+              if workspace.desk.shown.isEmpty {
+                Text(workspace.desk.tab.emptyLabel).foregroundStyle(.tertiary)
+              }
+            }
+            .frame(minWidth: 280, maxWidth: 360)
+          Theme.hairline.frame(width: 1).ignoresSafeArea()
+        }
+        DecisionDetail(decision: decision, workspace: workspace).id(decision.id)
+      }
+    }
+  }
+}

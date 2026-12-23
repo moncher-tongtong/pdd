@@ -196,14 +196,15 @@ function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | un
   if (members.length < ideaQuorum) {
     return `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`;
   }
-  for (const { needs } of policies) {
+  for (const { label, needs } of policies) {
+    if (!needs.length) return `${label} 결정을 맡을 역할이 하나는 있어야 해요.`;
     if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
     if (twice(needs.map((need) => need.role))) return '같은 역할을 두 번 적었어요.';
     for (const need of needs) {
       const count = members.filter((member) => member.roles.includes(need.role)).length;
       if (count >= need.count) continue;
-      const { label } = roles.find((item) => item.id === need.role)!;
-      return `${label} 역할은 ${need.count}명이 결정해야 하는데 맡은 사람이 ${count}명이에요.`;
+      const short = roles.find((item) => item.id === need.role)!;
+      return `${short.label} 역할은 ${need.count}명이 결정해야 하는데 맡은 사람이 ${count}명이에요.`;
     }
   }
   return undefined;

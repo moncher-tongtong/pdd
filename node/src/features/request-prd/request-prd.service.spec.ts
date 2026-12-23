@@ -8,7 +8,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { TeamService } from '../team/team.service.js';
@@ -70,7 +70,7 @@ beforeEach(() => {
     new TeamService(new SqliteTeamRepository(database)),
     chats,
     new SqliteRequestPrdRepository(database),
-    writer,
+    choosing(() => ({ id: 'claude', prd: writer })),
   );
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   chats.add(id, { author: 'person', text: '친구에게요' });

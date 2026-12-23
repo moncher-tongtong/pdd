@@ -10,7 +10,7 @@ struct RuleList: View {
       DetailSection(title: "규칙") {
         ForEach(rules, id: \.id) { rule in
           HStack(alignment: .firstTextBaseline, spacing: 8) {
-            RuleGlyph(state: rule.state.value1)
+            RuleGlyph(state: rule.state.value1).frame(width: 14)
             Text(rule.text).lineSpacing(2)
           }
         }

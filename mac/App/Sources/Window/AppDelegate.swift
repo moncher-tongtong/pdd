@@ -1,10 +1,24 @@
 import AppKit
+import UserNotifications
 
-/// 앱을 끄면 앱이 띄운 서버도 꺼져서, 에이전트가 하던 일이 있으면 먼저 물어요.
+/// 앱에 하나만 있는 것을 들고, 앱이 켜지고 꺼질 때 할 일을 해요.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let servers: LocalServers = .init()
+  let notifier: Notifier = .init()
 
+  /// 앱을 켠 알림을 놓치지 않으려면 다 켜지기 전에 받을 곳을 정해야 해요.
+  func applicationWillFinishLaunching(_: Notification) {
+    UNUserNotificationCenter.current().delegate = notifier
+    Appearance.saved.apply()
+    Task { await notifier.followBadge() }
+  }
+
+  func applicationDidBecomeActive(_: Notification) {
+    Task { await notifier.checkPermission() }
+  }
+
+  /// 앱을 끄면 앱이 띄운 서버도 꺼져서, 에이전트가 하던 일이 있으면 먼저 물어요.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     Task {
       let count = await servers.workCount

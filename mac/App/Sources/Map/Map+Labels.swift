@@ -27,6 +27,18 @@ extension CardSort {
   }
 }
 
+extension FlagState {
+  var label: String {
+    switch self {
+    case .on: "켜짐"
+    case .off: "꺼짐"
+    case .partial: "일부만 켜짐"
+    case .missing: "원격에 없음"
+    case .unknown: "모름"
+    }
+  }
+}
+
 extension RuleState {
   var label: String {
     switch self {

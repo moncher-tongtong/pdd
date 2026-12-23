@@ -1,5 +1,5 @@
 # `v0.1.0` 같은 태그를 올리면 그 버전을 내보내요. 내보낼 것을 모두 만든 뒤에 한꺼번에 올려요.
-# npm에는 서버와 화면이, GitHub Release에는 스캐너 `codemap`의 실행 파일이 나가요.
+# npm에는 서버와 화면이, GitHub Release에는 스캐너 `codemap`의 실행 파일과 맥앱의 dmg가 나가요.
 # `pdd init`이 까는 앱 템플릿과 플러그인은 앱이 이 태그에서 git으로 받아요.
 # 저장소 시크릿 `NPM_TOKEN`에 npm 게시 토큰이 있어야 해요.
 name: release
@@ -72,9 +72,47 @@ jobs:
           path: '*.tar.gz'
           if-no-files-found: error
 
+  mac:
+    name: 맥앱 dmg
+    needs: version
+    # check.yml과 같은 러너에서 빌드해요.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: mac
+
+      - name: 서버와 화면을 빌드해요
+        run: |
+          npm --prefix node ci
+          npm --prefix node run build
+          npm --prefix client ci
+          npm --prefix client run api
+          npm --prefix client run build
+
+      - name: 워크스페이스를 만들어요
+        working-directory: mac
+        run: mise run generate
+
+      - name: dmg로 묶어요
+        working-directory: mac
+        run: mise run dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: '.build/dmg/*.dmg'
+          # `.build`가 숨은 폴더예요.
+          include-hidden-files: true
+          if-no-files-found: error
+
   publish:
     name: 배포
-    needs: [package, codemap]
+    needs: [package, codemap, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,7 +125,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" ./*.tar.gz --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" ./*.tar.gz ./*.dmg --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
 
       - name: npm에 올려요
         env:

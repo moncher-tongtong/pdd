@@ -15,8 +15,8 @@ final class DecisionDesk {
   let queue: DecisionQueue
   private(set) var tab: Tab = .mine
   private(set) var selection: Decision.ID?
+  let panel: SidePanel = .init()
   var isGivingBack = false
-  var showsProperties = true
   private var drafts: [Decision.ID: String] = [:]
   @ObservationIgnored private let toaster: Toaster
 
@@ -116,14 +116,22 @@ final class DecisionDesk {
     let place = position
     await queue.send(ballot, to: decision.id)
     guard queue.refusal == nil else { return }
+    drafts[decision.id] = nil
+    if case .giveBack = ballot, decision.ask != nil {
+      // 돌려보낸 물음은 AI와 이야기하며 정해서, 넘어가지 않고 그 대화를 이어 봐요.
+      return panel.show(.chat)
+    }
     toaster.show(
       ballot.done,
       detail: decision.label,
       at: Spot(page: .decisions, item: decision.id),
     )
-    drafts[decision.id] = nil
-    if let place, position == nil, selection == decision.id {
-      select(shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id)
+    guard let place, position == nil, selection == decision.id else { return }
+    let next = shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id
+    // 돌려보낸 PRD가 마지막이었으면 남아서 AI가 고치는 것을 봐요.
+    if case .giveBack = ballot, next == nil {
+      return
     }
+    select(next)
   }
 }

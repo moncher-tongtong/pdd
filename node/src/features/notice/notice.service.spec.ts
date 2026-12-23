@@ -29,7 +29,7 @@ function told({
 }
 const said = (state: RequestChatResponse['state'], count: number): RequestChatResponse => ({
   state,
-  messages: Array.from({ length: count }, () => ({ author: 'agent', text: '네' })),
+  messages: Array.from({ length: count }, () => ({ author: 'agent', mine: false, text: '네' })),
 });
 
 describe('알릴 일', () => {

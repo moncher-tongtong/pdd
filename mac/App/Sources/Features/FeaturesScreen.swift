@@ -20,16 +20,23 @@ struct FeaturesScreen: View {
   }
 
   var body: some View {
-    if workspace.map.map == nil {
-      MapNotice(feed: workspace.map.feed).navigationTitle(Page.features.title)
-    } else {
-      GroupedList(groups, last: nil) { entry in
-        workspace.open(entry.id, on: .map)
-      } row: { entry in
-        FeatureRow(entry: entry)
+    Group {
+      if workspace.map.map == nil {
+        MapNotice(feed: workspace.map.feed)
+      } else {
+        VStack(spacing: 0) {
+          if let product {
+            ProductHead(product: product, workspace: workspace)
+          }
+          GroupedList(groups, last: workspace.map.feature?.id) { entry in
+            workspace.open(entry.id, on: .map)
+          } row: { entry in
+            FeatureRow(entry: entry, showsProduct: product == nil)
+          }
+          .id(product?.id)
+        }
       }
-      .id(product?.id)
-      .navigationTitle(product?.label ?? Page.features.title)
     }
+    .navigationTitle(product?.label ?? Page.features.title)
   }
 }

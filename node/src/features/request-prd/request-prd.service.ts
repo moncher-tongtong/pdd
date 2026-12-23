@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { AgentService } from '../agent/agent.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -12,7 +13,6 @@ import type { Policy } from '../team/entities/team.entity.js';
 import { TeamService } from '../team/team.service.js';
 import { PRD_SPECS } from './constants/request-prd.constant.js';
 import type { BuildAsk, Prd, PrdAsk, PrdEdit, PrdVersion } from './entities/request-prd.entity.js';
-import { PrdWriter } from './interfaces/prd-writer.interface.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdRepository } from './interfaces/request-prd-repository.interface.js';
 import type { RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
@@ -38,7 +38,7 @@ export class RequestPrdService {
     private readonly teamService: TeamService,
     private readonly requestChatRepository: RequestChatRepository,
     private readonly requestPrdRepository: RequestPrdRepository,
-    private readonly prdWriter: PrdWriter,
+    private readonly agentService: AgentService,
   ) {}
 
   find(requestId: string): RequestPrdResponse {
@@ -118,7 +118,7 @@ export class RequestPrdService {
     const writing = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
     try {
-      const prd = checked(await this.prdWriter.write(source, SCHEMA));
+      const prd = checked(await this.agentService.chosen().prd.write(source, SCHEMA));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);
       this.keep(id, handed(prd, this.requestPrdRepository.latest(id)?.prd.asks ?? [], source.policies));

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
@@ -11,11 +11,10 @@ const MAIN = 'main';
 const PRDS = 'product/prd';
 const DEFINITION = 'product/map.json';
 
+const INSTALL_PACKAGES = ['mise', 'exec', '--', 'npm', 'ci'];
+
 /** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
 const LOCAL_SETTINGS = 'mise.local.toml';
-
-/** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
-const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
 /**
  * 맵의 스캐너는 앱 폴더의 마지막 테스트 결과를 읽어요. 사본에서 통과한 결과를 옮겨야 합친 규칙이 확인된 것으로 나와요.
@@ -38,23 +37,41 @@ export class GitAppWorkspace extends AppWorkspace {
     super();
   }
 
-  async open(requestId: string, prd: Prd, signal: AbortSignal): Promise<string> {
+  async open(
+    requestId: string,
+    prd: Prd,
+    locked: readonly string[],
+    prepare: (folder: string) => Promise<void>,
+    signal: AbortSignal,
+  ): Promise<string> {
     const copy = this.copy(requestId);
     const merged = existsSync(copy)
-      ? await this.update(requestId, signal)
+      ? await this.update(requestId, locked, signal)
       : await this.create(requestId, signal);
+    const written = join(PRDS, `${requestId}.json`);
     mkdirSync(join(copy, PRDS), { recursive: true });
-    writeFileSync(join(copy, PRDS, `${requestId}.json`), `${JSON.stringify(prd, null, 2)}\n`);
-    // 충돌하면 표시를 남겨 두고 에이전트가 풀어요. 표시가 든 설정으로는 도구를 갖출 수 없어요.
-    if (!merged) return copy;
-    const settings = join(this.app, LOCAL_SETTINGS);
-    if (existsSync(settings)) copyFileSync(settings, join(copy, LOCAL_SETTINGS));
+    writeFileSync(join(copy, written), `${JSON.stringify(prd, null, 2)}\n`);
+    // 서버가 바꾼 것은 git의 인덱스에 올려 둬요. 그 뒤로 달라진 것이 에이전트가 바꾼 것이에요.
+    await must(['git', 'add', '--', written], copy, signal);
+    this.bringLocalSettings(copy);
     await must(['mise', 'trust'], copy, signal);
     await must(['mise', 'install'], copy, signal);
-    await must(['mise', 'exec', '--', 'npm', 'ci'], copy, signal);
-    await must(PLUGIN, copy, signal);
-    await must(['mise', 'run', 'generate'], copy, signal);
+    await must(INSTALL_PACKAGES, copy, signal);
+    await prepare(copy);
+    // 충돌하면 표시를 남겨 두고 에이전트가 풀어요. 표시가 든 매니페스트로는 워크스페이스를 만들 수 없어요.
+    if (merged) await must(['mise', 'run', 'generate'], copy, signal);
+    await must(['git', 'add', '--all'], copy, signal);
     return copy;
+  }
+
+  async restore(requestId: string, locked: readonly string[], signal: AbortSignal): Promise<string[]> {
+    const copy = this.copy(requestId);
+    const changed = await filesIn(locked, ['diff', '--name-only'], copy, signal);
+    if (changed.length) await must(['git', 'checkout', '--quiet', '--', ...changed], copy, signal);
+    // 에이전트가 안쪽 폴더에 더한 `.gitignore`가 다른 파일을 숨기지 못하게, 앱의 것만 따라요.
+    const added = await filesIn(locked, ['ls-files', '--others', '--exclude-from=.gitignore'], copy, signal);
+    for (const path of added) rmSync(join(copy, path));
+    return [...changed, ...added];
   }
 
   async commit(requestId: string, message: string, signal: AbortSignal): Promise<void> {
@@ -73,6 +90,9 @@ export class GitAppWorkspace extends AppWorkspace {
 
   async check(requestId: string, signal: AbortSignal): Promise<{ problem: string } | CodeStructure> {
     const copy = this.copy(requestId);
+    // git에 없는 것은 에이전트가 고쳐도 `restore`가 알 수 없어서 검사하기 전에 새로 갖춰요.
+    this.bringLocalSettings(copy);
+    await must(INSTALL_PACKAGES, copy, signal);
     for (const task of ['generate', 'check']) {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
       if (!ok) return { problem: `\`mise run ${task}\`가 실패했어요.\n${tail}` };
@@ -153,10 +173,35 @@ export class GitAppWorkspace extends AppWorkspace {
     return true;
   }
 
-  /** 만들다 멈춘 것을 커밋해 두고 그사이 바뀐 `main`을 합쳐요. 충돌하면 `false`예요. */
-  private async update(requestId: string, signal: AbortSignal): Promise<boolean> {
+  /**
+   * 만들다 멈춘 것을 커밋해 두고 그사이 바뀐 `main`을 합쳐요. 에이전트가 풀 충돌이 남으면 `false`예요.
+   *
+   * 멈출 때는 `restore`를 거치지 않으니, 막은 자리는 충돌했든 고쳐졌든 `main`의 것으로 되돌려요.
+   */
+  private async update(requestId: string, locked: readonly string[], signal: AbortSignal): Promise<boolean> {
+    const copy = this.copy(requestId);
     await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
-    const { ok } = await run(['git', 'merge', '--no-edit', MAIN], this.copy(requestId), signal);
-    return ok;
+    await run(['git', 'merge', '--no-edit', MAIN], copy, signal);
+    const moved = await filesIn(locked, ['diff', '--name-only', '--no-renames', MAIN], copy, signal);
+    const reset = ['git', 'restore', '--source', MAIN, '--staged', '--worktree', '--', ...moved];
+    if (moved.length) await must(reset, copy, signal);
+    return !(await must(['git', 'ls-files', '--unmerged'], copy, signal));
   }
+
+  private bringLocalSettings(copy: string): void {
+    const settings = join(this.app, LOCAL_SETTINGS);
+    if (existsSync(settings)) copyFileSync(settings, join(copy, LOCAL_SETTINGS));
+    else rmSync(join(copy, LOCAL_SETTINGS), { force: true });
+  }
+}
+
+/** `paths`에서 git의 `command`가 찾은 파일이에요. Mac의 디스크는 `.Mise.toml`도 `.mise.toml`로 열어 줘서 대소문자를 가리지 않아요. */
+async function filesIn(
+  paths: readonly string[],
+  command: string[],
+  copy: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const specs = paths.map((path) => `:(glob,icase)${path}`);
+  return (await must(['git', ...command, '-z', '--', ...specs], copy, signal)).split('\0').filter(Boolean);
 }

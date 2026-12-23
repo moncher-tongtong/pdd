@@ -9,7 +9,7 @@ struct RequestNote: View {
     switch note.tone.value1 {
     case .busy: BusyNote(text: note.text, since: note.since)
     case .stuck: Text(note.text).foregroundStyle(Theme.returned)
-    case .waiting: Text(note.text).foregroundStyle(.tertiary)
+    case .waiting: Text(note.text).foregroundStyle(.secondary)
     }
   }
 }

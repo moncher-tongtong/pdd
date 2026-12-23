@@ -13,6 +13,11 @@ struct GiveBackForm: View {
       TextField(prompt, text: $reason, axis: .vertical)
         .lineLimit(3 ... 8)
         .focused($isFocused)
+        .onSubmit {
+          if !reason.isBlank {
+            send(reason)
+          }
+        }
       Button(kind == .prd ? "고칠 것 보내기" : "대화로 돌려보내기") { send(reason) }
         .keyboardShortcut(.defaultAction)
         .disabled(reason.isBlank)

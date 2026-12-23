@@ -43,7 +43,8 @@ export class ProductMapService {
     const seen = [definition.value, structure, screenRules.join(), problem];
     if (!this.last?.seen.every((value, index) => value === seen[index])) {
       const { problems, map } = chart(definition.value, structure, screenRules);
-      this.last = { seen, charted: { problems: [...stopped, ...problems], map } };
+      const places = map && this.productDefinitionService.places();
+      this.last = { seen, charted: { problems: [...stopped, ...problems], map, places } };
     }
     return this.last.charted;
   }

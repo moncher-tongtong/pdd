@@ -18,9 +18,10 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build: 'build',
   build_step: 'build',
   team: 'team',
+  agent_choice: 'team',
   account: 'team',
   session: undefined,
-  invite: undefined,
+  invite: 'team',
 };
 
 export class SqliteStoredChanges extends StoredChanges {

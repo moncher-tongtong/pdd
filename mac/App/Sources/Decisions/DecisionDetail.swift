@@ -4,19 +4,26 @@ import SwiftUI
 /// 결정에 필요한 것을 읽고 아래에 떠 있는 막대에서 결정해요.
 struct DecisionDetail: View {
   let decision: Decision
-  let desk: DecisionDesk
+  let workspace: Workspace
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 26) {
         VStack(alignment: .leading, spacing: 8) {
-          Text(decision.label).font(.title).fontWeight(.semibold)
-          if let doing = decision.doing {
-            HStack(spacing: 6) {
-              ProgressView().controlSize(.mini)
-              Text(doing)
+          HStack(spacing: 8) {
+            Text(decision.topic).font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button { workspace.openRequest(of: decision) } label: {
+              HStack(spacing: 6) {
+                Text("PRD 열기")
+                KeyHint(keys: "↩")
+              }
             }
-            .foregroundStyle(.secondary)
+            .buttonStyle(.borderless)
+          }
+          Text(decision.label).font(.title).fontWeight(.semibold)
+          if decision.state != .waiting {
+            DecisionProgress(decision: decision, workspace: workspace)
           }
         }
         if let ask = decision.ask {
@@ -35,7 +42,7 @@ struct DecisionDetail: View {
     }
     .safeAreaBar(edge: .bottom) {
       if decision.state == .waiting {
-        DecideBar(decision: decision, desk: desk)
+        DecideBar(decision: decision, desk: workspace.desk)
       }
     }
   }

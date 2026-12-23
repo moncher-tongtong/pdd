@@ -3,6 +3,8 @@ import SwiftUI
 
 struct FeatureRow: View {
   let entry: FeatureEntry
+  /// 제품 하나만 추려 보면 줄마다 제품을 적지 않아요.
+  let showsProduct: Bool
 
   var body: some View {
     HStack(spacing: 10) {
@@ -11,8 +13,10 @@ struct FeatureRow: View {
       Text(entry.feature.text).font(.callout).foregroundStyle(.tertiary)
       Spacer(minLength: 12)
       FlagChips(flags: entry.feature.flags)
-      Chip(text: entry.feature.product.label, symbol: "shippingbox")
-      Text("규칙 \(entry.feature.ruleCount)개")
+      if showsProduct {
+        Chip(text: entry.feature.product.label, symbol: "shippingbox")
+      }
+      Text(entry.feature.ruleCount == 0 ? "" : "규칙 \(entry.feature.ruleCount)개")
         .font(.subheadline)
         .foregroundStyle(.tertiary)
         .monospacedDigit()

@@ -12,4 +12,5 @@ export abstract class AccountRepository {
   /** 앞서 준 초대는 쓸 수 없게 돼요. */
   abstract replaceInvite(invite: Pass): void;
   abstract invite(hash: string): Pass | undefined;
+  abstract inviteFor(member: string): Pass | undefined;
 }

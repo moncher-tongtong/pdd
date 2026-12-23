@@ -31,6 +31,31 @@ extension Workspace {
         shortcut: "⌘⌫",
       ) { visibleDesk.isGivingBack = true })
     }
+    if let decision = visibleDesk.current {
+      now += [
+        PaletteCommand(
+          id: "ask agent",
+          section: .now,
+          title: "AI에게 물어보기",
+          glyph: .symbol("bubble.left.and.text.bubble.right"),
+          shortcut: "A",
+        ) { self.toggleChat(of: decision.requestId, in: visibleDesk.panel) },
+        PaletteCommand(
+          id: "open request",
+          section: .now,
+          title: "PRD 열기",
+          detail: decision.label,
+          glyph: .symbol(Page.requests.symbol),
+          shortcut: "↩",
+        ) { self.openRequest(of: decision) },
+      ]
+    }
     return now + open
+  }
+
+  func openRequest(of decision: Decision?) {
+    if let decision {
+      openRequest(decision.requestId, showing: .prd)
+    }
   }
 }

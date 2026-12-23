@@ -4,6 +4,8 @@ import SwiftUI
 struct OpenedItem: ViewModifier {
   let ids: [String]
   let workspace: Workspace
+  /// 고치고 있으면 적던 것을 두고 떠나지 않게 단축키를 듣지 않아요.
+  var isEditing = false
 
   func body(content: Content) -> some View {
     content
@@ -13,6 +15,7 @@ struct OpenedItem: ViewModifier {
         }
       }
       .onKey { key in
+        guard !isEditing else { return false }
         switch key {
         case "j": workspace.step(by: 1, in: ids)
         case "k": workspace.step(by: -1, in: ids)
