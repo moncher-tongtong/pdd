@@ -131,7 +131,9 @@ mise run build
 
 맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 지금은 받아서 쌓아 두기만 해요.
 
-요청은 서버를 띄운 폴더의 `.pdd/requests/<id>/request.json`에 있어요. git에는 올라가지 않아요.
+요청은 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
+
+앱은 폴더 이름으로 구분해요. 폴더 이름을 바꾸면 `~/.pdd/` 아래의 폴더 이름도 같이 바꿔요. 이름이 같은 앱 폴더가 둘이면 요청이 한 파일에 섞여요.
 
 ## 코드와 맵이 맞는지 검사하기
 
@@ -204,7 +206,7 @@ node/src/
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
-│   ├── file/                          서버를 다시 띄워도 남아야 하는 것을 파일로 둬요
+│   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)

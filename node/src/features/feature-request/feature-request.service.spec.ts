@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
-import { FileFeatureRequestRepository } from '../../infrastructure/file/file-feature-request.repository.js';
+import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import type { FeatureProposal } from './entities/feature-request.entity.js';
 import { FeatureRequestService } from './feature-request.service.js';
 
@@ -18,22 +18,19 @@ afterEach(() => {
 });
 
 const started = (): FeatureRequestService =>
-  new FeatureRequestService(new FileFeatureRequestRepository(join(root, 'requests')));
+  new FeatureRequestService(new SqliteFeatureRequestRepository(join(root, 'app', 'pdd.db')));
 
 describe('기능 요청', () => {
   it('서버를 다시 띄워도 남아 있고 나중에 받은 것부터 내놓아요', () => {
     vi.useFakeTimers({ now: 1000 });
     const service = started();
     expect(service.list()).toEqual([]);
-    for (const label of ['하나', '둘', '셋']) {
-      service.propose({ ...PROPOSAL, label });
-      vi.advanceTimersByTime(1000);
-    }
-    expect(started().list()).toMatchObject([
-      { label: '셋' },
-      { label: '둘' },
-      { ...PROPOSAL, label: '하나', createdAt: 1 },
-    ]);
+    const figma = 'https://www.figma.com/design/abc/App';
+    const received = [PROPOSAL, { ...PROPOSAL, figma, deployNow: true }].map((form) => {
+      vi.advanceTimersByTime(1500);
+      return service.propose(form);
+    });
+    expect(started().list()).toEqual(received.toReversed());
   });
 
   it('앞뒤 공백을 지우고 비워 둔 칸은 적지 않은 것으로 봐요', () => {
