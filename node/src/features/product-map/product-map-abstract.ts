@@ -172,9 +172,10 @@ export function testErrors(model: Model, tests: string[]): string[] {
   );
 }
 
-export function ruleState(rule: Pick<Rule, 'tests'>, results?: Results): State {
+/** `onScreen`은 사람이 화면으로 확인하기로 했는지예요. 그래도 테스트가 있으면 테스트를 따라요. */
+export function ruleState(rule: Pick<Rule, 'tests'>, results?: Results, onScreen = false): State {
   const tests = rule.tests ?? [];
-  if (!tests.length) return 'none';
+  if (!tests.length) return onScreen ? 'screen' : 'none';
   const outcomes = new Set(tests.map((test) => results?.outcomes[test]));
   if (outcomes.has('failed')) return 'fail';
   return outcomes.size === 1 && outcomes.has('passed') ? 'pass' : 'unknown';

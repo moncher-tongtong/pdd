@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, CircleQuestionMark, CircleX } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleQuestionMark, CircleX, Eye } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
 import type { State } from '../model/types';
 
@@ -8,6 +8,7 @@ const ICONS: Record<State, LucideIcon> = {
   unknown: CircleQuestionMark,
   none: CircleDashed,
   pass: CircleCheck,
+  screen: Eye,
 };
 
 export function StateIcon({ state, ...rest }: { state: State } & LucideProps) {

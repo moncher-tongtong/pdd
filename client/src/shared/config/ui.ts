@@ -1,5 +1,5 @@
 export const UI = {
-  states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과' },
+  states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과', screen: '화면으로 확인' },
   pages: {
     features: '기능',
     map: '맵',

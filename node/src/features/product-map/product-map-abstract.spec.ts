@@ -11,6 +11,8 @@ describe('규칙의 상태', () => {
     const rule = { tests: ['A/one', 'A/two'] };
     const results = (outcomes: Record<string, string>) => ({ ranAt: 0, outcomes });
     expect(ruleState({}, results({ 'A/one': 'passed' }))).toBe('none');
+    expect(ruleState({}, undefined, true)).toBe('screen');
+    expect(ruleState(rule, results({ 'A/one': 'failed' }), true)).toBe('fail');
     expect(ruleState(rule)).toBe('unknown');
     expect(ruleState(rule, results({ 'A/one': 'passed', 'A/two': 'passed', 'B/x': 'failed' }))).toBe('pass');
     expect(ruleState(rule, results({ 'A/one': 'passed', 'A/two': 'failed' }))).toBe('fail');
