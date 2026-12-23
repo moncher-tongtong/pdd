@@ -1,6 +1,6 @@
 export const UI = {
   states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과' },
-  pages: { features: '기능', map: '맵', requests: '요청' },
+  pages: { features: '기능', map: '맵', requests: '요청', settings: '설정' },
   flag: '플래그',
   ruleCount: (count: number) => `규칙 ${count}개`,
   sorts: {
@@ -80,6 +80,25 @@ export const UI = {
     events: '셀 행동',
     decided: '정한 것',
     retry: '다시 정리하기',
+  },
+  team: {
+    members: '사람',
+    membersHint: '역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요.',
+    owner: '서버를 띄운 사람',
+    name: '이름',
+    email: '이메일',
+    addMember: '사람 더하기',
+    rolesOf: (name: string) => `${name}의 역할`,
+    roles: '역할',
+    rolesHint: '팀에서 부르는 이름으로 만들어요. 지우면 맡은 사람에게서도 빠져요.',
+    role: '역할 이름',
+    rolePlaceholder: '디자인',
+    addRole: '역할 더하기',
+    policies: '누가 결정하나요',
+    policiesHint: '적은 역할이 모두 결정해야 다음으로 가요.',
+    kinds: { prd: 'PRD 확정' },
+    people: (count: number) => (count ? `${count}명` : '안 함'),
+    remove: (name: string) => `${name} 지우기`,
   },
   problems: (count: number) => `코드와 맵이 맞지 않는 곳 ${count}개`,
 };

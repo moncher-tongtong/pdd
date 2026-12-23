@@ -1,13 +1,13 @@
 import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequestChatGuard } from '../request-chat/request-chat.guard.js';
 import { RequestPrdDto } from './dto/request-prd.dto.js';
+import { TeamGuard } from '../team/team.guard.js';
 import type { RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
 import { RequestPrdService } from './request-prd.service.js';
 
 @ApiTags('request-prd')
 @Controller('api/requests/:id/prd')
-@UseGuards(RequestChatGuard)
+@UseGuards(TeamGuard)
 export class RequestPrdController {
   constructor(private readonly requestPrdService: RequestPrdService) {}
 

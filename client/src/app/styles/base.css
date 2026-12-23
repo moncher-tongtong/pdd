@@ -119,12 +119,12 @@ body {
 .fm-button:hover {
   background: var(--hair);
 }
-.fm :is(.fm-primary, .fm-button[aria-current='true']) {
+.fm :is(.fm-primary, .fm-button[aria-current='true'], .fm-button[aria-pressed='true']) {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--page);
 }
-.fm :is(.fm-primary, .fm-button[aria-current='true']) svg {
+.fm :is(.fm-primary, .fm-button[aria-current='true'], .fm-button[aria-pressed='true']) svg {
   color: inherit;
 }
 .fm-button:disabled {

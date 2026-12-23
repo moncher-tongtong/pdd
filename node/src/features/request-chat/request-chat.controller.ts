@@ -1,13 +1,13 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { TeamGuard } from '../team/team.guard.js';
 import { ChatTextDto, RequestChatDto } from './dto/request-chat.dto.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
-import { RequestChatGuard } from './request-chat.guard.js';
 import { RequestChatService } from './request-chat.service.js';
 
 @ApiTags('request-chat')
 @Controller('api/requests/:id/chat')
-@UseGuards(RequestChatGuard)
+@UseGuards(TeamGuard)
 export class RequestChatController {
   constructor(private readonly requestChatService: RequestChatService) {}
 

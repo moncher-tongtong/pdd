@@ -29,6 +29,12 @@ const TABLES = `
     created_at REAL NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS team (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    body TEXT NOT NULL
+  ) STRICT;
 `;
 
 /** 저장소들이 함께 쓰는 파일이에요. */

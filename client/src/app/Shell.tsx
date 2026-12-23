@@ -4,6 +4,7 @@ import { ThemeButton } from '@/features/switch-theme';
 import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
 import { RequestsPage } from '@/pages/requests';
+import { SettingsPage } from '@/pages/settings';
 import { UI } from '@/shared/config/ui';
 import { chatIn, ROUTES, useRoute } from '@/shared/lib/route';
 import { Sidebar } from '@/widgets/sidebar';
@@ -38,6 +39,7 @@ export function Shell({ charted: { problems, map }, remote }: { charted: Charted
 const TITLES: Record<string, string> = {
   [ROUTES.map]: UI.pages.map,
   [ROUTES.requests]: UI.pages.requests,
+  [ROUTES.settings]: UI.pages.settings,
 };
 
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
@@ -61,6 +63,8 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
             <MapPage view={view} remote={remote} />
           ) : route === ROUTES.requests ? (
             <RequestsPage talking={talking} />
+          ) : route === ROUTES.settings ? (
+            <SettingsPage />
           ) : (
             <FeaturesPage view={view} product={product?.id} />
           )}

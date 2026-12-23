@@ -1,4 +1,4 @@
-import { LayoutList, ListPlus, Network } from 'lucide-react';
+import { LayoutList, ListPlus, Network, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StateIcon, worst } from '@/entities/map';
 import type { MapView } from '@/entities/map';
@@ -29,6 +29,7 @@ function Item({
 
 /** 볼 화면과 제품을 고르는 자리예요. 제품의 상태는 그 안의 기능 가운데 가장 나쁜 것이에요. */
 export function Sidebar({ view, route, product }: { view: MapView; route: string; product?: string }) {
+  const pages: string[] = [ROUTES.map, ROUTES.requests, ROUTES.settings];
   return (
     <nav className="side">
       <div className="side-brand">
@@ -38,7 +39,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
       <div className="side-group">
         <Item
           href={ROUTES.features}
-          current={route !== ROUTES.map && route !== ROUTES.requests && !product}
+          current={!pages.includes(route) && !product}
           icon={<LayoutList size={16} />}
           label={UI.pages.features}
           count={view.features.length}
@@ -54,6 +55,12 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
           current={route === ROUTES.requests}
           icon={<ListPlus size={16} />}
           label={UI.pages.requests}
+        />
+        <Item
+          href={ROUTES.settings}
+          current={route === ROUTES.settings}
+          icon={<Users size={16} />}
+          label={UI.pages.settings}
         />
       </div>
       {view.lines.map((line) => (
