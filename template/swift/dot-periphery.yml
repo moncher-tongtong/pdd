@@ -1,0 +1,6 @@
+# 안 쓰는 코드를 찾아요. `mise run dead`로 돌리고 워크스페이스와 스킴은 mise.toml에서 넘겨요.
+strict: true
+relative_results: true
+# 문자열로 부르는 Objective-C 셀렉터와 디코딩으로만 채우는 프로퍼티는 쓰임이 코드에 보이지 않아요.
+retain_objc_accessible: true
+retain_codable_properties: true

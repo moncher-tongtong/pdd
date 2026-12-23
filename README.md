@@ -59,7 +59,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 도구 | 고정하는 곳 |
 |---|---|
 | `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
-| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, Node | 앱의 `mise.toml` |
+| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, SwiftLint, Periphery, Node | 앱의 `mise.toml` |
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
@@ -67,9 +67,12 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 |---|---|
 | `Project.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
-| `Tests/Sources/` | 뷰와 모델의 짝을 검사하는 테스트예요 |
+| `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하는 테스트예요 |
+| `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
+| `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `pdd start`가 켜요 |
+| `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `test`, `map`, `map:live`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `map`, `map:live`, `check` 태스크예요 |
 
 ## 설치하기
 
@@ -162,6 +165,8 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 | `__PDD_VERSION__` | `pdd init`을 돌린 서버 패키지의 버전. 앱은 같은 버전의 `@moncher-tongtong/pdd`, 스캐너, 플러그인을 받아요 |
 
 `dot-`과 `.tmpl`은 이 저장소에서 git, npm, mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
+
+앱의 `.swiftlint.yml`에 커스텀 규칙을 더하면 `template/tests/test_swiftlint_rules.py`에 잡을 줄과 두어야 할 줄을 함께 적어요. 하나라도 빠지면 테스트가 실패해요.
 
 템플릿을 고치면 빈 폴더에서 `pdd init --template <이 저장소>/template/swift`로 깔아서 `mise run check`가 통과하는지 직접 봐요. 이 검사는 Xcode와 시뮬레이터가 필요해서 `mise run check`에 들어 있지 않아요.
 

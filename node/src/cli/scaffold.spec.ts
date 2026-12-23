@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appName, init, steps } from './scaffold.js';
@@ -38,6 +38,12 @@ describe('init', () => {
       'bundlePrefix = "dev.shop"',
     );
     expect(readFileSync(join(into, 'package.json'), 'utf8')).toContain('"@moncher-tongtong/pdd": "1.2.3"');
+  });
+
+  it('git 훅은 실행할 수 있게 적어요', async () => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    await init(TEMPLATE, into, NAMES);
+    expect(statSync(join(into, '.githooks/pre-push')).mode & 0o100).toBe(0o100);
   });
 
   it('이미 있는 파일은 덮어쓰지 않아요', async () => {

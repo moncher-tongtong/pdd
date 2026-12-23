@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 export interface Names {
@@ -48,7 +48,9 @@ export async function init(template: string, into: string, names: Names): Promis
     const target = join(into, path);
     await mkdir(dirname(target), { recursive: true });
     try {
-      await writeFile(target, fill(await readFile(source, 'utf8')), { flag: 'wx' });
+      // git은 실행할 수 없는 훅을 건너뛰어서 권한도 옮겨요.
+      const { mode } = await stat(source);
+      await writeFile(target, fill(await readFile(source, 'utf8')), { flag: 'wx', mode });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       scaffold.kept.push(path);
