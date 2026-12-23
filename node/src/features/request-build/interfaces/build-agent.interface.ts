@@ -7,12 +7,16 @@ export interface BuildTurn {
   requestId: string;
   /** 막혔을 때 맡은 역할에게 물어야 하는 결정이에요. */
   policies: Policy[];
+  /** 고치지 못하게 막을 경로예요. */
+  locked: readonly string[];
   /** 앞서 만든 것에서 고칠 것이에요. 처음이면 없어요. */
   rework?: { session: string; problem: string };
 }
 
 /** PRD를 보고 코드와 테스트를 쓰는 에이전트예요. */
 export abstract class BuildAgent {
+  /** 에이전트가 찾아 쓰는 플러그인을 사본에 깔아요. 깔 것이 없는 에이전트는 아무 일도 하지 않아요. */
+  async prepare(_folder: string, _signal: AbortSignal): Promise<void> {}
   /** `schema`에 맞춰 답해요. 맞는지는 받는 쪽이 다시 봐요. 말하거나 도구를 쓸 때마다 `onStep`으로 알려요. */
   abstract build(
     turn: BuildTurn,

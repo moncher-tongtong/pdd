@@ -30,6 +30,8 @@ struct SettingsScreen: View {
           case .roles: TeamSettings(workspace: workspace) { RoleSettings(team: $0, desk: $1) }
 
           case .deciders: TeamSettings(workspace: workspace) { DeciderSettings(team: $0, desk: $1) }
+
+          case .agent: AgentSettings(workspace: workspace)
           }
         }
         .frame(maxWidth: 640, alignment: .leading)

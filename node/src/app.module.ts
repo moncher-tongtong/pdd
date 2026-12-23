@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccountModule } from './features/account/account.module.js';
+import { AgentModule } from './features/agent/agent.module.js';
 import { CodeStructureModule } from './features/code-structure/code-structure.module.js';
 import { TaskModule } from './features/task/task.module.js';
 import { EventMetricModule } from './features/event-metric/event-metric.module.js';
@@ -23,6 +24,7 @@ import { WorkModule } from './features/work/work.module.js';
 @Module({
   imports: [
     AccountModule,
+    AgentModule,
     LiveModule,
     ProductDefinitionModule,
     CodeStructureModule,

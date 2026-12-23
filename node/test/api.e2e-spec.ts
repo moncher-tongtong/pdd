@@ -179,6 +179,7 @@ describe('서버', () => {
         '/api/team/policies',
         '/api/team/policies/{id}',
         '/api/team/idea-quorum',
+        '/api/agent',
         '/api/tasks',
         '/api/tasks/{id}/votes',
         '/api/requests/{id}/build',

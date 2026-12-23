@@ -9,6 +9,7 @@ import {
 import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { WatchedMap } from '../../utils/watched-map.util.js';
+import { AgentService } from '../agent/agent.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService, toldPlace } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -19,7 +20,6 @@ import { IDEA_SPECS } from './constants/idea.constant.js';
 import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
 import type { IdeaActionResponse, IdeaResponse } from './interfaces/idea-response.interface.js';
-import { IdeaWriter } from './interfaces/idea-writer.interface.js';
 
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
 const now = (): number => Date.now() / 1000;
@@ -37,7 +37,7 @@ export class IdeaService {
 
   constructor(
     private readonly ideaRepository: IdeaRepository,
-    private readonly ideaWriter: IdeaWriter,
+    private readonly agentService: AgentService,
     private readonly teamService: TeamService,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly featureRequestService: FeatureRequestService,
@@ -133,7 +133,7 @@ export class IdeaService {
     const writing = { startedAt: now() };
     this.writings.set(id, writing);
     try {
-      const summary = await this.ideaWriter.write({ label, body, figma, place }, SCHEMA);
+      const summary = await this.agentService.chosen().idea.write({ label, body, figma, place }, SCHEMA);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
       if (errors.length) throw new Error(`정리한 모양이 맞지 않아요.\n${errors.join('\n')}`);

@@ -12,7 +12,7 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -68,7 +68,8 @@ function started(): IdeaService {
     products: [{ id: 'share', line: 'photo', label: '나누기' }],
     features: [{ id: 'send', product: 'share', label: '보내기' }],
   });
-  return new IdeaService(repository, { write }, team, definitions, requests, chat, tasks);
+  const agents = choosing(() => ({ id: 'claude', idea: { write } }));
+  return new IdeaService(repository, agents, team, definitions, requests, chat, tasks);
 }
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 async function summarized(summary: unknown = SUMMARY): Promise<IdeaResponse> {

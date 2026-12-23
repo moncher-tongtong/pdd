@@ -6,11 +6,12 @@ enum SettingsSection: String {
   case people
   case roles
   case deciders
+  case agent
 
   /// 왼쪽 목록에 나누어 보여 줄 차례예요.
   static let groups: [(title: String, sections: [Self])] = [
     ("나", [.account, .appearance, .notices]),
-    ("팀", [.people, .roles, .deciders]),
+    ("팀", [.people, .roles, .deciders, .agent]),
   ]
 
   var title: String {
@@ -21,6 +22,7 @@ enum SettingsSection: String {
     case .people: "사람"
     case .roles: "역할"
     case .deciders: "누가 결정하나요"
+    case .agent: "에이전트"
     }
   }
 
@@ -32,6 +34,7 @@ enum SettingsSection: String {
     case .people: "person.2"
     case .roles: "tag"
     case .deciders: "checkmark.seal"
+    case .agent: "sparkles"
     }
   }
 }

@@ -1,9 +1,9 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import { once } from 'node:events';
-import { createInterface } from 'node:readline';
+import { ANSWER_MS } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
+import { readLines } from '../process/lines.process.js';
 
-const TIMEOUT_MS = 10 * 60_000;
+export const MISSING = 'Claude Code를 켜지 못했어요. claude 명령이 깔려 있는지 봐요.';
 
 export type StreamEvent = { type: string; delta?: { type: string; text?: string } };
 
@@ -41,7 +41,7 @@ export function runClaude(
   onStream: (event: StreamEvent) => void = () => {},
   signal?: AbortSignal,
 ): Promise<ClaudeResult> {
-  const ended = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(TIMEOUT_MS)]);
+  const ended = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ANSWER_MS)]);
   const child = spawnGroup('claude', [...COMMON, ...READ_ONLY, ...options], app, ended);
   return talkTo(child, prompt, (said) => {
     if (said.type === 'stream_event') onStream(said.event);
@@ -54,25 +54,13 @@ export async function talkTo(
   prompt: string,
   onEvent: (said: ClaudeEvent) => void,
 ): Promise<ClaudeResult> {
-  try {
-    await once(child, 'spawn');
-  } catch {
-    throw new Error('Claude Code를 켜지 못했어요. `claude` 명령이 깔려 있는지 봐요.');
-  }
-  const closed = once(child, 'close');
-  let complaint = '';
-  child.stderr.on('data', (chunk: Buffer) => (complaint += chunk.toString()));
-  // Claude가 읽기 전에 끝나면 나는 오류예요. 까닭은 아래에서 stderr로 알려요.
-  child.stdin.on('error', () => {});
-  child.stdin.end(prompt);
-
   let result: ClaudeResult | undefined;
-  for await (const line of createInterface({ input: child.stdout })) {
-    const said = JSON.parse(line) as ClaudeEvent;
+  const closed = readLines<ClaudeEvent>(child, MISSING, (said) => {
     if (said.type === 'result') result = said;
     else onEvent(said);
-  }
-  await closed;
+  });
+  child.stdin.end(prompt);
+  const complaint = await closed;
   if (!result || result.is_error) {
     throw new Error(`Claude가 답을 마치지 못했어요.\n${result?.result ?? complaint}`.trim());
   }

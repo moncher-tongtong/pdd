@@ -1,11 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA } from '../../../test/base.js';
+import type { AgentId } from '../agent/entities/agent.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -33,6 +35,8 @@ class FakeAgent extends ChatAgent {
 
 let root: string;
 let agent: FakeAgent;
+/** 지금 고른 에이전트예요. */
+let chosen: AgentId;
 /** PRD를 다시 적으라고 한 요청이에요. */
 let rewritten: string[];
 /** 지금 붙어 있는 PRD예요. */
@@ -40,6 +44,7 @@ let prd: Partial<RequestPrdResponse>;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
+  chosen = 'claude';
   rewritten = [];
   prd = { state: 'new' };
 });
@@ -53,7 +58,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
     chat: new RequestChatService(
       requests,
       new SqliteRequestChatRepository(database),
-      agent,
+      choosing(() => ({ id: chosen, chat: agent })),
       {
         rewrite: (id: string) => void rewritten.push(id),
         find: () => prd,
@@ -126,6 +131,33 @@ describe('요청을 두고 나누는 대화', () => {
     expect(chat.ask(id)).toMatchObject({ state: 'replying' });
     expect(agent.turns[2].session).toBeUndefined();
     expect(agent.turns[2].messages).toHaveLength(2);
+  });
+
+  it('에이전트를 바꾸면 앞의 자리를 넘기지 않고, 새 에이전트에게 대화를 처음부터 들려줘요', async () => {
+    const { id, chat } = requested();
+    chat.ask(id);
+    chosen = 'codex';
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    chat.say(id, { text: '친구요' });
+    expect(agent.turns[1].session).toBeUndefined();
+    expect(agent.turns[1].messages).toHaveLength(2);
+    chosen = 'claude';
+    agent.finish('몇 명이요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    chosen = 'codex';
+    chat.say(id, { text: '한 명이요' });
+    expect(agent.turns[2].session).toBe('first');
+  });
+
+  it('에이전트를 고르기 전에 쌓은 파일의 대화는 Claude가 하던 자리에서 이어 가요', async () => {
+    const old = new DatabaseSync(join(root, 'pdd.db'));
+    old.exec('CREATE TABLE chat_session (request_id TEXT PRIMARY KEY, session TEXT) STRICT');
+    old.exec("INSERT INTO chat_session VALUES ('a', 'before')");
+    old.close();
+    const { id, chat } = requested();
+    chat.say(id, { text: '친구요' });
+    expect(agent.turns[0].session).toBe('before');
   });
 
   it('요청을 지우면 쓰던 답을 멈추고, 늦게 와도 적지 않아요', async () => {

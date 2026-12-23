@@ -7,9 +7,10 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestBuildRepository } from '../../infrastructure/sqlite/sqlite-request-build.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
+import type { AgentId } from '../agent/entities/agent.entity.js';
 import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
@@ -17,7 +18,7 @@ import type { PrdStage } from '../task/entities/task.entity.js';
 import type { TeamService } from '../team/team.service.js';
 import type { TaskService } from '../task/task.service.js';
 import type { BuildOutcome, BuildStep } from './entities/request-build.entity.js';
-import type { BuildTurn } from './interfaces/build-agent.interface.js';
+import type { BuildAgent, BuildTurn } from './interfaces/build-agent.interface.js';
 import { RequestBuildService } from './request-build.service.js';
 
 const PRD = {
@@ -53,6 +54,7 @@ let builds: RequestBuildService;
 let mapped: unknown[];
 /** 에이전트에게 시킨 것과 그 답을 정하는 함수예요. */
 let turns: {
+  agent: AgentId;
   turn: BuildTurn;
   step: (step: Omit<BuildStep, 'at'>) => void;
   finish: (outcome: unknown) => void;
@@ -62,6 +64,10 @@ let checks: ({ problem: string } | CodeStructure)[];
 
 /** `main`에 합칠 때마다 차례로 일어날 일이에요. 다 쓰면 합쳐져요. */
 let merges: (() => boolean)[];
+/** 에이전트가 차례로 고친, 고칠 수 없는 파일이에요. 다 쓰면 고친 것이 없어요. */
+let restores: string[][];
+/** 지금 고른 에이전트예요. */
+let chosen: AgentId;
 /** 지금 보고 있는 사람이에요. */
 let member: string;
 /** 사본을 지운 요청이에요. */
@@ -76,6 +82,8 @@ beforeEach(() => {
   turns = [];
   checks = [];
   merges = [];
+  restores = [];
+  chosen = 'claude';
   discarded = [];
   mapped = [];
   builds = started();
@@ -103,6 +111,7 @@ function started(): RequestBuildService {
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
       open: async (id) => `/builds/${id}`,
+      restore: async () => restores.shift() ?? [],
       commit: async () => {},
       check: async () => checks.shift() ?? passing(),
       map: async (id) => ({ definition: id, structure: passing() }),
@@ -114,15 +123,17 @@ function started(): RequestBuildService {
       discard: async (id) => void discarded.push(id),
       branch: (id) => `request/${id}`,
     },
-    {
-      build: (turn, _schema, step, signal) =>
-        new Promise((resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new Error('Claude가 답을 마치지 못했어요.')));
-          turns.push({ turn, step, finish: (outcome) => resolve({ outcome, session: 's' }) });
-        }),
-    },
+    choosing(() => ({ id: chosen, build: building(chosen) })),
   );
 }
+const building = (agent: AgentId): BuildAgent => ({
+  prepare: async () => {},
+  build: (turn, _schema, step, signal) =>
+    new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('답을 마치지 못했어요.')));
+      turns.push({ agent, turn, step, finish: (outcome) => resolve({ outcome, session: 's' }) });
+    }),
+});
 /** 구현하다 막힌 물음이 붙은 PRD예요. `answer`가 있으면 답도 붙어요. */
 const answered = (id: string, ask: BuildAsk, answer?: string): void =>
   prds.add(id, { ...PRD, asks: [{ ...ask, id: 'build-1', fromBuild: true, answer }] });
@@ -168,7 +179,7 @@ describe('확정한 PRD 만들기', () => {
       doing: { kind: 'read', text: 'Hello.swift' },
       cancelable: true,
     });
-    expect(turns[0].turn).toEqual({ folder: '/builds/a', requestId: 'a', policies: [] });
+    expect(turns[0].turn).toMatchObject({ folder: '/builds/a', requestId: 'a', policies: [] });
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(mapped).toEqual(['a', passing()]);
@@ -207,6 +218,39 @@ describe('확정한 PRD 만들기', () => {
       '규칙 one-friend를 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
     );
     expect(builds.start('a').state).toBe('building');
+  });
+
+  it('고칠 수 없는 파일을 고치면 되돌리고, 검사를 통과할 것이라도 다시 고치게 해요', async () => {
+    restores = [['mise.toml', 'product/prd/b.json']];
+    builds.start('a');
+    await asked(1);
+    expect(turns[0].turn.locked).toContain('mise.toml');
+    turns[0].finish(COVERED);
+    await asked(2);
+    expect(turns[1].turn.rework).toEqual({
+      session: 's',
+      problem:
+        '고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\nmise.toml\nproduct/prd/b.json',
+    });
+    turns[1].finish(COVERED);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+  });
+
+  it('만드는 사이에 다시 고르면 하던 것은 하던 에이전트가 고치고, 다음 요청부터 새 에이전트가 맡아요', async () => {
+    checks = [{ problem: '빌드가 깨졌어요' }];
+    builds.start('a');
+    builds.start('b');
+    await asked(1);
+    chosen = 'codex';
+    turns[0].finish(COVERED);
+    await asked(2);
+    turns[1].finish(COVERED);
+    await asked(3);
+    expect(turns.map(({ agent, turn }) => `${agent} ${turn.requestId}`)).toEqual([
+      'claude a',
+      'claude a',
+      'codex b',
+    ]);
   });
 
   it('서버의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {

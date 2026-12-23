@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
+import { AgentRepository } from '../../features/agent/interfaces/agent-repository.interface.js';
 import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
 import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
@@ -12,6 +13,7 @@ import { StoredChanges } from '../../features/live/interfaces/stored-changes.int
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteAccountRepository } from './sqlite-account.repository.js';
+import { SqliteAgentRepository } from './sqlite-agent.repository.js';
 import { SqliteTaskRepository } from './sqlite-task.repository.js';
 import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
@@ -37,6 +39,11 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       provide: AccountRepository,
       inject: [SqliteDatabase],
       useFactory: (database: SqliteDatabase) => new SqliteAccountRepository(database),
+    },
+    {
+      provide: AgentRepository,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteAgentRepository(database),
     },
     {
       provide: IdeaRepository,
@@ -77,6 +84,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
   exports: [
     StoredChanges,
     AccountRepository,
+    AgentRepository,
     TaskRepository,
     IdeaRepository,
     FeatureRequestRepository,

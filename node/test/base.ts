@@ -1,3 +1,6 @@
+import type { AgentService } from '../src/features/agent/agent.service.js';
+import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
+import type { Agent } from '../src/features/agent/interfaces/agents.interface.js';
 import type { ProductDefinition } from '../src/features/product-definition/entities/product-definition.entity.js';
 import type { ProductMap } from '../src/features/product-map/interfaces/product-map-response.interface.js';
 import type { Link, Model, Node } from '../src/features/product-map/entities/product-map-model.entity.js';
@@ -65,6 +68,10 @@ export const QUIET_SCANNER: CodeScanner = { watch: () => new Promise(() => {}) }
 
 /** 서버를 띄운 사람이 올린 아이디어에서 나온 요청이에요. */
 export const FROM_IDEA = { author: 'owner', participants: ['owner'], direct: false };
+
+/** 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요. */
+export const choosing = (chosen: () => { id: AgentId } & Partial<Agent>): AgentService =>
+  ({ chosen }) as unknown as AgentService;
 
 export type Mutate = (model: Model) => void;
 

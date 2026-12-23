@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
@@ -13,9 +13,6 @@ const DEFINITION = 'product/map.json';
 
 /** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
 const LOCAL_SETTINGS = 'mise.local.toml';
-
-/** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
-const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
 /**
  * 맵의 스캐너는 앱 폴더의 마지막 테스트 결과를 읽어요. 사본에서 통과한 결과를 옮겨야 합친 규칙이 확인된 것으로 나와요.
@@ -38,13 +35,21 @@ export class GitAppWorkspace extends AppWorkspace {
     super();
   }
 
-  async open(requestId: string, prd: Prd, signal: AbortSignal): Promise<string> {
+  async open(
+    requestId: string,
+    prd: Prd,
+    prepare: (folder: string) => Promise<void>,
+    signal: AbortSignal,
+  ): Promise<string> {
     const copy = this.copy(requestId);
     const merged = existsSync(copy)
       ? await this.update(requestId, signal)
       : await this.create(requestId, signal);
+    const written = join(PRDS, `${requestId}.json`);
     mkdirSync(join(copy, PRDS), { recursive: true });
-    writeFileSync(join(copy, PRDS, `${requestId}.json`), `${JSON.stringify(prd, null, 2)}\n`);
+    writeFileSync(join(copy, written), `${JSON.stringify(prd, null, 2)}\n`);
+    // 서버가 바꾼 것은 git의 인덱스에 올려 둬요. 그 뒤로 달라진 것이 에이전트가 바꾼 것이에요.
+    await must(['git', 'add', '--', written], copy, signal);
     // 충돌하면 표시를 남겨 두고 에이전트가 풀어요. 표시가 든 설정으로는 도구를 갖출 수 없어요.
     if (!merged) return copy;
     const settings = join(this.app, LOCAL_SETTINGS);
@@ -52,9 +57,21 @@ export class GitAppWorkspace extends AppWorkspace {
     await must(['mise', 'trust'], copy, signal);
     await must(['mise', 'install'], copy, signal);
     await must(['mise', 'exec', '--', 'npm', 'ci'], copy, signal);
-    await must(PLUGIN, copy, signal);
+    await prepare(copy);
     await must(['mise', 'run', 'generate'], copy, signal);
+    await must(['git', 'add', '--all'], copy, signal);
     return copy;
+  }
+
+  async restore(requestId: string, paths: readonly string[], signal: AbortSignal): Promise<string[]> {
+    const copy = this.copy(requestId);
+    const listed = async (...command: string[]): Promise<string[]> =>
+      (await must(['git', ...command, '-z', '--', ...paths], copy, signal)).split('\0').filter(Boolean);
+    const changed = await listed('diff', '--name-only');
+    const added = await listed('ls-files', '--others', '--exclude-standard');
+    if (changed.length) await must(['git', 'checkout', '--quiet', '--', ...changed], copy, signal);
+    for (const path of added) rmSync(join(copy, path));
+    return [...changed, ...added];
   }
 
   async commit(requestId: string, message: string, signal: AbortSignal): Promise<void> {

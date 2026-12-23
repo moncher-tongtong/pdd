@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
+import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 import { ClaudeBuildAgent } from './claude-build.agent.js';
 
 const RESULT = { type: 'result', is_error: false, session_id: 's', structured_output: { covered: [] } };
@@ -14,6 +15,13 @@ describe('Claude가 만드는 앱', () => {
     const script = `#!/bin/sh\necho "$@" > args\ncat > stdin\ncat <<'E'\n${said}\nE\n`;
     writeFileSync(join(folder, 'claude'), script, { mode: 0o755 });
   };
+  const turn = (rest: Partial<BuildTurn> = {}): BuildTurn => ({
+    folder,
+    requestId: 'a',
+    policies: [],
+    locked: ['mise.toml', 'product/prd/**'],
+    ...rest,
+  });
   const received = (name: string): string => readFileSync(join(folder, name), 'utf8');
 
   beforeEach(() => {
@@ -27,12 +35,7 @@ describe('Claude가 만드는 앱', () => {
   });
 
   it('사본에서 PRD를 가리켜 시키고, 앱의 설정과 플러그인만 쓰게 해요', async () => {
-    const built = await new ClaudeBuildAgent().build(
-      { folder, requestId: 'a', policies: [] },
-      { type: 'object' },
-      () => {},
-      signal,
-    );
+    const built = await new ClaudeBuildAgent().build(turn(), { type: 'object' }, () => {}, signal);
     expect(built).toEqual({ outcome: { covered: [] }, session: 's' });
     expect(received('stdin')).toContain('product/prd/a.json');
     expect(received('args')).toContain('--setting-sources project');
@@ -40,33 +43,22 @@ describe('Claude가 만드는 앱', () => {
   });
 
   it('검사와 사람이 정한 것은 고치지 못하고, 앱을 내보내지도 못하게 해요', async () => {
-    await new ClaudeBuildAgent().build({ folder, requestId: 'a', policies: [] }, {}, () => {}, signal);
+    await new ClaudeBuildAgent().build(turn(), {}, () => {}, signal);
     const [, denied] = /--disallowedTools (.*) --json-schema/.exec(received('args'))!;
-    for (const rule of [
-      'Edit(mise.toml)',
-      'Edit(.swiftlint.yml)',
-      'Edit(product/prd/**)',
-      'Bash(mise run deploy *)',
-    ]) {
+    for (const rule of ['Edit(mise.toml)', 'Edit(product/prd/**)', 'Bash(mise run deploy *)'])
       expect(denied).toContain(rule);
-    }
   });
 
   it('검사에 걸리면 하던 자리에서 걸린 것을 고치게 해요', async () => {
     const rework = { session: 'before', problem: '테스트가 실패했어요' };
-    await new ClaudeBuildAgent().build(
-      { folder, requestId: 'a', policies: [], rework },
-      {},
-      () => {},
-      signal,
-    );
+    await new ClaudeBuildAgent().build(turn({ rework }), {}, () => {}, signal);
     expect(received('args')).toContain('--resume before');
     expect(received('stdin')).toContain('테스트가 실패했어요');
   });
 
   it('막혔을 때 맡은 역할에게 물을 수 있게 넘길 결정을 알려요', async () => {
     const policies = [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }];
-    await new ClaudeBuildAgent().build({ folder, requestId: 'a', policies }, {}, () => {}, signal);
+    await new ClaudeBuildAgent().build(turn({ policies }), {}, () => {}, signal);
     expect(received('stdin')).toContain(
       '비즈니스에 들어가는 물음(돈을 받는 것)이면 `topic`에 `business`를 적어요.',
     );
@@ -95,12 +87,7 @@ describe('Claude가 만드는 앱', () => {
       RESULT,
     ]);
     const steps: Omit<BuildStep, 'at'>[] = [];
-    await new ClaudeBuildAgent().build(
-      { folder, requestId: 'a', policies: [] },
-      {},
-      (step) => steps.push(step),
-      signal,
-    );
+    await new ClaudeBuildAgent().build(turn(), {}, (step) => steps.push(step), signal);
     expect(steps).toEqual([
       { kind: 'say', text: '볼게요.' },
       { kind: 'skill', text: 'pdd-swift:add-feature' },

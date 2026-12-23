@@ -1,4 +1,4 @@
-// 맥앱에 넣는 서버예요. 앱 안에 패키지 폴더를 통째로 넣지 않게 한데 묶어요. 화면은 묶은 폴더 옆의 `client`에 둬요.
+// 맥앱에 넣는 서버예요. 앱 안에 패키지 폴더를 통째로 넣지 않게 한데 묶어요. 화면과 스킬은 묶은 폴더 옆의 `client`와 `skills`에 둬요.
 export default {
   input: 'dist/main.js',
   platform: 'node',

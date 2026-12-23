@@ -9,7 +9,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -61,19 +61,20 @@ beforeEach(async () => {
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
   team = new TeamService(new SqliteTeamRepository(database));
+  const reply = () =>
+    new Promise<{ text: string; session: string }>((resolve) => {
+      answer = () => resolve({ text: '네', session: 's' });
+    });
+  const agents = choosing(() => ({ id: 'claude', chat: { reply }, prd: { write: async () => next() } }));
   const prds = new RequestPrdService(
     requests,
     new ProductDefinitionService(new MemoryProductDefinitionRepository()),
     team,
     chats,
     new SqliteRequestPrdRepository(database),
-    { write: async () => next() },
+    agents,
   );
-  const reply = () =>
-    new Promise<{ text: string; session: string }>((resolve) => {
-      answer = () => resolve({ text: '네', session: 's' });
-    });
-  chat = new RequestChatService(requests, chats, { reply }, prds, team);
+  chat = new RequestChatService(requests, chats, agents, prds, team);
   repository = new SqliteTaskRepository(database);
   tasks = new TaskService(repository, team, requests, chat, prds);
   deploys = new RequestDeployService(requests, team, tasks);

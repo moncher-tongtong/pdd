@@ -36,6 +36,18 @@ export const STEP_KINDS = ['stage', 'say', 'skill', 'read', 'edit', 'run', 'fail
 
 export const CHANGE_KINDS = ['added', 'modified', 'renamed', 'deleted'] as const;
 
+/** 검사를 느슨하게 하거나 사람이 정한 것을 바꾸지 못하게, 에이전트가 고친 것을 받지 않는 경로예요. */
+export const LOCKED_PATHS = [
+  'mise.toml',
+  'mise.lock',
+  '.swiftlint.yml',
+  '.swiftformat',
+  '.periphery.yml',
+  '.githooks/**',
+  '.claude/**',
+  'product/prd/**',
+] as const;
+
 /** 검사에 걸린 것을 사람에게 묻지 않고 에이전트에게 돌려보내는 횟수예요. */
 export const MAX_REWORKS = 2;
 

@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
+import { AgentService } from '../agent/agent.service.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { nameOf, TeamService } from '../team/team.service.js';
-import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
 
@@ -29,7 +29,7 @@ export class RequestChatService {
   constructor(
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatRepository: RequestChatRepository,
-    private readonly chatAgent: ChatAgent,
+    private readonly agentService: AgentService,
     private readonly requestPrdService: RequestPrdService,
     private readonly teamService: TeamService,
   ) {}
@@ -96,11 +96,12 @@ export class RequestChatService {
     this.replies.set(request.id, reply);
     try {
       const { prd, left } = this.requestPrdService.find(request.id);
-      const { text, session } = await this.chatAgent.reply(
+      const { id: agent, chat } = this.agentService.chosen();
+      const { text, session } = await chat.reply(
         {
           request,
           messages: this.requestChatRepository.messages(request.id),
-          session: this.requestChatRepository.session(request.id),
+          session: this.requestChatRepository.session(request.id, agent),
           prd,
           left,
           policies: this.teamService.find().policies,
@@ -113,7 +114,7 @@ export class RequestChatService {
       );
       if (reply.abort.signal.aborted) return;
       this.requestChatRepository.add(request.id, { author: 'agent', text });
-      this.requestChatRepository.keepSession(request.id, session);
+      this.requestChatRepository.keepSession(request.id, agent, session);
       this.replies.delete(request.id);
       this.requestPrdService.rewrite(request.id);
     } catch (error) {
@@ -123,7 +124,7 @@ export class RequestChatService {
 
   /** 이어 가던 자리가 지워졌거나 쓰다 만 답이 남아 있을 수 있어서, 다음에는 처음부터 들려줘요. */
   private stop(requestId: string, problem: string): void {
-    this.requestChatRepository.keepSession(requestId, undefined);
+    this.requestChatRepository.dropSession(requestId);
     this.replies.set(requestId, { problem });
   }
 }
