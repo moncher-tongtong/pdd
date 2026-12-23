@@ -18,8 +18,12 @@ import type { FeatureMap } from './entities/feature-map.entity.js';
 import { merge } from './product-map-merge.js';
 import { validate } from './product-map-validate.js';
 
-/** 스캐너가 읽은 구조에 제품 정의를 입혀 맵과 문제 목록을 만들어요. */
-export function chart(definition: unknown, structure: CodeStructure): ProductMapResponse {
+/** 스캐너가 읽은 구조에 제품 정의를 입혀 맵과 문제 목록을 만들어요. `screenRules`는 사람이 화면으로 확인하는 규칙의 id예요. */
+export function chart(
+  definition: unknown,
+  structure: CodeStructure,
+  screenRules: string[] = [],
+): ProductMapResponse {
   const { model, problems } = merge(definition, structure);
   if (!model) return { problems };
   const checked = validate(model);
@@ -31,7 +35,7 @@ export function chart(definition: unknown, structure: CodeStructure): ProductMap
     ...testErrors(model, structure.tests),
     ...unusedSignals(structure),
   );
-  return { problems, map: mapView(model, fmap, structure) };
+  return { problems, map: mapView(model, fmap, structure, screenRules) };
 }
 
 /** 선언만 하고 쓰지 않은 플래그와 이벤트예요. `Flag.이름`처럼 타입을 적어 써야 스캐너가 찾아요. */
@@ -50,6 +54,7 @@ export function mapView(
   model: Model,
   fmap: FeatureMap,
   { results, flags = [], events = [] }: Partial<CodeStructure> = {},
+  screenRules: string[] = [],
 ): ProductMap {
   const features = new Set(model.features.map((feature) => feature.id));
   const placed =
@@ -69,7 +74,7 @@ export function mapView(
     id: rule.id,
     text: rule.text,
     targets: rule.targets,
-    state: ruleState(rule, results),
+    state: ruleState(rule, results, screenRules.includes(rule.id)),
   }));
   const states = new Map(rules.map((rule) => [rule.id, rule.state]));
   return {

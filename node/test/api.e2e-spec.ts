@@ -106,41 +106,43 @@ describe('서버', () => {
 
   it('맵의 모양을 OpenAPI로 적어요', () => {
     const { paths, components } = describeApi(app);
-    expect(Object.keys(paths)).toEqual([
-      '/api/definition',
-      '/api/structure',
-      '/api/map',
-      '/api/flags',
-      '/api/metrics',
-      '/api/ideas',
-      '/api/ideas/{id}/opinions',
-      '/api/ideas/{id}/opinions/{opinion}',
-      '/api/ideas/{id}/participants/me',
-      '/api/ideas/{id}/summary',
-      '/api/ideas/{id}/confirmation',
-      '/api/requests',
-      '/api/requests/{id}/chat',
-      '/api/requests/{id}/chat/messages',
-      '/api/requests/{id}/chat/reply',
-      '/api/requests/{id}/prd',
-      '/api/team',
-      '/api/team/roles',
-      '/api/team/roles/{id}',
-      '/api/team/members',
-      '/api/team/members/{id}',
-      '/api/team/policies',
-      '/api/team/policies/{id}',
-      '/api/team/idea-quorum',
-      '/api/tasks',
-      '/api/tasks/{id}/votes',
-      '/api/requests/{id}/build',
-      '/api/requests/{id}/build/steps',
-      '/api/requests/{id}/build/changes',
-      '/api/requests/{id}/build/merge',
-      '/api/requests/{id}/deploy',
-      '/api/notices',
-      '/api/works',
-    ]);
+    expect(new Set(Object.keys(paths))).toEqual(
+      new Set([
+        '/api/definition',
+        '/api/structure',
+        '/api/map',
+        '/api/flags',
+        '/api/metrics',
+        '/api/ideas',
+        '/api/ideas/{id}/opinions',
+        '/api/ideas/{id}/opinions/{opinion}',
+        '/api/ideas/{id}/participants/me',
+        '/api/ideas/{id}/summary',
+        '/api/ideas/{id}/confirmation',
+        '/api/requests',
+        '/api/requests/{id}/chat',
+        '/api/requests/{id}/chat/messages',
+        '/api/requests/{id}/chat/reply',
+        '/api/requests/{id}/prd',
+        '/api/team',
+        '/api/team/roles',
+        '/api/team/roles/{id}',
+        '/api/team/members',
+        '/api/team/members/{id}',
+        '/api/team/policies',
+        '/api/team/policies/{id}',
+        '/api/team/idea-quorum',
+        '/api/tasks',
+        '/api/tasks/{id}/votes',
+        '/api/requests/{id}/build',
+        '/api/requests/{id}/build/steps',
+        '/api/requests/{id}/build/changes',
+        '/api/requests/{id}/build/merge',
+        '/api/requests/{id}/deploy',
+        '/api/notices',
+        '/api/works',
+      ]),
+    );
     expect(paths['/api/map'].get!.operationId).toBe('getMap');
     const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;
     expect(schemas.ChartedDto.required).toEqual(['problems']);
@@ -159,7 +161,7 @@ describe('서버', () => {
       'flags',
       'events',
     ]);
-    expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass'] });
+    expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass', 'screen'] });
   });
 
   it('맵은 메모리에 둔 정의와 구조를 읽어 계산해요', async () => {

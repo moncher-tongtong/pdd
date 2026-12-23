@@ -43,6 +43,15 @@ export class RequestPrdService {
     return { state: !prd ? 'new' : left.length ? 'open' : 'settled', prd, left };
   }
 
+  /** 사람이 화면을 보고 확인하기로 한 규칙의 id예요. 만든 규칙은 맵에도 같은 id로 적혀요. */
+  screenRules(): string[] {
+    return this.featureRequestService
+      .list()
+      .flatMap(({ id }) => this.requestPrdRepository.latest(id)?.prd.rules ?? [])
+      .filter(({ check }) => check === 'screen')
+      .map(({ id }) => id);
+  }
+
   /** 지금까지의 대화를 PRD로 옮겨 적기 시작해요. 앞서 적던 것이 있으면 버려요. */
   rewrite(requestId: string): RequestPrdResponse {
     const request = this.featureRequestService.find(requestId);

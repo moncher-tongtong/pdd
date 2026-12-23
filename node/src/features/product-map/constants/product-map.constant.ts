@@ -4,7 +4,14 @@ import { TREE_FIELDS, TREE_SPECS } from '../../product-definition/constants/prod
 import { LINK_KINDS, NODE_KINDS } from '../../code-structure/constants/code-structure.constant.js';
 
 export const BOND_KINDS = ['flow', 'data'] as const;
-export const STATES = ['fail', 'unknown', 'none', 'pass'] as const;
+
+/**
+ * 규칙과 기능의 상태예요. 급한 것부터 적어서 기능은 규칙 가운데 가장 앞의 것을 따라요.
+ *
+ * - `none`: 확인하는 테스트가 없어요.
+ * - `screen`: 테스트 대신 사람이 화면을 보고 확인하기로 한 규칙이에요. 맨 뒤에 있어서 기능의 상태를 끌어내리지 않아요.
+ */
+export const STATES = ['fail', 'unknown', 'none', 'pass', 'screen'] as const;
 
 /** 구조에 제품 정의를 입힌 모델의 모양이에요. */
 export const PRODUCT_MAP_MODEL_SPECS: Specs = {

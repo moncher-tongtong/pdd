@@ -96,6 +96,13 @@ describe('요청의 PRD', () => {
     expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SETTLED });
   });
 
+  it('화면으로 확인하기로 한 규칙만 맵에 알려요', async () => {
+    expect(prds.screenRules()).toEqual([]);
+    const seen = { id: 'near-photo', text: '버튼이 사진 옆에 보여요.', check: 'screen' };
+    await written({ ...SETTLED, rules: [...SETTLED.rules, seen] });
+    expect(prds.screenRules()).toEqual(['near-photo']);
+  });
+
   it('꼭 있어야 하는 칸이 비었거나 물음이 남아 있으면 만들 수 없어요', async () => {
     await written({ ...EMPTY, open: ['누구에게 보내나요?'] });
     expect(prds.find(id)).toMatchObject({

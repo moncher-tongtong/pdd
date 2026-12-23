@@ -224,6 +224,7 @@ body {
   --state: var(--bad);
 }
 .s-none,
+.s-screen,
 .s-unknown {
   --state: var(--ink-2);
 }
