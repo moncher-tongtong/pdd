@@ -9,7 +9,10 @@ struct PDDApp: App {
       MainWindow(address: address).id(address).tint(Theme.accent)
     }
     .defaultSize(width: 1240, height: 780)
-    .commands { DeskMenu() }
+    .commands {
+      GoMenu()
+      DeskMenu()
+    }
 
     Settings {
       ServerSettings()

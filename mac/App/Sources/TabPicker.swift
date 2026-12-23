@@ -16,16 +16,8 @@ struct TabPicker: View {
                 .monospacedDigit()
             }
           }
-          .font(.callout)
-          .foregroundStyle(tab == desk.tab ? .primary : .secondary)
-          .padding(.horizontal, 10)
-          .padding(.vertical, 4)
-          .background(tab == desk.tab ? Theme.selected : .clear, in: .capsule)
-          .overlay { Capsule().strokeBorder(Theme.hairline) }
-          .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(tab == desk.tab ? .isSelected : [])
+        .buttonStyle(.pill(isSelected: tab == desk.tab))
       }
       Spacer()
     }

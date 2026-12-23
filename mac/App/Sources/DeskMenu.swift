@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// 메뉴 막대의 "결정" 메뉴예요. 앞에 있는 창에 시켜요.
+/// 메뉴 막대의 "결정" 메뉴예요. 앞에 있는 창에 보이는 결정에 시켜요.
 struct DeskMenu: Commands {
-  @FocusedValue(DecisionDesk.self) private var desk
+  @FocusedValue(Workspace.self) private var workspace
+
+  private var desk: DecisionDesk? {
+    workspace?.visibleDesk
+  }
 
   var body: some Commands {
     CommandMenu("결정") {
-      Button("명령 찾기") { desk?.showsCommands.toggle() }
-        .keyboardShortcut("k")
-        .disabled(desk == nil)
-      Divider()
       Button("이대로 확정하기") { Task { await desk?.approve() } }
         .keyboardShortcut(.return)
         .disabled(desk?.canApprove != true)

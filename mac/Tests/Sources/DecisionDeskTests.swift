@@ -49,15 +49,13 @@ struct DecisionDeskTests {
     #expect(desk.canApprove)
     desk.write(" ", to: "a")
     #expect(!desk.canApprove)
-    #expect(desk.commands(matching: "").contains(.giveBack))
-    #expect(!desk.commands(matching: "").contains(.approve))
+    #expect(desk.canDecide)
   }
 
   @Test
-  func `물음의 말로 찾으면 그 결정이 나오고, 열면 들어 있는 묶음으로 옮겨 가요`() async {
+  func `끝난 결정을 열면 들어 있는 묶음으로 옮겨 가요`() async {
     let closed = Decision.fixture(id: "b", state: .approved, ask: ask)
     let desk = await desk([.fixture(id: "a"), closed])
-    #expect(desk.commands(matching: "몇 번부터") == [.open(closed)])
     desk.show(closed)
     #expect(desk.tab == .closed)
     #expect(desk.selection == "b")

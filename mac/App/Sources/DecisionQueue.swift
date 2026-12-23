@@ -1,7 +1,5 @@
 import Foundation
 import Observation
-import OpenAPIRuntime
-import PDDApi
 
 /// 결정할 일의 목록과, 내가 보낸 결정이 어디까지 갔는지를 들고 있어요.
 @MainActor
@@ -60,7 +58,7 @@ final class DecisionQueue {
       problem = nil
     } catch {
       if !Task.isCancelled {
-        problem = Self.reason(error)
+        problem = error.reason
       }
     }
   }
@@ -72,18 +70,9 @@ final class DecisionQueue {
       let decided = try await source.send(ballot, to: id)
       decisions = decisions?.map { $0.id == id ? decided : $0 }
     } catch {
-      refusal = Refusal(id: id, reason: Self.reason(error))
+      refusal = Refusal(id: id, reason: error.reason)
     }
     sentCount += 1
     sending = nil
-  }
-
-  private static func reason(_ error: any Error) -> String {
-    let cause = (error as? ClientError)?.underlyingError ?? error
-    return switch cause {
-    case is URLError: "서버에 연결하지 못했어요. 서버가 켜져 있는지, 설정의 주소가 맞는지 봐요."
-    case is DecodingError: "앱과 서버의 버전이 맞지 않아요."
-    default: cause.localizedDescription
-    }
   }
 }

@@ -10,6 +10,10 @@ enum Theme {
   static let accent = dynamic(light: 0x0B68CB, dark: 0x4C9BF0)
   static let waiting = dynamic(light: 0xC77D00, dark: 0xE5A93B)
   static let returned = dynamic(light: 0xC2502E, dark: 0xE8805F)
+  static let passed = dynamic(light: 0x2E8B57, dark: 0x4CB782)
+  /// 노드의 테두리와 선이에요. 맵에서는 모양을 알아봐야 해서 다른 구분선보다 진해요.
+  static let edge = Color.primary.opacity(0.16)
+  static let wire = Color.primary.opacity(0.4)
   static let hairline = Color.primary.opacity(0.08)
   static let hovered = Color.primary.opacity(0.05)
   static let selected = Color.primary.opacity(0.09)
