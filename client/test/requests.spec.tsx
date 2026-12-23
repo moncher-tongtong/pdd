@@ -28,6 +28,10 @@ function serve(post: { status: number; body: unknown }): { sent: unknown[] } {
       ].slice(sent.length ? 0 : 1),
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
+      'api/requests/a/chat': { state: 'new', messages: [] },
+      'api/requests/b/chat': { state: 'new', messages: [] },
+      'api/requests/a/prd': { state: 'new', left: [] },
+      'api/requests/b/prd': { state: 'new', left: [] },
     };
     return { ok: true, status: 200, json: async () => bodies[url] };
   });

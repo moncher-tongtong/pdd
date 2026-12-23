@@ -23,6 +23,12 @@ const TABLES = `
     request_id TEXT PRIMARY KEY REFERENCES feature_request (id),
     session TEXT
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS prd (
+    id INTEGER PRIMARY KEY,
+    request_id TEXT NOT NULL REFERENCES feature_request (id),
+    created_at REAL NOT NULL,
+    body TEXT NOT NULL
+  ) STRICT;
 `;
 
 /** 저장소들이 함께 쓰는 파일이에요. */

@@ -100,6 +100,8 @@ describe('서버', () => {
     await reply({ Origin: 'https://evil.example' }).expect(403);
     await reply({ Host: 'evil.example' }).expect(403);
     await reply({ Origin: 'http://localhost:5173' }).expect(404);
+    const rewrite = request(app.getHttpServer()).post('/api/requests/none/prd');
+    await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
   });
 
   it('맵의 모양을 OpenAPI로 적어요', () => {
@@ -114,6 +116,7 @@ describe('서버', () => {
       '/api/requests/{id}/chat',
       '/api/requests/{id}/chat/messages',
       '/api/requests/{id}/chat/reply',
+      '/api/requests/{id}/prd',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');
     const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;

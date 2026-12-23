@@ -3,9 +3,11 @@ import { basename, join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
+import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
+import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
 
 /** 앱 폴더를 지워도 남게 홈 폴더에 둬요. 앱은 서버를 띄운 폴더의 이름으로 갈라요. */
 @Module({
@@ -24,7 +26,12 @@ import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js
       inject: [SqliteDatabase],
       useFactory: (database: SqliteDatabase) => new SqliteRequestChatRepository(database),
     },
+    {
+      provide: RequestPrdRepository,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteRequestPrdRepository(database),
+    },
   ],
-  exports: [FeatureRequestRepository, RequestChatRepository],
+  exports: [FeatureRequestRepository, RequestChatRepository, RequestPrdRepository],
 })
 export class SqliteModule {}

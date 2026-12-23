@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
@@ -14,6 +15,7 @@ export class RequestChatService {
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatRepository: RequestChatRepository,
     private readonly chatAgent: ChatAgent,
+    private readonly requestPrdService: RequestPrdService,
   ) {}
 
   find(requestId: string): RequestChatResponse {
@@ -66,6 +68,7 @@ export class RequestChatService {
       this.requestChatRepository.add(request.id, { author: 'agent', text });
       this.requestChatRepository.keepSession(request.id, session);
       this.replies.delete(request.id);
+      this.requestPrdService.rewrite(request.id);
     } catch (error) {
       // 이어 가던 자리가 지워져서 실패했을 수 있어요. 다음에는 처음부터 들려줘요.
       this.requestChatRepository.keepSession(request.id, undefined);

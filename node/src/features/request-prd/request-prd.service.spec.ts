@@ -1,0 +1,134 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
+import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
+import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
+import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
+import type { Prd } from './entities/request-prd.entity.js';
+import { PrdWriter } from './interfaces/prd-writer.interface.js';
+import type { PrdSource } from './interfaces/prd-writer.interface.js';
+import { RequestPrdService } from './request-prd.service.js';
+
+const LINE = { id: 'photo', label: '사진', goal: '사진을 남기고 싶어요.' };
+const PRODUCT = { id: 'share', label: '공유', problem: '찍은 사진을 혼자만 봐요.' };
+const EMPTY: Prd = { rules: [], screens: [], excluded: [], events: [], decided: [], open: [] };
+const SETTLED: Prd = {
+  ...EMPTY,
+  line: LINE,
+  product: PRODUCT,
+  can: '사용자가 친구에게 사진을 보낼 수 있어요.',
+  hypothesis: '그래서 사용자가 친구를 데려올 거예요.',
+  rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+};
+
+/** 테스트가 정한 때에 적어요. 부를 때마다 하나씩 쌓여요. */
+class FakeWriter extends PrdWriter {
+  readonly calls: { source: PrdSource; finish: (value: unknown) => void; fail: (reason: string) => void }[] =
+    [];
+
+  write(source: PrdSource): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      this.calls.push({ source, finish: resolve, fail: (reason) => reject(new Error(reason)) });
+    });
+  }
+}
+
+let root: string;
+let writer: FakeWriter;
+let prds: RequestPrdService;
+let requests: FeatureRequestService;
+let id: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'pdd-prd-'));
+  writer = new FakeWriter();
+  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
+  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
+  definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
+  const chats = new SqliteRequestChatRepository(database);
+  prds = new RequestPrdService(
+    requests,
+    definitions,
+    chats,
+    new SqliteRequestPrdRepository(database),
+    writer,
+  );
+  id = requests.propose({ label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
+  chats.add(id, { author: 'person', text: '친구에게요' });
+});
+afterEach(() => rmSync(root, { recursive: true }));
+
+const written = async (value: unknown): Promise<void> => {
+  prds.rewrite(id);
+  writer.calls.at(-1)!.finish(value);
+  await vi.waitFor(() => expect(prds.find(id).state).not.toBe('writing'));
+};
+
+describe('요청의 PRD', () => {
+  it('대화와 맵의 제품, 지난 PRD를 보고 적어요', async () => {
+    expect(prds.find(id)).toEqual({ state: 'new', prd: undefined, left: [] });
+    expect(prds.rewrite(id).state).toBe('writing');
+    writer.calls[0].finish(SETTLED);
+    await vi.waitFor(() => expect(prds.find(id)).toEqual({ state: 'settled', prd: SETTLED, left: [] }));
+    prds.rewrite(id);
+    expect(writer.calls[1].source).toMatchObject({
+      messages: [{ author: 'person', text: '친구에게요' }],
+      lines: [LINE],
+      products: [{ id: 'share' }],
+      prd: SETTLED,
+    });
+    expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SETTLED });
+  });
+
+  it('꼭 있어야 하는 칸이 비었거나 물음이 남아 있으면 만들 수 없어요', async () => {
+    await written({ ...EMPTY, open: ['누구에게 보내나요?'] });
+    expect(prds.find(id)).toMatchObject({
+      state: 'open',
+      left: [
+        '어느 제품에 들어가는지',
+        '무엇을 할 수 있게 되는지',
+        '왜 만드는지',
+        '꼭 지켜야 하는 규칙',
+        '누구에게 보내나요?',
+      ],
+    });
+  });
+
+  it('규격에 맞지 않으면 받지 않고 앞의 것을 남겨요', async () => {
+    await written(SETTLED);
+    await written({ ...SETTLED, rules: [{ id: 'a', text: '보내요.' }] });
+    expect(prds.find(id)).toMatchObject({ state: 'stopped', prd: SETTLED });
+    expect(prds.find(id).problem).toContain('$.rules[0].check: 꼭 적어야 해요');
+    await written({ ...SETTLED, rules: [SETTLED.rules[0], SETTLED.rules[0]] });
+    expect(prds.find(id).problem).toContain('one-friend');
+  });
+
+  it('적는 동안 이야기가 더 오가면 나중 대화로 적은 것만 남겨요', async () => {
+    prds.rewrite(id);
+    prds.rewrite(id);
+    writer.calls[1].finish(SETTLED);
+    await vi.waitFor(() => expect(prds.find(id).state).toBe('settled'));
+    writer.calls[0].finish(EMPTY);
+    await Promise.resolve();
+    expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SETTLED });
+  });
+
+  it('적지 못하면 까닭을 남기고, 다시 적을 수 있어요', async () => {
+    prds.rewrite(id);
+    writer.calls[0].fail('로그인해요');
+    await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'stopped', problem: '로그인해요' }));
+    await written(SETTLED);
+    expect(prds.find(id).state).toBe('settled');
+  });
+
+  it('없는 요청이나 나눈 이야기가 없는 요청은 적지 않아요', () => {
+    expect(() => prds.rewrite('none')).toThrow(NotFoundException);
+    const silent = requests.propose({ label: '인쇄', idea: '뽑고 싶어요.', deployNow: false });
+    expect(() => prds.rewrite(silent.id)).toThrow(BadRequestException);
+  });
+});

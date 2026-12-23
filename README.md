@@ -132,7 +132,9 @@ mise run build
 
 ## 새 기능 요청하기
 
-맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 요청의 **AI와 이야기하기**를 누르면 옆에 대화가 열리고, Claude가 앱을 살펴보고 정해야 할 것을 하나씩 물어요. 지금은 이야기만 나누고 코드는 만들지 않아요.
+맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 요청의 **AI와 이야기하기**를 누르면 옆에 대화가 열리고, Claude가 앱을 살펴보고 정해야 할 것을 하나씩 물어요.
+
+Claude가 답할 때마다 그때까지 정한 것이 요청의 **PRD**에 옮겨 적혀요. **정할 것**이 남아 있으면 이야기를 이어 가고, **다 정함**이 되면 만들 준비가 된 거예요. 아직 PRD로 코드를 만들지는 않아요.
 
 이야기하려면 다음이 필요해요.
 
@@ -140,7 +142,7 @@ mise run build
 - 서버를 앱 저장소의 루트에서 띄워야 해요. Claude는 그 폴더 안의 파일을 읽기만 해요.
 - 서버를 띄운 컴퓨터의 브라우저에서 열어야 해요. 다른 컴퓨터에서 부르면 서버가 막아요.
 
-요청과 대화는 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
+요청과 대화, PRD는 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
 
 앱은 폴더 이름으로 구분해요. 폴더 이름을 바꾸면 `~/.pdd/` 아래의 폴더 이름도 같이 바꿔요. 이름이 같은 앱 폴더가 둘이면 요청이 한 파일에 섞여요.
 
@@ -233,11 +235,12 @@ node/src/
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
 │   ├── feature-request/               /api/requests       새 기능을 요청받아 쌓아 둬요
 │   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
+│   ├── request-prd/                   /api/requests/:id/prd  대화에서 정한 것을 PrdWriter 포트로 옮겨 적고, 규격에 맞는지와 더 정할 것을 봐요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
 │   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
-│   ├── claude/                        ChatAgent를 이 컴퓨터의 Claude Code로 구현해요
+│   ├── claude/                        ChatAgent, PrdWriter를 이 컴퓨터의 Claude Code로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -265,6 +268,8 @@ node/src/
 | `GET /api/requests/:id/chat` | 요청을 두고 나눈 대화를 내놓아요. 쓰고 있는 답도 쓴 만큼 들어 있어요 |
 | `POST /api/requests/:id/chat/messages` | 할 말을 보내고 답을 받기 시작해요 |
 | `POST /api/requests/:id/chat/reply` | 이야기를 시작하거나 마치지 못한 답을 다시 받아요 |
+| `GET /api/requests/:id/prd` | 대화에서 정한 것을 적은 PRD와 더 정할 것을 내놓아요 |
+| `POST /api/requests/:id/prd` | 지금까지의 대화를 PRD로 다시 옮겨 적어요 |
 
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
@@ -292,9 +297,9 @@ mise run dev
 |---|---|
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
 | `pages` | 화면 한 장. 기능 목록, 맵, 요청이 있어요 |
-| `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
+| `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소, 요청의 PRD |
 | `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기, AI와 이야기하기, 서버의 알림 따라가기 |
-| `entities` | 맵과 기능 요청, 대화. 맵을 놓는 계산과 그리는 SVG |
+| `entities` | 맵과 기능 요청, 대화, PRD. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기

@@ -1,0 +1,11 @@
+import type { Prd, PrdState } from '../entities/request-prd.entity.js';
+
+export interface RequestPrdResponse {
+  state: PrdState;
+  /** 옮겨 적지 못한 까닭이에요. */
+  problem?: string;
+  /** 마지막으로 적은 것이에요. 다시 적는 동안에도 내놓아요. */
+  prd?: Prd;
+  /** 만들기 전에 정해야 하는 것이에요. */
+  left: string[];
+}
