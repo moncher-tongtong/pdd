@@ -117,6 +117,12 @@ describe('서버', () => {
       '/api/requests/{id}/chat/messages',
       '/api/requests/{id}/chat/reply',
       '/api/requests/{id}/prd',
+      '/api/team',
+      '/api/team/roles',
+      '/api/team/roles/{id}',
+      '/api/team/members',
+      '/api/team/members/{id}',
+      '/api/team/policies/{kind}',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');
     const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;

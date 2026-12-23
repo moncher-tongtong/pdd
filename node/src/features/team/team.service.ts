@@ -1,0 +1,135 @@
+import { randomUUID } from 'node:crypto';
+import { userInfo } from 'node:os';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { shapeErrors } from '../../utils/shape.util.js';
+import { DECISION_KINDS, OWNER, TEAM_SPECS } from './constants/team.constant.js';
+import type { Member, Policy, Role, Team } from './entities/team.entity.js';
+import type { TeamResponse } from './interfaces/team-response.interface.js';
+import { TeamRepository } from './interfaces/team-repository.interface.js';
+
+const newId = (): string => randomUUID().slice(0, 8);
+
+/** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
+@Injectable()
+export class TeamService {
+  constructor(private readonly teamRepository: TeamRepository) {}
+
+  find(): TeamResponse {
+    return { ...(this.teamRepository.latest() ?? alone()), me: OWNER };
+  }
+
+  addRole(form: unknown): TeamResponse {
+    const role = { ...shaped<Omit<Role, 'id'>>(form, 'role'), id: newId() };
+    return this.save((team) => ({ ...team, roles: [...team.roles, role] }));
+  }
+
+  editRole(id: string, form: unknown): TeamResponse {
+    const role = { ...shaped<Omit<Role, 'id'>>(form, 'role'), id };
+    return this.save((team) => ({ ...team, roles: replaced(team.roles, role) }));
+  }
+
+  removeRole(id: string): TeamResponse {
+    return this.save((team) => ({
+      ...team,
+      roles: without(team.roles, id),
+      members: team.members.map((member) => ({
+        ...member,
+        roles: member.roles.filter((role) => role !== id),
+      })),
+    }));
+  }
+
+  addMember(form: unknown): TeamResponse {
+    const member = { ...shaped<Omit<Member, 'id'>>(form, 'member'), id: newId() };
+    return this.save((team) => ({ ...team, members: [...team.members, member] }));
+  }
+
+  editMember(id: string, form: unknown): TeamResponse {
+    const member = { ...shaped<Omit<Member, 'id'>>(form, 'member'), id };
+    return this.save((team) => ({ ...team, members: replaced(team.members, member) }));
+  }
+
+  removeMember(id: string): TeamResponse {
+    if (id === OWNER) throw new ConflictException('서버를 띄운 사람은 뺄 수 없어요.');
+    return this.save((team) => ({ ...team, members: without(team.members, id) }));
+  }
+
+  editPolicy(kind: string, form: unknown): TeamResponse {
+    const known = DECISION_KINDS.find((item) => item === kind);
+    if (!known) throw new NotFoundException('없는 결정이에요.');
+    const { needs } = shaped<Omit<Policy, 'kind'>>(form, 'policy');
+    return this.save((team) => ({
+      ...team,
+      policies: team.policies.map((policy) => (policy.kind === known ? { kind: known, needs } : policy)),
+    }));
+  }
+
+  private save(change: (team: Team) => Team): TeamResponse {
+    const { me, ...team } = this.find();
+    const next = change(team);
+    const problem = conflictIn(next);
+    if (problem) throw new ConflictException(problem);
+    this.teamRepository.add(next, me);
+    return this.find();
+  }
+}
+
+/** 아직 아무것도 정하지 않았을 때예요. 서버를 띄운 사람이 혼자 모두 결정해요. */
+function alone(): Team {
+  const role = { id: 'planner', label: '기획' };
+  return {
+    roles: [role],
+    members: [{ id: OWNER, name: userInfo().username, roles: [role.id] }],
+    policies: DECISION_KINDS.map((kind) => ({ kind, needs: [{ role: role.id, count: 1 }] })),
+  };
+}
+
+/** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
+function shaped<Form>(form: unknown, name: string): Form {
+  const filled =
+    typeof form === 'object' && form !== null
+      ? Object.fromEntries(
+          Object.entries(form)
+            .map(([key, value]): [string, unknown] => [key, typeof value === 'string' ? value.trim() : value])
+            .filter(([, value]) => value !== ''),
+        )
+      : form;
+  const errors = shapeErrors(filled, TEAM_SPECS, name, '$');
+  if (errors.length) throw new BadRequestException(errors);
+  return filled as Form;
+}
+
+function replaced<Item extends { id: string }>(items: Item[], next: Item): Item[] {
+  if (!items.some(({ id }) => id === next.id)) throw new NotFoundException('이미 지워졌어요.');
+  return items.map((item) => (item.id === next.id ? next : item));
+}
+
+function without<Item extends { id: string }>(items: Item[], id: string): Item[] {
+  if (!items.some((item) => item.id === id)) throw new NotFoundException('이미 지워졌어요.');
+  return items.filter((item) => item.id !== id);
+}
+
+function twice(values: string[]): string | undefined {
+  return values.find((value, index) => values.indexOf(value) !== index);
+}
+
+/** 이대로 두면 결정이 끝나지 않거나 누구인지 헷갈리는 곳을 알려요. */
+function conflictIn({ roles, members, policies }: Team): string | undefined {
+  const role = twice(roles.map(({ label }) => label));
+  if (role) return `이름이 같은 역할이 있어요: ${role}`;
+  const email = twice(members.flatMap((member) => (member.email ? [member.email.toLowerCase()] : [])));
+  if (email) return `이메일이 같은 사람이 있어요: ${email}`;
+  const known = (id: string): boolean => roles.some((item) => item.id === id);
+  if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
+  for (const { needs } of policies) {
+    if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
+    if (twice(needs.map((need) => need.role))) return '같은 역할을 두 번 적었어요.';
+    for (const need of needs) {
+      const count = members.filter((member) => member.roles.includes(need.role)).length;
+      if (count >= need.count) continue;
+      const { label } = roles.find((item) => item.id === need.role)!;
+      return `${label} 역할은 ${need.count}명이 결정해야 하는데 맡은 사람이 ${count}명이에요.`;
+    }
+  }
+  return undefined;
+}

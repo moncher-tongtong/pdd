@@ -5,6 +5,7 @@ export const ROUTES = {
   features: '#/',
   map: '#/map',
   requests: '#/requests',
+  settings: '#/settings',
   chat: (request: string): string => `#/requests/${encodeURIComponent(request)}`,
   product: (id: string): string => `#/products/${encodeURIComponent(id)}`,
 };

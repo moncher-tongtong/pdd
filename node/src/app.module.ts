@@ -7,6 +7,7 @@ import { ProductMapModule } from './features/product-map/product-map.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
 import { RequestChatModule } from './features/request-chat/request-chat.module.js';
 import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
+import { TeamModule } from './features/team/team.module.js';
 
 /** 맵 서버예요. */
 @Module({
@@ -19,6 +20,7 @@ import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
     FeatureRequestModule,
     RequestChatModule,
     RequestPrdModule,
+    TeamModule,
   ],
 })
 export class AppModule {}

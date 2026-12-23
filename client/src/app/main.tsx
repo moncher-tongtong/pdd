@@ -7,6 +7,7 @@ import './styles/panel.css';
 import './styles/shell.css';
 import './styles/requests.css';
 import './styles/chat.css';
+import './styles/team.css';
 
 createRoot(document.getElementById('fm')!).render(
   <StrictMode>

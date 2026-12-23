@@ -1,0 +1,75 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import { TeamService } from './team.service.js';
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'pdd-team-'));
+});
+afterEach(() => rmSync(root, { recursive: true }));
+
+const started = (): TeamService =>
+  new TeamService(new SqliteTeamRepository(new SqliteDatabase(join(root, 'pdd.db'))));
+
+describe('팀', () => {
+  it('처음에는 서버를 띄운 사람이 모두 결정해요', () => {
+    const { me, members, roles, policies } = started().find();
+    expect(members).toMatchObject([{ id: me, roles: [roles[0].id] }]);
+    expect(policies).toEqual([{ kind: 'prd', needs: [{ role: roles[0].id, count: 1 }] }]);
+  });
+
+  it('역할을 만들어 맡기고 여럿이 함께 결정하게 해요. 서버를 다시 띄워도 남아요', () => {
+    const team = started();
+    const [planner, developer] = team.addRole({ label: ' 개발 ' }).roles;
+    expect(developer.label).toBe('개발');
+    team.addMember({ name: '민지', email: 'minji@example.com', roles: [developer.id] });
+    const needs = [
+      { role: planner.id, count: 1 },
+      { role: developer.id, count: 1 },
+    ];
+    expect(team.editPolicy('prd', { needs }).policies).toEqual([{ kind: 'prd', needs }]);
+    expect(started().find()).toEqual(team.find());
+  });
+
+  it('결정할 사람이 모자라게 바꾸지 않아요', () => {
+    const team = started();
+    const { me, roles } = team.find();
+    const short = '기획 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
+    expect(() => team.editMember(me, { name: '나', roles: [] })).toThrow(short);
+    expect(() => team.editPolicy('prd', { needs: [{ role: roles[0].id, count: 2 }] })).toThrow(
+      '기획 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.',
+    );
+    expect(() => team.removeRole(roles[0].id)).toThrow('결정을 맡고 있는 역할은 지울 수 없어요.');
+    expect(team.find().roles).toEqual(roles);
+  });
+
+  it('누구인지 헷갈리는 이름이나 주소는 받지 않아요', () => {
+    const team = started();
+    expect(() => team.addRole({ label: '기획' })).toThrow('이름이 같은 역할');
+    team.addMember({ name: '민지', email: 'minji@example.com', roles: [] });
+    expect(() => team.addMember({ name: '지민', email: 'Minji@example.com', roles: [] })).toThrow(
+      '이메일이 같은 사람',
+    );
+    expect(() => team.addMember({ name: '지민', roles: ['none'] })).toThrow('없는 역할');
+    expect(() => team.addMember({ name: ' ', roles: [] })).toThrow(BadRequestException);
+  });
+
+  it('역할을 지우면 맡은 사람에게서도 빠져요', () => {
+    const team = started();
+    const { id } = team.addRole({ label: '개발' }).roles[1];
+    team.addMember({ name: '민지', roles: [id] });
+    expect(team.removeRole(id).members[1].roles).toEqual([]);
+  });
+
+  it('서버를 띄운 사람은 빼지 않고, 없는 것은 바꾸지 않아요', () => {
+    const team = started();
+    expect(() => team.removeMember(team.find().me)).toThrow('서버를 띄운 사람은 뺄 수 없어요.');
+    expect(() => team.editRole('none', { label: '개발' })).toThrow(NotFoundException);
+    expect(() => team.removeMember('none')).toThrow(NotFoundException);
+    expect(() => team.editPolicy('none', { needs: [] })).toThrow(NotFoundException);
+  });
+});
