@@ -10,7 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { LOCKED_PATHS } from '../../features/request-build/constants/request-build.constant.js';
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { GitAppWorkspace } from './git-app-workspace.js';
 
@@ -39,11 +40,16 @@ describe('앱 저장소의 사본', () => {
     git('add', file);
     git('commit', '-m', file);
   };
+  /** 에이전트가 사본에 적은 것이에요. */
+  const put = (file: string, content: string): void => {
+    mkdirSync(dirname(join(copy, file)), { recursive: true });
+    writeFileSync(join(copy, file), content);
+  };
   /** 사본의 마지막 커밋까지 검사를 통과한 것으로 보고 합쳐요. */
   const merge = async (): Promise<boolean> =>
     workspace.merge('a', (await workspace.range('a', signal)).head, signal);
   const open = (prepare = async (): Promise<void> => {}): Promise<string> =>
-    workspace.open('a', PRD, prepare, signal);
+    workspace.open('a', PRD, LOCKED_PATHS, prepare, signal);
   const calls = (): string => readFileSync(join(home, 'calls'), 'utf8');
 
   beforeEach(() => {
@@ -126,8 +132,7 @@ describe('앱 저장소의 사본', () => {
     rmSync(join(copy, '.swiftformat'));
     writeFileSync(join(copy, 'product/prd/b.json'), '{}');
     writeFileSync(join(copy, 'Feature.swift'), 'made');
-    const locked = ['mise.toml', '.swiftformat', '.claude/**', 'product/prd/**'];
-    expect((await workspace.restore('a', locked, signal)).sort()).toEqual(
+    expect((await workspace.restore('a', LOCKED_PATHS, signal)).sort()).toEqual(
       ['.claude/settings.json', '.claude/한글.md', '.swiftformat', 'mise.toml', 'product/prd/b.json'].sort(),
     );
     expect(readFileSync(plugins, 'utf8')).toBe('{}');
@@ -137,17 +142,66 @@ describe('앱 저장소의 사본', () => {
     );
   });
 
-  it('main과 충돌하면 도구를 갖추지 않고 에이전트가 풀게 두고, 푼 것을 커밋해요', async () => {
+  it('검사를 덮어쓰는 자리는 이름을 바꾸거나 git에서 숨겨도 되돌려요', async () => {
+    await open();
+    const added = [
+      '.mise.local.toml',
+      '.Mise.toml',
+      '.config/mise/tasks/lint',
+      'mise-tasks/lint',
+      'Features/A/.swiftlint.yml',
+      'Features/A/.gitignore',
+    ];
+    for (const file of added) put(file, '*');
+    put('.gitignore', '*');
+    put('.build/checkouts/Kit/.swiftlint.yml', '받은 것');
+    expect((await workspace.restore('a', LOCKED_PATHS, signal)).sort()).toEqual(
+      ['.gitignore', ...added].sort(),
+    );
+    expect(readFileSync(join(copy, '.gitignore'), 'utf8')).toBe('.build/\n');
+    expect(existsSync(join(copy, '.build/checkouts/Kit/.swiftlint.yml'))).toBe(true);
+  });
+
+  it('되돌리기 전에 멈췄어도 이어서 만들 때는 막은 자리를 main의 것으로 맞춰요', async () => {
+    commit('.swiftlint.yml', 'strict');
+    commit('mise.toml', '[tools]');
+    await open();
+    put('mise.toml', '[tasks.check]');
+    renameSync(join(copy, '.swiftlint.yml'), join(copy, 'Features.yml'));
+    put('Features/A/.swiftlint.yml', 'strict');
+    put('Feature.swift', 'half');
+    commit('mise.toml', '[tools]\nnode = "24"');
+    await open();
+    await workspace.commit('a', '공유 만듦', signal);
+    expect(git('diff', '--name-status', '--no-renames', 'main', workspace.branch('a'))).toBe(
+      'A\tFeature.swift\nA\tFeatures.yml\nA\tproduct/prd/a.json\n',
+    );
+  });
+
+  it('main과 충돌하면 워크스페이스를 만들지 않고 에이전트가 풀게 두고, 푼 것을 커밋해요', async () => {
     await open();
     writeFileSync(join(copy, 'Feature.swift'), 'made');
     commit('Feature.swift', 'mine');
     const before = calls();
     await open();
-    expect(calls()).toBe(before);
+    expect(calls().slice(before.length)).not.toContain('run generate');
     expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toContain('<<<<<<<');
     writeFileSync(join(copy, 'Feature.swift'), 'made');
     await workspace.commit('a', '공유 만듦', signal);
     expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
+  });
+
+  it('git에 없는 설정과 패키지는 에이전트가 고쳤어도 검사하기 전에 새로 갖춰요', async () => {
+    writeFileSync(join(app, 'mise.local.toml'), '[env]');
+    await open();
+    put('mise.local.toml', '[tasks.check]');
+    const before = calls();
+    await workspace.check('a', signal);
+    expect(readFileSync(join(copy, 'mise.local.toml'), 'utf8')).toBe('[env]');
+    expect(calls().slice(before.length)).toMatch(/^mise exec -- npm ci\nmise run generate\nmise run check\n/);
+    rmSync(join(app, 'mise.local.toml'));
+    await workspace.check('a', signal);
+    expect(existsSync(join(copy, 'mise.local.toml'))).toBe(false);
   });
 
   it('검사에 걸리면 까닭을, 통과하면 코드에서 읽은 구조를 돌려줘요', async () => {

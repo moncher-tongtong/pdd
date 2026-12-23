@@ -233,7 +233,7 @@ export class RequestBuildService implements OnModuleDestroy {
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
     const prepare = (copy: string): Promise<void> => agent.prepare(copy, abort.signal);
-    const folder = await this.appWorkspace.open(requestId, prd, prepare, abort.signal);
+    const folder = await this.appWorkspace.open(requestId, prd, LOCKED_PATHS, prepare, abort.signal);
     if (made) {
       const problem = await this.check(running);
       if (!problem) return this.appWorkspace.range(requestId, abort.signal);
