@@ -3,9 +3,17 @@ import { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-bui
 import type { BuildState, BuildStep, FileChange } from '../entities/request-build.entity.js';
 import type { RequestBuildResponse } from '../interfaces/request-build-response.interface.js';
 
+export class BuildDoingDto implements Pick<BuildStep, keyof BuildDoingDto> {
+  @ApiProperty({ enum: STEP_KINDS, enumName: 'BuildStepKind' }) kind!: BuildStep['kind'];
+  @ApiProperty() text!: string;
+}
+
 export class RequestBuildDto implements Pick<RequestBuildResponse, keyof RequestBuildDto> {
   @ApiProperty({ enum: BUILD_STATES, enumName: 'BuildState' }) state!: BuildState;
-  @ApiPropertyOptional({ description: '만드는 동안 에이전트가 마지막으로 한 말이에요.' }) doing?: string;
+  @ApiPropertyOptional({ description: '만들거나 합치는 동안 마지막으로 한 일이에요.' }) doing?: BuildDoingDto;
+  @ApiPropertyOptional({ description: '만들거나 합치기 시작한 때예요. 1970년부터 센 초예요.' })
+  startedAt?: number;
+  @ApiProperty() cancelable!: boolean;
   @ApiPropertyOptional({ description: '만들지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;

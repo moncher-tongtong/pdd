@@ -7,8 +7,10 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestBuildRepository } from '../../infrastructure/sqlite/sqlite-request-build.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
+import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { PrdStage } from '../task/entities/task.entity.js';
 import type { TaskService } from '../task/task.service.js';
@@ -38,6 +40,8 @@ let prds: SqliteRequestPrdRepository;
 let settled: Subject<string>;
 let stage: PrdStage;
 let builds: RequestBuildService;
+/** 맵에 반영한 것이에요. */
+let mapped: unknown[];
 /** 에이전트에게 시킨 것과 그 답을 정하는 함수예요. */
 let turns: {
   turn: BuildTurn;
@@ -58,6 +62,7 @@ beforeEach(() => {
   turns = [];
   checks = [];
   merges = [];
+  mapped = [];
   builds = started();
   for (const id of ['a', 'b']) {
     const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
@@ -74,10 +79,13 @@ function started(): RequestBuildService {
     new FeatureRequestService(new SqliteFeatureRequestRepository(database)),
     prds,
     { settled, prdStage: () => stage } as unknown as TaskService,
+    { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
+    { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
       open: async (id) => `/builds/${id}`,
       commit: async () => {},
       check: async () => checks.shift() ?? passing(),
+      map: async (id) => ({ definition: id, structure: passing() }),
       merge: async () => (merges.shift() ?? (() => true))(),
       range: async (id) => ({ base: 'main', head: id }),
       changes: async ({ base, head }) => [
@@ -86,8 +94,9 @@ function started(): RequestBuildService {
       branch: (id) => `request/${id}`,
     },
     {
-      build: (turn, _schema, step) =>
-        new Promise((resolve) => {
+      build: (turn, _schema, step, signal) =>
+        new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('Claude가 답을 마치지 못했어요.')));
           turns.push({ turn, step, finish: (outcome) => resolve({ outcome, session: 's' }) });
         }),
     },
@@ -98,17 +107,22 @@ const state = (id = 'a'): string => builds.find(id).state;
 const asked = (count: number): Promise<void> => vi.waitFor(() => expect(turns).toHaveLength(count));
 
 describe('확정한 PRD 만들기', () => {
-  it('PRD를 확정하면 바로 만들고, 검사를 통과하면 main에 합쳐요', async () => {
+  it('PRD를 확정하면 바로 만들고, 검사를 통과하면 main에 합쳐 맵에 반영해요', async () => {
     expect(state()).toBe('ready');
     settled.next('a');
     await asked(1);
     turns[0].step({ kind: 'say', text: '테스트를 써요.' });
     turns[0].step({ kind: 'read', text: 'Hello.swift' });
-    expect(builds.find('a')).toEqual({ state: 'building', doing: '테스트를 써요.' });
+    expect(builds.find('a')).toMatchObject({
+      state: 'building',
+      doing: { kind: 'read', text: 'Hello.swift' },
+      cancelable: true,
+    });
     expect(turns[0].turn).toEqual({ folder: '/builds/a', requestId: 'a' });
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
-    expect(started().find('a')).toEqual({ state: 'merged' });
+    expect(mapped).toEqual(['a', passing()]);
+    expect(started().find('a')).toEqual({ state: 'merged', cancelable: false });
     expect(await started().changes('a')).toMatchObject([{ path: 'main..a' }]);
   });
 
@@ -168,8 +182,11 @@ describe('확정한 PRD 만들기', () => {
       state: 'built',
       held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
       branch: 'request/a',
+      cancelable: false,
     });
-    builds.merge('a');
+    expect(mapped).toEqual([]);
+    checks = [{ problem: '이미 통과한 것은 다시 검사하지 않아요' }];
+    expect(builds.merge('a').state).toBe('merging');
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(turns).toHaveLength(1);
   });
@@ -182,7 +199,7 @@ describe('확정한 PRD 만들기', () => {
     turns[0].finish(COVERED);
     await asked(2);
     expect(turns[1].turn.rework).toBeUndefined();
-    expect(state()).toBe('building');
+    expect(state()).toBe('merging');
     turns[1].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
   });
@@ -206,7 +223,9 @@ describe('확정한 PRD 만들기', () => {
     builds.start('a');
     await asked(1);
     turns[0].finish({ covered: [], question: '돈을 받나요?' });
-    await vi.waitFor(() => expect(builds.find('a')).toEqual({ state: 'stopped', problem: '돈을 받나요?' }));
+    await vi.waitFor(() =>
+      expect(builds.find('a')).toMatchObject({ state: 'stopped', problem: '돈을 받나요?' }),
+    );
   });
 
   it('한 번에 하나만 만들고, 기다리는 사이에 확정이 풀린 PRD는 만들지 않아요', async () => {
@@ -218,6 +237,41 @@ describe('확정한 PRD 만들기', () => {
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state('b')).toBe('none'));
     expect(turns).toHaveLength(1);
+  });
+
+  it('만들던 것을 취소하면 꺼질 때까지 알리고, 이어서 만들 수 있게 두고, 다음 요청으로 넘어가요', async () => {
+    builds.start('a');
+    builds.start('b');
+    await asked(1);
+    expect(builds.cancel('a')).toMatchObject({ state: 'building', cancelable: false });
+    expect(() => builds.cancel('a')).toThrow(ConflictException);
+    await asked(2);
+    expect(turns[1].turn.requestId).toBe('b');
+    expect(builds.find('a')).toMatchObject({
+      state: 'stopped',
+      problem: '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.',
+    });
+    expect(builds.start('a').state).toBe('queued');
+    expect(builds.cancel('a').state).toBe('stopped');
+  });
+
+  it('합치다 취소하면 main은 그대로 두고, 만든 것은 다시 합칠 수 있어요', async () => {
+    prds.add('a', SEEN);
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(COVERED);
+    await vi.waitFor(() => expect(state()).toBe('built'));
+    merges = [() => false];
+    checks = [{ problem: '충돌했어요' }];
+    builds.merge('a');
+    await asked(2);
+    builds.cancel('a');
+    await vi.waitFor(() => expect(state()).toBe('built'));
+    expect(builds.find('a').held).toBe('합치기를 취소했어요.');
+    expect(await builds.changes('a')).toMatchObject([{ path: 'main..a' }]);
+    expect(mapped).toEqual([]);
+    builds.merge('a');
+    await vi.waitFor(() => expect(state()).toBe('merged'));
   });
 
   it('확정하지 않은 PRD는 만들지 않고, 바꿔서 다시 확정한 PRD는 새로 만들어요', async () => {
@@ -237,7 +291,7 @@ describe('확정한 PRD 만들기', () => {
     await asked(1);
     builds.onModuleDestroy();
     builds = started();
-    expect(builds.find('a')).toEqual({ state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' });
+    expect(builds.find('a')).toMatchObject({ state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' });
     expect(turns).toHaveLength(1);
   });
 });

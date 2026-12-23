@@ -1,8 +1,10 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
+import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskService } from '../task/task.service.js';
@@ -22,11 +24,23 @@ import type { RequestBuildResponse } from './interfaces/request-build-response.i
 
 const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
+/** 사람이 취소해서 멈춘 것이에요. 서버가 꺼져서 멈춘 것과 갈라요. */
+const CANCELED = new Error('사람이 취소했어요.');
+
+const now = (): number => Date.now() / 1000;
+
+type Doing = Pick<BuildStep, 'kind' | 'text'>;
+
+const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기다려요.' };
+
 interface Running {
   id: number;
   requestId: string;
+  startedAt: number;
   state: 'building' | 'checking';
-  doing?: string;
+  /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
+  merging: boolean;
+  doing?: Doing;
   abort: AbortController;
 }
 
@@ -42,6 +56,8 @@ export class RequestBuildService implements OnModuleDestroy {
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestPrdRepository: RequestPrdRepository,
     private readonly taskService: TaskService,
+    private readonly productDefinitionService: ProductDefinitionService,
+    private readonly codeStructureService: CodeStructureService,
     private readonly appWorkspace: AppWorkspace,
     private readonly buildAgent: BuildAgent,
   ) {
@@ -51,17 +67,13 @@ export class RequestBuildService implements OnModuleDestroy {
   find(requestId: string): RequestBuildResponse {
     this.featureRequestService.find(requestId);
     if (this.running?.requestId === requestId) {
-      const { state, doing } = this.running;
-      return { state, doing };
+      const { state, merging, doing, startedAt, abort } = this.running;
+      return { state: merging ? 'merging' : state, doing, startedAt, cancelable: !abort.signal.aborted };
     }
-    if (this.queue.has(requestId)) return { state: 'queued' };
-    if (this.taskService.prdStage(requestId) !== 'settled') return { state: 'none' };
-    const build = this.requestBuildRepository.latest(requestId);
-    if (build?.prdVersion !== this.requestPrdRepository.latest(requestId)!.version) return { state: 'ready' };
-    if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
-    if (build.problem) return { state: 'stopped', problem: build.problem };
-    if (build.merged) return { state: 'merged' };
-    return { state: 'built', held: build.held, branch: this.appWorkspace.branch(requestId) };
+    const looked = this.queue.get(requestId);
+    if (looked !== undefined)
+      return { state: looked ? 'merging' : 'queued', doing: WAITING, cancelable: true };
+    return { ...this.rest(requestId), cancelable: false };
   }
 
   steps(requestId: string): BuildStep[] {
@@ -93,8 +105,26 @@ export class RequestBuildService implements OnModuleDestroy {
     return this.find(requestId);
   }
 
+  /** 띄운 명령이 모두 꺼질 때까지는 취소하는 중이에요. 만들던 것은 사본에 남아서 이어서 만들 수 있어요. */
+  cancel(requestId: string): RequestBuildResponse {
+    if (!this.find(requestId).cancelable) throw new ConflictException('지금은 취소할 것이 없어요.');
+    if (!this.queue.delete(requestId)) this.running!.abort.abort(CANCELED);
+    return this.find(requestId);
+  }
+
   onModuleDestroy(): void {
     this.running?.abort.abort();
+  }
+
+  /** 만들지도 기다리지도 않을 때의 상태예요. */
+  private rest(requestId: string): Omit<RequestBuildResponse, 'cancelable'> {
+    if (this.taskService.prdStage(requestId) !== 'settled') return { state: 'none' };
+    const build = this.requestBuildRepository.latest(requestId);
+    if (build?.prdVersion !== this.requestPrdRepository.latest(requestId)!.version) return { state: 'ready' };
+    if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
+    if (build.problem) return { state: 'stopped', problem: build.problem };
+    if (build.merged) return { state: 'merged' };
+    return { state: 'built', held: build.held, branch: this.appWorkspace.branch(requestId) };
   }
 
   private enqueue(requestId: string, looked: boolean): void {
@@ -108,16 +138,20 @@ export class RequestBuildService implements OnModuleDestroy {
       // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면 다시 들어와요.
       if (this.taskService.prdStage(requestId) !== 'settled') continue;
       const { version, prd } = this.requestPrdRepository.latest(requestId)!;
+      const made = looked ? this.requestBuildRepository.latest(requestId)?.range : undefined;
       const id = this.requestBuildRepository.start(requestId, version);
-      this.running = { id, requestId, state: 'building', abort: new AbortController() };
+      const abort = new AbortController();
+      this.running = { id, requestId, startedAt: now(), state: 'building', merging: looked, abort };
       try {
-        const range = await this.build(this.running, prd, looked);
+        const range = made ?? (await this.build(this.running, prd, looked));
         this.requestBuildRepository.finish(id, await this.land(this.running, prd, looked, range));
       } catch (error) {
-        if (this.running.abort.signal.aborted) return;
-        const { message } = error as Error;
-        this.note(id, 'failed', message);
-        this.requestBuildRepository.finish(id, { problem: message, merged: false });
+        if (isShutDown(abort.signal)) return;
+        const problem = abort.signal.aborted
+          ? '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.'
+          : (error as Error).message;
+        this.note(this.running, 'failed', problem);
+        this.requestBuildRepository.finish(id, { problem, merged: false });
       }
       this.running = undefined;
     }
@@ -129,22 +163,19 @@ export class RequestBuildService implements OnModuleDestroy {
    * `made`면 이미 만든 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요.
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<ChangeRange> {
-    const { id, requestId, abort } = running;
+    const { requestId, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
-    this.note(id, 'stage', '앱 저장소의 사본을 준비해요.');
+    this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
     const folder = await this.appWorkspace.open(requestId, prd, abort.signal);
     if (made && !(await this.check(running))) return this.appWorkspace.range(requestId, abort.signal);
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
-      this.note(id, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
+      this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
       const { outcome, session } = await this.buildAgent.build(
         { folder, requestId, rework },
         SCHEMA,
-        (step) => {
-          this.requestBuildRepository.addStep(id, step);
-          if (step.kind === 'say') running.doing = step.text;
-        },
+        (step) => this.keep(running, step),
         abort.signal,
       );
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
@@ -162,51 +193,64 @@ export class RequestBuildService implements OnModuleDestroy {
     running: Running,
     more: (structure: CodeStructure) => string = () => '',
   ): Promise<string> {
-    const { id, requestId, abort } = running;
     running.state = 'checking';
-    running.doing = undefined;
-    this.note(id, 'stage', '서버가 앱의 검사를 다시 돌려요.');
-    const result = await this.appWorkspace.check(requestId, abort.signal);
+    this.note(running, 'stage', '서버가 앱의 검사를 다시 돌려요.');
+    const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : more(result);
-    if (problem) this.note(id, 'failed', problem);
-    else this.note(id, 'stage', '검사를 모두 통과했어요.');
+    if (problem) this.note(running, 'failed', problem);
+    else this.note(running, 'stage', '검사를 모두 통과했어요.');
     return problem;
   }
 
-  /** 확인을 모두 마친 것을 `main`에 합쳐요. 합치지 않았으면 까닭을 `held`로 돌려줘요. */
+  /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 합치지 않았으면 까닭을 `held`로 돌려줘요. */
   private async land(
     running: Running,
     prd: Prd,
     looked: boolean,
     made: ChangeRange,
   ): Promise<Pick<Build, 'held' | 'merged' | 'range'>> {
-    const { id, requestId, abort } = running;
+    const { requestId, abort } = running;
     if (!looked && prd.rules.some(({ check }) => check === 'screen'))
       return {
         held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
         merged: false,
         range: made,
       };
+    running.merging = true;
     let range = made;
     try {
-      while (!(await this.appWorkspace.merge(requestId, abort.signal))) {
-        this.note(id, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
+      for (;;) {
+        this.note(running, 'stage', '`main`에 합쳐요.');
+        const { definition, structure } = await this.appWorkspace.map(requestId, abort.signal);
+        if (await this.appWorkspace.merge(requestId, range.head, abort.signal)) {
+          this.productDefinitionService.receive(definition);
+          this.codeStructureService.receive(structure);
+          break;
+        }
+        this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
         range = await this.build(running, prd, true);
       }
     } catch (error) {
-      abort.signal.throwIfAborted();
-      const { message } = error as Error;
-      this.note(id, 'failed', message);
-      return { held: message, merged: false, range };
+      if (isShutDown(abort.signal)) throw error;
+      const held = abort.signal.aborted ? '합치기를 취소했어요.' : (error as Error).message;
+      this.note(running, 'failed', held);
+      return { held, merged: false, range };
     }
-    this.note(id, 'stage', '`main`에 합쳤어요.');
+    this.note(running, 'stage', '`main`에 합치고 맵에 반영했어요.');
     return { merged: true, range };
   }
 
-  private note(id: number, kind: 'stage' | 'failed', text: string): void {
-    this.requestBuildRepository.addStep(id, { kind, text });
+  private note(running: Running, kind: 'stage' | 'failed', text: string): void {
+    this.keep(running, { kind, text });
+  }
+
+  private keep(running: Running, step: Omit<BuildStep, 'at'>): void {
+    this.requestBuildRepository.addStep(running.id, step);
+    running.doing = { kind: step.kind, text: step.text };
   }
 }
+
+const isShutDown = ({ aborted, reason }: AbortSignal): boolean => aborted && reason !== CANCELED;
 
 function checked(outcome: unknown): BuildOutcome {
   const errors = shapeErrors(outcome, BUILD_SPECS, 'outcome', '$');

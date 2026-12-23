@@ -39,6 +39,9 @@ describe('앱 저장소의 사본', () => {
     git('add', file);
     git('commit', '-m', file);
   };
+  /** 사본의 마지막 커밋까지 검사를 통과한 것으로 보고 합쳐요. */
+  const merge = async (): Promise<boolean> =>
+    workspace.merge('a', (await workspace.range('a', signal)).head, signal);
   const calls = (): string => readFileSync(join(home, 'calls'), 'utf8');
 
   beforeEach(() => {
@@ -113,6 +116,8 @@ describe('앱 저장소의 사본', () => {
   it('검사에 걸리면 까닭을, 통과하면 코드에서 읽은 구조를 돌려줘요', async () => {
     await workspace.open('a', PRD, signal);
     expect(await workspace.check('a', signal)).toEqual(STRUCTURE);
+    writeFileSync(join(copy, 'product/map.json'), '{"title":"맵"}');
+    expect(await workspace.map('a', signal)).toEqual({ definition: { title: '맵' }, structure: STRUCTURE });
     writeFileSync(join(copy, 'Broken.swift'), '');
     expect(await workspace.check('a', signal)).toEqual({
       problem: '`mise run check`가 실패했어요.\n테스트가 실패했어요',
@@ -129,7 +134,7 @@ describe('앱 저장소의 사본', () => {
 
     it('앱 폴더에 만든 것과 테스트 결과를 옮기고, 겹치지 않는 변경은 그대로 둬요', async () => {
       writeFileSync(join(app, 'note.txt'), '적던 것');
-      expect(await workspace.merge('a', signal)).toBe(true);
+      expect(await merge()).toBe(true);
       expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('made');
       expect(existsSync(join(app, 'dd/Logs/Test/1.xcresult'))).toBe(true);
       expect(readFileSync(join(app, 'note.txt'), 'utf8')).toBe('적던 것');
@@ -137,19 +142,27 @@ describe('앱 저장소의 사본', () => {
 
     it('만드는 사이에 main이 바뀌었으면 합치지 않아요', async () => {
       commit('Other.swift', 'other');
-      expect(await workspace.merge('a', signal)).toBe(false);
+      expect(await merge()).toBe(false);
+      expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+    });
+
+    it('검사한 뒤에 사본이 바뀌었으면 합치지 않아요', async () => {
+      const { head } = await workspace.range('a', signal);
+      writeFileSync(join(copy, 'Feature.swift'), '검사하지 않은 것');
+      await workspace.commit('a', '다시 만듦', signal);
+      expect(await workspace.merge('a', head, signal)).toBe(false);
       expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
     });
 
     it('커밋하지 않은 변경과 겹치면 그 변경을 지키고 까닭을 말해요', async () => {
       writeFileSync(join(app, 'Feature.swift'), '적던 것');
-      await expect(workspace.merge('a', signal)).rejects.toThrow('앱 폴더의 변경과 겹쳐서');
+      await expect(merge()).rejects.toThrow('앱 폴더의 변경과 겹쳐서');
       expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('적던 것');
     });
 
     it('앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요', async () => {
       git('switch', '--quiet', '-c', 'mine');
-      expect(await workspace.merge('a', signal)).toBe(true);
+      expect(await merge()).toBe(true);
       expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
       expect(git('rev-parse', 'main')).toBe(git('rev-parse', workspace.branch('a')));
     });
@@ -168,7 +181,7 @@ describe('앱 저장소의 사본', () => {
     await workspace.open('a', PRD, signal);
     const range = await workspace.range('a', signal);
     mkdirSync(join(copy, 'dd/Logs/Test/1.xcresult'), { recursive: true });
-    expect(await workspace.merge('a', signal)).toBe(true);
+    expect(await merge()).toBe(true);
     const changes = await workspace.changes(range);
     expect(changes.map(({ kind, was, path }) => [kind, was, path])).toEqual([
       ['added', undefined, 'App.swift'],
