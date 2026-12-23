@@ -1,7 +1,6 @@
 import { MessageCircle } from 'lucide-react';
 import { useTasks } from '@/entities/task';
 import type { Task } from '@/entities/task';
-import { usePrd } from '@/entities/request-prd';
 import { Decide } from '@/features/decide';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
@@ -29,6 +28,11 @@ export function QueuePage({ talking }: { talking?: string }) {
                 <article key={task.id} className="req-card" aria-label={task.label}>
                   <Title task={task} />
                   <Votes task={task} />
+                  {task.doing && (
+                    <p role="status" className="fm-muted">
+                      {task.doing}
+                    </p>
+                  )}
                 </article>
               ))}
             </>
@@ -76,12 +80,11 @@ function Votes({ task: { votes } }: { task: Task }) {
 }
 
 function Waiting({ task, talking }: { task: Task; talking: boolean }) {
-  const { data } = usePrd(task.requestId);
   return (
     <article className="req-card" aria-label={task.label}>
       <Title task={task} />
       <Votes task={task} />
-      <div className="prd">{data?.prd && <PrdDocument prd={data.prd} />}</div>
+      <div className="prd">{task.prd && <PrdDocument prd={task.prd} />}</div>
       <Decide task={task}>
         <a
           className="fm-button"

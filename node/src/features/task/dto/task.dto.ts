@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PrdDto } from '../../request-prd/dto/request-prd.dto.js';
 import { TASK_KINDS } from '../../team/constants/team.constant.js';
 import type { TaskKind } from '../../team/entities/team.entity.js';
 import { TASK_STATES } from '../constants/task.constant.js';
@@ -35,6 +36,9 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ type: [NeedProgressDto], description: '끝났으면 비어 있어요.' }) needs!: NeedProgressDto[];
   @ApiProperty({ description: '내가 결정할 차례인지예요.' }) mine!: boolean;
   @ApiPropertyOptional({ description: '지금 내가 결정할 수 없는 까닭이에요.' }) blocked?: string;
+  @ApiPropertyOptional({ description: '기다리는 동안 보고 결정할 PRD예요.' }) prd?: PrdDto;
+  @ApiPropertyOptional({ description: '돌려보낸 것을 에이전트가 고치는 동안 무엇을 하고 있는지예요.' })
+  doing?: string;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */

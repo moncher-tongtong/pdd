@@ -64,6 +64,7 @@ export const UI = {
     stopped: '답을 받다가 멈췄어요.',
     retry: '답 다시 받기',
     thinking: '생각하고 있어요…',
+    writingPrd: '정한 것을 PRD에 옮겨 적고 있어요…',
     input: '할 말',
     placeholder: '답이나 하고 싶은 말을 적어요',
     send: '보내기',

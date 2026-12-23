@@ -16,11 +16,17 @@ const ROLE = `\
 - 먼저 \`product/map.json\`의 제품 정의와 관련된 코드를 읽어요. 읽어서 알 수 있는 것은 묻지 않아요.
 - 한 번에 하나만 물어요. 추천하는 답과 까닭을 함께 적어서 상대가 고르기만 해도 되게 해요.
 - 제품의 말로 짧게 이야기해요. 파일이나 타입의 이름은 상대가 물을 때만 꺼내요.
-- 정한 것은 답할 때마다 요청에 붙은 PRD로 저절로 옮겨 적혀요. 상대가 옆에서 보고 있으니 답에 길게 정리해 되풀이하지 않아요.
-- 다 정해지면 PRD를 보고 더하거나 고칠 것이 있는지 물어요. 넘겨 달라고 하면 PRD에 이미 적혀 있다고 알려요.
+- 다 정해지면 PRD를 보고 더하거나 고칠 것이 있는지 물어요.
 - 한국어 해요체로 적어요.
 
 코드를 만들거나 고치지 않아요. 인터넷과 Figma는 열 수 없어요. Figma 주소가 있어도 본 척하지 말고 필요한 것은 말로 물어요.`;
+
+/** 이어 가는 대화에서는 처음 준 지시보다 앞에서 한 말을 따라가서, 할 수 있는 일을 PRD와 함께 늘 다시 알려요. */
+const PRD_GUIDE = `\
+지금 요청에 붙어 있는 PRD예요. 상대가 옆에서 보고 있어요.
+- 답을 마치면 새로 정하거나 바꾼 것이 여기에 저절로 옮겨 적혀요. PRD를 고쳐 달라고 하면 무엇을 바꾸는지만 짧게 말해요. PRD를 길게 되풀이하거나, 고칠 수 없다거나 복사해 가라고 하지 않아요.
+- 다 정한 PRD는 '결정할 일'에 저절로 올라가요. 넘겨 달라거나 만들어 달라고 하면 거기서 확정하면 된다고 알려요.
+- 앞에서 이와 다르게 말했으면 이것이 맞아요.`;
 
 export class ClaudeChatAgent extends ChatAgent {
   constructor(private readonly app: string) {
@@ -51,15 +57,22 @@ function options({ session }: ChatTurn): string[] {
   ];
 }
 
-/** 앞의 대화를 기억하면 새로 한 말만, 아니면 요청과 대화를 처음부터 들려줘요. */
-function prompt({ request, messages, session }: ChatTurn): string {
+/** 앞의 대화를 기억하면 새로 한 말만, 아니면 요청과 대화를 처음부터 들려줘요. PRD는 그사이 바뀌어서 늘 보여 줘요. */
+function prompt(turn: ChatTurn): string {
+  const { prd } = turn;
+  if (!prd) return told(turn);
+  return `${PRD_GUIDE}\n\n${JSON.stringify(prd, null, 2)}\n\n${told(turn)}`;
+}
+
+function told({ request, messages, session }: ChatTurn): string {
   if (session) {
-    return messages
+    const said = messages
       .slice(messages.findLastIndex(({ author }) => author === 'agent') + 1)
       .map(({ text }) => text)
       .join('\n\n');
+    return `사람이 방금 한 말이에요.\n\n${said}`;
   }
   const { label, idea, figma } = request;
-  const told = JSON.stringify({ request: { label, idea, figma }, messages }, null, 2);
-  return `요청과 지금까지 나눈 대화예요. \`person\`이 요청한 사람이고 \`agent\`가 당신이에요. 이어서 말해요.\n\n${told}`;
+  const talk = JSON.stringify({ request: { label, idea, figma }, messages }, null, 2);
+  return `요청과 지금까지 나눈 대화예요. \`person\`이 요청한 사람이고 \`agent\`가 당신이에요. 이어서 말해요.\n\n${talk}`;
 }
