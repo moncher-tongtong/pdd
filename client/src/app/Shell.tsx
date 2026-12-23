@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Charted, MapView, Remote } from '@/entities/map';
+import { NotifyButton } from '@/features/notify';
 import { ThemeButton } from '@/features/switch-theme';
 import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
@@ -57,6 +58,7 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
           <h1>{product?.label ?? TITLES[route] ?? UI.pages.features}</h1>
           <span className="shell-note">{product?.problem}</span>
           <span className="fm-run">{view.ranAt === undefined ? UI.noRun : UI.ranAt(ranAt(view.ranAt))}</span>
+          <NotifyButton />
           <ThemeButton />
         </header>
         <div key={route} className="shell-body">

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useMap, useRemote } from '@/entities/map';
 import { useFollowMap } from '@/features/follow-map';
+import { useNotify } from '@/features/notify';
 import { UI } from '@/shared/config/ui';
 import { Shell } from './Shell';
 
@@ -29,6 +30,7 @@ function Served() {
   const { data, isError } = useMap();
   const remote = useRemote();
   useFollowMap();
+  useNotify();
 
   const title = data?.map?.title;
   useEffect(() => {

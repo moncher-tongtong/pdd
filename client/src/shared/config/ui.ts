@@ -99,6 +99,18 @@ export const UI = {
     send: '고칠 것 보내기',
     ask: 'AI에게 물어보기',
   },
+  notify: {
+    title: '알림',
+    turnedOn: '알림을 켰어요',
+    promise: 'AI가 답하거나 결정할 일이 올라오면 이렇게 알려요.',
+    denied: '브라우저가 알림을 막고 있어요. 주소 옆의 사이트 설정에서 허용해요.',
+    kinds: {
+      task: '결정할 일이 올라왔어요.',
+      answered: 'AI가 답했어요.',
+      'chat-stopped': 'AI가 답을 받다가 멈췄어요. 다시 받아야 해요.',
+      'prd-stopped': 'PRD를 정리하지 못했어요. 다시 정리해야 해요.',
+    },
+  },
   team: {
     members: '사람',
     membersHint: '역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요.',
