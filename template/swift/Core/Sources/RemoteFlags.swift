@@ -5,14 +5,3 @@ public protocol RemoteFlags {
   /// 원격에서 새 값을 받아요. 받은 값은 다음 실행에도 남아야 해요.
   func refresh() async
 }
-
-/// 원격 설정을 잇기 전에 쓰는 플래그예요. 모두 켜져 있어요.
-public struct AllOnFlags: RemoteFlags {
-  public init() {}
-
-  public func isOn(_: Flag) -> Bool {
-    true
-  }
-
-  public func refresh() async {}
-}

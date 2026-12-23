@@ -46,6 +46,7 @@ class AddedCommentsTests(unittest.TestCase):
             "// MARK: - Private",
             "// swiftformat:disable:next redundantSelf",
             "// swiftlint:disable:next force_cast",
+            "// periphery:ignore",
             "// given",
             "// when: 버튼을 눌러요",
             "// then",

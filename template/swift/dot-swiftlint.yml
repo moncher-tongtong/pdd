@@ -1,0 +1,146 @@
+# 컴파일러와 SwiftFormat이 잡지 못하는 것만 봐요. 폐기 예정 API는 Project.swift의 `-warn-soft-deprecated`가,
+# 코드의 모양은 .swiftformat이 맡아요. 규칙을 더할 때는 어긴 줄이 잡히고 멀쩡한 줄은 걸리지 않는지 둘 다 확인해요.
+strict: true
+
+excluded:
+  - .build
+  - Derived
+  - node_modules
+
+only_rules:
+  # 실패를 숨기거나 앱을 멈춰요.
+  - discarded_notification_center_observer
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - unhandled_throwing_task
+  - unowned_variable_capture
+  - weak_delegate
+  # 한 함수가 여러 일을 해요.
+  - cyclomatic_complexity
+  - function_body_length
+  # 화면이 바깥 값에 덮이거나 VoiceOver가 그림을 읽지 못해요.
+  - accessibility_label_for_image
+  - private_swiftui_state
+  # 검사를 넓게 끄거나 필요 없는데 꺼요.
+  - blanket_disable_command
+  - invalid_swiftlint_command
+  - orphaned_doc_comment
+  - superfluous_disable_command
+  - custom_rules
+
+# 열거형을 빠짐없이 다루는 switch는 case가 늘면 컴파일러가 알려 줘서 복잡도로 세지 않아요.
+cyclomatic_complexity:
+  ignores_case_statements: true
+
+custom_rules:
+  # 검사 끄기
+  suppression_without_reason:
+    regex: '(?:swiftlint:disable|swiftformat:disable|periphery:ignore)(?![^\n]* - \S)'
+    match_kinds: comment
+    message: "검사를 끌 때는 같은 줄의 ` - ` 뒤에 까닭을 적어요."
+  periphery_ignore_all:
+    regex: 'periphery:ignore:all'
+    match_kinds: comment
+    message: "파일을 통째로 빼지 않아요. 안 쓰는 코드는 지우고, Periphery가 쓰임을 보지 못하는 선언에만 `// periphery:ignore - 까닭`을 달아요."
+  diagnose_without_reason:
+    regex: '@diagnose\((?![^)]*\breason:)'
+    excluded_match_kinds: &not_code [comment, doccomment, string]
+    message: "`@diagnose`로 진단 수준을 바꿀 때는 `reason:`에 까닭을 적어요."
+
+  # 슬롭
+  abbreviated_name:
+    regex: '\b(?:cfg|mgr|req|resp|btn|lbl|img|msg|tmp|idx)(?=[A-Z]|\b)|(?<=[a-z])(?:Cfg|Mgr|Req|Resp|Btn|Lbl|Img|Msg|Tmp|Idx)(?=[A-Z]|\b)'
+    match_kinds: identifier
+    message: "이름을 줄이지 않아요. `request`, `manager`처럼 전체를 써요."
+  chained_string_replacement:
+    regex: '\.(?:replacingOccurrences|replacing)\((?!with:)[^\n]*\)\s*\.(?:replacingOccurrences|replacing)\((?!with:)'
+    excluded_match_kinds: [comment, doccomment]
+    message: "문자열을 이어서 치환해 구조를 다루지 않아요. 앞 단계에서 타입으로 받을 수 있었는지 찾아요."
+  empty_catch:
+    regex: '\bcatch\s*(?:let\s+\w+\s*)?\{\s*\}'
+    excluded_match_kinds: *not_code
+    message: "실패를 버리지 않아요. 사용자가 알아야 하면 모델의 상태로 드러내고, 아니면 로그로 남겨요."
+  one_type_per_file:
+    regex: '\A(?>"""[\s\S]*?"""|/\*[\s\S]*?\*/|[\s\S])*?^(?:@[\w.]+(?:\([^\n]*?\))?[ \t]+)*(?:(?:public|package|internal|open|final|nonisolated|indirect)[ \t]+)*(?:struct|class|enum|actor|protocol)[ \t]+\w(?>"""[\s\S]*?"""|/\*[\s\S]*?\*/|[\s\S])*?^((?:@[\w.]+(?:\([^\n]*?\))?[ \t]+)*(?:(?:public|package|internal|open|final|nonisolated|indirect)[ \t]+)*(?:struct|class|enum|actor|protocol)[ \t]+\w)'
+    capture_group: 1
+    message: "private이 아닌 최상위 타입은 파일 하나에 하나만 둬요. 다른 타입은 그 이름의 파일로 옮겨요."
+  standard_output:
+    regex: '(?<![\w.])(?:Swift\.)?(?:print|debugPrint|dump)\('
+    excluded_match_kinds: *not_code
+    message: "출시한 앱의 표준 출력은 볼 수 없어요. 그 모듈 안에 `Logger`를 만들어 남겨요."
+  untyped_dictionary_return:
+    regex: '->[^{\n]*\[String\s*:\s*Any\]'
+    excluded_match_kinds: *not_code
+    message: "`[String: Any]`를 돌려주지 않아요. 이름 있는 타입의 프로퍼티로 만들어요."
+
+  # 동시성
+  assume_isolated:
+    regex: '\bassumeIsolated\b'
+    excluded_match_kinds: *not_code
+    message: "`assumeIsolated`는 격리를 실행 중에 확인하고 틀리면 앱을 멈춰요. 델리게이트는 `T: @MainActor P`로 준수하고, 콜백은 `Task { @MainActor in }`으로 옮겨요."
+  global_dispatch_queue:
+    regex: '\bDispatchQueue\.(?:main|global)\b'
+    excluded_match_kinds: *not_code
+    message: "GCD 큐에 넘긴 일은 태스크의 취소와 우선순위를 물려받지 않아요. `@MainActor` 함수나 `@concurrent` 함수를 `await`해요."
+  legacy_lock:
+    regex: '\b(?:NSLock|NSRecursiveLock|NSCondition|NSConditionLock|OSAllocatedUnfairLock|os_unfair_lock\w*|pthread_mutex\w*|objc_sync_enter)\b'
+    excluded_match_kinds: *not_code
+    message: "공유하며 바뀌는 상태는 액터에 둬요. `await`할 수 없는 자리면 Synchronization의 `Mutex`를 써요."
+  nonisolated_unsafe:
+    regex: '\bnonisolated\(unsafe\)'
+    excluded_match_kinds: *not_code
+    message: "`nonisolated(unsafe)`는 데이터 경쟁 검사를 꺼요. 값을 액터나 `Mutex`에 둬요."
+  preconcurrency:
+    regex: '@preconcurrency\b'
+    excluded_match_kinds: *not_code
+    message: "`@preconcurrency`는 동시성 검사를 끄거나 실행 중으로 미뤄요. 델리게이트는 `T: @MainActor P`로 준수해요."
+  task_detached:
+    regex: '\bTask\.detached\b'
+    excluded_match_kinds: *not_code
+    message: "`Task.detached`는 부른 쪽의 격리와 우선순위를 물려받지 않아요. 액터 밖에서 할 일은 `@concurrent` 함수로 만들어 `await`해요."
+  task_sleep_nanoseconds:
+    regex: '\bTask\.sleep\(\s*nanoseconds:'
+    excluded_match_kinds: *not_code
+    message: "`Task.sleep(for: .milliseconds(300))`처럼 `Duration`으로 적어요."
+  thread_blocking_wait:
+    regex: '\b(?:DispatchSemaphore|DispatchGroup)\b|\bThread\.sleep\b|(?<![\w.])u?sleep\('
+    excluded_match_kinds: *not_code
+    message: "스레드를 멈춰 기다리면 다른 태스크까지 멈출 수 있어요. `await`, 태스크 그룹, `Task.sleep(for:)`을 써요."
+  unchecked_sendable:
+    regex: '@unchecked\s+Sendable\b'
+    excluded_match_kinds: *not_code
+    message: "`@unchecked Sendable`은 데이터 경쟁 검사를 꺼요. 값 타입, 액터, `Mutex`로 `Sendable`을 만들어요."
+  unsafe_continuation:
+    regex: '\bwithUnsafe(?:Throwing)?Continuation\b'
+    excluded_match_kinds: *not_code
+    message: "`withCheckedContinuation`이나 `withCheckedThrowingContinuation`을 써요. 두 번 재개하거나 재개하지 않으면 알려 줘요."
+
+  # SwiftUI
+  any_view:
+    regex: '\bAnyView\b'
+    excluded_match_kinds: *not_code
+    message: "`AnyView`는 뷰의 타입을 지워서 바뀐 부분만 다시 그리지 못해요. `@ViewBuilder`나 제네릭을 써요."
+  conditional_row_in_lazy_container:
+    regex: '\b(?:List|LazyVStack|LazyHStack|LazyVGrid|LazyHGrid)\b(?:\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\s*\{\s*ForEach\b(?:\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\s*\{\s*(?:[\w\s,()]+\s+in\s+)?(?:if|switch)\b|\bList\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\{\s*(?:[\w\s,()]+\s+in\s+)?(?:if|switch)\b'
+    message: "행 자리에 `if`나 `switch`를 바로 두면 행의 수를 세려고 모든 행을 만들어요. 모델에서 미리 거르거나 행을 뷰 하나로 꺼내요."
+  legacy_formatter:
+    regex: '\b(?:Date|DateComponents|DateInterval|ISO8601Date|RelativeDateTime|Number|Measurement|ByteCount|PersonNameComponents|List)Formatter\s*\('
+    excluded_match_kinds: *not_code
+    message: "`Formatter`는 만들 때마다 비싸요. `Text(date, format: …)`이나 `formatted(…)`처럼 `FormatStyle`을 써요."
+  observable_object:
+    regex: '\bObservableObject\b|@(?:Published|StateObject|ObservedObject|EnvironmentObject)\b|\.environmentObject\('
+    excluded_match_kinds: *not_code
+    message: "`ObservableObject` 대신 `@Observable`을 써요."
+  position_as_identity:
+    regex: '\bid:\s*\\\.offset\b|\bForEach\(\s*[\w.]+\.indices\b'
+    excluded_match_kinds: *not_code
+    message: "순서를 `id`로 쓰면 행이 움직일 때 상태와 애니메이션이 다른 행에 붙어요. 항목을 따라가는 값을 써요."
+  tap_gesture:
+    regex: '\.onTapGesture\b'
+    excluded_match_kinds: *not_code
+    message: "누르는 것은 `Button`으로 만들어요. 눌린 표시와 VoiceOver의 버튼 표시가 따라와요. 모양은 `ButtonStyle`로 바꿔요."
+  task_in_on_appear:
+    regex: '\.onAppear\s*(?:\(\s*perform:\s*)?\{\s*Task\b'
+    excluded_match_kinds: *not_code
+    message: "`.onAppear`에서 `Task`를 만들지 않고 `.task`를 써요. 뷰가 사라지면 함께 취소돼요."

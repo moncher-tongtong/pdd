@@ -59,7 +59,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 도구 | 고정하는 곳 |
 |---|---|
 | `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
-| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, Node | 앱의 `mise.toml` |
+| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, SwiftLint, Periphery, Node | 앱의 `mise.toml` |
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
@@ -67,9 +67,12 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 |---|---|
 | `Project.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
-| `Tests/Sources/` | 뷰와 모델의 짝을 검사하는 테스트예요 |
+| `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하는 테스트예요 |
+| `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
+| `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `pdd start`가 켜요 |
+| `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `test`, `map`, `map:live`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `map`, `map:live`, `check` 태스크예요 |
 
 ## 설치하기
 
@@ -163,6 +166,8 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 
 `dot-`과 `.tmpl`은 이 저장소에서 git, npm, mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
 
+앱의 `.swiftlint.yml`에 커스텀 규칙을 더하면 `template/tests/test_swiftlint_rules.py`에 잡을 줄과 두어야 할 줄을 함께 적어요. 하나라도 빠지면 테스트가 실패해요.
+
 템플릿을 고치면 빈 폴더에서 `pdd init --template <이 저장소>/template/swift`로 깔아서 `mise run check`가 통과하는지 직접 봐요. 이 검사는 Xcode와 시뮬레이터가 필요해서 `mise run check`에 들어 있지 않아요.
 
 ### 플러그인
@@ -189,7 +194,9 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 
 | 훅 | 때 | 하는 일 |
 |---|---|---|
+| `block_direct_xcode.py` | 셸 명령을 돌리기 전 | `xcodebuild`와 `xcrun simctl`을 직접 부르면 막고 쓸 mise 태스크를 알려요 |
 | `flag_added_comments.py` | Swift 파일을 고친 직후 | 이번 편집으로 늘어난 주석 줄을 Claude에게 알려요. 문서 주석, `MARK`, 도구 지시는 빼요 |
+| `lint_edited_swift.py` | Swift 파일을 고친 직후 | 이번 편집이 바꾼 줄의 SwiftLint 위반을 Claude에게 알려요. 앱에 SwiftLint나 설정이 없으면 아무것도 하지 않아요 |
 | `check-map.sh` | 응답을 마칠 때 | `mise run map`을 돌려 코드와 맵이 어긋나면 Claude에게 돌려줘요. 되먹인 뒤에도 어긋나면 막지 않고 사용자에게 알려요 |
 
 플러그인을 고치면 `claude plugin validate .`로 확인하고, 빈 폴더에서 `claude plugin marketplace add <이 저장소 경로> --scope project`와 `claude plugin install pdd-swift@pdd --scope project`로 깔아 봐요.

@@ -25,6 +25,8 @@ tuist = "4.214.0"
 xcsift = "1.7.5"
 node = "24.24.0"
 swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
+swiftlint = "0.65.1"
+periphery = "3.8.0"
 # Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
 # mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
 "http:codemap" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
@@ -33,12 +35,17 @@ swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
 # xcodebuild 출력은 xcsift를 거쳐 오류, 경고, 실패한 테스트만 짧게 요약돼요.
 
+[tasks.hooks]
+description = "git이 저장소의 .githooks를 쓰게 해요. generate와 start가 먼저 돌려요. 이미 정한 훅 폴더가 있으면 그대로 둬요."
+run = "git config --local --get core.hooksPath >/dev/null || git config core.hooksPath .githooks"
+
 [tasks.format]
 description = "Swift 코드의 모양을 SwiftFormat으로 고쳐요."
 run = "swiftformat --quiet ."
 
 [tasks.generate]
 description = "Tuist로 워크스페이스를 만들어요. 새로 클론했거나 프로젝트 매니페스트를 바꿨을 때 돌려요."
+depends = ["hooks"]
 run = "tuist generate --no-open"
 
 [tasks.build]
@@ -61,11 +68,21 @@ xcodebuild test -workspace "$WORKSPACE" -scheme "$TEST_SCHEME" \
 """
 
 [tasks.lint]
-description = "Swift 코드의 모양을 SwiftFormat으로, Project.swift에 선언하지 않은 모듈을 import했는지를 Tuist로 검사해요."
+description = "Swift 코드의 모양을 SwiftFormat으로, 나쁜 습관을 SwiftLint로, Project.swift에 선언하지 않은 모듈을 import했는지를 Tuist로 검사해요."
 run = [
   "swiftformat --lint --quiet . || { echo '모양은 mise run format으로 고쳐요.' >&2; exit 1; }",
+  "swiftlint lint --quiet",
   "tuist inspect dependencies --only implicit",
 ]
+
+[tasks.dead]
+description = "Periphery로 안 쓰는 코드를 찾아요. 하나라도 찾으면 실패해요. build가 남긴 색인을 읽어요."
+depends = ["build"]
+# Periphery가 직접 빌드하면 워크트리가 모두 같은 DerivedData를 써서 다른 워크트리의 색인이 섞여요.
+run = """
+periphery scan --quiet --project "$WORKSPACE" --schemes "$APP_SCHEME" \
+  --skip-build --index-store-path .build/dd-arch/Index.noindex/DataStore
+"""
 
 [tasks.map]
 description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
@@ -80,6 +97,7 @@ codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$lates
 
 [tasks.start]
 description = "워크스페이스를 만들어 Xcode로 열고, 맵 서버를 띄워 브라우저에 맵을 열어요. `pdd start`가 이 태스크를 불러요."
+depends = ["hooks"]
 run = ["tuist generate", "mise run map:live"]
 
 [tasks."map:live"]
@@ -98,6 +116,6 @@ codemap --sources $APP_SOURCES --tests $TEST_SOURCES --results "$TEST_DERIVED_DA
 """
 
 [tasks.check]
-description = "lint, build, test, map을 차례로 돌려요."
+description = "lint, build, dead, test, map을 차례로 돌려요. 푸시할 때 pre-push 훅이 돌려요."
 depends = ["lint"]
-run = ["mise run build", "mise run test", "mise run map"]
+run = ["mise run dead", "mise run test", "mise run map"]
