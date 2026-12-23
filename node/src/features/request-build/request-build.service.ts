@@ -288,7 +288,7 @@ export class RequestBuildService implements OnModuleDestroy {
       this.note(running, 'failed', held);
       return { held, merged: false, range };
     }
-    this.note(running, 'stage', '`main`에 합치고 맵에 반영했어요.');
+    this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
     return { merged: true, range };
   }
 

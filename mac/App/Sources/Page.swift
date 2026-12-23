@@ -6,7 +6,7 @@ enum Page: CaseIterable {
   var title: String {
     switch self {
     case .decisions: "결정할 일"
-    case .map: "맵"
+    case .map: "기능 맵"
     }
   }
 

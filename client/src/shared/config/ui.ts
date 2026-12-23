@@ -2,7 +2,7 @@ export const UI = {
   states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과', screen: '화면으로 확인' },
   pages: {
     features: '기능',
-    map: '맵',
+    map: '기능 맵',
     ideas: '아이디어',
     requests: 'PRD',
     queue: '결정할 일',
@@ -62,7 +62,7 @@ export const UI = {
   noRun: '테스트 결과 없음',
   themeDark: '어둡게 보기',
   themeLight: '밝게 보기',
-  loadFailed: '서버에서 맵을 받지 못했어요. 서버가 떠 있는지 봐요.',
+  loadFailed: '서버에서 기능 맵을 받지 못했어요. 서버가 떠 있는지 봐요.',
   idea: {
     title: '아이디어 올리기',
     fields: { label: '아이디어 이름', body: '무엇을 하고 싶나요', figma: 'Figma 주소' },
@@ -206,7 +206,7 @@ export const UI = {
     canceling: '취소하는 중',
     confirm: {
       title: 'main에 합칠까요?',
-      body: '앱의 main이 바뀌고 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요.',
+      body: '앱의 main이 바뀌고 기능 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요.',
       looks: '화면에서 다음을 확인했는지 봐요.',
       action: '합치기',
     },
@@ -276,5 +276,5 @@ export const UI = {
     people: (count: number) => (count ? `${count}명` : '안 함'),
     remove: (name: string) => `${name} 지우기`,
   },
-  problems: (count: number) => `코드와 맵이 맞지 않는 곳 ${count}개`,
+  problems: (count: number) => `코드와 기능 맵이 맞지 않는 곳 ${count}개`,
 };

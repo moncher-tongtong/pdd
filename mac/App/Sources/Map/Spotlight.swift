@@ -1,6 +1,6 @@
 import PDDApi
 
-/// 고르거나 가리킨 것과 이어져서 또렷하게 보일 것이에요. 나머지는 흐려져요.
+/// 고르거나 가리킨 것과 이어져서 함께 짚어 줄 것이에요.
 struct Spotlight: Equatable {
   let nodes: Set<String>
   let bonds: Set<[Int]>

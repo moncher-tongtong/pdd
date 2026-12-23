@@ -28,7 +28,7 @@ struct MapScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            PartsBoard(tree: feature.tree.value1, desk: desk).id(feature.id)
+            PartsBoard(tree: feature.tree.value1, desk: desk).id(feature.id).frame(height: 250)
           }
         }
         if let picked = desk.picked {
