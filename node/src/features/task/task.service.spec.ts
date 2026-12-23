@@ -190,6 +190,20 @@ describe('PRD 확정', () => {
     expect(states()).toEqual(['approved']);
   });
 
+  it('참여자가 모두 확정했을 때만 알리고, 그 뒤에 정할 것이 생기면 쓰는 중으로 돌아가요', async () => {
+    const settled: string[] = [];
+    tasks.settled.subscribe((requestId) => settled.push(requestId));
+    const member = minji();
+    tasks.decide(first().id, { approve: true });
+    expect([settled, tasks.prdStage(id)]).toEqual([[], 'deciding']);
+    team.removeMember(member);
+    tasks.decide(first().id, { approve: true });
+    expect([settled, tasks.prdStage(id)]).toEqual([[id], 'settled']);
+    next = () => ({ ...PRD, open: ['언제요?'] });
+    await talked('다시 생각해요');
+    expect(tasks.prdStage(id)).toBe('drafting');
+  });
+
   it('PRD를 고치는 동안에는 알리고, 고치지 못하면 옛 내용으로 결정하지 못하게 해요', async () => {
     let fail!: (reason: Error) => void;
     next = () => new Promise((_, reject) => (fail = reject));

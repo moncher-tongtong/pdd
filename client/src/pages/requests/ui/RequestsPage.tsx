@@ -3,6 +3,7 @@ import { RequestCard, useRequests } from '@/entities/feature-request';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { ChatPanel } from '@/widgets/chat-panel';
+import { RequestBuild } from '@/widgets/request-build';
 import { RequestPrd } from '@/widgets/request-prd';
 
 /** 컨펌한 아이디어의 PRD를 봐요. 이야기할 것을 고르면 옆에 대화가 열려요. */
@@ -18,7 +19,12 @@ export function RequestsPage({ talking }: { talking?: string }) {
             <RequestCard
               key={request.id}
               request={request}
-              prd={<RequestPrd requestId={request.id} open={request.id === talking} />}
+              prd={
+                <>
+                  <RequestPrd requestId={request.id} open={request.id === talking} />
+                  <RequestBuild requestId={request.id} />
+                </>
+              }
             >
               <a
                 className="fm-button"

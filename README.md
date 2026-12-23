@@ -72,7 +72,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `pdd start`가 켜요 |
 | `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `map`, `map:live`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `structure`, `map`, `map:live`, `check` 태스크예요 |
 
 ## 설치하기
 
@@ -177,7 +177,28 @@ PRD는 이렇게 결정해요.
 - **돌려보내기**: 고칠 것을 적으면 Claude가 PRD를 고쳐 다시 올려요. 고치는 동안에는 결정할 일과 대화창에 고치고 있다고 나와요.
 - **AI에게 물어보기**: 옆에 대화가 열려요. 묻기만 하면 기다리던 일이 그대로 남고, PRD가 바뀌면 앞의 결정을 거두고 새로 올라와요.
 
-아직 확정한 PRD로 코드를 만들지는 않아요.
+## 확정한 PRD를 앱으로 만들기
+
+참여자가 모두 확정하면 Claude가 앱 저장소의 사본에서 PRD대로 만들어요. 만드는 동안 앱 저장소의 `main`과 작업 폴더는 바뀌지 않아요. 어디까지 왔는지는 **PRD**의 요청마다 **구현**에 나와요.
+
+서버를 띄운 Mac에서 앱의 `mise run check`가 통과해야 해요. 시뮬레이터를 함께 쓰니 한 번에 하나만 만들고 나머지는 차례를 기다려요.
+
+1. **사본 만들기**: `~/.pdd/<앱 폴더 이름>/builds/<요청 id>`에 git 워크트리를 만들고 PRD를 `product/prd/<요청 id>.json`에 적어요. 브랜치는 `request/<요청 id>`예요.
+2. **만들기**: Claude가 앱에 깐 `pdd-swift` 플러그인의 순서대로 코드와 테스트를 써요. 린트 설정과 PRD는 고치지 못해요.
+3. **검사하기**: 서버가 `mise run check`를 다시 돌리고, 테스트로 확인할 규칙마다 통과한 테스트가 있는지 봐요. 걸리면 까닭을 Claude에게 돌려줘서 두 번까지 고치게 해요.
+
+검사를 통과하면 `request/<요청 id>` 브랜치에 커밋이 남아요. 화면으로 확인할 규칙은 아직 검사하지 않으니 직접 보고 `main`에 합쳐요.
+
+만들지 못하면 까닭을 적고 멈춰요. **이어서 만들기**를 누르면 그때까지 만든 것과 그사이 바뀐 `main`을 합쳐 이어 가요. 서버를 꺼도 멈추고, 다시 띄워도 저절로 이어 가지 않아요.
+
+이 컴퓨터에서만 다른 시뮬레이터를 쓰려면 앱 저장소의 `mise.local.toml`에 적어요. 사본에도 같은 설정을 써요.
+
+```toml
+[env]
+SIMULATOR = "iPhone 18 Pro"
+```
+
+0.0.4까지의 `pdd init`으로 만든 앱에는 서버가 읽을 `structure` 태스크가 없어요. [템플릿의 `mise.toml.tmpl`](template/swift/mise.toml.tmpl)에서 `structure`와 `map` 태스크를 옮겨 적고 `.gitignore`에 `mise.local.toml`을 더해요.
 
 ## 알림 받기
 
@@ -293,11 +314,14 @@ node/src/
 │   ├── team/                          /api/team  사람과 역할, 누가 무엇을 결정하는지를 정해 두고, 서버를 띄운 사람만 들여보내요
 │   ├── task/                          /api/tasks  사람이 결정해야 하는 일을 올리고, 결정할 수 있는 사람의 결정만 받아요
 │   ├── notice/                        GET /api/notices  에이전트가 멈추고 사람을 기다리는 일 가운데 알릴 것을 정해요
+│   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
 │   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
-│   ├── claude/                        IdeaWriter, ChatAgent, PrdWriter를 이 컴퓨터의 Claude Code로 구현해요
+│   ├── claude/                        IdeaWriter, ChatAgent, PrdWriter, BuildAgent를 이 컴퓨터의 Claude Code로 구현해요
+│   ├── process/                       프로세스가 띄운 자식까지 함께 끝내요
+│   ├── workspace/                     AppWorkspace를 앱 저장소의 git 워크트리와 mise로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -330,6 +354,8 @@ node/src/
 | `POST /api/requests/:id/chat/reply` | 이야기를 시작하거나 마치지 못한 답을 다시 받아요 |
 | `GET /api/requests/:id/prd` | 대화에서 정한 것을 적은 PRD와 더 정할 것을 내놓아요 |
 | `POST /api/requests/:id/prd` | 지금까지의 대화를 PRD로 다시 옮겨 적어요 |
+| `GET /api/requests/:id/build` | 확정한 PRD를 어디까지 만들었는지 내놓아요 |
+| `POST /api/requests/:id/build` | 만들기 시작하거나 멈춘 것을 이어서 만들어요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |
 | `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |
@@ -361,9 +387,9 @@ mise run dev
 |---|---|
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
 | `pages` | 화면 한 장. 기능 목록, 맵, 아이디어, PRD, 결정할 일, 설정이 있어요 |
-| `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소, 요청의 PRD, 옆에 여는 대화 |
+| `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소, 요청의 PRD와 구현, 옆에 여는 대화 |
 | `features` | 맵에서 고르기, 색 바꾸기, 아이디어 올리기, 아이디어 다듬기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
-| `entities` | 맵과 아이디어, 기능 요청, 대화, PRD, 팀, 결정할 일, 알릴 일. 맵을 놓는 계산과 그리는 SVG |
+| `entities` | 맵과 아이디어, 기능 요청, 대화, PRD, 구현, 팀, 결정할 일, 알릴 일. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기

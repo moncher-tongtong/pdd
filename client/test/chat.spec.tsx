@@ -38,6 +38,7 @@ function serve(
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/tasks': [],
+      'api/requests/a/build': { state: 'none' },
       'api/notices': [],
     };
     return {

@@ -84,15 +84,20 @@ periphery scan --quiet --project "$WORKSPACE" --schemes "$APP_SCHEME" \
   --skip-build --index-store-path .build/dd-arch/Index.noindex/DataStore
 """
 
-[tasks.map]
-description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
+[tasks.structure]
+description = "코드에서 읽은 구조와 마지막 테스트 결과를 JSON으로 내놓아요. map과, 확정한 PRD를 만드는 PDD 서버가 읽어요."
 run = """
 set -e
 latest=$(ls -td "$TEST_DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -n 1)
-set -o pipefail
 set -f
-codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$latest"} \
-  | npx --no-install pdd check product/map.json
+codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$latest"}
+"""
+
+[tasks.map]
+description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
+run = """
+set -o pipefail
+mise run --quiet structure | npx --no-install pdd check product/map.json
 """
 
 [tasks.start]

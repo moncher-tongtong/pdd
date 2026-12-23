@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Subject } from 'rxjs';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -13,7 +14,7 @@ import type { PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { Member, Team } from '../team/entities/team.entity.js';
 import { TeamService } from '../team/team.service.js';
-import type { Task, TaskState, Vote } from './entities/task.entity.js';
+import type { PrdStage, Task, TaskState, Vote } from './entities/task.entity.js';
 import { TaskRepository } from './interfaces/task-repository.interface.js';
 import type { TaskResponse } from './interfaces/task-response.interface.js';
 
@@ -22,6 +23,9 @@ const now = (): number => Date.now() / 1000;
 /** 에이전트가 맡긴 일 가운데 사람이 결정해야 하는 것을 모아 두고, 결정할 수 있는 사람에게만 받아요. */
 @Injectable()
 export class TaskService {
+  /** 참여자가 모두 PRD를 확정할 때마다 그 요청을 알려요. */
+  readonly settled = new Subject<string>();
+
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly teamService: TeamService,
@@ -64,7 +68,19 @@ export class TaskService {
     if (state !== 'waiting') this.tell(task, vote, team);
     const closed: Task = { ...task, votes, state };
     this.taskRepository.save(closed);
+    if (task.kind === 'prd' && state === 'approved') this.settled.next(task.requestId);
     return this.told(closed);
+  }
+
+  /** 확정한 뒤에 다시 이야기해서 정할 것이 생겼으면 PRD를 쓰는 중으로 돌아가요. */
+  prdStage(requestId: string): PrdStage {
+    const last = this.taskRepository
+      .findAll()
+      .findLast((task) => task.requestId === requestId && task.kind === 'prd');
+    if (last?.state === 'waiting') return 'deciding';
+    return last?.state === 'approved' && !this.requestPrdService.find(requestId).left.length
+      ? 'settled'
+      : 'drafting';
   }
 
   /** 끝난 결정을 에이전트에게 말해요. 받아들인 PRD는 고칠 것이 없어서 말하지 않아요. */

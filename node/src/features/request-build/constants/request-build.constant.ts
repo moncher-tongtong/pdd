@@ -1,0 +1,21 @@
+import { id, list } from '../../../utils/shape.util.js';
+import type { Specs } from '../../../utils/shape.util.js';
+
+/**
+ * - `none`: 확정한 PRD가 없어요. 확정한 PRD가 바뀌면 다시 여기로 돌아와요.
+ * - `ready`: 확정했지만 아직 만들지 않았어요.
+ * - `queued`: 앞의 요청을 만드는 동안 기다려요.
+ * - `building`: 에이전트가 코드와 테스트를 쓰고 있어요.
+ * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가 있는지 봐요.
+ * - `built`: 검사를 모두 통과했어요.
+ * - `stopped`: 만들지 못하고 멈췄어요.
+ */
+export const BUILD_STATES = ['none', 'ready', 'queued', 'building', 'checking', 'built', 'stopped'] as const;
+
+/** 검사에 걸린 것을 사람에게 묻지 않고 에이전트에게 돌려보내는 횟수예요. */
+export const MAX_REWORKS = 2;
+
+export const BUILD_SPECS: Specs = {
+  outcome: { covered: list('cover', 0, true), question: { type: 'text' } },
+  cover: { rule: id, tests: { type: 'tests', required: true } },
+};

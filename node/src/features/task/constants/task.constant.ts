@@ -8,3 +8,10 @@ export const TASK_KINDS = ['prd', 'ask'] as const;
  * - `withdrawn`: 결정하기 전에 내용이 바뀌어서 거뒀어요.
  */
 export const TASK_STATES = ['waiting', 'approved', 'returned', 'withdrawn'] as const;
+
+/**
+ * - `drafting`: PRD를 쓰고 있어요.
+ * - `deciding`: PRD를 다 써서 참여자의 확정을 기다려요.
+ * - `settled`: 참여자가 모두 PRD를 확정했어요.
+ */
+export const PRD_STAGES = ['drafting', 'deciding', 'settled'] as const;

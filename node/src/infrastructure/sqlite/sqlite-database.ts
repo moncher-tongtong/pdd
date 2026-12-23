@@ -70,6 +70,14 @@ const TABLES = `
     state TEXT NOT NULL,
     votes TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS build (
+    id INTEGER PRIMARY KEY,
+    request_id TEXT NOT NULL REFERENCES feature_request (id),
+    prd_id INTEGER NOT NULL REFERENCES prd (id),
+    created_at REAL NOT NULL,
+    finished_at REAL,
+    problem TEXT
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS team (
     id INTEGER PRIMARY KEY,
     created_at REAL NOT NULL,

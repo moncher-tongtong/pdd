@@ -9,7 +9,7 @@ export function RequestCard({
   children,
 }: {
   request: FeatureRequest;
-  /** 요청 아래에 붙는 PRD예요. */
+  /** 요청 아래에 붙는 PRD와 구현이에요. */
   prd: ReactNode;
   children: ReactNode;
 }) {

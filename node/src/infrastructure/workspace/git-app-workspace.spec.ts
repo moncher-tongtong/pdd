@@ -1,0 +1,133 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
+import { GitAppWorkspace } from './git-app-workspace.js';
+
+const PRD = { can: '사용자가 친구에게 사진을 보낼 수 있어요.' } as Prd;
+const STRUCTURE = { nodes: [], links: [], tests: [] };
+
+/** 부른 것을 적어 두고, `Broken.swift`가 있으면 검사에 걸려요. */
+const TOOL = `#!/bin/sh
+echo "$(basename "$0") $*" >> "$CALLS"
+case "$*" in
+  'run check') if [ -f Broken.swift ]; then echo '테스트가 실패했어요' >&2; exit 1; fi ;;
+  'run --quiet structure') echo '${JSON.stringify(STRUCTURE)}' ;;
+esac
+`;
+
+describe('앱 저장소의 사본', () => {
+  const { signal } = new AbortController();
+  let home: string;
+  let app: string;
+  let copy: string;
+  let workspace: GitAppWorkspace;
+  const git = (...args: string[]): string => execFileSync('git', args, { cwd: app, encoding: 'utf8' });
+  const commit = (file: string, content: string): void => {
+    writeFileSync(join(app, file), content);
+    git('add', file);
+    git('commit', '-m', file);
+  };
+  const calls = (): string => readFileSync(join(home, 'calls'), 'utf8');
+
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'pdd-build-'));
+    for (const name of ['claude', 'mise']) {
+      writeFileSync(join(home, name), TOOL);
+      chmodSync(join(home, name), 0o755);
+    }
+    vi.stubEnv('PATH', `${home}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('CALLS', join(home, 'calls'));
+    app = join(home, 'app');
+    mkdirSync(app);
+    git('init', '-b', 'main');
+    git('config', 'user.name', 't');
+    git('config', 'user.email', 't@t');
+    commit('.gitignore', '.build/\n');
+    copy = join(home, 'builds/a');
+    workspace = new GitAppWorkspace(app, join(home, 'builds'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(home, { recursive: true });
+  });
+
+  it('확정한 PRD를 적은 사본에서 만들고, 앱의 main과 작업 폴더는 건드리지 않아요', async () => {
+    expect(await workspace.open('a', PRD, signal)).toBe(copy);
+    expect(JSON.parse(readFileSync(join(copy, 'product/prd/a.json'), 'utf8'))).toEqual(PRD);
+    writeFileSync(join(copy, 'Feature.swift'), 'made');
+    await workspace.commit('a', '공유 만듦', signal);
+    expect(git('log', '--format=%s', workspace.branch('a'))).toBe('공유 만듦\n.gitignore\n');
+    expect(git('status', '--porcelain')).toBe('');
+    expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+    expect(git('log', '--format=%s', 'main')).toBe('.gitignore\n');
+  });
+
+  it.each(['.build/\n', '.build/\nmise.local.toml\n'])(
+    '이 컴퓨터에서만 쓰는 설정은 사본에서도 쓰지만 커밋하지 않아요 (.gitignore: %j)',
+    async (ignored) => {
+      commit('.gitignore', `${ignored}#\n`);
+      writeFileSync(join(app, 'mise.local.toml'), '[env]');
+      await workspace.open('a', PRD, signal);
+      await workspace.commit('a', '공유 만듦', signal);
+      expect(readFileSync(join(copy, 'mise.local.toml'), 'utf8')).toBe('[env]');
+      expect(git('ls-tree', '-r', '--name-only', workspace.branch('a'))).toBe(
+        '.gitignore\nproduct/prd/a.json\n',
+      );
+    },
+  );
+
+  it('만들다 멈춘 것은 남겨 두고 그사이 바뀐 main을 합쳐 이어 가요', async () => {
+    await workspace.open('a', PRD, signal);
+    writeFileSync(join(copy, 'Feature.swift'), 'half');
+    commit('Other.swift', 'other');
+    await workspace.open('a', PRD, signal);
+    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('half');
+    expect(existsSync(join(copy, 'Other.swift'))).toBe(true);
+  });
+
+  it('main과 충돌하면 도구를 갖추지 않고 에이전트가 풀게 두고, 푼 것을 커밋해요', async () => {
+    await workspace.open('a', PRD, signal);
+    writeFileSync(join(copy, 'Feature.swift'), 'made');
+    commit('Feature.swift', 'mine');
+    const before = calls();
+    await workspace.open('a', PRD, signal);
+    expect(calls()).toBe(before);
+    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toContain('<<<<<<<');
+    writeFileSync(join(copy, 'Feature.swift'), 'made');
+    await workspace.commit('a', '공유 만듦', signal);
+    expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
+  });
+
+  it('검사에 걸리면 까닭을, 통과하면 코드에서 읽은 구조를 돌려줘요', async () => {
+    await workspace.open('a', PRD, signal);
+    expect(await workspace.check('a', signal)).toEqual(STRUCTURE);
+    writeFileSync(join(copy, 'Broken.swift'), '');
+    expect(await workspace.check('a', signal)).toEqual({
+      problem: '`mise run check`가 실패했어요.\n테스트가 실패했어요',
+    });
+  });
+
+  it('도구를 갖추지 못하면 무엇이 실패했는지 말해요', async () => {
+    writeFileSync(join(home, 'claude'), '#!/bin/sh\necho 마켓플레이스가 없어요 >&2; exit 1\n');
+    await expect(workspace.open('a', PRD, signal)).rejects.toThrow(
+      /claude plugin install.*\n마켓플레이스가 없어요/,
+    );
+  });
+
+  it('멈추라고 하면 명령이 띄운 자식까지 끊어요', async () => {
+    await workspace.open('a', PRD, signal);
+    writeFileSync(join(home, 'mise'), `#!/bin/sh\nsleep 30 & echo $! > "${home}/child"; wait\n`);
+    const abort = new AbortController();
+    const checked = workspace.check('a', abort.signal);
+    const child = await vi.waitFor(() => {
+      const pid = Number(readFileSync(join(home, 'child'), 'utf8'));
+      expect(pid).toBeGreaterThan(0);
+      return pid;
+    });
+    abort.abort();
+    await expect(checked).rejects.toThrow('abort');
+    await vi.waitFor(() => expect(() => process.kill(child, 0)).toThrow('ESRCH'));
+  });
+});

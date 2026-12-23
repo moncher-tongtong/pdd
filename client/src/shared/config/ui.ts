@@ -131,6 +131,19 @@ export const UI = {
     answered: '역할이 정한 것',
     retry: '다시 정리하기',
   },
+  build: {
+    title: '구현',
+    states: {
+      ready: '만들 수 있어요',
+      queued: '차례를 기다려요',
+      building: '만드는 중',
+      checking: '검사하는 중',
+      built: '만들었음',
+      stopped: '멈춤',
+    },
+    start: '만들기',
+    retry: '이어서 만들기',
+  },
   queue: {
     waiting: '기다리는 결정',
     empty: '지금 결정할 일이 없어요.',

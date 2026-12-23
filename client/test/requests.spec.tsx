@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '@/app/App';
 import type { FeatureRequest } from '@/entities/feature-request';
 import { view } from '../../node/test/base.js';
@@ -12,15 +12,20 @@ const REQUEST: FeatureRequest = {
   createdAt: 1,
 };
 
+/** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
+let build: object;
+
 function serve(requests: { ok: boolean; status: number; json: () => Promise<unknown> }): void {
-  vi.stubGlobal('fetch', async (url: string) => {
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === 'api/requests') return requests;
+    if (init?.method === 'POST') build = { state: 'building', doing: '테스트를 써요.' };
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/requests/a/chat': { state: 'new', messages: [], writingPrd: false },
       'api/requests/a/prd': { state: 'new', left: [] },
+      'api/requests/a/build': build,
     };
     return { ok: true, status: 200, json: async () => bodies[url] ?? [] };
   });
@@ -28,6 +33,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
 
 beforeEach(() => {
   window.location.hash = '#/requests';
+  build = { state: 'none' };
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     'EventSource',
@@ -54,5 +60,27 @@ describe('PRD 화면', () => {
     const link = (name: string): string | null => card.getByRole('link', { name }).getAttribute('href');
     expect(link('Figma 주소')).toBe(REQUEST.figma);
     expect(link('아이디어 보기')).toBe('#/ideas/a');
+    expect(card.queryByRole('region', { name: '구현' })).toBeNull();
+  });
+
+  it('구현이 멈추면 까닭을 보여 주고, 이어서 만들게 해요', async () => {
+    build = { state: 'stopped', problem: '테스트가 실패했어요' };
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const made = within(await screen.findByRole('region', { name: '구현' }));
+    expect(made.getByRole('alert').textContent).toBe('테스트가 실패했어요');
+    fireEvent.click(made.getByRole('button', { name: '이어서 만들기' }));
+    expect((await made.findByRole('status')).textContent).toBe('테스트를 써요.');
+    expect(made.getByText('만드는 중')).toBeTruthy();
+    expect(made.queryByRole('button')).toBeNull();
+  });
+
+  it('만들었으면 앱 저장소의 어느 브랜치에 있는지 알려요', async () => {
+    build = { state: 'built', branch: 'request/a' };
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const made = within(await screen.findByRole('region', { name: '구현' }));
+    expect(made.getByText('request/a')).toBeTruthy();
+    expect(made.queryByRole('button')).toBeNull();
   });
 });
