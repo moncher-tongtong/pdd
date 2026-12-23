@@ -146,6 +146,7 @@ describe('서버', () => {
         '/api/session',
         '/api/account',
         '/api/account/password',
+        '/api/team/accounts',
         '/api/team/members/{id}/invite',
         '/api/definition',
         '/api/structure',

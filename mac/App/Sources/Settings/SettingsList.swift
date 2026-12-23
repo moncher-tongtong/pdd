@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// 설정의 묶음을 골라요. J와 K, 화살표로도 옮겨요.
+struct SettingsList: View {
+  let current: SettingsSection
+  let open: (SettingsSection) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      ForEach(SettingsSection.groups, id: \.title) { group in
+        SidebarHeading(title: group.title)
+        ForEach(group.sections, id: \.self) { section in
+          Button { open(section) } label: {
+            HStack(spacing: 8) {
+              Image(systemName: section.symbol).frame(width: 16).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+              Text(section.title)
+            }
+          }
+          .buttonStyle(.quietRow(isSelected: section == current))
+        }
+      }
+      Spacer()
+    }
+    .padding(.horizontal, 10)
+    .onKey { key in
+      switch key {
+      case "j",
+           .downArrow: move(by: 1)
+      case "k",
+           .upArrow: move(by: -1)
+      default: return false
+      }
+      return true
+    }
+  }
+
+  private func move(by offset: Int) {
+    let sections = SettingsSection.groups.flatMap(\.sections)
+    guard let index = sections.firstIndex(of: current) else { return }
+    if sections.indices.contains(index + offset) {
+      open(sections[index + offset])
+    }
+  }
+}

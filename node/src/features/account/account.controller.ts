@@ -25,8 +25,20 @@ import { acting } from '../team/team.service.js';
 import { COOKIE, tokenIn } from './account.middleware.js';
 import { AccountService } from './account.service.js';
 import { SESSION_SECONDS } from './constants/account.constant.js';
-import { AccountFormDto, InviteDto, LoginFormDto, PasswordFormDto, SessionDto } from './dto/account.dto.js';
-import type { InviteResponse, SessionResponse, SignedIn } from './interfaces/account-response.interface.js';
+import {
+  AccountDto,
+  AccountFormDto,
+  InviteDto,
+  LoginFormDto,
+  PasswordFormDto,
+  SessionDto,
+} from './dto/account.dto.js';
+import type {
+  AccountResponse,
+  InviteResponse,
+  SessionResponse,
+  SignedIn,
+} from './interfaces/account-response.interface.js';
 
 @ApiTags('account')
 @Controller('api')
@@ -85,6 +97,17 @@ export class AccountController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionResponse> {
     return kept(await this.accountService.changePassword(body), request, response);
+  }
+
+  @Get('team/accounts')
+  @UseGuards(TeamGuard)
+  @ApiOperation({
+    operationId: 'getAccounts',
+    summary: '팀의 누가 계정을 만들었고 누구를 초대해 뒀는지 내놓아요.',
+  })
+  @ApiOkResponse({ type: [AccountDto] })
+  getAccounts(): AccountResponse[] {
+    return this.accountService.list();
   }
 
   @Post('team/members/:id/invite')

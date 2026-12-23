@@ -8,7 +8,7 @@ struct AccountSettings: View {
 
   var body: some View {
     if let visit = session.visit, let name = visit.name, let email = visit.email {
-      SettingsCard(title: "계정") {
+      SettingsCard {
         SettingsRow(title: name, guide: email) {
           Button { Task { await session.signOut() } } label: {
             BusyLabel(title: "로그아웃", isBusy: session.errand.running == .signOut)
@@ -20,7 +20,7 @@ struct AccountSettings: View {
       }
       .sheet(isPresented: $isChangingPassword) { PasswordForm(session: session) }
     } else {
-      SettingsCard(title: "계정") {
+      SettingsCard {
         SettingsRow(title: "아직 계정이 없어요", guide: "계정을 만들면 다른 사람을 초대할 수 있어요.") {
           Button("계정 만들기") { session.postponesAccount = false }
         }

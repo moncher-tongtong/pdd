@@ -227,6 +227,8 @@ SIMULATOR = "iPhone 18 Pro"
 
 화면 오른쪽 위의 종을 누르고 브라우저가 물으면 허용해요. 시험 알림이 뜨지 않으면 컴퓨터의 알림 설정에서 브라우저를 허용해요.
 
+맥앱에서는 **설정**의 **알림**에서 켜요. 프로젝트의 창이 열려 있는 동안 그 프로젝트의 알림이 떠요.
+
 다음 일이 생기면 알림이 떠요. 누르면 그 일을 하는 자리가 열려요.
 
 - 내가 결정할 일이 올라왔어요.
@@ -405,6 +407,7 @@ node/src/
 | `GET`, `POST`, `DELETE /api/session` | 로그인했는지와 누구인지 내놓고, 로그인하고, 로그아웃해요 |
 | `POST /api/account`, `PUT /api/account/password` | 첫 계정이나 초대받은 계정을 만들고, 비밀번호를 바꿔요 |
 | `POST /api/team/members/:id/invite` | 팀에 더한 사람이 계정을 만들 초대 코드를 만들어요 |
+| `GET /api/team/accounts` | 팀의 누가 계정을 만들었고 누구를 초대해 뒀는지 내놓아요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |
 | `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |

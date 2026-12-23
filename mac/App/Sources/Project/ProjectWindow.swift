@@ -19,6 +19,7 @@ struct ProjectWindow: View {
     .id(project)
     .frame(minWidth: 900, minHeight: 560)
     .containerBackground(Theme.surface, for: .window)
+    .modifier(OpensFromNotices(project: project))
     .onAppear { project = project ?? projects.resumed() }
     .onChange(of: project, initial: true) {
       if let project {

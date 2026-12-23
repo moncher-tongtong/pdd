@@ -1,7 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SESSION_STATES } from '../constants/account.constant.js';
 import type { AccountForm, SessionState } from '../entities/account.entity.js';
-import type { InviteResponse, SessionResponse } from '../interfaces/account-response.interface.js';
+import type {
+  AccountResponse,
+  InviteResponse,
+  SessionResponse,
+} from '../interfaces/account-response.interface.js';
 
 export class LoginFormDto {
   @ApiProperty() email!: string;
@@ -26,6 +30,15 @@ export class SessionDto implements Pick<SessionResponse, keyof SessionDto> {
   @ApiPropertyOptional({ description: '로그인한 사람의 이메일이에요.' }) email?: string;
 }
 
+export class AccountDto implements Pick<AccountResponse, keyof AccountDto> {
+  @ApiProperty({ description: '사람의 id예요.' }) member!: string;
+  @ApiProperty({ description: '계정을 만들었는지예요.' }) opened!: boolean;
+  @ApiPropertyOptional({
+    description: '아직 쓰지 않은 초대 코드를 쓸 수 있는 때예요. 1970년부터 센 초예요.',
+  })
+  invitedUntil?: number;
+}
+
 export class InviteDto implements Pick<InviteResponse, keyof InviteDto> {
   @ApiProperty({ description: '한 번만 보여 줘요.' }) code!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) expiresAt!: number;
@@ -36,5 +49,6 @@ type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true :
 export const COVERED: [
   Covers<AccountFormDto, AccountForm>,
   Covers<SessionDto, SessionResponse>,
+  Covers<AccountDto, AccountResponse>,
   Covers<InviteDto, InviteResponse>,
-] = [true, true, true];
+] = [true, true, true, true];

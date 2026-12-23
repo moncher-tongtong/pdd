@@ -11,8 +11,8 @@ struct PageView: View {
     case .ideas: IdeasScreen(workspace: workspace)
     case .requests: RequestsScreen(workspace: workspace)
     case .features: FeaturesScreen(workspace: workspace)
-    case .map: MapScreen(workspace: workspace)
-    case .settings: SettingsScreen(session: session).navigationTitle(Page.settings.title)
+    case .map: MapScreen(workspace: workspace).navigationTitle(Page.map.title)
+    case .settings: SettingsScreen(session: session, workspace: workspace)
     }
   }
 }

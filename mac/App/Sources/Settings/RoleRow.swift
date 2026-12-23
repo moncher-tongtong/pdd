@@ -1,0 +1,32 @@
+import PDDApi
+import SwiftUI
+
+/// 팀에서 부르는 역할 하나예요.
+struct RoleRow: View {
+  let role: Role
+  /// 이 역할을 맡은 사람의 이름이에요.
+  let holders: [String]
+  let desk: TeamDesk
+  @State private var isRemoving = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        SavedField(title: "역할 이름", value: role.label) { await desk.rename(role, to: $0) }
+          .fontWeight(.medium)
+          .padding(.leading, -6)
+        SavingMark(isSaving: desk.isSaving(.role(role.id)))
+        AvatarStack(names: holders)
+        RemoveButton(title: "\(role.label) 지우기") { isRemoving = true }
+      }
+      RefusalLabel(reason: desk.refusals[.role(role.id)])
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 10)
+    .confirmationDialog("\(role.label) 역할을 지울까요?", isPresented: $isRemoving) {
+      Button("지우기", role: .destructive) { Task { await desk.remove(role) } }
+    } message: {
+      Text(holders.isEmpty ? "맡은 사람이 없어요." : "맡은 사람에게서도 빠져요: \(holders.joined(separator: ", "))")
+    }
+  }
+}

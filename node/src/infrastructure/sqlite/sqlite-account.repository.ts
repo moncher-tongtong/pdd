@@ -60,6 +60,10 @@ export class SqliteAccountRepository extends AccountRepository {
   invite(hash: string): Pass | undefined {
     return passIn(this.database.all('SELECT * FROM invite WHERE hash = ?', hash));
   }
+
+  inviteFor(member: string): Pass | undefined {
+    return passIn(this.database.all('SELECT * FROM invite WHERE member = ?', member));
+  }
 }
 
 function passIn([row]: ReturnType<SqliteDatabase['all']>): Pass | undefined {

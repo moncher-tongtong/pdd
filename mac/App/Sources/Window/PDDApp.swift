@@ -12,6 +12,7 @@ struct PDDApp: App {
     WindowGroup(id: Self.projectWindow, for: Project.self) { $project in
       ProjectWindow(project: $project, servers: delegate.servers)
         .environment(projects)
+        .environment(delegate.notifier)
         .tint(Theme.accent)
     }
     .defaultSize(width: 1240, height: 780)

@@ -22,6 +22,7 @@ struct MainWindow: View {
         .toolbar { TrailButtons(workspace: workspace) }
     }
     .modifier(WindowKeys(workspace: workspace))
+    .modifier(FollowsNotices(workspace: workspace))
     .overlay(alignment: .top) {
       if workspace.showsCommands {
         CommandPalette(workspace: workspace)

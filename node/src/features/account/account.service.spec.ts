@@ -45,6 +45,20 @@ describe('계정', () => {
     await expect(accounts.open(guest, true)).rejects.toThrow('초대 코드가 있어야');
   });
 
+  it('누가 계정을 만들었고 누구의 초대가 아직 남았는지 알려요', async () => {
+    const { id } = await joined();
+    const late = team.addMember({ name: '하린', roles: [] }).members[2].id;
+    const { expiresAt } = accounts.invite(late);
+    expect(accounts.list()).toEqual([
+      { member: OWNER, opened: true },
+      { member: id, opened: true },
+      { member: late, opened: false, invitedUntil: expiresAt },
+    ]);
+    vi.useFakeTimers({ now: Date.now() + 8 * 24 * 60 * 60 * 1000, toFake: ['Date'] });
+    expect(accounts.list()[2]).toEqual({ member: late, opened: false });
+    vi.useRealTimers();
+  });
+
   it('초대와 팀은 주인만 바꿔요', async () => {
     const { id } = await joined();
     expect(() => as(id, () => accounts.invite(OWNER))).toThrow('민지 님만 팀을 바꿀 수 있어요.');

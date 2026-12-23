@@ -58,6 +58,9 @@ describe('팀', () => {
       team.addPolicy({ label: '디자인', when: '색', needs: [{ role: roles[0].id, count: 2 }] }),
     ).toThrow('기획 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
     expect(() => team.removeRole(roles[0].id)).toThrow('결정을 맡고 있는 역할은 지울 수 없어요.');
+    expect(() => team.addPolicy({ label: '디자인', when: '색', needs: [] })).toThrow(
+      '디자인 결정을 맡을 역할이 하나는 있어야 해요.',
+    );
     expect(team.find().roles).toEqual(roles);
   });
 
