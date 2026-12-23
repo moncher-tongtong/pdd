@@ -1,0 +1,33 @@
+import AppKit
+import SwiftUI
+
+/// 앱이 쓰는 색이에요. 바탕은 채도가 거의 없는 회색이고, 색은 상태와 지금 할 일에만 써요.
+enum Theme {
+  /// 내용이 놓이는 바탕이에요.
+  static let surface = dynamic(light: 0xFFFFFF, dark: 0x181819)
+  /// 바탕 위에 한 겹 올라온 칸이에요.
+  static let raised = dynamic(light: 0xF6F6F7, dark: 0x202022)
+  static let accent = dynamic(light: 0x0B68CB, dark: 0x4C9BF0)
+  static let waiting = dynamic(light: 0xC77D00, dark: 0xE5A93B)
+  static let returned = dynamic(light: 0xC2502E, dark: 0xE8805F)
+  static let hairline = Color.primary.opacity(0.08)
+  static let hovered = Color.primary.opacity(0.05)
+  static let selected = Color.primary.opacity(0.09)
+
+  private static func dynamic(light: Int, dark: Int) -> Color {
+    Color(nsColor: NSColor(name: nil) { appearance in
+      NSColor(hex: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+    })
+  }
+}
+
+extension NSColor {
+  fileprivate convenience init(hex: Int) {
+    self.init(
+      srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
+      green: CGFloat(hex >> 8 & 0xFF) / 255,
+      blue: CGFloat(hex & 0xFF) / 255,
+      alpha: 1,
+    )
+  }
+}

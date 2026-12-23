@@ -6,9 +6,10 @@ struct PDDApp: App {
 
   var body: some Scene {
     WindowGroup {
-      MainWindow(server: address.url).id(address)
+      MainWindow(address: address).id(address).tint(Theme.accent)
     }
-    .defaultSize(width: 1100, height: 720)
+    .defaultSize(width: 1240, height: 780)
+    .commands { DeskMenu() }
 
     Settings {
       ServerSettings()

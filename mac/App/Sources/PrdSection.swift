@@ -9,8 +9,8 @@ struct PrdSection<Item: Hashable, Row: View>: View {
   var body: some View {
     if !items.isEmpty {
       VStack(alignment: .leading, spacing: 8) {
-        Text(title).font(.headline)
-        ForEach(items, id: \.self) { row($0) }
+        Text(title).font(.callout).fontWeight(.medium).foregroundStyle(.secondary)
+        ForEach(items, id: \.self) { row($0).lineSpacing(3) }
       }
     }
   }

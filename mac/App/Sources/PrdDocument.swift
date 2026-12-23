@@ -7,12 +7,6 @@ struct PrdDocument: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 22) {
-      if let product = prd.product {
-        PrdSection(
-          title: "제품",
-          lines: [[prd.line?.label, product.label].compactMap(\.self).joined(separator: " › ")],
-        )
-      }
       PrdSection(title: "할 수 있게 되는 일", lines: [prd.can].compactMap(\.self))
       PrdSection(title: "가설", lines: [prd.hypothesis].compactMap(\.self))
       PrdSection(title: "규칙", items: prd.rules) { rule in
@@ -20,8 +14,11 @@ struct PrdDocument: View {
           Text(rule.text)
           Spacer(minLength: 16)
           Text(rule.check.value1 == .test ? "테스트로 확인" : "화면으로 확인")
-            .font(.callout)
+            .font(.subheadline)
             .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .overlay { Capsule().strokeBorder(Theme.hairline) }
         }
       }
       PrdSection(title: "화면", items: prd.screens) { screen in

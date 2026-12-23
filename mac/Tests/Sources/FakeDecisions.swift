@@ -14,6 +14,10 @@ final class FakeDecisions: DecisionSource {
     stored = Mutex(decisions)
   }
 
+  func replace(with decisions: [Decision]) {
+    stored.withLock { $0 = decisions }
+  }
+
   func fail(with error: any Error?) {
     failure.withLock { $0 = error }
   }

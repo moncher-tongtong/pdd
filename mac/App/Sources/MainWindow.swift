@@ -2,27 +2,45 @@ import SwiftUI
 
 /// 왼쪽에서 볼 것을 고르고, 가운데에서 하나를 골라 오른쪽에서 결정해요.
 struct MainWindow: View {
-  @State private var queue: DecisionQueue
-  @State private var selection: Decision.ID?
+  let address: ServerAddress
+  @State private var desk: DecisionDesk
 
-  init(server: URL) {
-    _queue = State(initialValue: DecisionQueue(source: ServerDecisions(server: server)))
+  init(address: ServerAddress) {
+    self.address = address
+    _desk = State(initialValue: DecisionDesk(
+      queue: DecisionQueue(source: ServerDecisions(server: address.url))
+    ))
   }
 
   var body: some View {
     NavigationSplitView {
-      Sidebar(mineCount: queue.mineCount)
-        .navigationSplitViewColumnWidth(min: 180, ideal: 210)
-    } content: {
-      DecisionList(queue: queue, selection: $selection)
-        .navigationSplitViewColumnWidth(min: 280, ideal: 330)
+      Sidebar(address: address, desk: desk)
+        .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
     } detail: {
-      if let decision = selection.flatMap(queue.decision) {
-        DecisionDetail(decision: decision, queue: queue).id(decision.id)
-      } else {
-        ContentUnavailableView("결정할 일을 골라요", systemImage: "tray")
+      HStack(spacing: 0) {
+        DecisionList(desk: desk).frame(width: 330)
+        Theme.hairline.frame(width: 1).ignoresSafeArea()
+        DetailColumn(desk: desk)
+      }
+      .background(Theme.surface)
+      .navigationTitle("결정할 일")
+      .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+    }
+    .containerBackground(Theme.surface, for: .window)
+    .overlay(alignment: .top) {
+      if desk.showsCommands {
+        CommandPalette(desk: desk)
       }
     }
-    .task { await queue.watch() }
+    .overlay(alignment: .bottomTrailing) {
+      if let receipt = desk.receipt {
+        ReceiptToast(receipt: receipt, desk: desk)
+      }
+    }
+    .animation(.snappy(duration: 0.18), value: desk.showsCommands)
+    .animation(.snappy, value: desk.receipt)
+    .focusedSceneValue(desk)
+    .task { await desk.queue.watch() }
+    .onChange(of: desk.shown.first?.id) { desk.selectFirstIfNeeded() }
   }
 }

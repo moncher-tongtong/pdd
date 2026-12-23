@@ -32,14 +32,6 @@ final class DecisionQueue {
     self.source = source
   }
 
-  var waiting: [Decision] {
-    decisions?.filter { $0.state == .waiting } ?? []
-  }
-
-  var closed: [Decision] {
-    decisions?.filter { $0.state != .waiting } ?? []
-  }
-
   var mineCount: Int {
     decisions?.count(where: \.mine) ?? 0
   }
