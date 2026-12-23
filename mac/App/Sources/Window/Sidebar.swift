@@ -7,60 +7,56 @@ struct Sidebar: View {
   let workspace: Workspace
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      ProjectMenu(name: session.visit?.project ?? "").padding(.bottom, 6)
-      Button { workspace.showsCommands = true } label: {
-        HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass").frame(width: 16).accessibilityHidden(true)
-          Text("찾기")
-          Spacer()
-          KeyHint(keys: "⌘K")
+    ScrollView {
+      VStack(alignment: .leading, spacing: 1) {
+        SidebarHeading(title: "만드는 일")
+        PageRow(page: .decisions, workspace: workspace, count: workspace.desk.queue.mineCount)
+        PageRow(page: .ideas, workspace: workspace)
+        PageRow(page: .requests, workspace: workspace)
+        SidebarHeading(title: "제품")
+        PageRow(page: .features, workspace: workspace)
+        PageRow(page: .map, workspace: workspace)
+        ForEach(workspace.map.map?.lines ?? []) { line in
+          ProductRows(line: line, workspace: workspace)
         }
-        .foregroundStyle(.secondary)
+        WorkRows(workspace: workspace)
       }
-      .buttonStyle(.quietRow(isSelected: false))
-      .padding(.bottom, 12)
-
-      heading("만드는 일")
-      row(.decisions, count: workspace.desk.queue.mineCount) { workspace.desk.open(.mine) }
-      heading("제품").padding(.top, 12)
-      row(.map)
-      Spacer()
-      ConnectionNotice(status: workspace.live.status)
-      AccountRow(session: session, workspace: workspace)
+      .padding(.horizontal, 10)
+      .padding(.bottom, 10)
     }
-    .padding(10)
-  }
-
-  private func heading(_ title: String) -> some View {
-    Text(title)
-      .font(.subheadline)
-      .foregroundStyle(.tertiary)
-      .padding(.horizontal, 8)
-      .padding(.bottom, 2)
-  }
-
-  /// 이미 보고 있는 화면을 다시 누르면 `again`을 해요.
-  private func row(_ page: Page, count: Int = 0, again: @escaping () -> Void = {}) -> some View {
-    Button {
-      if workspace.page == page {
-        again()
-      }
-      workspace.page = page
-    } label: {
-      HStack(spacing: 8) {
-        Image(systemName: page.symbol).frame(width: 16).foregroundStyle(.secondary)
-          .accessibilityHidden(true)
-        Text(page.title)
-        Spacer()
-        if count > 0 {
-          Text(count, format: .number)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
+    .scrollEdgeEffectStyle(.soft, for: .vertical)
+    .safeAreaBar(edge: .top) {
+      VStack(spacing: 6) {
+        HStack(spacing: 4) {
+          ProjectMenu(name: session.visit?.project ?? "")
+          Button("아이디어 올리기", systemImage: "square.and.pencil") {
+            workspace.composing = Composing(kind: .idea)
+          }
+          .labelStyle(.iconOnly)
+          .buttonStyle(.borderless)
+          .help("아이디어 올리기 (C)")
+          .padding(.trailing, 8)
         }
+        Button { workspace.showsCommands = true } label: {
+          HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").frame(width: 16).accessibilityHidden(true)
+            Text("찾기")
+            Spacer()
+            KeyHint(keys: "⌘K")
+          }
+          .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.quietRow(isSelected: false))
       }
+      .padding(.horizontal, 10)
+      .padding(.bottom, 4)
     }
-    .buttonStyle(.quietRow(isSelected: page == workspace.page))
+    .safeAreaBar(edge: .bottom) {
+      VStack(alignment: .leading, spacing: 2) {
+        ConnectionNotice(status: workspace.live.status)
+        AccountRow(session: session, workspace: workspace)
+      }
+      .padding(10)
+    }
   }
 }

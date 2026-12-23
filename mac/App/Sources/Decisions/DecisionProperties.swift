@@ -2,15 +2,16 @@ import PDDApi
 import SwiftUI
 
 /// 본문을 읽지 않아도 알 수 있어야 하는 것을 모아 둬요.
-struct PropertyPanel: View {
+struct DecisionProperties: View {
   let decision: Decision
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         PropertyRow(title: "상태") {
-          StatusGlyph(state: decision.state, progress: decision.progress)
-          Text(decision.state.label)
+          let glyph = StatusGlyph(decision)
+          glyph
+          Text(glyph.label)
         }
         PropertyRow(title: "종류") {
           Image(systemName: decision.kind == .ask ? "questionmark.bubble" : "doc.text")

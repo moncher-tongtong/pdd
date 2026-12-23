@@ -1,26 +1,25 @@
 import SwiftUI
 
-/// 적어서 찾는 명령 메뉴예요. 지금 할 수 있는 일과 모든 결정, 기능이 나와요.
+/// 적어서 찾는 명령 메뉴예요. 비어 있으면 지금 할 수 있는 일을, 적으면 결정과 아이디어, PRD, 기능까지 찾아요.
 struct CommandPalette: View {
   let workspace: Workspace
   @State private var text = ""
-  @State private var highlighted: DeskCommand.ID?
+  @State private var highlighted: PaletteCommand.ID?
   @FocusState private var isFocused: Bool
 
-  private var commands: [DeskCommand] {
-    workspace.commands(matching: text)
-  }
-
   var body: some View {
+    let groups = workspace.commands(matching: text)
+    let commands = groups.flatMap(\.items)
+    let current = commands.first { $0.id == highlighted } ?? commands.first
     VStack(spacing: 0) {
-      TextField("명령, 결정, 기능을 찾아요", text: $text)
+      TextField("무엇을 할까요?", text: $text)
         .textFieldStyle(.plain)
         .font(.title3)
         .focused($isFocused)
         .padding(16)
-        .onSubmit { run(commands.first { $0.id == highlighted }) }
-        .onKeyPress(.downArrow) { highlight(by: 1) }
-        .onKeyPress(.upArrow) { highlight(by: -1) }
+        .onSubmit { run(current) }
+        .onKeyPress(.downArrow) { highlight(by: 1, from: current, in: commands) }
+        .onKeyPress(.upArrow) { highlight(by: -1, from: current, in: commands) }
         .onKeyPress(.escape) {
           workspace.showsCommands = false
           return .handled
@@ -28,25 +27,31 @@ struct CommandPalette: View {
       Divider().overlay(Theme.hairline)
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVStack(spacing: 1) {
-            ForEach(commands) { command in
-              Button { run(command) } label: { CommandRow(command: command) }
-                .buttonStyle(.quietRow(isSelected: command.id == highlighted))
+          LazyVStack(alignment: .leading, spacing: 1) {
+            ForEach(groups) { group in
+              Text(group.title)
+                .font(.subheadline)
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+              ForEach(group.items) { command in
+                Button { run(command) } label: { CommandRow(command: command) }
+                  .buttonStyle(.quietRow(isSelected: command.id == current?.id))
+              }
             }
           }
           .padding(8)
         }
         .onChange(of: highlighted) { _, id in proxy.scrollTo(id) }
       }
-      .frame(maxHeight: 320)
+      .frame(maxHeight: 360)
       .fixedSize(horizontal: false, vertical: true)
-      .overlay {
-        if commands.isEmpty {
-          Text("찾은 것이 없어요").foregroundStyle(.tertiary)
-        }
+      if commands.isEmpty {
+        Text("찾은 것이 없어요").foregroundStyle(.tertiary).padding(.bottom, 24)
       }
     }
-    .frame(width: 560)
+    .frame(width: 600)
     .glassEffect(in: .rect(cornerRadius: 18))
     .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
     .padding(.top, 90)
@@ -58,27 +63,24 @@ struct CommandPalette: View {
     }
     .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
     .onAppear { isFocused = true }
-    .onChange(of: text) { highlighted = text.isBlank ? nil : commands.first?.id }
+    .onChange(of: text) { highlighted = nil }
   }
 
-  private func highlight(by offset: Int) -> KeyPress.Result {
-    let next = (commands.firstIndex { $0.id == highlighted } ?? -1) + offset
+  private func highlight(
+    by offset: Int,
+    from current: PaletteCommand?,
+    in commands: [PaletteCommand],
+  ) -> KeyPress.Result {
+    let next = (commands.firstIndex { $0.id == current?.id } ?? 0) + offset
     if commands.indices.contains(next) {
       highlighted = commands[next].id
     }
     return .handled
   }
 
-  private func run(_ command: DeskCommand?) {
+  private func run(_ command: PaletteCommand?) {
     guard let command else { return }
     workspace.showsCommands = false
-    switch command {
-    case .approve: Task { await workspace.desk.approve() }
-    case .giveBack: workspace.desk.isGivingBack = true
-    case .properties: workspace.desk.showsProperties.toggle()
-    case .page(let page): workspace.page = page
-    case .open(let decision): workspace.show(decision)
-    case .feature(let feature): workspace.show(feature)
-    }
+    command.run()
   }
 }

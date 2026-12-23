@@ -10,52 +10,33 @@ struct MainWindow: View {
     _workspace = State(initialValue: Workspace(server: session.server))
   }
 
-  private var desk: DecisionDesk {
-    workspace.desk
-  }
-
   var body: some View {
     NavigationSplitView {
       Sidebar(session: session, workspace: workspace)
-        .navigationSplitViewColumnWidth(min: 200, ideal: 236, max: 300)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
     } detail: {
-      Group {
-        switch workspace.page {
-        case .decisions:
-          HStack(spacing: 0) {
-            DecisionList(desk: desk, isTyping: workspace.showsCommands).frame(width: 330)
-            Theme.hairline.frame(width: 1).ignoresSafeArea()
-            DetailColumn(desk: desk)
-          }
-
-        case .map:
-          MapScreen(desk: workspace.map)
-
-        case .settings:
-          SettingsScreen(session: session)
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Theme.surface)
-      .navigationTitle(workspace.page.title)
-      .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+      PageView(session: session, workspace: workspace)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.surface)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbar { TrailButtons(workspace: workspace) }
     }
+    .modifier(WindowKeys(workspace: workspace))
     .overlay(alignment: .top) {
       if workspace.showsCommands {
         CommandPalette(workspace: workspace)
       }
     }
     .overlay(alignment: .bottomTrailing) {
-      if let receipt = desk.receipt {
-        ReceiptToast(receipt: receipt, workspace: workspace)
+      if let toast = workspace.toaster.toast {
+        ToastView(toast: toast, workspace: workspace).id(toast.id)
       }
     }
-    .animation(.snappy(duration: 0.18), value: workspace.showsCommands)
-    .animation(.snappy, value: desk.receipt)
+    .animation(.snappy(duration: 0.12), value: workspace.showsCommands)
+    .animation(.snappy(duration: 0.2), value: workspace.toaster.toast?.id)
+    .sheet(item: $workspace.composing) { ComposeSheet(composing: $0, workspace: workspace) }
     .focusedSceneValue(workspace)
-    .task { await workspace.live.run() }
-    .task { await desk.queue.follow(workspace.live) }
-    .task { await workspace.map.feed.follow(workspace.live) }
-    .onChange(of: desk.shown.first?.id) { desk.selectFirstIfNeeded() }
+    .task { await workspace.follow() }
+    .onChange(of: workspace.desk.shown.first?.id) { workspace.desk.selectFirstIfNeeded() }
   }
 }

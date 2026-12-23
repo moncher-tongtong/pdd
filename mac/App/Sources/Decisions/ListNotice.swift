@@ -6,15 +6,7 @@ struct ListNotice: View {
 
   var body: some View {
     if desk.queue.decisions == nil {
-      if let problem = desk.queue.problem {
-        ContentUnavailableView(
-          "연결 안 됨",
-          systemImage: "wifi.exclamationmark",
-          description: Text(problem),
-        )
-      } else {
-        ProgressView().controlSize(.small)
-      }
+      FeedNotice(problem: desk.queue.problem)
     } else if desk.shown.isEmpty {
       Text(desk.tab.emptyLabel).foregroundStyle(.tertiary)
     }

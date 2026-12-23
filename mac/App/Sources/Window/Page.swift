@@ -1,12 +1,27 @@
 /// 왼쪽에서 고르는 화면이에요.
 enum Page: CaseIterable {
   case decisions
+  case ideas
+  case requests
+  case features
   case map
   case settings
+
+  /// 메뉴 막대에서 ⌘과 함께 누르는 숫자를 붙인 화면이에요. 설정은 ⌘,로 열어요.
+  static let numbered: [(page: Page, number: Character)] = [
+    (.decisions, "1"),
+    (.ideas, "2"),
+    (.requests, "3"),
+    (.features, "4"),
+    (.map, "5"),
+  ]
 
   var title: String {
     switch self {
     case .decisions: "결정할 일"
+    case .ideas: "아이디어"
+    case .requests: "PRD"
+    case .features: "기능"
     case .map: "기능 맵"
     case .settings: "설정"
     }
@@ -15,16 +30,23 @@ enum Page: CaseIterable {
   var symbol: String {
     switch self {
     case .decisions: "tray"
+    case .ideas: "lightbulb"
+    case .requests: "doc.text"
+    case .features: "square.stack.3d.up"
     case .map: "point.3.connected.trianglepath.dotted"
     case .settings: "gearshape"
     }
   }
 
-  var shortcut: String {
+  /// `G`를 누른 다음에 누르는 글자예요.
+  var letter: Character {
     switch self {
-    case .decisions: "⌘1"
-    case .map: "⌘2"
-    case .settings: "⌘,"
+    case .decisions: "d"
+    case .ideas: "i"
+    case .requests: "p"
+    case .features: "f"
+    case .map: "m"
+    case .settings: "s"
     }
   }
 }

@@ -6,7 +6,7 @@ struct DecisionRow: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 9) {
-      StatusGlyph(state: decision.state, progress: decision.progress)
+      StatusGlyph(decision)
         .padding(.top, 1.5)
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline) {

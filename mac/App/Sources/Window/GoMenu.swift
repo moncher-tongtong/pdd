@@ -8,11 +8,20 @@ struct GoMenu: Commands {
     CommandMenu("이동") {
       Button("찾기") { workspace?.showsCommands.toggle() }
         .keyboardShortcut("k")
+        .disabled(workspace == nil)
       Divider()
-      Button(Page.decisions.title) { workspace?.page = .decisions }
-        .keyboardShortcut("1")
-      Button(Page.map.title) { workspace?.page = .map }
-        .keyboardShortcut("2")
+      Button("뒤로") { workspace?.goBack() }
+        .keyboardShortcut("[")
+        .disabled(workspace?.trail.canGoBack != true)
+      Button("앞으로") { workspace?.goForward() }
+        .keyboardShortcut("]")
+        .disabled(workspace?.trail.canGoForward != true)
+      Divider()
+      ForEach(Page.numbered, id: \.page) { page, number in
+        Button(page.title) { workspace?.go(to: page) }
+          .keyboardShortcut(KeyEquivalent(number))
+          .disabled(workspace == nil)
+      }
     }
   }
 }
