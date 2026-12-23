@@ -1,0 +1,104 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App } from '@/app/App';
+import type { RequestChat } from '@/entities/request-chat';
+import { view } from '../../node/test/base.js';
+
+const REQUEST = { id: 'a', label: '공유', idea: '친구에게 보내요.', deployNow: false, createdAt: 1 };
+const QUESTION = { author: 'agent', text: '누구에게 **먼저** 보내요?' } as const;
+
+/** 서버 대신 `chats`를 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
+function serve(chats: RequestChat[]): { sent: [string, unknown][] } {
+  const sent: [string, unknown][] = [];
+  const next = (): RequestChat => (chats.length > 1 ? chats.shift()! : chats[0]);
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') sent.push([url, init.body && JSON.parse(init.body as string)]);
+    const bodies: Record<string, unknown> = {
+      'api/map': { problems: [], map: view() },
+      'api/requests': [REQUEST],
+      'api/flags': { flags: [], stale: [], notes: [] },
+      'api/metrics': { events: [], notes: [] },
+    };
+    return { ok: true, status: 200, json: async () => bodies[url] ?? next() };
+  });
+  return { sent };
+}
+
+beforeEach(() => {
+  window.location.hash = '#/requests/a';
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      close(): void {}
+    },
+  );
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  Element.prototype.scrollTo = () => {};
+});
+afterEach(cleanup);
+
+describe('AI와 이야기하는 패널', () => {
+  it('요청을 고르면 목록 옆에 열리고, 닫아도 적던 양식은 그대로 있어요', async () => {
+    window.location.hash = '#/requests';
+    serve([{ state: 'new', messages: [] }]);
+    render(<App />);
+    const label = await screen.findByLabelText<HTMLInputElement>(/^기능 이름/);
+    fireEvent.change(label, { target: { value: '인쇄' } });
+    fireEvent.click(await screen.findByRole('link', { name: 'AI와 이야기하기' }));
+    const panel = within(await screen.findByRole('complementary', { name: 'AI와 이야기' }));
+    expect(panel.getByRole('heading', { name: '공유' })).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(label.isConnected && label.value).toBe('인쇄');
+  });
+
+  it('이야기를 시작하면 답을 쓰는 만큼 이어서 보여 줘요', async () => {
+    const { sent } = serve([
+      { state: 'new', messages: [] },
+      { state: 'replying', messages: [] },
+      { state: 'replying', messages: [{ author: 'agent', text: '누구에게' }] },
+      { state: 'ready', messages: [QUESTION] },
+    ]);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '이야기 시작하기' }));
+    await screen.findByText('생각하고 있어요…');
+    await screen.findByText('누구에게');
+    expect((await screen.findByText('먼저')).tagName).toBe('STRONG');
+    expect(screen.queryByText('생각하고 있어요…')).toBeNull();
+    expect(sent.map(([url]) => url)).toEqual(['api/requests/a/chat/reply']);
+  });
+
+  it('할 말을 적은 그대로 보내고 입력 칸을 비워요', async () => {
+    const { sent } = serve([
+      { state: 'ready', messages: [QUESTION] },
+      { state: 'ready', messages: [QUESTION, { author: 'person', text: '친구요' }, QUESTION] },
+    ]);
+    render(<App />);
+    const input = await screen.findByLabelText<HTMLTextAreaElement>('할 말');
+    fireEvent.change(input, { target: { value: '친구요' } });
+    fireEvent.click(screen.getByRole('button', { name: '보내기' }));
+    await screen.findByText('친구요', { selector: '.chat-person *' });
+    expect(sent).toEqual([['api/requests/a/chat/messages', { text: '친구요' }]]);
+    await waitFor(() => expect(input.value).toBe(''));
+  });
+
+  it('답을 받다가 멈추면 까닭을 보여 주고 다시 받을 수 있어요', async () => {
+    const { sent } = serve([
+      { state: 'stopped', problem: '로그인해요', messages: [{ author: 'person', text: '친구요' }] },
+      { state: 'ready', messages: [{ author: 'person', text: '친구요' }, QUESTION] },
+    ]);
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toBe('로그인해요');
+    fireEvent.click(screen.getByRole('button', { name: '답 다시 받기' }));
+    await screen.findByText('먼저');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sent.map(([url]) => url)).toEqual(['api/requests/a/chat/reply']);
+  });
+});

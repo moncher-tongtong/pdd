@@ -5,7 +5,7 @@ import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
 import { RequestsPage } from '@/pages/requests';
 import { UI } from '@/shared/config/ui';
-import { ROUTES, useRoute } from '@/shared/lib/route';
+import { chatIn, ROUTES, useRoute } from '@/shared/lib/route';
 import { Sidebar } from '@/widgets/sidebar';
 
 function ranAt(seconds: number): string {
@@ -41,7 +41,9 @@ const TITLES: Record<string, string> = {
 };
 
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
-  const route = useRoute();
+  const address = useRoute();
+  const talking = chatIn(address);
+  const route = talking ? ROUTES.requests : address;
   const product = view.products.find((item) => ROUTES.product(item.id) === route);
   return (
     <div className="shell">
@@ -58,7 +60,7 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
           {route === ROUTES.map ? (
             <MapPage view={view} remote={remote} />
           ) : route === ROUTES.requests ? (
-            <RequestsPage />
+            <RequestsPage talking={talking} />
           ) : (
             <FeaturesPage view={view} product={product?.id} />
           )}

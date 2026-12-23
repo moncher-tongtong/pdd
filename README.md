@@ -132,9 +132,15 @@ mise run build
 
 ## 새 기능 요청하기
 
-맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 지금은 받아서 쌓아 두기만 해요.
+맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 요청의 **AI와 이야기하기**를 누르면 옆에 대화가 열리고, Claude가 앱을 살펴보고 정해야 할 것을 하나씩 물어요. 지금은 이야기만 나누고 코드는 만들지 않아요.
 
-요청은 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
+이야기하려면 다음이 필요해요.
+
+- 서버를 띄운 컴퓨터에 [Claude Code](https://code.claude.com/docs/en/overview)가 깔려 있고 `claude`로 로그인해 있어야 해요. 대화는 그 계정의 사용량을 써요.
+- 서버를 앱 저장소의 루트에서 띄워야 해요. Claude는 그 폴더 안의 파일을 읽기만 해요.
+- 서버를 띄운 컴퓨터의 브라우저에서 열어야 해요. 다른 컴퓨터에서 부르면 서버가 막아요.
+
+요청과 대화는 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
 
 앱은 폴더 이름으로 구분해요. 폴더 이름을 바꾸면 `~/.pdd/` 아래의 폴더 이름도 같이 바꿔요. 이름이 같은 앱 폴더가 둘이면 요청이 한 파일에 섞여요.
 
@@ -226,10 +232,12 @@ node/src/
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
 │   ├── feature-request/               /api/requests       새 기능을 요청받아 쌓아 둬요
+│   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
 │   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
+│   ├── claude/                        ChatAgent를 이 컴퓨터의 Claude Code로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -254,6 +262,9 @@ node/src/
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
 | `GET /api/requests`, `POST /api/requests` | 기능 요청을 내놓고 새로 받아요 |
+| `GET /api/requests/:id/chat` | 요청을 두고 나눈 대화를 내놓아요. 쓰고 있는 답도 쓴 만큼 들어 있어요 |
+| `POST /api/requests/:id/chat/messages` | 할 말을 보내고 답을 받기 시작해요 |
+| `POST /api/requests/:id/chat/reply` | 이야기를 시작하거나 마치지 못한 답을 다시 받아요 |
 
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
@@ -274,6 +285,7 @@ mise run dev
 - 서버를 부르는 코드와 맵의 타입은 손으로 쓰지 않아요. 서버가 `pdd openapi`로 적은 OpenAPI에서 Orval이 `client/src/shared/api/generated`에 태그별로 만들어요. 서버를 부를 때는 모두 `client/src/shared/api/http.ts`를 지나요. 저장소에 올리지 않으니 서버의 API를 고치면 `npm --prefix client run api`로 다시 만들어요.
 - 서버에서 받은 맵은 TanStack Query가 들고 있고, 무엇을 고르고 어느 깊이를 보는지는 여러 위젯이 함께 봐서 Zustand가 들고 있어요. 한 곳에서만 쓰는 상태는 그 컴포넌트에 둬요.
 - 컨트롤러의 `operationId`가 화면의 훅 이름이 돼요. `getMap`이면 `useGetMap`이에요. 엔티티가 이것을 `entities/map/api/useMap.ts`처럼 얇게 감싸 내놓아요.
+- 채팅은 [assistant-ui](https://www.assistant-ui.com/docs/runtimes/custom/external-store)의 `ExternalStoreRuntime`과 프리미티브로 만들었어요. 대화는 서버가 들고 있고 화면은 받은 대로 넘겨요.
 - `client/src`는 FSD를 따라요. 위층은 아래층만 가져오고, 조각은 `index.ts`로 내놓은 것만 가져와요. 어기면 `client/test/layers.spec.ts`가 실패해요.
 
 | 층 | 담는 것 |
@@ -281,8 +293,8 @@ mise run dev
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
 | `pages` | 화면 한 장. 기능 목록, 맵, 요청이 있어요 |
 | `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
-| `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기, 서버의 알림 따라가기 |
-| `entities` | 맵과 기능 요청. 맵을 놓는 계산과 그리는 SVG |
+| `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기, AI와 이야기하기, 서버의 알림 따라가기 |
+| `entities` | 맵과 기능 요청, 대화. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { shapeErrors } from '../../utils/shape.util.js';
 import { FEATURE_PROPOSAL_SPECS } from './constants/feature-request.constant.js';
 import type { FeatureProposal, FeatureRequest } from './entities/feature-request.entity.js';
@@ -12,6 +12,12 @@ export class FeatureRequestService {
   /** 나중에 받은 것부터 돌려줘요. */
   list(): FeatureRequest[] {
     return this.featureRequestRepository.findAll().toReversed();
+  }
+
+  find(id: string): FeatureRequest {
+    const request = this.featureRequestRepository.findAll().find((item) => item.id === id);
+    if (!request) throw new NotFoundException('없는 요청이에요.');
+    return request;
   }
 
   /** 양식에 적힌 그대로 받아 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
