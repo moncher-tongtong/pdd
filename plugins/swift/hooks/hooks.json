@@ -5,7 +5,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.md\""
+            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/product/map.json\" ]; then cat \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.md\"; fi"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v python3 >/dev/null || exit 0; python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag_added_comments.py\""
           }
         ]
       }
