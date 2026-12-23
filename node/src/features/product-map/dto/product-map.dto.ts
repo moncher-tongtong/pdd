@@ -60,7 +60,8 @@ export class MapNodeDto implements Pick<MapShape['nodes'][number], keyof MapNode
 }
 
 export class BondLineDto implements Pick<BondLine, keyof BondLineDto> {
-  @ApiProperty({ type: [Number], description: '이 선으로 모인 `bonds`의 번호예요.' }) indices!: number[];
+  @ApiProperty({ type: 'integer', isArray: true, description: '이 선으로 모인 `bonds`의 번호예요.' })
+  indices!: number[];
   @ApiProperty() from!: string;
   @ApiProperty() to!: string;
   @ApiProperty({ enum: BOND_KINDS, enumName: 'BondKind' }) kind!: BondKind;
