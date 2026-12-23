@@ -1,0 +1,35 @@
+import type { Task, TaskState } from '../../features/task/entities/task.entity.js';
+import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
+import type { SqliteDatabase } from './sqlite-database.js';
+
+export class SqliteTaskRepository extends TaskRepository {
+  constructor(private readonly database: SqliteDatabase) {
+    super();
+  }
+
+  save({ id, kind, requestId, prdVersion, createdAt, state, votes }: Task): void {
+    this.database.run(
+      `INSERT INTO task (id, kind, request_id, prd_id, created_at, state, votes) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET state = excluded.state, votes = excluded.votes`,
+      id,
+      kind,
+      requestId,
+      prdVersion,
+      createdAt,
+      state,
+      JSON.stringify(votes),
+    );
+  }
+
+  findAll(): Task[] {
+    return this.database.all('SELECT * FROM task ORDER BY rowid').map((row) => ({
+      id: row.id as string,
+      kind: row.kind as Task['kind'],
+      requestId: row.request_id as string,
+      prdVersion: row.prd_id as number,
+      createdAt: row.created_at as number,
+      state: row.state as TaskState,
+      votes: JSON.parse(row.votes as string) as Task['votes'],
+    }));
+  }
+}

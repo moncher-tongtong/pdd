@@ -11,5 +11,6 @@ import { RequestChatService } from './request-chat.service.js';
   imports: [FeatureRequestModule, RequestPrdModule, SqliteModule, ClaudeModule],
   controllers: [RequestChatController],
   providers: [RequestChatService],
+  exports: [RequestChatService],
 })
 export class RequestChatModule {}

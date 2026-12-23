@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CodeStructureModule } from './features/code-structure/code-structure.module.js';
+import { TaskModule } from './features/task/task.module.js';
 import { EventMetricModule } from './features/event-metric/event-metric.module.js';
 import { FeatureRequestModule } from './features/feature-request/feature-request.module.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
@@ -21,6 +22,7 @@ import { TeamModule } from './features/team/team.module.js';
     RequestChatModule,
     RequestPrdModule,
     TeamModule,
+    TaskModule,
   ],
 })
 export class AppModule {}

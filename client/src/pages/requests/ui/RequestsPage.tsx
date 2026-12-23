@@ -3,8 +3,8 @@ import { RequestCard, useRequests } from '@/entities/feature-request';
 import { RequestForm } from '@/features/request-feature';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import { ChatPanel } from '@/widgets/chat-panel';
 import { RequestPrd } from '@/widgets/request-prd';
-import { ChatPanel } from './ChatPanel';
 
 /** 새 기능을 요청하고 받은 요청을 봐요. 이야기할 요청을 고르면 옆에 대화가 열려요. */
 export function RequestsPage({ talking }: { talking?: string }) {
@@ -23,7 +23,7 @@ export function RequestsPage({ talking }: { talking?: string }) {
             >
               <a
                 className="fm-button"
-                href={ROUTES.chat(request.id)}
+                href={ROUTES.chat(ROUTES.requests, request.id)}
                 aria-current={request.id === talking || undefined}
               >
                 <MessageCircle size={14} />
@@ -39,6 +39,7 @@ export function RequestsPage({ talking }: { talking?: string }) {
           key={talking}
           requestId={talking}
           label={requests?.find(({ id }) => id === talking)?.label}
+          back={ROUTES.requests}
         />
       )}
     </div>

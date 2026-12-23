@@ -3,6 +3,7 @@ import type { Charted, MapView, Remote } from '@/entities/map';
 import { ThemeButton } from '@/features/switch-theme';
 import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
+import { QueuePage } from '@/pages/queue';
 import { RequestsPage } from '@/pages/requests';
 import { SettingsPage } from '@/pages/settings';
 import { UI } from '@/shared/config/ui';
@@ -39,13 +40,14 @@ export function Shell({ charted: { problems, map }, remote }: { charted: Charted
 const TITLES: Record<string, string> = {
   [ROUTES.map]: UI.pages.map,
   [ROUTES.requests]: UI.pages.requests,
+  [ROUTES.queue]: UI.pages.queue,
   [ROUTES.settings]: UI.pages.settings,
 };
 
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
   const address = useRoute();
   const talking = chatIn(address);
-  const route = talking ? ROUTES.requests : address;
+  const route = talking?.page ?? address;
   const product = view.products.find((item) => ROUTES.product(item.id) === route);
   return (
     <div className="shell">
@@ -62,7 +64,9 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
           {route === ROUTES.map ? (
             <MapPage view={view} remote={remote} />
           ) : route === ROUTES.requests ? (
-            <RequestsPage talking={talking} />
+            <RequestsPage talking={talking?.request} />
+          ) : route === ROUTES.queue ? (
+            <QueuePage talking={talking?.request} />
           ) : route === ROUTES.settings ? (
             <SettingsPage />
           ) : (

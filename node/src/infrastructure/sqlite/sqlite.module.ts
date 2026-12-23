@@ -1,11 +1,13 @@
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Module } from '@nestjs/common';
+import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
+import { SqliteTaskRepository } from './sqlite-task.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
@@ -38,7 +40,18 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       inject: [SqliteDatabase],
       useFactory: (database: SqliteDatabase) => new SqliteTeamRepository(database),
     },
+    {
+      provide: TaskRepository,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteTaskRepository(database),
+    },
   ],
-  exports: [FeatureRequestRepository, RequestChatRepository, RequestPrdRepository, TeamRepository],
+  exports: [
+    TaskRepository,
+    FeatureRequestRepository,
+    RequestChatRepository,
+    RequestPrdRepository,
+    TeamRepository,
+  ],
 })
 export class SqliteModule {}

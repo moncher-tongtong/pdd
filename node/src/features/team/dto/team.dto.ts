@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DECISION_KINDS } from '../constants/team.constant.js';
-import type { DecisionKind, Member, Need, Policy, Role } from '../entities/team.entity.js';
+import { TASK_KINDS } from '../constants/team.constant.js';
+import type { TaskKind, Member, Need, Policy, Role } from '../entities/team.entity.js';
 import type { TeamResponse } from '../interfaces/team-response.interface.js';
 
 export class RoleFormDto {
@@ -31,7 +31,7 @@ export class PolicyFormDto {
 }
 
 export class PolicyDto extends PolicyFormDto implements Pick<Policy, keyof PolicyDto> {
-  @ApiProperty({ enum: DECISION_KINDS, enumName: 'DecisionKind' }) kind!: DecisionKind;
+  @ApiProperty({ enum: TASK_KINDS, enumName: 'TaskKind' }) kind!: TaskKind;
 }
 
 export class TeamDto implements Pick<TeamResponse, keyof TeamDto> {

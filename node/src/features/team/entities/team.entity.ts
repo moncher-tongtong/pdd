@@ -1,6 +1,6 @@
-import type { DECISION_KINDS } from '../constants/team.constant.js';
+import type { TASK_KINDS } from '../constants/team.constant.js';
 
-export type DecisionKind = (typeof DECISION_KINDS)[number];
+export type TaskKind = (typeof TASK_KINDS)[number];
 
 export interface Role {
   id: string;
@@ -24,7 +24,7 @@ export interface Need {
 
 /** `needs`를 모두 채워야 결정이 끝나요. */
 export interface Policy {
-  kind: DecisionKind;
+  kind: TaskKind;
   needs: Need[];
 }
 

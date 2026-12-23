@@ -37,7 +37,7 @@
 .req-card time {
   margin-left: auto;
 }
-.req-main label {
+.req-form label {
   display: grid;
   gap: 4px;
   font-size: 13px;
@@ -97,4 +97,18 @@
   justify-items: start;
   gap: 8px;
   margin-top: 12px;
+}
+
+.decide,
+.decide > form {
+  display: grid;
+  gap: 10px;
+}
+.decide-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.decide > form > button {
+  justify-self: start;
 }

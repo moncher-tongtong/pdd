@@ -16,11 +16,11 @@ export class SqliteRequestPrdRepository extends RequestPrdRepository {
     );
   }
 
-  latest(requestId: string): Prd | undefined {
+  latest(requestId: string): { version: number; prd: Prd } | undefined {
     const [row] = this.database.all(
-      'SELECT body FROM prd WHERE request_id = ? ORDER BY id DESC LIMIT 1',
+      'SELECT id, body FROM prd WHERE request_id = ? ORDER BY id DESC LIMIT 1',
       requestId,
     );
-    return row && (JSON.parse(row.body as string) as Prd);
+    return row && { version: row.id as number, prd: JSON.parse(row.body as string) as Prd };
   }
 }

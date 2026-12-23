@@ -6,7 +6,9 @@ export const ROUTES = {
   map: '#/map',
   requests: '#/requests',
   settings: '#/settings',
-  chat: (request: string): string => `#/requests/${encodeURIComponent(request)}`,
+  queue: '#/queue',
+  /** `page` 옆에 그 요청의 대화를 열어요. */
+  chat: (page: string, request: string): string => `${page}/${encodeURIComponent(request)}`,
   product: (id: string): string => `#/products/${encodeURIComponent(id)}`,
 };
 
@@ -15,10 +17,10 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-/** 대화를 보는 주소면 어느 요청인지 돌려줘요. */
-export function chatIn(route: string): string | undefined {
-  const [, request] = /^#\/requests\/(.+)$/.exec(route) ?? [];
-  return request && decodeURIComponent(request);
+/** 옆에 대화를 연 주소면 어느 화면의 어느 요청인지 돌려줘요. */
+export function chatIn(address: string): { page: string; request: string } | undefined {
+  const [, page, request] = /^(#\/(?:requests|queue))\/(.+)$/.exec(address) ?? [];
+  return page ? { page, request: decodeURIComponent(request) } : undefined;
 }
 
 export const useRoute = (): string => useSyncExternalStore(subscribe, () => window.location.hash);
