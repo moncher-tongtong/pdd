@@ -4,7 +4,7 @@ import type { Idea } from '../model/types';
 
 /** 정리한 것이 있으면 처음 적은 말 대신 그 제안을 보여 줘요. */
 export function IdeaCard({
-  idea: { label, body, place, summary, author, createdAt, opinions, participants, confirmedBy },
+  idea: { label, body, place, summary, author, createdAt, opinions, participants, stage },
   children,
 }: {
   idea: Idea;
@@ -14,7 +14,7 @@ export function IdeaCard({
     <article className="req-card" aria-label={label}>
       <header>
         <h2>{label}</h2>
-        {confirmedBy && <span className="chip s-pass">{UI.idea.confirmed}</span>}
+        <span className={`chip ${stage === 'settled' ? 's-pass' : ''}`}>{UI.idea.stages[stage]}</span>
         {place && <span className="chip">{place.label}</span>}
         <span className="chip">{UI.idea.participantCount(participants.length)}</span>
         <span className="chip">{UI.idea.opinionCount(opinions.length)}</span>

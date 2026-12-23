@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
-import type { IdeaProposal, IdeaSummary, NamedPlace, Place, SummaryState } from '../entities/idea.entity.js';
+import { IDEA_STAGES, PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type {
+  IdeaProposal,
+  IdeaStage,
+  IdeaSummary,
+  NamedPlace,
+  Place,
+  SummaryState,
+} from '../entities/idea.entity.js';
 import type { IdeaResponse, OpinionResponse } from '../interfaces/idea-response.interface.js';
 
 export class IdeaPlaceDto implements Pick<Place, keyof IdeaPlaceDto> {
@@ -46,6 +53,7 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiProperty() id!: string;
   @ApiProperty() author!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
+  @ApiProperty({ enum: IDEA_STAGES, enumName: 'IdeaStage' }) stage!: IdeaStage;
   @ApiProperty({ type: [OpinionDto] }) opinions!: OpinionDto[];
   @ApiProperty({ description: '내가 올렸는지예요. 올린 사람만 컨펌해요.' }) mine!: boolean;
   @ApiProperty({ type: [String] }) participants!: string[];

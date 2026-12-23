@@ -11,10 +11,15 @@ import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/m
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
+import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
+import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
+import type { Prd } from '../request-prd/entities/request-prd.entity.js';
+import type { RequestPrdService } from '../request-prd/request-prd.service.js';
+import type { TaskState } from '../task/entities/task.entity.js';
 import { TeamService } from '../team/team.service.js';
 import type { IdeaSummary } from './entities/idea.entity.js';
 import { IdeaService } from './idea.service.js';
@@ -39,6 +44,9 @@ let ideas: IdeaService;
 let writings: { source: IdeaSource; finish: (summary: unknown) => void; fail: (reason: Error) => void }[];
 /** 에이전트가 먼저 묻기 시작한 요청이에요. */
 let asked: string[];
+let tasks: SqliteTaskRepository;
+/** PRD에서 더 정할 것이에요. */
+let left: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-idea-'));
@@ -48,6 +56,8 @@ beforeEach(() => {
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   writings = [];
   asked = [];
+  tasks = new SqliteTaskRepository(database);
+  left = [];
   ideas = started();
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -56,13 +66,14 @@ function started(): IdeaService {
   const write = (source: IdeaSource): Promise<unknown> =>
     new Promise((finish, fail) => writings.push({ source, finish, fail }));
   const chat = { ask: (id: string) => void asked.push(id) } as unknown as RequestChatService;
+  const prds = { find: () => ({ left }) } as unknown as RequestPrdService;
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({
     lines: [{ id: 'photo', label: '사진' }],
     products: [{ id: 'share', line: 'photo', label: '나누기' }],
     features: [{ id: 'send', product: 'share', label: '보내기' }],
   });
-  return new IdeaService(repository, { write }, team, definitions, requests, chat);
+  return new IdeaService(repository, { write }, team, definitions, requests, chat, prds, tasks);
 }
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 async function summarized(summary: unknown = SUMMARY): Promise<IdeaResponse> {
@@ -168,6 +179,23 @@ describe('아이디어', () => {
     ]) {
       expect(late).toThrow(ConflictException);
     }
+  });
+
+  it('컨펌한 뒤에는 PRD가 어디까지 갔는지를 상태로 알려요', async () => {
+    const { id, stage } = ideas.propose(PROPOSAL);
+    await summarized();
+    expect(stage).toBe('gathering');
+    expect(ideas.confirm(id, { deployNow: false }).stage).toBe('drafting');
+    new SqliteRequestPrdRepository(database).add(id, {} as Prd);
+    const decided = (state: TaskState): string => {
+      tasks.save({ id: 't', kind: 'prd', requestId: id, prdVersion: 1, createdAt: 1, state, votes: [] });
+      return ideas.list()[0].stage;
+    };
+    expect(decided('waiting')).toBe('deciding');
+    expect(decided('returned')).toBe('drafting');
+    expect(decided('approved')).toBe('settled');
+    left = ['언제 보내는지'];
+    expect(decided('approved')).toBe('drafting');
   });
 
   it('맵에서 고르고 적으면 어디에 대한 것인지 남기고 에이전트에게도 알려요', async () => {

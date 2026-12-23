@@ -20,11 +20,13 @@ export function PlaceIdeas({ kind, id }: Place) {
         items={ideas
           .filter(({ place }) => place?.kind === kind && place.id === id)
           .map((idea) => (
-            <li key={idea.id}>
+            <li key={idea.id} className="panel-bullet">
               <a className="panel-jump" href={ROUTES.idea(idea.id)}>
                 {idea.label}
               </a>
-              {idea.confirmedBy && <span className="panel-side">{UI.idea.confirmed}</span>}
+              <span className={`panel-side ${idea.stage === 'settled' ? 's-pass' : ''}`}>
+                {UI.idea.stages[idea.stage]}
+              </span>
             </li>
           ))}
       />
