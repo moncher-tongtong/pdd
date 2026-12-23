@@ -14,6 +14,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
+import { RequestDeployService } from '../request-deploy/request-deploy.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TeamService } from '../team/team.service.js';
 import { TaskService } from './task.service.js';
@@ -51,6 +52,7 @@ let ideas: SqliteIdeaRepository;
 let repository: SqliteTaskRepository;
 let chat: RequestChatService;
 let tasks: TaskService;
+let deploys: RequestDeployService;
 let id: string;
 
 beforeEach(async () => {
@@ -75,9 +77,10 @@ beforeEach(async () => {
   ideas = new SqliteIdeaRepository(database);
   repository = new SqliteTaskRepository(database);
   tasks = new TaskService(repository, team, ideas, requests, chat, prds);
+  deploys = new RequestDeployService(requests, ideas, team, tasks);
   ideas.add({ id: 'a', label: '공유', body: '보내고 싶어요.', author: 'owner', createdAt: 1 });
   ideas.join('a', 'owner');
-  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
+  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.' }).id;
   next = () => PRD;
   await talked('친구에게요');
 });
@@ -112,6 +115,27 @@ function votes(member: string, note: string): void {
 const me = (): string => team.find().members[0].name;
 
 describe('PRD 확정', () => {
+  it('즉시 배포를 바꾸면 앞의 확정을 거두고 새로 올리고, 모두 확정한 뒤에는 바꾸지 못해요', () => {
+    minji();
+    tasks.decide(first().id, { approve: true });
+    const before = first();
+    expect(deploys.choose(id, { deployNow: false }).deployNow).toBe(false);
+    expect(first()).toEqual(before);
+    expect(deploys.choose(id, { deployNow: true })).toEqual({ deployNow: true, blocked: undefined });
+    expect(first()).toMatchObject({ state: 'waiting', votes: [], prdVersion: before.prdVersion });
+    expect(first().id).not.toBe(before.id);
+    ideas.leave('a', team.find().members[1].id);
+    tasks.decide(first().id, { approve: true });
+    expect(deploys.find(id).blocked).toBe('PRD를 확정한 뒤에는 바꿀 수 없어요.');
+    expect(() => deploys.choose(id, { deployNow: false })).toThrow(ConflictException);
+    expect(() => deploys.choose(id, {})).toThrow(BadRequestException);
+  });
+
+  it('참여자가 아니면 즉시 배포를 바꾸지 못해요', () => {
+    ideas.leave('a', 'owner');
+    expect(() => deploys.choose(id, { deployNow: true })).toThrow('아이디어의 참여자만 바꿀 수 있어요.');
+  });
+
   it('PRD를 다 정하면 참여자에게 올라오고, 받아들이면 누가 결정했는지 남아요', () => {
     expect(first()).toMatchObject({
       kind: 'prd',

@@ -58,13 +58,19 @@
   font-weight: 400;
   resize: vertical;
 }
-.idea-form .req-check {
+.req-check {
+  display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
 }
-.req-check input[type='checkbox'] {
+.fm .req-check input {
   width: auto;
+}
+.prd > .req-check {
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .req-check small {
   grid-column: 2;
@@ -132,6 +138,12 @@
 }
 .idea-panel .panel-section > .fm-button {
   margin-top: 8px;
+}
+.opinion-dropped :is(strong, .idea-opinion) {
+  color: var(--ink-2);
+}
+.opinion-dropped .idea-opinion {
+  text-decoration: line-through;
 }
 .idea-opinion {
   flex-basis: 100%;

@@ -25,8 +25,6 @@ import type { IdeaSource } from './interfaces/idea-writer.interface.js';
 const SUMMARY: IdeaSummary = {
   problem: '혼자만 봐요.',
   proposal: '사진을 친구에게 보내요.',
-  agreed: ['한 번에 한 명에게 보내요.'],
-  open: ['언제 보내는지'],
 };
 const PROPOSAL = { label: '공유', body: '사진을 보내고 싶어요.' };
 
@@ -74,7 +72,7 @@ async function summarized(summary: unknown = SUMMARY): Promise<IdeaResponse> {
 }
 
 describe('아이디어', () => {
-  it('올린 사람은 참여자가 되고, 의견을 더할 때마다 모인 말을 모두 다시 정리해요', async () => {
+  it('올린 사람은 참여자가 되고, 의견을 더해도 처음 적은 것을 정리한 그대로예요', async () => {
     const { name } = team.find().members[0];
     const { id, ...idea } = ideas.propose({ ...PROPOSAL, label: ' 공유 ', figma: ' ' });
     expect(idea).toMatchObject({ label: '공유', author: name, participants: [name], joined: true });
@@ -82,22 +80,37 @@ describe('아이디어', () => {
     expect(idea).not.toHaveProperty('figma');
     expect(await summarized()).toMatchObject({ summaryState: 'ready', summary: SUMMARY });
     expect(ideas.addOpinion(id, { text: '친구에게만요' })).toMatchObject({
-      opinions: [{ author: name, text: '친구에게만요' }],
-      summaryState: 'writing',
+      opinions: [{ author: name, text: '친구에게만요', dropped: false }],
+      summaryState: 'ready',
       summary: SUMMARY,
+      blocked: undefined,
     });
-    expect(writings[1].source).toEqual({ ...PROPOSAL, opinions: [{ author: name, text: '친구에게만요' }] });
-    await summarized();
+    expect(writings).toHaveLength(1);
     expect(started().list()).toEqual(ideas.list());
   });
 
-  it('정리하는 사이에 의견이 더 오면 앞의 정리는 버려요', async () => {
+  it('올린 사람만 의견을 빼거나 다시 넣고, 뺀 의견은 PRD로 넘어가지 않아요', async () => {
     const { id } = ideas.propose(PROPOSAL);
-    ideas.addOpinion(id, { text: '친구에게만요' });
-    writings[0].finish({ ...SUMMARY, proposal: '옛 정리' });
-    await settled();
-    expect(ideas.list()[0]).toMatchObject({ summaryState: 'writing', summary: undefined });
-    expect(await summarized()).toMatchObject({ summaryState: 'ready', summary: SUMMARY });
+    await summarized();
+    for (const text of ['친구에게만요', '유료로 해요', '하루에 한 번만요']) ideas.addOpinion(id, { text });
+    const [, paid, daily] = ideas.list()[0].opinions;
+    ideas.dropOpinion(id, paid.id, true);
+    ideas.dropOpinion(id, daily.id, true);
+    expect(ideas.dropOpinion(id, daily.id, false).opinions.map(({ dropped }) => dropped)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(() => ideas.dropOpinion(id, 99, true)).toThrow(NotFoundException);
+    ideas.confirm(id);
+    const { idea } = requests.find(id);
+    for (const kept of ['친구에게만요', '하루에 한 번만요']) expect(idea).toContain(kept);
+    expect(idea).not.toContain('유료로 해요');
+
+    const author = team.addMember({ name: '민지', roles: [] }).members[1].id;
+    repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
+    const [{ id: said }] = ideas.addOpinion('a', { text: '좋아요' }).opinions;
+    expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 뺄 수 있어요.');
   });
 
   it('정리하지 못하면 까닭을 알리고, 다시 정리할 때까지 컨펌하지 못해요', async () => {
@@ -105,7 +118,7 @@ describe('아이디어', () => {
     writings[0].fail(new Error('로그인해요'));
     await settled();
     expect(ideas.list()[0]).toMatchObject({ summaryState: 'stale', problem: '로그인해요' });
-    expect(() => ideas.confirm(id, { deployNow: false })).toThrow('정리해야 컨펌할 수 있어요');
+    expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
     ideas.summarize(id);
     expect(await summarized({ proposal: 1 })).toMatchObject({
       problem: expect.stringContaining('$.proposal'),
@@ -126,7 +139,7 @@ describe('아이디어', () => {
     const blocked = '민지 님만 컨펌할 수 있어요.';
     expect(await summarized()).toMatchObject({ mine: false, joined: false, blocked });
     expect(ideas.join('a')).toMatchObject({ joined: true, blocked });
-    expect(() => ideas.confirm('a', { deployNow: false })).toThrow(new ForbiddenException(blocked));
+    expect(() => ideas.confirm('a')).toThrow(new ForbiddenException(blocked));
     expect(ideas.leave('a').joined).toBe(false);
   });
 
@@ -136,12 +149,12 @@ describe('아이디어', () => {
     const minji = team.addMember({ name: '민지', roles: [] }).members[1].id;
     team.editIdeaQuorum({ count: 2 });
     expect(ideas.list()[0].blocked).toBe('참여자가 1명 더 있어야 컨펌할 수 있어요.');
-    expect(() => ideas.confirm(id, { deployNow: false })).toThrow(ConflictException);
+    expect(() => ideas.confirm(id)).toThrow(ConflictException);
     repository.join(id, minji);
     expect(ideas.list()[0]).toMatchObject({ participants: [expect.any(String), '민지'], blocked: undefined });
     expect(() => ideas.leave(id)).toThrow('올린 사람은 참여를 그만둘 수 없어요.');
     expect(ideas.join(id).participants).toHaveLength(2);
-    expect(ideas.confirm(id, { deployNow: false }).confirmedBy).toBeDefined();
+    expect(ideas.confirm(id).confirmedBy).toBeDefined();
   });
 
   it('컨펌하면 모인 말과 정리를 담은 요청이 열리고 에이전트가 먼저 물어요. 그 뒤로는 PRD에서 이어 가요', async () => {
@@ -150,23 +163,17 @@ describe('아이디어', () => {
     ideas.addOpinion(id, { text: '친구에게만요' });
     await summarized();
     expect(requests.list()).toEqual([]);
-    ideas.confirm(id, { deployNow: true });
+    ideas.confirm(id);
     const request = requests.find(id);
-    expect(request).toMatchObject({ label: '공유', figma, deployNow: true });
-    for (const told of [
-      PROPOSAL.body,
-      '친구에게만요',
-      '문제: 혼자만 봐요.',
-      ...SUMMARY.agreed,
-      ...SUMMARY.open,
-    ]) {
+    expect(request).toMatchObject({ label: '공유', figma, deployNow: false });
+    for (const told of [PROPOSAL.body, '친구에게만요', '문제: 혼자만 봐요.']) {
       expect(request.idea).toContain(told);
     }
     expect(asked).toEqual([id]);
     for (const late of [
       () => ideas.addOpinion(id, { text: '잠깐요' }),
       () => ideas.leave(id),
-      () => ideas.confirm(id, { deployNow: true }),
+      () => ideas.confirm(id),
     ]) {
       expect(late).toThrow(ConflictException);
     }
@@ -176,7 +183,7 @@ describe('아이디어', () => {
     const { id, stage } = ideas.propose(PROPOSAL);
     await summarized();
     expect(stage).toBe('gathering');
-    expect(ideas.confirm(id, { deployNow: false }).stage).toBe('deciding');
+    expect(ideas.confirm(id).stage).toBe('deciding');
   });
 
   it('맵에서 고르고 적으면 어디에 대한 것인지 남기고 에이전트에게도 알려요', async () => {
@@ -185,7 +192,7 @@ describe('아이디어', () => {
     const { id } = ideas.propose({ ...PROPOSAL, place });
     expect(writings[0].source.place).toEqual(named);
     expect((await summarized()).place).toEqual(named);
-    ideas.confirm(id, { deployNow: false });
+    ideas.confirm(id);
     expect(requests.find(id).idea).toContain('맵에서 고른 기능: 사진 › 나누기 › 보내기');
     expect(ideas.propose({ ...PROPOSAL, place: { kind: 'line', id: 'photo' } }).place?.label).toBe('사진');
     for (const wrong of [
@@ -197,7 +204,7 @@ describe('아이디어', () => {
   });
 
   it('아이디어를 나누기 전에 받은 요청은 이미 컨펌한 아이디어로 보여요', () => {
-    requests.open({ id: 'old', label: '인쇄', idea: '뽑고 싶어요.', deployNow: false });
+    requests.open({ id: 'old', label: '인쇄', idea: '뽑고 싶어요.' });
     repository = new SqliteIdeaRepository(new SqliteDatabase(join(root, 'pdd.db')));
     const [name] = team.find().members.map((member) => member.name);
     expect(started().list()).toMatchObject([

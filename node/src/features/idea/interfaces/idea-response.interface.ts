@@ -31,7 +31,10 @@ export interface IdeaResponse extends IdeaProposal {
 }
 
 export interface OpinionResponse {
+  id: number;
   author: string;
   text: string;
   createdAt: number;
+  /** 올린 사람이 뺐는지예요. 뺀 의견은 PRD로 넘어가지 않아요. */
+  dropped: boolean;
 }

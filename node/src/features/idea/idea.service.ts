@@ -67,7 +67,17 @@ export class IdeaService {
     this.unconfirmed(id);
     const { text } = shaped<Pick<Opinion, 'text'>>(form, 'opinion');
     this.ideaRepository.addOpinion(id, { author: this.teamService.find().me, text, createdAt: now() });
-    return this.summarize(id);
+    return this.one(id);
+  }
+
+  /** PRD로 넘길 의견은 올린 사람이 골라요. 뺀 것도 지우지 않아서 다시 넣을 수 있어요. */
+  dropOpinion(id: string, opinion: number, dropped: boolean): IdeaResponse {
+    const { author, opinions } = this.unconfirmed(id);
+    const team = this.teamService.find();
+    if (author !== team.me) throw new ForbiddenException(`${nameOf(author, team)} 님만 의견을 뺄 수 있어요.`);
+    if (!opinions.some((item) => item.id === opinion)) throw new NotFoundException('없는 의견이에요.');
+    this.ideaRepository.dropOpinion(opinion, dropped);
+    return this.one(id);
   }
 
   join(id: string): IdeaResponse {
@@ -84,63 +94,59 @@ export class IdeaService {
     return this.one(id);
   }
 
-  /** 모인 의견을 정리하기 시작해요. 앞서 정리하던 것이 있으면 버려요. */
+  /** 아이디어를 정리하기 시작해요. 앞서 정리하던 것이 있으면 버려요. */
   summarize(id: string): IdeaResponse {
     void this.write(this.unconfirmed(id));
     return this.one(id);
   }
 
   /** PRD를 쓸 요청을 열고 에이전트가 먼저 묻게 해요. */
-  confirm(id: string, form: unknown): IdeaResponse {
+  confirm(id: string): IdeaResponse {
     const idea = this.unconfirmed(id);
-    const { deployNow } = shaped<{ deployNow: boolean }>(form, 'confirmation');
     const team = this.teamService.find();
     if (idea.author !== team.me) throw new ForbiddenException(this.blocked(idea, team));
     const blocked = this.blocked(idea, team);
     if (blocked) throw new ConflictException(blocked);
     const { label, figma } = idea;
-    this.featureRequestService.open({ id, label, figma, deployNow, idea: this.brief(idea, team) });
+    this.featureRequestService.open({ id, label, figma, idea: this.brief(idea, team) });
     this.ideaRepository.confirm(id, { member: team.me, createdAt: now() });
     this.requestChatService.ask(id);
     return this.one(id);
   }
 
-  private async write({ id, label, body, figma, place, opinions }: Idea): Promise<void> {
-    const team = this.teamService.find();
+  private async write({ id, label, body, figma, place }: Idea): Promise<void> {
     const writing: { problem?: string } = {};
     this.writings.set(id, writing);
     try {
-      const said = opinions.map(({ author, text }) => ({ author: nameOf(author, team), text }));
-      const summary = await this.ideaWriter.write({ label, body, figma, place, opinions: said }, SCHEMA);
+      const summary = await this.ideaWriter.write({ label, body, figma, place }, SCHEMA);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
       if (errors.length) throw new Error(`정리한 모양이 맞지 않아요.\n${errors.join('\n')}`);
-      this.ideaRepository.addSummary(id, opinions.length, summary as IdeaSummary);
+      this.ideaRepository.addSummary(id, summary as IdeaSummary);
       this.writings.delete(id);
     } catch (error) {
       writing.problem = (error as Error).message;
     }
   }
 
-  /** PRD를 쓰는 에이전트는 아이디어를 보지 않아서 모인 말과 컨펌한 정리를 모두 옮겨 줘요. */
+  /** PRD를 쓰는 에이전트는 아이디어를 보지 않아서 처음 적은 말과 정리, 올린 사람이 남긴 의견을 옮겨 줘요. */
   private brief({ id, body, place, opinions }: Idea, team: TeamResponse): string {
-    const { problem, proposal, effect, agreed, open } = this.ideaRepository.latestSummary(id)!.summary;
+    const { problem, proposal, effect } = this.ideaRepository.latestSummary(id)!;
+    const kept = opinions.filter(({ dropped }) => !dropped);
     const lines = (title: string, items: string[]): string[] =>
       items.length ? [`${title}\n${items.map((item) => `- ${item}`).join('\n')}`] : [];
     return [
       ...(place ? [`맵에서 고른 ${PLACES[place.kind]}: ${place.label}`] : []),
       body,
-      ...lines(
-        '모인 의견',
-        opinions.map(({ author, text }) => `${nameOf(author, team)}: ${text}`),
-      ),
       ...lines('컨펌한 정리', [
         ...(problem ? [`문제: ${problem}`] : []),
         `제안: ${proposal}`,
         ...(effect ? [`기대: ${effect}`] : []),
-        ...agreed,
       ]),
-      ...lines('더 이야기할 것', open),
+      ...lines(
+        '의견',
+        kept.map(({ author, text }) => `${nameOf(author, team)}: ${text}`),
+      ),
     ].join('\n\n');
   }
 
@@ -185,17 +191,17 @@ export class IdeaService {
       participants: participants.map((member) => nameOf(member, team)),
       joined: participants.includes(team.me),
       summaryState: this.summaryState(idea),
-      summary: this.ideaRepository.latestSummary(idea.id)?.summary,
+      summary: this.ideaRepository.latestSummary(idea.id),
       problem: this.writings.get(idea.id)?.problem,
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
     };
   }
 
-  private summaryState({ id, opinions }: Idea): IdeaResponse['summaryState'] {
+  private summaryState({ id }: Idea): IdeaResponse['summaryState'] {
     const writing = this.writings.get(id);
     if (writing && !writing.problem) return 'writing';
-    return this.ideaRepository.latestSummary(id)?.opinions === opinions.length ? 'ready' : 'stale';
+    return this.ideaRepository.latestSummary(id) ? 'ready' : 'stale';
   }
 
   private blocked(idea: Idea, team: TeamResponse): string | undefined {
@@ -204,8 +210,8 @@ export class IdeaService {
     const short = ideaQuorum - members.filter(({ id }) => idea.participants.includes(id)).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);
-    if (state === 'writing') return 'AI가 의견을 정리하고 있어요. 마치면 컨펌할 수 있어요.';
-    return state === 'stale' ? '마지막 의견까지 정리해야 컨펌할 수 있어요.' : undefined;
+    if (state === 'writing') return 'AI가 아이디어를 정리하고 있어요. 마치면 컨펌할 수 있어요.';
+    return state === 'stale' ? '아이디어를 정리해야 컨펌할 수 있어요.' : undefined;
   }
 }
 

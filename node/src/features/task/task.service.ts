@@ -83,6 +83,16 @@ export class TaskService {
       : 'drafting';
   }
 
+  /** PRD와 함께 확정할 것이 바뀌었을 때, 앞의 것을 보고 한 확정을 거두고 새로 올려요. */
+  restartPrd(requestId: string): void {
+    const task = this.taskRepository
+      .findAll()
+      .find((item) => item.requestId === requestId && item.kind === 'prd' && item.state === 'waiting');
+    if (!task?.votes.length) return;
+    this.taskRepository.save({ ...task, state: 'withdrawn' });
+    this.add({ kind: 'prd', requestId }, task.prdVersion);
+  }
+
   /** 끝난 결정을 에이전트에게 말해요. 받아들인 PRD는 고칠 것이 없어서 말하지 않아요. */
   private tell({ requestId, ask }: Task, { approve, note }: Vote, team: Team): void {
     if (!ask) {

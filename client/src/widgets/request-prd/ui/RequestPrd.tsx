@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTasks } from '@/entities/task';
 import { useChat } from '@/entities/request-chat';
 import { usePrd } from '@/entities/request-prd';
+import { ChooseDeploy } from '@/features/choose-deploy';
 import { usePostPrd } from '@/shared/api/generated/request-prd/request-prd';
 import { UI } from '@/shared/config/ui';
 import { ListSection } from '@/shared/ui/panel';
@@ -48,7 +49,12 @@ export function RequestPrd({ requestId, open }: { requestId: string; open: boole
           <li key={text}>{text}</li>
         ))}
       />
-      {prd && <PrdDocument prd={prd} />}
+      {prd && (
+        <>
+          <PrdDocument prd={prd} />
+          <ChooseDeploy requestId={requestId} />
+        </>
+      )}
     </details>
   );
 }

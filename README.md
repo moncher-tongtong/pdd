@@ -135,8 +135,8 @@ mise run build
 
 맵 화면의 **아이디어**는 의견을 모아 다듬는 자리예요. 여기서 나눈 말은 누구에게도 결정할 일로 넘어가지 않아요.
 
-1. **아이디어 올리기**: **+** 버튼을 눌러 떠오르는 만큼만 적어요. **맵**에서 제품군이나 제품, 기능을 누르고 올리면 어디에 대한 것인지도 함께 남아요. 올린 사람은 참여자가 돼요.
-2. **의견 더하기**: 의견이나 만나서 정한 것을 적어요. 의견이 올 때마다 Claude가 문제, 제안, 정해진 것, 더 이야기할 것으로 다시 정리해요.
+1. **아이디어 올리기**: **+** 버튼을 눌러 떠오르는 만큼만 적어요. **맵**에서 제품군이나 제품, 기능을 누르고 올리면 어디에 대한 것인지도 함께 남아요. 올린 사람은 참여자가 돼요. Claude가 문제, 제안, 기대로 짧게 정리해요.
+2. **의견 더하기**: 의견은 적은 그대로 남고, 컨펌하면 PRD를 쓸 때 전달돼요. 필요 없는 의견은 올린 사람이 **빼기**를 눌러요.
 3. **참여하기**: 함께 다듬고 PRD를 확정할 사람이 각자 등록해요. 올린 사람은 처음부터 참여자예요.
 4. **컨펌하기**: 참여자가 정한 수만큼 모이면 올린 사람이 눌러요. 몇 명이 모여야 하는지는 **설정**의 **아이디어 컨펌**에서 골라요. 처음에는 1명이에요.
 
@@ -176,6 +176,7 @@ PRD는 이렇게 결정해요.
 
 - **확정하기**: 이대로 만들어도 된다고 결정해요. 참여자가 모두 확정해야 끝나요.
 - **돌려보내기**: 고칠 것을 적으면 Claude가 PRD를 고쳐 다시 올려요. 고치는 동안에는 결정할 일과 대화창에 고치고 있다고 나와요.
+- **즉시 배포**: 승인을 기다리지 않고 배포할지 PRD 아래에서 골라요. 바꾸면 이미 한 확정을 거두고 새로 올라와요. 모두 확정한 뒤에는 바꾸지 못해요. 배포는 아직 저절로 하지 않아요.
 - **AI에게 물어보기**: 옆에 대화가 열려요. 묻기만 하면 기다리던 일이 그대로 남고, PRD가 바뀌면 앞의 결정을 거두고 새로 올라와요.
 
 ## 확정한 PRD를 앱으로 만들기
@@ -316,7 +317,7 @@ node/src/
 │   ├── product-map/                   GET /api/map, /api/events  둘을 합쳐 맵을 계산해요
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
-│   ├── idea/                          /api/ideas  의견을 모아 IdeaWriter 포트로 정리하고, 올린 사람이 컨펌한 것만 요청으로 넘겨요
+│   ├── idea/                          /api/ideas  아이디어를 IdeaWriter 포트로 정리해 의견을 모으고, 올린 사람이 컨펌한 것만 요청으로 넘겨요
 │   ├── feature-request/               /api/requests       컨펌한 아이디어를 PRD를 쓸 요청으로 쌓아 둬요
 │   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
 │   ├── request-prd/                   /api/requests/:id/prd  대화에서 정한 것을 PrdWriter 포트로 옮겨 적고, 규격에 맞는지와 더 정할 것을 봐요
@@ -324,6 +325,7 @@ node/src/
 │   ├── task/                          /api/tasks  사람이 결정해야 하는 일을 올리고, 결정할 수 있는 사람의 결정만 받아요
 │   ├── notice/                        GET /api/notices  에이전트가 멈추고 사람을 기다리는 일 가운데 알릴 것을 정해요
 │   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
+│   ├── request-deploy/                /api/requests/:id/deploy  만든 것을 어떻게 배포할지 PRD를 확정하기 전에 골라요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
@@ -355,7 +357,8 @@ node/src/
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
 | `GET /api/ideas`, `POST /api/ideas` | 아이디어를 내놓고 새로 받아요. `/opinions`, `/participants/me`로 의견과 참여를 바꿔요 |
-| `POST /api/ideas/:id/summary` | 모인 의견을 다시 정리해요 |
+| `DELETE`, `PUT /api/ideas/:id/opinions/:opinion` | 의견을 PRD로 넘기지 않게 빼거나 다시 넣어요 |
+| `POST /api/ideas/:id/summary` | 아이디어를 다시 정리해요 |
 | `POST /api/ideas/:id/confirmation` | 컨펌하고 같은 id의 요청을 열어요 |
 | `GET /api/requests` | PRD를 쓰는 요청을 내놓아요 |
 | `GET /api/requests/:id/chat` | 요청을 두고 나눈 대화를 내놓아요. 쓰고 있는 답도 쓴 만큼 들어 있어요 |
@@ -368,6 +371,7 @@ node/src/
 | `GET /api/requests/:id/build/changes` | 만들면서 바뀐 파일과 줄을 내놓아요 |
 | `POST /api/requests/:id/build` | 만들기 시작하거나 멈춘 것을 이어서 만들어요 |
 | `POST /api/requests/:id/build/merge` | 저절로 합치지 않은 것을 사람이 보고 `main`에 합쳐요 |
+| `GET`, `PUT /api/requests/:id/deploy` | 승인을 기다리지 않고 배포할지 보고 골라요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |
 | `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |
