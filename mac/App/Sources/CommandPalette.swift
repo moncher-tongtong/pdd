@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// 적어서 찾는 명령 메뉴예요. 지금 할 수 있는 일과 모든 결정이 나와요.
+/// 적어서 찾는 명령 메뉴예요. 지금 할 수 있는 일과 모든 결정, 기능이 나와요.
 struct CommandPalette: View {
-  let desk: DecisionDesk
+  let workspace: Workspace
   @State private var text = ""
   @State private var highlighted: DeskCommand.ID?
   @FocusState private var isFocused: Bool
   @Environment(\.openSettings) private var openSettings
 
   private var commands: [DeskCommand] {
-    desk.commands(matching: text)
+    workspace.commands(matching: text)
   }
 
   var body: some View {
     VStack(spacing: 0) {
-      TextField("명령이나 결정을 찾아요", text: $text)
+      TextField("명령, 결정, 기능을 찾아요", text: $text)
         .textFieldStyle(.plain)
         .font(.title3)
         .focused($isFocused)
@@ -23,7 +23,7 @@ struct CommandPalette: View {
         .onKeyPress(.downArrow) { highlight(by: 1) }
         .onKeyPress(.upArrow) { highlight(by: -1) }
         .onKeyPress(.escape) {
-          desk.showsCommands = false
+          workspace.showsCommands = false
           return .handled
         }
       Divider().overlay(Theme.hairline)
@@ -55,7 +55,7 @@ struct CommandPalette: View {
       Color.clear
         .contentShape(.rect)
         .frame(width: 10000, height: 10000)
-        .gesture(TapGesture().onEnded { desk.showsCommands = false })
+        .gesture(TapGesture().onEnded { workspace.showsCommands = false })
     }
     .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
     .onAppear { isFocused = true }
@@ -72,13 +72,15 @@ struct CommandPalette: View {
 
   private func run(_ command: DeskCommand?) {
     guard let command else { return }
-    desk.showsCommands = false
+    workspace.showsCommands = false
     switch command {
-    case .approve: Task { await desk.approve() }
-    case .giveBack: desk.isGivingBack = true
-    case .properties: desk.showsProperties.toggle()
+    case .approve: Task { await workspace.desk.approve() }
+    case .giveBack: workspace.desk.isGivingBack = true
+    case .properties: workspace.desk.showsProperties.toggle()
     case .settings: openSettings()
-    case .open(let decision): desk.show(decision)
+    case .page(let page): workspace.page = page
+    case .open(let decision): workspace.show(decision)
+    case .feature(let feature): workspace.show(feature)
     }
   }
 }

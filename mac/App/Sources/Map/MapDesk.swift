@@ -1,0 +1,77 @@
+import Observation
+import PDDApi
+
+/// 맵에서 무엇을 보고 있는지를 들고 있어요. 고른 것은 이름만 들고 있어서 맵을 새로 받아도 보던 자리를 지켜요.
+@MainActor
+@Observable
+final class MapDesk {
+  let feed: MapFeed
+  var hovered: MapTarget?
+  var hoveredPart: String?
+  var showsAllLinks = false
+  private var chosenLevel: Level?
+  private var chosen: MapTarget?
+  private var chosenPart: String?
+
+  init(feed: MapFeed) {
+    self.feed = feed
+  }
+
+  var map: ProductMap? {
+    feed.charted?.map?.value1
+  }
+
+  var level: Level {
+    chosenLevel ?? map?.opened.value1 ?? .feature
+  }
+
+  /// 고른 것이에요. 새로 받은 맵이나 지금 깊이에 없으면 고르지 않은 것으로 봐요.
+  var picked: MapTarget? {
+    shown(chosen)
+  }
+
+  /// 또렷하게 비출 것이에요. 가리킨 것이 고른 것보다 앞서요.
+  var lit: MapTarget? {
+    shown(hovered) ?? picked
+  }
+
+  /// 고른 것이 기능이면 그 기능이에요.
+  var feature: Feature? {
+    guard case .node(let key) = picked else { return nil }
+    return map?.features.first { $0.id == key }
+  }
+
+  /// 고른 기능 안에서 고른 구성요소예요.
+  var part: Part? {
+    guard let feature else { return nil }
+    return map?.parts.first { $0.id == chosenPart && $0.area == feature.id }
+  }
+
+  func open(_ level: Level) {
+    chosenLevel = level
+  }
+
+  /// 지금 깊이에 보이지 않는 것을 고르면 그것이 보이는 깊이까지 펼쳐요.
+  func pick(_ target: MapTarget?) {
+    if let target, let map, !map.shape(at: level).holds(target) {
+      chosenLevel = Level.allCases.first { map.shape(at: $0).holds(target) } ?? level
+    }
+    chosen = target
+    chosenPart = nil
+    hovered = nil
+    hoveredPart = nil
+  }
+
+  func toggle(_ target: MapTarget) {
+    pick(target == picked ? nil : target)
+  }
+
+  func togglePart(_ id: String) {
+    chosenPart = id == part?.id ? nil : id
+  }
+
+  private func shown(_ target: MapTarget?) -> MapTarget? {
+    guard let target, map?.shape(at: level).holds(target) == true else { return nil }
+    return target
+  }
+}

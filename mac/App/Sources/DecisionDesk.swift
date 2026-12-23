@@ -24,7 +24,6 @@ final class DecisionDesk {
   private(set) var receipt: Receipt?
   var isGivingBack = false
   var showsProperties = true
-  var showsCommands = false
   private var drafts: [Decision.ID: String] = [:]
 
   init(queue: DecisionQueue) {

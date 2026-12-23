@@ -12,9 +12,15 @@ struct CommandRow: View {
       if case .open(let decision) = command {
         StatusGlyph(state: decision.state, progress: decision.progress).frame(width: 16)
       }
+      if case .feature(let feature) = command {
+        RuleGlyph(state: feature.state.value1).frame(width: 16)
+      }
       Text(command.title)
       if case .open(let decision) = command {
         Text(decision.ask?.question ?? decision.topic).foregroundStyle(.tertiary)
+      }
+      if case .feature = command {
+        Text(Level.feature.label).foregroundStyle(.tertiary)
       }
       Spacer()
       if let shortcut = command.shortcut {
