@@ -2,16 +2,15 @@
 """Swift 파일을 고친 직후 이번 편집으로 늘어난 `//`, `/*` 주석을 알려 줘요.
 
 PostToolUse(Edit, Write) 훅이에요. 막지 않고 exit 2와 stderr로 되먹여요. 문서 주석은 알리지 않아요.
-Xcode에 든 Python 3.9에서도 돌아야 해요.
 """
 import difflib
-import json
-import os
 import re
 import sys
 from collections import Counter
 
-ALLOWED = re.compile(r"//\s*(MARK:|swift(lint|format):|(given|when|then)\b)", re.IGNORECASE)
+from swift_edit import read_swift_edit
+
+ALLOWED = re.compile(r"//\s*(MARK:|swift(lint|format):|periphery:|(given|when|then)\b)", re.IGNORECASE)
 
 
 def comments(lines):
@@ -59,19 +58,11 @@ def added_comments(old_text, new_text):
 
 
 def main():
-    try:
-        payload = json.load(sys.stdin)
-        path = payload["tool_input"]["file_path"]
-        if not path.endswith(".swift"):
-            return 0
-        if not os.path.isfile(os.path.join(os.environ["CLAUDE_PROJECT_DIR"], "product", "map.json")):
-            return 0
-        response = payload["tool_response"]
-        original = "" if response.get("type") == "create" else response["originalFile"]
-        with open(path, encoding="utf-8") as file:
-            added = added_comments(original, file.read())
-    except Exception:
+    edit = read_swift_edit()
+    if not edit:
         return 0
+    _, original, text = edit
+    added = added_comments(original, text)
     if not added:
         return 0
     lines = ", ".join(f"{number}행" for number in added)

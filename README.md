@@ -194,7 +194,9 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 
 | 훅 | 때 | 하는 일 |
 |---|---|---|
+| `block_direct_xcode.py` | 셸 명령을 돌리기 전 | `xcodebuild`와 `xcrun simctl`을 직접 부르면 막고 쓸 mise 태스크를 알려요 |
 | `flag_added_comments.py` | Swift 파일을 고친 직후 | 이번 편집으로 늘어난 주석 줄을 Claude에게 알려요. 문서 주석, `MARK`, 도구 지시는 빼요 |
+| `lint_edited_swift.py` | Swift 파일을 고친 직후 | 이번 편집이 바꾼 줄의 SwiftLint 위반을 Claude에게 알려요. 앱에 SwiftLint나 설정이 없으면 아무것도 하지 않아요 |
 | `check-map.sh` | 응답을 마칠 때 | `mise run map`을 돌려 코드와 맵이 어긋나면 Claude에게 돌려줘요. 되먹인 뒤에도 어긋나면 막지 않고 사용자에게 알려요 |
 
 플러그인을 고치면 `claude plugin validate .`로 확인하고, 빈 폴더에서 `claude plugin marketplace add <이 저장소 경로> --scope project`와 `claude plugin install pdd-swift@pdd --scope project`로 깔아 봐요.
