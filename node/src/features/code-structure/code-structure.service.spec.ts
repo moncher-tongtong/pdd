@@ -1,9 +1,28 @@
-import { FOUND } from '../../../test/base.js';
+import { FOUND, QUIET_SCANNER } from '../../../test/base.js';
 import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
 import { CodeStructureService } from './code-structure.service.js';
+import { RESCAN_MILLISECONDS } from './constants/code-structure.constant.js';
 import type { CodeStructure } from './entities/code-structure.entity.js';
 
-const service = (): CodeStructureService => new CodeStructureService(new MemoryCodeStructureRepository());
+const service = (): CodeStructureService =>
+  new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
+
+it('스캐너가 멈추면 까닭을 알리고 다시 띄워서, 구조를 받으면 까닭을 지워요', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const stops: ((reason: string) => void)[] = [];
+  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), {
+    watch: () => new Promise((resolve) => stops.push(resolve)),
+  });
+  void structures.scan('http://127.0.0.1:1');
+  stops[0]('codemap이 없어요');
+  await vi.waitFor(() => expect(structures.problem).toContain('codemap이 없어요'));
+  await vi.advanceTimersByTimeAsync(RESCAN_MILLISECONDS);
+  expect(stops).toHaveLength(2);
+  structures.receive(FOUND);
+  expect(structures.problem).toBeUndefined();
+  structures.onModuleDestroy();
+  vi.useRealTimers();
+});
 
 describe('스캐너가 보낸 구조', () => {
   const broken = (change: (structure: CodeStructure) => void): string[] => {

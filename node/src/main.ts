@@ -29,7 +29,8 @@ async function run(name: string, args: string[]): Promise<number> {
 }
 
 const [name = '', ...args] = process.argv.slice(2);
-const pinned = pinnedMain(name);
+// 맥앱은 함께 온 서버를 띄워요. 앱 저장소가 고정한 버전으로 넘기면 앱과 서버가 어긋나요.
+const pinned = args.includes('--attached') ? undefined : pinnedMain(name);
 process.exitCode = pinned
   ? (spawnSync(process.execPath, [pinned, name, ...args], { stdio: 'inherit' }).status ?? 1)
   : await run(name, args);

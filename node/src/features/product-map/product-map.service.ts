@@ -28,15 +28,23 @@ export class ProductMapService {
   charted(): ProductMapResponse {
     const definition = this.productDefinitionService.find();
     const structure = this.codeStructureService.find();
-    const waiting = [
-      ...(definition ? [] : ['제품 정의를 아직 받지 못했어요. PUT /api/definition으로 보내요']),
-      ...(structure ? [] : ['구조를 아직 받지 못했어요. 스캐너가 PUT /api/structure로 보내요']),
-    ];
-    if (!definition || !structure) return { problems: waiting };
+    const { problem } = this.codeStructureService;
+    const stopped = problem ? [problem] : [];
+    if (!definition || !structure) {
+      return {
+        problems: [
+          ...stopped,
+          ...(definition ? [] : ['제품 정의를 아직 받지 못했어요. PUT /api/definition으로 보내요']),
+          ...(structure ? [] : ['구조를 아직 받지 못했어요. 스캐너가 PUT /api/structure로 보내요']),
+        ],
+      };
+    }
     const screenRules = this.requestPrdService.screenRules();
-    const seen = [definition.value, structure, screenRules.join()];
-    if (!this.last?.seen.every((value, index) => value === seen[index]))
-      this.last = { seen, charted: chart(definition.value, structure, screenRules) };
+    const seen = [definition.value, structure, screenRules.join(), problem];
+    if (!this.last?.seen.every((value, index) => value === seen[index])) {
+      const { problems, map } = chart(definition.value, structure, screenRules);
+      this.last = { seen, charted: { problems: [...stopped, ...problems], map } };
+    }
     return this.last.charted;
   }
 }

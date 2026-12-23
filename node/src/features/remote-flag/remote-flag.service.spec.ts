@@ -1,4 +1,4 @@
-import { FOUND } from '../../../test/base.js';
+import { FOUND, QUIET_SCANNER } from '../../../test/base.js';
 import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { FlagSource } from './interfaces/flag-source.interface.js';
@@ -6,7 +6,7 @@ import type { RemoteFlagState } from './interfaces/flag-source.interface.js';
 import { RemoteFlagService } from './remote-flag.service.js';
 
 function service(read: FlagSource['read']): RemoteFlagService {
-  const structures = new CodeStructureService(new MemoryCodeStructureRepository());
+  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
   structures.receive({
     ...FOUND,
     flags: ['hello', 'checkout', 'dial'].map((key) => ({

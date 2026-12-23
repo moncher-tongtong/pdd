@@ -1,4 +1,4 @@
-import { node, split } from '../../../test/base.js';
+import { node, QUIET_SCANNER, split } from '../../../test/base.js';
 import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
@@ -10,7 +10,7 @@ import { ProductMapService } from './product-map.service.js';
 /** 사람이 화면으로 확인하기로 한 규칙이 `screenRules`예요. */
 function mapsOf({ definition, structure }: ReturnType<typeof split>, screenRules: string[] = []) {
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
-  const structures = new CodeStructureService(new MemoryCodeStructureRepository());
+  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
   definitions.receive(definition);
   expect(structures.receive(structure)).toEqual([]);
   const prds = { screenRules: () => screenRules } as RequestPrdService;

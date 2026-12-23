@@ -46,9 +46,10 @@ export class AccountService {
     return this.teamService.member(session.member)?.id;
   }
 
+  /** 첫 계정은 서버를 띄운 컴퓨터에서만 만들어서, 밖에서 연 사람에게는 만들라고 하지 않아요. */
   session(member: string | undefined): SessionResponse {
     const project = basename(process.cwd());
-    if (this.accountRepository.isEmpty()) return { state: 'new', project };
+    if (member && this.accountRepository.isEmpty()) return { state: 'new', project };
     const { name, email } = this.teamService.member(member) ?? {};
     return name ? { state: 'signed-in', project, name, email } : { state: 'signed-out', project };
   }

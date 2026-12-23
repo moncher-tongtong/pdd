@@ -1,11 +1,11 @@
-import { FOUND } from '../../../test/base.js';
+import { FOUND, QUIET_SCANNER } from '../../../test/base.js';
 import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { EventMetricService } from './event-metric.service.js';
 import { MetricSource } from './interfaces/metric-source.interface.js';
 
 function service(read: MetricSource['read']): EventMetricService {
-  const structures = new CodeStructureService(new MemoryCodeStructureRepository());
+  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
   structures.receive({
     ...FOUND,
     events: [{ name: 'bought', key: 'item_bought', uses: [{ file: 'A.swift', line: 1 }] }],

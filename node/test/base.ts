@@ -1,6 +1,7 @@
 import type { ProductDefinition } from '../src/features/product-definition/entities/product-definition.entity.js';
 import type { ProductMap } from '../src/features/product-map/interfaces/product-map-response.interface.js';
 import type { Link, Model, Node } from '../src/features/product-map/entities/product-map-model.entity.js';
+import type { CodeScanner } from '../src/features/code-structure/interfaces/code-scanner.interface.js';
 import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
@@ -58,6 +59,9 @@ export const FOUND: CodeStructure = {
   ],
   tests: [],
 };
+
+/** 멈추지도 보내지도 않는 스캐너예요. */
+export const QUIET_SCANNER: CodeScanner = { watch: () => new Promise(() => {}) };
 
 /** 서버를 띄운 사람이 올린 아이디어에서 나온 요청이에요. */
 export const FROM_IDEA = { author: 'owner', participants: ['owner'], direct: false };
