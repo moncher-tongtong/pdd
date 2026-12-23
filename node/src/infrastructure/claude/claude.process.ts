@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 
 const TIMEOUT_MS = 10 * 60_000;
 
-type StreamEvent = { type: string; delta?: { type: string; text?: string } };
+export type StreamEvent = { type: string; delta?: { type: string; text?: string } };
 
 interface ClaudeResult {
   type: 'result';
@@ -39,8 +39,10 @@ export function runClaude(
   options: string[],
   prompt: string,
   onStream: (event: StreamEvent) => void = () => {},
+  signal?: AbortSignal,
 ): Promise<ClaudeResult> {
   const child = spawn('claude', [...COMMON, ...READ_ONLY, ...options], { cwd: app, timeout: TIMEOUT_MS });
+  signal?.addEventListener('abort', () => child.kill());
   return talkTo(child, prompt, (said) => {
     if (said.type === 'stream_event') onStream(said.event);
   });

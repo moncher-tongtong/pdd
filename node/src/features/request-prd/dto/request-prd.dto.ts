@@ -64,6 +64,8 @@ export class PrdDto implements Pick<Prd, keyof PrdDto> {
 
 export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {
   @ApiProperty({ enum: PRD_STATES, enumName: 'PrdState' }) state!: PrdState;
+  @ApiPropertyOptional({ description: '옮겨 적고 있으면 적기 시작한 때예요. 1970년부터 센 초예요.' })
+  writingSince?: number;
   @ApiPropertyOptional({ description: '옮겨 적지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({
     type: PrdDto,

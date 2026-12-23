@@ -55,6 +55,8 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiProperty({ type: [String] }) participants!: string[];
   @ApiProperty({ description: '내가 참여하고 있는지예요.' }) joined!: boolean;
   @ApiProperty({ enum: SUMMARY_STATES, enumName: 'SummaryState' }) summaryState!: SummaryState;
+  @ApiPropertyOptional({ description: '정리하고 있으면 시작한 때예요. 1970년부터 센 초예요.' })
+  summarizingSince?: number;
   @ApiPropertyOptional() summary?: IdeaSummaryDto;
   @ApiPropertyOptional({ description: '정리하지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '지금 내가 컨펌할 수 없는 까닭이에요.' }) blocked?: string;

@@ -4,6 +4,7 @@ import { IdeaForm } from '@/features/propose-idea';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { IconButton } from '@/shared/ui/IconButton';
+import { Loading } from '@/shared/ui/Loading';
 import { Head } from '@/shared/ui/panel';
 import { PanelLink } from '@/shared/ui/PanelLink';
 import { IdeaPanel } from './IdeaPanel';
@@ -14,7 +15,7 @@ const close = (): void => {
 
 /** 의견을 모아 다듬는 자리예요. 컨펌한 것만 PRD로 넘어가요. */
 export function IdeasPage({ opened }: { opened?: string }) {
-  const { data: ideas, error } = useIdeas();
+  const { data: ideas, error, isPending } = useIdeas();
   const writing = ROUTES.idea(opened ?? '') === ROUTES.newIdea;
   const idea = ideas?.find(({ id }) => id === opened);
   return (
@@ -29,6 +30,7 @@ export function IdeasPage({ opened }: { opened?: string }) {
             open={writing}
           />
           {error instanceof Error && <p role="alert">{error.message}</p>}
+          {isPending && <Loading />}
           {ideas?.length === 0 && <p className="fm-muted">{UI.idea.empty}</p>}
           {ideas?.map((item) => (
             <IdeaCard key={item.id} idea={item}>

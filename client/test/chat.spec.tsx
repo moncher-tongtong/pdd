@@ -18,20 +18,17 @@ const QUESTION = { author: 'agent', text: '누구에게 **먼저** 보내요?' }
 
 /** 서버 대신 `chats`를 차례로, `prds`는 무엇을 보낸 뒤부터 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
 function serve(
-  chats: (Omit<RequestChat, 'writingPrd'> & { writingPrd?: boolean })[],
+  chats: RequestChat[],
   prds: RequestPrd[] = [{ state: 'new', left: [] }],
 ): { sent: [string, unknown][] } {
   const sent: [string, unknown][] = [];
-  const next = (): RequestChat => ({
-    writingPrd: false,
-    ...(chats.length > 1 ? chats.shift()! : chats[0]),
-  });
+  const next = (): RequestChat => (chats.length > 1 ? chats.shift()! : chats[0]);
   const nextPrd = (): RequestPrd => {
     if (sent.length && prds.length > 1) prds.shift();
     return prds[0];
   };
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (init?.method === 'POST') sent.push([url, init.body && JSON.parse(init.body as string)]);
+    if (init?.method && init.method !== 'GET') sent.push([url, init.body && JSON.parse(init.body as string)]);
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/requests': [REQUEST],
@@ -40,6 +37,7 @@ function serve(
       'api/tasks': [],
       'api/requests/a/build': { state: 'none' },
       'api/notices': [],
+      'api/works': [],
     };
     return {
       ok: true,
@@ -90,16 +88,30 @@ describe('AI와 이야기하는 패널', () => {
   it('이야기를 시작하면 답을 쓰는 만큼 이어서 보여 줘요', async () => {
     const { sent } = serve([
       { state: 'new', messages: [] },
-      { state: 'replying', messages: [] },
-      { state: 'replying', messages: [{ author: 'agent', text: '누구에게' }] },
+      { state: 'replying', replyingSince: 1, messages: [] },
+      { state: 'replying', replyingSince: 1, messages: [{ author: 'agent', text: '누구에게' }] },
       { state: 'ready', messages: [QUESTION] },
     ]);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: '이야기 시작하기' }));
-    await screen.findByText('생각하고 있어요…');
+    const panel = within(screen.getByRole('complementary', { name: 'AI와 이야기' }));
+    await panel.findByText('AI가 답하고 있어요');
     await screen.findByText('누구에게');
     expect((await screen.findByText('먼저')).tagName).toBe('STRONG');
-    expect(screen.queryByText('생각하고 있어요…')).toBeNull();
+    expect(screen.queryByText('AI가 답하고 있어요')).toBeNull();
+    expect(sent.map(([url]) => url)).toEqual(['api/requests/a/chat/reply']);
+  });
+
+  it('답을 쓰는 동안에는 보내기 대신 취소할 수 있어요', async () => {
+    const said = { author: 'person', text: '친구요' } as const;
+    const { sent } = serve([
+      { state: 'replying', replyingSince: 1, messages: [said] },
+      { state: 'stopped', problem: '답 받기를 취소했어요.', messages: [said] },
+    ]);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '답 받기 취소' }));
+    await screen.findByText('답 받기를 취소했어요.');
+    expect(screen.getByRole('button', { name: '보내기' })).toBeTruthy();
     expect(sent.map(([url]) => url)).toEqual(['api/requests/a/chat/reply']);
   });
 
@@ -122,17 +134,17 @@ describe('AI와 이야기하는 패널', () => {
     serve(
       [
         { state: 'ready', messages: [QUESTION] },
-        { state: 'replying', messages: [QUESTION, { author: 'person', text: '친구요' }] },
+        { state: 'replying', replyingSince: 1, messages: [QUESTION, { author: 'person', text: '친구요' }] },
         {
           state: 'ready',
           messages: [QUESTION, { author: 'person', text: '친구요' }, { ...QUESTION }],
-          writingPrd: true,
+          writingPrdSince: 1,
         },
         { state: 'ready', messages: [QUESTION, { author: 'person', text: '친구요' }, { ...QUESTION }] },
       ],
       [
         { state: 'new', left: [] },
-        { state: 'writing', left: [] },
+        { state: 'writing', writingSince: 1, left: [] },
         { state: 'open', left, prd: PRD },
       ],
     );
@@ -142,9 +154,9 @@ describe('AI와 이야기하는 패널', () => {
     expect(card.queryByText('PRD')).toBeNull();
     fireEvent.change(screen.getByLabelText('할 말'), { target: { value: '친구요' } });
     fireEvent.click(screen.getByRole('button', { name: '보내기' }));
-    await screen.findByText('정한 것을 PRD에 옮겨 적고 있어요…');
+    await card.findByText('PRD에 옮겨 적고 있어요');
     await card.findByText('정리 중');
-    await waitFor(() => expect(screen.queryByText('정한 것을 PRD에 옮겨 적고 있어요…')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('PRD에 옮겨 적고 있어요')).toBeNull());
     await card.findByText('정할 것 1개', undefined, { timeout: 2000 });
     for (const told of ['언제 보내나요?', '한 명에게 보내요.', '테스트로 확인']) card.getByText(told);
   });

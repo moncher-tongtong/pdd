@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { App } from '@/app/App';
 import { Shell } from '@/app/Shell';
@@ -26,13 +26,14 @@ const remote: Record<string, unknown> = {
   tasks: [],
   ideas: [],
   notices: [],
+  works: [],
   flags: { flags: [], stale: [], notes: [] },
   metrics: { events: [], notes: [] },
 };
 
-/** 서버 대신 맵을 내놓고, 새로 받았다고 알리는 길을 돌려줘요. */
-function serve(charted: () => Charted): { changed(): void } {
-  const events: { onmessage?: () => void } = {};
+/** 서버 대신 맵을 내놓고, 새로 받았다고 알리거나 끊고 다시 잇는 길을 돌려줘요. */
+function serve(charted: () => Charted): Record<'changed' | 'cut' | 'join', () => void> {
+  const events: { onmessage?: () => void; onerror?: () => void; onopen?: () => void } = {};
   vi.stubGlobal('fetch', async (url: string) => ({
     ok: true,
     status: 200,
@@ -44,10 +45,20 @@ function serve(charted: () => Charted): { changed(): void } {
       set onmessage(listener: () => void) {
         events.onmessage = listener;
       }
+      set onerror(listener: () => void) {
+        events.onerror = listener;
+      }
+      set onopen(listener: () => void) {
+        events.onopen = listener;
+      }
       close(): void {}
     },
   );
-  return { changed: () => events.onmessage!() };
+  return {
+    changed: () => events.onmessage!(),
+    cut: () => events.onerror!(),
+    join: () => events.onopen!(),
+  };
 }
 
 beforeEach(() => {
@@ -56,6 +67,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  remote.works = [];
   useSelectionStore.setState(useSelectionStore.getInitialState());
 });
 
@@ -222,6 +234,35 @@ describe('화면', () => {
     server.changed();
     await waitFor(() => expect(document.querySelector('.pm [data-key="web"]')).toBeNull());
     expect(document.getElementById('fm-panel')!.hidden).toBe(true);
+  });
+
+  it('어느 화면에서든 지금 하는 일을 보여 주고 누르면 그 자리로 가요', async () => {
+    remote.works = [
+      { kind: 'summary', id: 'i', label: '저장', startedAt: 1 },
+      { kind: 'reply', id: 'a', label: '공유', startedAt: 1 },
+      { kind: 'queued', id: 'b', label: '마감일' },
+    ];
+    serve(() => ({ problems: [], map: view() }));
+    render(<App />);
+    const group = within(await screen.findByRole('group', { name: '지금 하는 일' }));
+    const links = group.getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#/ideas/i',
+      '#/requests/a',
+      '#/requests/b/build',
+    ]);
+    expect(links[1].textContent).toMatch(/^공유AI가 답하는 중 \d+분/);
+    expect(links[2].textContent!.trim()).toBe('마감일구현 대기');
+  });
+
+  it('서버와 끊기면 알리고, 다시 이어지면 지워요', async () => {
+    const server = serve(() => ({ problems: [], map: view() }));
+    render(<App />);
+    await screen.findByRole('img', { name: '맵' });
+    act(server.cut);
+    screen.getByText('서버와 끊겼어요. 다시 잇고 있어요');
+    act(server.join);
+    expect(screen.queryByText('서버와 끊겼어요. 다시 잇고 있어요')).toBeNull();
   });
 
   it('서버에서 받지 못하면 그렇다고 알려요', async () => {

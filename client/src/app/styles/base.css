@@ -146,6 +146,19 @@ body {
   align-items: center;
   gap: 8px;
 }
+.req-card .working,
+.panel .working {
+  margin: 0;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+.loading {
+  padding: 16px 20px;
+  animation: appear 0.4s step-end;
+}
 .working-text {
   display: flex;
   align-items: center;

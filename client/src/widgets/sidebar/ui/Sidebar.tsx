@@ -3,8 +3,12 @@ import type { ReactNode } from 'react';
 import { useTasks } from '@/entities/task';
 import { StateIcon, worst } from '@/entities/map';
 import type { MapView } from '@/entities/map';
+import { useWorks } from '@/entities/work';
+import type { Work } from '@/entities/work';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import { Elapsed } from '@/shared/ui/Elapsed';
+import { Spinner } from '@/shared/ui/Spinner';
 
 function Item({
   href,
@@ -34,6 +38,30 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
       <h2 title={hint}>{title}</h2>
       {children}
     </div>
+  );
+}
+
+function placeOf({ kind, id }: Work): string {
+  if (kind === 'summary') return ROUTES.idea(id);
+  return kind === 'reply' || kind === 'prd' ? ROUTES.chat(ROUTES.requests, id) : ROUTES.build(id);
+}
+
+/** 어느 화면에 있든 AI와 서버가 지금 하는 일을 보여 줘요. 생겼다 사라져도 다른 메뉴가 밀리지 않게 맨 뒤에 놓아요. */
+function Works() {
+  const { data: works } = useWorks();
+  if (!works?.length) return null;
+  return (
+    <Group title={UI.menu.working}>
+      {works.map((work) => (
+        <a key={`${work.kind}-${work.id}`} className="side-work" href={placeOf(work)}>
+          <Spinner />
+          <span className="side-label">{work.label}</span>
+          <small className="fm-muted">
+            {UI.works[work.kind]} {work.startedAt && <Elapsed since={work.startedAt} />}
+          </small>
+        </a>
+      ))}
+    </Group>
   );
 }
 
@@ -108,6 +136,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
             })}
         </Group>
       ))}
+      <Works />
       <div className="side-group side-last">
         <Item
           href={ROUTES.settings}

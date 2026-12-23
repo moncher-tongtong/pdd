@@ -24,5 +24,6 @@ import { RequestBuildService } from './request-build.service.js';
   ],
   controllers: [RequestBuildController],
   providers: [RequestBuildService],
+  exports: [RequestBuildService],
 })
 export class RequestBuildModule {}

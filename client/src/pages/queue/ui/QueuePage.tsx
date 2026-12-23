@@ -5,14 +5,16 @@ import { ChooseDeploy } from '@/features/choose-deploy';
 import { Decide } from '@/features/decide';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import { Loading } from '@/shared/ui/Loading';
 import { PanelLink } from '@/shared/ui/PanelLink';
+import { Working } from '@/shared/ui/Working';
 import { ChatPanel } from '@/widgets/chat-panel';
 import { BuildChip, BuildProgress } from '@/widgets/request-build';
 import { PrdDocument } from '@/widgets/request-prd';
 
 /** 사람이 결정해야 에이전트가 다음으로 가는 일을 모아 봐요. */
 export function QueuePage({ talking }: { talking?: string }) {
-  const { data: tasks, error } = useTasks();
+  const { data: tasks, error, isPending } = useTasks();
   const waiting = tasks?.filter(({ state }) => state === 'waiting');
   const closed = tasks?.filter(({ state }) => state !== 'waiting') ?? [];
   return (
@@ -20,6 +22,7 @@ export function QueuePage({ talking }: { talking?: string }) {
       <div className="req-main">
         <section aria-label={UI.queue.waiting}>
           {error instanceof Error && <p role="alert">{error.message}</p>}
+          {isPending && <Loading />}
           {waiting?.length === 0 && <p className="fm-muted">{UI.queue.empty}</p>}
           {waiting?.map((task) => (
             <Waiting key={task.id} task={task} talking={task.requestId === talking} />
@@ -33,11 +36,7 @@ export function QueuePage({ talking }: { talking?: string }) {
                   {task.ask && <p>{task.ask.question}</p>}
                   <Votes task={task} />
                   {isBuilt(task) && <BuildProgress requestId={task.requestId} />}
-                  {task.doing && (
-                    <p role="status" className="fm-muted">
-                      {task.doing}
-                    </p>
-                  )}
+                  {task.doing && <Working>{task.doing}</Working>}
                 </article>
               ))}
             </>

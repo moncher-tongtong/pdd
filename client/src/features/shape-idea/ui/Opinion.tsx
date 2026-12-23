@@ -1,6 +1,7 @@
 import type { Idea } from '@/entities/idea';
 import { deleteOpinion, putOpinion } from '@/shared/api/generated/idea/idea';
 import { UI } from '@/shared/config/ui';
+import { ActionButton } from '@/shared/ui/ActionButton';
 import { useIdeaChange } from '../model/useIdeaChange';
 
 /** 적은 그대로 보여 주고, 컨펌하기 전에는 올린 사람이 PRD로 넘기지 않을 것을 빼요. */
@@ -20,14 +21,13 @@ export function Opinion({
       <p className="idea-opinion">{text}</p>
       {error && <p role="alert">{error.message}</p>}
       {mine && !confirmedBy && (
-        <button
-          type="button"
-          className="fm-button"
+        <ActionButton
+          busy={isPending}
           disabled={isPending}
           onClick={() => mutate(() => (dropped ? putOpinion(idea, id) : deleteOpinion(idea, id)))}
         >
           {dropped ? UI.idea.restore : UI.idea.drop}
-        </button>
+        </ActionButton>
       )}
     </li>
   );

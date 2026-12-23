@@ -20,6 +20,8 @@ export interface IdeaResponse extends IdeaProposal {
   /** 내가 참여하고 있는지예요. */
   joined: boolean;
   summaryState: SummaryState;
+  /** 정리하고 있으면 시작한 때예요. */
+  summarizingSince?: number;
   /** 마지막으로 정리한 것이에요. 다시 정리하는 동안에도 내놓아요. */
   summary?: IdeaSummary;
   /** 정리하지 못한 까닭이에요. */

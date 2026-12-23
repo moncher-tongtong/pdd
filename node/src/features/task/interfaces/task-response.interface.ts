@@ -14,7 +14,7 @@ export interface TaskResponse extends Task {
   blocked?: string;
   /** 기다리는 동안 보고 결정할 PRD예요. */
   prd?: Prd;
-  /** 결정을 에이전트가 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
+  /** 에이전트가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
   doing?: string;
 }
 

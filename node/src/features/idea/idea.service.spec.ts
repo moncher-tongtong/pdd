@@ -77,8 +77,13 @@ describe('아이디어', () => {
     const { id, ...idea } = ideas.propose({ ...PROPOSAL, label: ' 공유 ', figma: ' ' });
     expect(idea).toMatchObject({ label: '공유', author: name, participants: [name], joined: true });
     expect(idea).toMatchObject({ summaryState: 'writing', summary: undefined });
+    expect(idea.summarizingSince).toBeGreaterThan(0);
     expect(idea).not.toHaveProperty('figma');
-    expect(await summarized()).toMatchObject({ summaryState: 'ready', summary: SUMMARY });
+    expect(await summarized()).toMatchObject({
+      summaryState: 'ready',
+      summary: SUMMARY,
+      summarizingSince: undefined,
+    });
     expect(ideas.addOpinion(id, { text: '친구에게만요' })).toMatchObject({
       opinions: [{ author: name, text: '친구에게만요', dropped: false }],
       summaryState: 'ready',

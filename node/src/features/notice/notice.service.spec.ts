@@ -9,7 +9,7 @@ import { NoticeService } from './notice.service.js';
 
 /** 요청 하나에 대화와 PRD, 결정이 이런 상태일 때 알릴 것이에요. */
 function told({
-  chat = { state: 'new', messages: [], writingPrd: false },
+  chat = { state: 'new', messages: [] },
   prd = 'new',
   tasks = [],
 }: {
@@ -29,7 +29,6 @@ function told({
 }
 const said = (state: RequestChatResponse['state'], count: number): RequestChatResponse => ({
   state,
-  writingPrd: false,
   messages: Array.from({ length: count }, () => ({ author: 'agent', text: '네' })),
 });
 

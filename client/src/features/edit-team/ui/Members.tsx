@@ -9,7 +9,7 @@ import { NameInput } from './NameInput';
 import { TeamSection } from './TeamSection';
 
 export function Members({ team: { members, roles, me } }: { team: Team }) {
-  const { mutate, error } = useTeamChange();
+  const { mutate, isPending, error } = useTeamChange();
   const add = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -20,7 +20,7 @@ export function Members({ team: { members, roles, me } }: { team: Team }) {
   const edit = ({ id, name, email, roles: held }: Member, change: Partial<Member>): void =>
     mutate(() => putMember(id, { name, email, roles: held, ...change }));
   return (
-    <TeamSection title={UI.team.members} hint={UI.team.membersHint} error={error}>
+    <TeamSection title={UI.team.members} hint={UI.team.membersHint} saving={isPending} error={error}>
       <ul>
         {members.map((member) => (
           <li key={member.id}>

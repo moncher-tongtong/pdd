@@ -80,7 +80,7 @@ describe('요청을 두고 나누는 대화', () => {
 
   it('에이전트가 먼저 묻고, 쓰는 만큼 보여 주고, 서버를 다시 띄워도 이어 가요', async () => {
     const { id, chat } = requested();
-    expect(chat.find(id)).toEqual({ state: 'new', messages: [], writingPrd: false });
+    expect(chat.find(id)).toEqual({ state: 'new', messages: [] });
 
     expect(chat.ask(id)).toMatchObject({ state: 'replying', messages: [] });
     agent.write('누구');
@@ -100,8 +100,8 @@ describe('요청을 두고 나누는 대화', () => {
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
     const { id, chat } = requested();
     const now = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
-    prd = { state: 'writing', prd: now };
-    expect(chat.say(id, { text: '친구요' }).writingPrd).toBe(true);
+    prd = { state: 'writing', writingSince: 5, prd: now };
+    expect(chat.say(id, { text: '친구요' }).writingPrdSince).toBe(5);
     expect(agent.turns[0].prd).toEqual(now);
   });
 
@@ -119,6 +119,31 @@ describe('요청을 두고 나누는 대화', () => {
     expect(chat.ask(id)).toMatchObject({ state: 'replying' });
     expect(agent.turns[2].session).toBeUndefined();
     expect(agent.turns[2].messages).toHaveLength(2);
+  });
+
+  it('답을 취소하면 하던 말은 남고, 늦게 온 답은 버려요', async () => {
+    const { id, chat } = requested();
+    chat.ask(id);
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    expect(() => chat.cancel(id)).toThrow(ConflictException);
+    chat.say(id, { text: '친구요' });
+    agent.write('그럼');
+    const late = agent.finish;
+    const canceled = chat.cancel(id);
+    expect(canceled).toMatchObject({ state: 'stopped', problem: '답 받기를 취소했어요.' });
+    expect(canceled.messages).toHaveLength(2);
+    chat.say(id, { text: '아니, 가족이요' });
+    late('늦은 답');
+    agent.finish('가족 모두에게요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    expect(chat.find(id).messages.map(({ text }) => text)).toEqual([
+      '누구에게 보내요?',
+      '친구요',
+      '아니, 가족이요',
+      '가족 모두에게요?',
+    ]);
+    expect(agent.turns[2].session).toBeUndefined();
   });
 
   it('답을 쓰는 동안에는 새 말을 받지 않고, 답할 말이 없으면 답을 받지 않아요', async () => {

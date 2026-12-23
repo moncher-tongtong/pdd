@@ -83,7 +83,7 @@ const written = async (value: unknown): Promise<void> => {
 describe('요청의 PRD', () => {
   it('대화와 맵의 제품, 지난 PRD를 보고 적어요', async () => {
     expect(prds.find(id)).toEqual({ state: 'new', prd: undefined, left: [] });
-    expect(prds.rewrite(id).state).toBe('writing');
+    expect(prds.rewrite(id)).toMatchObject({ state: 'writing', writingSince: expect.any(Number) });
     writer.calls[0].finish(SETTLED);
     await vi.waitFor(() => expect(prds.find(id)).toEqual({ state: 'settled', prd: SETTLED, left: [] }));
     prds.rewrite(id);
