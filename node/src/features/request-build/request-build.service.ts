@@ -234,7 +234,11 @@ export class RequestBuildService implements OnModuleDestroy {
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
     const prepare = (copy: string): Promise<void> => agent.prepare(copy, abort.signal);
     const folder = await this.appWorkspace.open(requestId, prd, prepare, abort.signal);
-    if (made && !(await this.check(running))) return this.appWorkspace.range(requestId, abort.signal);
+    if (made) {
+      const problem = await this.check(running);
+      if (!problem) return this.appWorkspace.range(requestId, abort.signal);
+      this.note(running, 'failed', problem);
+    }
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
@@ -253,13 +257,15 @@ export class RequestBuildService implements OnModuleDestroy {
         this.taskService.askFromBuild(requestId, ask);
         throw new Error(`막혀서 결정할 일에 물었어요: ${ask.question}`);
       }
+      // 고친 것을 되돌렸으면 나머지도 거기에 기대고 있을 수 있어서, 검사하지 않고 다시 고치게 해요.
       const problem = restored.length
-        ? this.refuse(running, restored)
+        ? `고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\n${restored.join('\n')}`
         : await this.check(running, (structure) =>
             [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
           );
       if (!problem) return this.appWorkspace.range(requestId, abort.signal);
       if (!left) throw new Error(problem);
+      this.note(running, 'failed', problem);
       rework = { session, problem };
     }
   }
@@ -271,13 +277,6 @@ export class RequestBuildService implements OnModuleDestroy {
       throw new Error('만드는 사이에 PRD가 바뀌어서 멈췄어요. 확정하면 바뀐 PRD로 이어서 만들어요.');
   }
 
-  /** 고친 것을 되돌렸으면 나머지도 거기에 기대고 있을 수 있어서, 검사하지 않고 다시 고치게 해요. */
-  private refuse(running: Running, restored: string[]): string {
-    const problem = `고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\n${restored.join('\n')}`;
-    this.note(running, 'failed', problem);
-    return problem;
-  }
-
   /** 앱의 검사를 돌리고 걸린 까닭을 돌려줘요. 통과하면 `more`로 더 볼 것을 봐요. */
   private async check(
     running: Running,
@@ -287,8 +286,7 @@ export class RequestBuildService implements OnModuleDestroy {
     this.note(running, 'stage', '서버가 앱의 검사를 다시 돌려요.');
     const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : more(result);
-    if (problem) this.note(running, 'failed', problem);
-    else this.note(running, 'stage', '검사를 모두 통과했어요.');
+    if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');
     return problem;
   }
 

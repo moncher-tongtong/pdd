@@ -217,6 +217,7 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.find('a').problem).toBe(
       '규칙 one-friend를 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
     );
+    expect(builds.steps('a').filter(({ kind }) => kind === 'failed')).toHaveLength(3);
     expect(builds.start('a').state).toBe('building');
   });
 
