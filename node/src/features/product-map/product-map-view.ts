@@ -2,6 +2,7 @@ import type { CodeStructure, Signal } from '../code-structure/entities/code-stru
 import type {
   ProductMapResponse,
   ProductMap,
+  ProductMapContent,
   SignalView,
 } from './interfaces/product-map-response.interface.js';
 import type { Model } from './entities/product-map-model.entity.js';
@@ -16,6 +17,8 @@ import {
 } from './product-map-abstract.js';
 import type { FeatureMap } from './entities/feature-map.entity.js';
 import { merge } from './product-map-merge.js';
+import { mapShape, opened } from './product-map-shape.js';
+import { treeShape } from './product-map-tree.js';
 import { validate } from './product-map-validate.js';
 
 /** 스캐너가 읽은 구조에 제품 정의를 입혀 맵과 문제 목록을 만들어요. `screenRules`는 사람이 화면으로 확인하는 규칙의 id예요. */
@@ -77,27 +80,31 @@ export function mapView(
     state: ruleState(rule, results, screenRules.includes(rule.id)),
   }));
   const states = new Map(rules.map((rule) => [rule.id, rule.state]));
-  return {
+  const stated = model.features.map((feature) => {
+    const owes = owed(feature.id, model, fmap);
+    return { ...feature, state: worst(owes.map((id) => states.get(id)!)) ?? 'none', rules: owes };
+  });
+  const content: ProductMapContent = {
     title: model.title,
     ...(results ? { ranAt: results.ranAt } : {}),
     lines: model.lines,
-    products: model.products.map((product) => ({ ...product, flags: fmap.withdraws.get(product.id)! })),
-    features: model.features.map((feature) => {
-      const owes = owed(feature.id, model, fmap);
-      return {
-        ...feature,
-        state: worst(owes.map((id) => states.get(id)!)) ?? 'none',
-        flags: ownSwitches(feature, fmap),
-        events: [
-          ...new Set(
-            model.nodes
-              .filter((node) => fmap.areas.get(node.id) === feature.id)
-              .flatMap((node) => node.events ?? []),
-          ),
-        ],
-        rules: owes,
-      };
-    }),
+    products: model.products.map((product) => ({
+      ...product,
+      state:
+        worst(stated.filter((feature) => feature.product === product.id).map(({ state }) => state)) ?? 'none',
+      flags: fmap.withdraws.get(product.id)!,
+    })),
+    features: stated.map((feature) => ({
+      ...feature,
+      flags: ownSwitches(feature, fmap),
+      events: [
+        ...new Set(
+          model.nodes
+            .filter((node) => fmap.areas.get(node.id) === feature.id)
+            .flatMap((node) => node.events ?? []),
+        ),
+      ],
+    })),
     outside: model.nodes
       .filter((node) => node.kind === 'external')
       .map((node) => ({
@@ -119,5 +126,15 @@ export function mapView(
     decisions: model.decisions ?? [],
     flags: flags.map(placed((node) => node.flags)),
     events: events.map(placed((node) => node.events)),
+  };
+  return {
+    ...content,
+    features: content.features.map((feature) => ({ ...feature, tree: treeShape(feature, content) })),
+    opened: opened(content),
+    shapes: {
+      line: mapShape(content, 'line'),
+      product: mapShape(content, 'product'),
+      feature: mapShape(content, 'feature'),
+    },
   };
 }

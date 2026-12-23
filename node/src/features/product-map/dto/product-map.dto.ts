@@ -2,8 +2,18 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { ApiPropertyOptions } from '@nestjs/swagger';
 import { LINK_KINDS, NODE_KINDS } from '../../code-structure/constants/code-structure.constant.js';
 import type { LinkKind, NodeKind } from '../../code-structure/entities/code-structure.entity.js';
-import { BOND_KINDS, STATES } from '../constants/product-map.constant.js';
+import { BOND_KINDS, LEVELS, NODE_SORTS, STATES } from '../constants/product-map.constant.js';
 import type { ProductMapResponse, ProductMap } from '../interfaces/product-map-response.interface.js';
+import type {
+  BondLine,
+  CardView,
+  Level,
+  MapShape,
+  NodeSort,
+  Point,
+  Rect,
+  TreeShape,
+} from '../interfaces/product-map-shape.interface.js';
 import type { BondKind, State } from '../entities/product-map-model.entity.js';
 import type { Basis } from '../entities/feature-map.entity.js';
 import { SignalDto } from '../../code-structure/dto/code-structure.dto.js';
@@ -20,10 +30,84 @@ import {
 
 const strings: ApiPropertyOptions = { type: [String] };
 
+export class PointDto implements Pick<Point, keyof PointDto> {
+  @ApiProperty() x!: number;
+  @ApiProperty() y!: number;
+}
+
+export class RectDto extends PointDto implements Pick<Rect, keyof RectDto> {
+  @ApiProperty() width!: number;
+  @ApiProperty() height!: number;
+}
+
+export class CardDto extends RectDto implements Pick<CardView, keyof CardDto> {
+  @ApiProperty() key!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ enum: NODE_SORTS, enumName: 'NodeSort' }) sort!: NodeSort;
+  @ApiProperty({ description: '접힌 묶음에 무엇이 몇 개 들었는지예요. 없으면 비어 있어요.' }) note!: string;
+  @ApiPropertyOptional({ enum: STATES, enumName: 'State' }) state?: State;
+  @ApiProperty({ description: '플래그로 끌 수 있는지예요.' }) switch!: boolean;
+}
+
+export class MapBoxDto implements Pick<MapShape['boxes'][number], keyof MapBoxDto> {
+  @ApiProperty({ type: CardDto }) card!: CardDto;
+  @ApiProperty({ type: RectDto, description: '묶음의 이름을 적을 자리예요.' }) head!: RectDto;
+}
+
+export class MapNodeDto implements Pick<MapShape['nodes'][number], keyof MapNodeDto> {
+  @ApiProperty({ type: CardDto }) card!: CardDto;
+  @ApiProperty({ ...strings, description: '노드를 감싼 상자예요. 바깥 것부터 적어요.' }) above!: string[];
+}
+
+export class BondLineDto implements Pick<BondLine, keyof BondLineDto> {
+  @ApiProperty({ type: 'integer', isArray: true, description: '이 선으로 모인 `bonds`의 번호예요.' })
+  indices!: number[];
+  @ApiProperty() from!: string;
+  @ApiProperty() to!: string;
+  @ApiProperty({ enum: BOND_KINDS, enumName: 'BondKind' }) kind!: BondKind;
+  @ApiProperty({ type: [PointDto] }) points!: PointDto[];
+  @ApiPropertyOptional({ enum: STATES, enumName: 'State' }) state?: State;
+  @ApiPropertyOptional({ type: RectDto, description: '선의 이름을 적을 자리예요. 틈이 없으면 비워요.' })
+  tag?: RectDto;
+}
+
+export class MapShapeDto implements Pick<MapShape, keyof MapShapeDto> {
+  @ApiProperty({ type: RectDto }) bounds!: RectDto;
+  @ApiProperty({ type: [MapBoxDto] }) boxes!: MapBoxDto[];
+  @ApiProperty({ type: [MapNodeDto] }) nodes!: MapNodeDto[];
+  @ApiProperty({ type: [BondLineDto] }) bonds!: BondLineDto[];
+}
+
+export class MapShapesDto implements Pick<ProductMap['shapes'], keyof MapShapesDto> {
+  @ApiProperty({ type: MapShapeDto }) line!: MapShapeDto;
+  @ApiProperty({ type: MapShapeDto }) product!: MapShapeDto;
+  @ApiProperty({ type: MapShapeDto }) feature!: MapShapeDto;
+}
+
+export class TreeBranchDto implements Pick<TreeShape['branches'][number], keyof TreeBranchDto> {
+  @ApiProperty({ description: '선이 닿는 자식이에요.' }) key!: string;
+  @ApiProperty({ type: [PointDto] }) points!: PointDto[];
+}
+
+export class TreeLinkDto implements Pick<TreeShape['links'][number], keyof TreeLinkDto> {
+  @ApiProperty() from!: string;
+  @ApiProperty() to!: string;
+  @ApiProperty({ enum: LINK_KINDS, enumName: 'LinkKind' }) kind!: LinkKind;
+  @ApiProperty({ type: [PointDto] }) points!: PointDto[];
+}
+
+export class TreeShapeDto implements Pick<TreeShape, keyof TreeShapeDto> {
+  @ApiProperty({ type: RectDto }) bounds!: RectDto;
+  @ApiProperty({ type: [CardDto], description: '첫 노드는 가지의 뿌리인 기능이에요.' }) nodes!: CardDto[];
+  @ApiProperty({ type: [TreeBranchDto] }) branches!: TreeBranchDto[];
+  @ApiProperty({ type: [TreeLinkDto] }) links!: TreeLinkDto[];
+}
+
 export class ProductViewDto
   extends ProductDto
   implements Pick<ProductMap['products'][number], keyof ProductViewDto>
 {
+  @ApiProperty({ enum: STATES, enumName: 'State' }) state!: State;
   @ApiProperty({ ...strings, description: '제품의 기능을 모두 거두는 원격 플래그예요.' }) flags!: string[];
 }
 
@@ -42,6 +126,8 @@ export class FeatureViewDto
   @ApiProperty(strings) flags!: string[];
   @ApiProperty(strings) events!: string[];
   @ApiProperty(strings) rules!: string[];
+  @ApiProperty({ type: TreeShapeDto, description: '기능을 구성요소로 펼쳐 그릴 자리예요.' })
+  tree!: TreeShapeDto;
 }
 
 export class OutsideDto implements Pick<ProductMap['outside'][number], keyof OutsideDto> {
@@ -108,6 +194,8 @@ export class MapViewDto implements Pick<ProductMap, keyof MapViewDto> {
   @ApiProperty({ type: [DecisionDto] }) decisions!: DecisionDto[];
   @ApiProperty({ type: [SignalViewDto] }) flags!: SignalViewDto[];
   @ApiProperty({ type: [SignalViewDto] }) events!: SignalViewDto[];
+  @ApiProperty({ enum: LEVELS, enumName: 'Level', description: '처음 펼쳐 보일 깊이예요.' }) opened!: Level;
+  @ApiProperty({ type: MapShapesDto, description: '깊이마다 맵을 그릴 자리예요.' }) shapes!: MapShapesDto;
 }
 
 export class ChartedDto implements Pick<ProductMapResponse, keyof ChartedDto> {
@@ -130,4 +218,10 @@ export const COVERED: [
   Covers<RuleViewDto, ProductMap['rules'][number]>,
   Covers<MapViewDto, ProductMap>,
   Covers<ChartedDto, ProductMapResponse>,
-] = [true, true, true, true, true, true, true, true, true, true, true];
+  Covers<CardDto, CardView>,
+  Covers<MapBoxDto, MapShape['boxes'][number]>,
+  Covers<MapNodeDto, MapShape['nodes'][number]>,
+  Covers<BondLineDto, BondLine>,
+  Covers<MapShapeDto, MapShape>,
+  Covers<TreeShapeDto, TreeShape>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

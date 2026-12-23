@@ -1,5 +1,5 @@
-import { LEVELS, lookup, opened, shows, targetOf } from '@/entities/map';
-import type { Level, MapView } from '@/entities/map';
+import { Level, lookup, shows, targetOf } from '@/entities/map';
+import type { MapView } from '@/entities/map';
 import { useSelectionStore } from './store';
 
 const { setState } = useSelectionStore;
@@ -12,8 +12,8 @@ const { setState } = useSelectionStore;
 export function useSelection(view: MapView) {
   const found = lookup(view);
   const state = useSelectionStore();
-  const depth = state.depth ?? opened(view);
-  const shape = found.shapes[depth];
+  const depth = state.depth ?? view.opened;
+  const shape = view.shapes[depth];
   const picked = state.picked && shows(shape, state.picked) ? state.picked : null;
   const target = picked ? targetOf(picked, view) : undefined;
   const feature = target?.kind === 'feature' ? target.feature : undefined;
@@ -22,7 +22,9 @@ export function useSelection(view: MapView) {
   const pick = (token: string | null): void => {
     // 지금 깊이에 보이지 않는 것을 고르면 그것이 보이는 깊이까지 펼쳐요.
     const seen = !token || shows(shape, token);
-    const next = seen ? depth : (LEVELS.find((level) => shows(found.shapes[level], token)) ?? depth);
+    const next = seen
+      ? depth
+      : (Object.values(Level).find((level) => shows(view.shapes[level], token)) ?? depth);
     setState({ depth: next, picked: token, hovered: null, part: null, hoveredPart: null });
   };
 

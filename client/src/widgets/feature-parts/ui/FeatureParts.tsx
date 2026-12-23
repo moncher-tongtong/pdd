@@ -1,6 +1,5 @@
 import { Waypoints } from 'lucide-react';
-import { useMemo } from 'react';
-import { Flags, LinkLegend, lookup, partTree, RuleList, treeShape, TreeSvg } from '@/entities/map';
+import { Flags, LinkLegend, lookup, RuleList, TreeSvg } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { useSelection } from '@/features/select-on-map';
 import { UI } from '@/shared/config/ui';
@@ -9,17 +8,10 @@ import { Head } from '@/shared/ui/panel';
 
 const LINK_KINDS = ['navigate', 'trigger', 'data'] as const;
 
-/** 고른 기능을 열어 구성요소를 보여 줘요. 연결은 기능 안에서 끝나는 것만 그려요. */
+/** 고른 기능을 열어 구성요소를 보여 줘요. */
 export function FeatureParts({ view }: { view: MapView }) {
   const { feature, part, litPart, allLinks, togglePart, lightPart, showAllLinks } = useSelection(view);
-  const shape = useMemo(() => {
-    if (!feature) return undefined;
-    const { parts } = lookup(view);
-    const within = (id: string): boolean => parts.get(id)!.area === feature.id;
-    const links = view.links.filter((link) => within(link.from) && within(link.to));
-    return treeShape(partTree(feature, view), links);
-  }, [feature, view]);
-  if (!shape) return null;
+  if (!feature) return null;
 
   return (
     <section className={`parts${allLinks ? ' mm-all' : ''}`} id="fm-inside">
@@ -35,7 +27,7 @@ export function FeatureParts({ view }: { view: MapView }) {
           />
         </div>
       </div>
-      <TreeSvg shape={shape} lit={litPart} picked={part} onLight={lightPart} onPick={togglePart} />
+      <TreeSvg shape={feature.tree} lit={litPart} picked={part} onLight={lightPart} onPick={togglePart} />
       {part && (
         <div className="parts-detail" id="fm-part">
           <PartDetail id={part} view={view} />

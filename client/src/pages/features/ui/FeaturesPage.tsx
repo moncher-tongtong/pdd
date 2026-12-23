@@ -1,5 +1,5 @@
 import { Box, ListChecks, ToggleRight } from 'lucide-react';
-import { lookup, nodeToken, STATE_ORDER, StateIcon } from '@/entities/map';
+import { lookup, nodeToken, State, StateIcon } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { useSelection } from '@/features/select-on-map';
 import { UI } from '@/shared/config/ui';
@@ -10,7 +10,7 @@ type Feature = MapView['features'][number];
 /** 기능을 상태별로 모아 급한 것부터 보여 줘요. 제품을 골랐으면 그 제품의 기능만 보여요. */
 export function FeaturesPage({ view, product }: { view: MapView; product?: string }) {
   const features = view.features.filter((feature) => !product || feature.product === product);
-  return STATE_ORDER.map((state) => {
+  return Object.values(State).map((state) => {
     const group = features.filter((feature) => feature.state === state);
     if (!group.length) return null;
     return (

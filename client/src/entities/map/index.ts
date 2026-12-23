@@ -1,11 +1,8 @@
 export { useMap } from './api/useMap';
 export { useRemote } from './api/useRemote';
-export { lookup, opened, shows, targetOf } from './model/lookup';
-export { nodeToken } from './model/map';
-export { LEVELS, LINKS } from './model/spec';
-export type { Level } from './model/spec';
-export { STATE_ORDER, worst } from './model/state';
-export { partTree, treeShape } from './model/tree';
+export { lookup, nodeToken, shows, targetOf } from './model/lookup';
+export { LINKS } from './model/spec';
+export { Level, State } from './model/types';
 export type { Charted, FlagState, MapView, Place, Remote } from './model/types';
 export { LinkLegend } from './ui/LinkLine';
 export { MapSvg } from './ui/MapSvg';
