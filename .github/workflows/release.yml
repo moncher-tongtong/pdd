@@ -29,7 +29,8 @@ jobs:
   package:
     name: npm 패키지 빌드
     needs: version
-    runs-on: ubuntu-latest
+    # check.yml과 같은 러너에서 검사해요.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
