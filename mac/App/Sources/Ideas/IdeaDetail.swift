@@ -36,10 +36,9 @@ struct IdeaDetail: View {
         }
       }
     }
-    .inspector(isPresented: $desk.showsProperties) {
+    .modifier(SideColumn(isOpen: desk.showsProperties, width: 280 ... 280) {
       IdeaProperties(idea: idea, workspace: workspace)
-        .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
-    }
+    })
     .toolbar { IdeaTools(idea: idea, desk: desk) }
     .onKey { key in
       guard key == "e", idea.allows(.edit) else { return false }

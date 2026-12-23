@@ -14,7 +14,7 @@ struct IdeaParticipants: View {
         .padding(.horizontal, 8)
         .padding(.bottom, 4)
       ForEach(idea.participants, id: \.self) { name in
-        IdeaProperty(name: "참여자", value: name) { Avatar(name: name) }
+        PropertyLine(title: "참여자", value: name) { Avatar(name: name) }
       }
       if idea.allows(.join) {
         button("참여하기", symbol: "plus", for: .join) { await desk.join(idea.id) }

@@ -24,7 +24,9 @@ struct RequestDetail: View {
             .buttonStyle(.pill(isSelected: section == desk.section))
         }
         Spacer()
-        BuildActions(request: request, workspace: workspace).id(request.id)
+        if !desk.panel.isShowing(.properties) {
+          BuildActions(request: request, workspace: workspace, place: .bar).id(request.id)
+        }
       }
       .padding(.horizontal, 20)
       .padding(.vertical, 8)

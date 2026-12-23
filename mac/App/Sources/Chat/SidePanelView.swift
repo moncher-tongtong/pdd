@@ -4,24 +4,30 @@ import SwiftUI
 struct SidePanelView<Properties: View>: ViewModifier {
   let requestId: String
   let chatTitle: String
-  @Bindable var panel: SidePanel
+  let panel: SidePanel
   let workspace: Workspace
   @ContentBuilder let properties: Properties
 
   func body(content: Content) -> some View {
-    // 본문이 통째로 바뀌면 끌어 둔 패널의 폭이 되돌아가서, 바뀌지 않는 것으로 감싸요.
-    ZStack { content }
-      // 본문의 최소 폭에는 사이드바의 폭이 두 번 더해져요. 최소 폭을 없애지 않으면 좁은 창에서 양옆이 잘려요.
-      .frame(minWidth: 0, maxWidth: .infinity)
-      .inspector(isPresented: $panel.isOpen) {
-        ZStack {
+    content
+      .modifier(
+        SideColumn(
+          isOpen: panel.isOpen,
+          width: panel.kind == .chat
+            ? 300 ... 400
+            : 280 ... 280,
+        ) {
           switch panel.kind {
           case .properties: properties.id(requestId)
-          case .chat: ChatPane(requestId: requestId, workspace: workspace)
+
+          case .chat:
+            HStack(spacing: 0) {
+              Theme.hairline.frame(width: 1).ignoresSafeArea()
+              ChatPane(requestId: requestId, workspace: workspace)
+            }
           }
         }
-        .inspectorColumnWidth(min: 240, ideal: 300, max: 640)
-      }
+      )
       .toolbar {
         ToolbarSpacer(.fixed)
         ToolbarItemGroup {
