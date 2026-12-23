@@ -8,6 +8,14 @@ import type { Field, Specs } from '../../../utils/shape.util.js';
  */
 export const SUMMARY_STATES = ['writing', 'stale', 'ready'] as const;
 
+/**
+ * - `gathering`: 의견을 모으고 있어요. 아직 컨펌하지 않았어요.
+ * - `drafting`: 컨펌해서 PRD를 쓰고 있어요.
+ * - `deciding`: PRD를 다 써서 참여자의 확정을 기다려요.
+ * - `settled`: 참여자가 모두 PRD를 확정했어요.
+ */
+export const IDEA_STAGES = ['gathering', 'drafting', 'deciding', 'settled'] as const;
+
 /** 아이디어를 붙일 수 있는 맵의 자리예요. */
 export const PLACE_KINDS = ['line', 'product', 'feature'] as const;
 

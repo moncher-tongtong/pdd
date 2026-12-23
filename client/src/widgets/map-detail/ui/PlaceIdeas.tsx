@@ -1,4 +1,4 @@
-import { Lightbulb } from 'lucide-react';
+import { ChevronRight, Lightbulb } from 'lucide-react';
 import { useState } from 'react';
 import { useIdeas } from '@/entities/idea';
 import type { Place } from '@/entities/idea';
@@ -20,11 +20,14 @@ export function PlaceIdeas({ kind, id }: Place) {
         items={ideas
           .filter(({ place }) => place?.kind === kind && place.id === id)
           .map((idea) => (
-            <li key={idea.id}>
-              <a className="panel-jump" href={ROUTES.idea(idea.id)}>
+            <li key={idea.id} className="panel-link">
+              <a href={ROUTES.idea(idea.id)}>
                 {idea.label}
+                <span className={`panel-side ${idea.stage === 'settled' ? 's-pass' : ''}`}>
+                  {UI.idea.stages[idea.stage]}
+                </span>
+                <ChevronRight size={14} />
               </a>
-              {idea.confirmedBy && <span className="panel-side">{UI.idea.confirmed}</span>}
             </li>
           ))}
       />

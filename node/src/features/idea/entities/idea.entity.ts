@@ -1,4 +1,4 @@
-import type { PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { IDEA_STAGES, PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
 
 /** 사람이 처음 적는 생각이에요. */
 export interface IdeaProposal {
@@ -63,3 +63,4 @@ export interface Idea extends IdeaProposal {
 }
 
 export type SummaryState = (typeof SUMMARY_STATES)[number];
+export type IdeaStage = (typeof IDEA_STAGES)[number];

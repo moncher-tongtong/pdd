@@ -9,6 +9,7 @@ const IDEA: Idea = {
   body: '사진을 보내고 싶어요.',
   author: '나',
   createdAt: 1,
+  stage: 'gathering',
   opinions: [{ author: '민지', text: '친구에게만요', createdAt: 2 }],
   participants: ['나', '민지'],
   mine: true,
@@ -76,15 +77,16 @@ describe('아이디어 화면', () => {
     window.location.hash = '#/map';
     const place = { kind: 'feature' as const, id: 'style', label: '카메라 › 필름 › 스타일' };
     const elsewhere = { ...IDEA, place: { ...place, kind: 'product' as const } };
-    const { sent } = serve([elsewhere], { ...IDEA, id: 'b', label: '인쇄', place });
+    const { sent } = serve([elsewhere], { ...IDEA, id: 'b', label: '인쇄', stage: 'deciding', place });
     render(<App />);
     await screen.findByRole('img', { name: '맵' });
     fireEvent.click(document.querySelector('.pm [data-key="style"]')!);
     fireEvent.click(await screen.findByRole('button', { name: '아이디어 올리기' }));
-    expect(screen.queryByRole('link', { name: IDEA.label })).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(`^${IDEA.label}`) })).toBeNull();
     await ask();
-    const link = await screen.findByRole('link', { name: '인쇄' });
+    const link = await screen.findByRole('link', { name: /^인쇄/ });
     expect(link.getAttribute('href')).toBe('#/ideas/b');
+    expect(link.closest('li')!.textContent).toBe('인쇄PRD 확정 기다림');
     expect(screen.queryByRole('form')).toBeNull();
     expect(sent).toEqual([
       [
@@ -141,7 +143,7 @@ describe('아이디어 화면', () => {
 
   it('컨펌하면 즉시 배포할지도 함께 보내고, PRD로 가는 길을 보여 줘요', async () => {
     window.location.hash = '#/ideas/a';
-    const { sent } = serve([IDEA], { ...IDEA, confirmedBy: '나' });
+    const { sent } = serve([IDEA], { ...IDEA, stage: 'drafting', confirmedBy: '나' });
     render(<App />);
     const idea = await panel();
     fireEvent.click(idea.getByLabelText(/^즉시 배포/));
