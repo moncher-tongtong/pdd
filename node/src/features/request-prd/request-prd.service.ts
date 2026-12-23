@@ -4,7 +4,6 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
@@ -28,7 +27,6 @@ export class RequestPrdService {
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
-    private readonly ideaRepository: IdeaRepository,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly teamService: TeamService,
     private readonly requestChatRepository: RequestChatRepository,
@@ -123,8 +121,8 @@ export class RequestPrdService {
   }
 
   private locked(requestId: string): string | undefined {
-    const { participants } = this.ideaRepository.findAll().find(({ id }) => id === requestId)!;
-    if (!participants.includes(this.teamService.find().me)) return '아이디어의 참여자만 고칠 수 있어요.';
+    const { participants } = this.featureRequestService.find(requestId);
+    if (!participants.includes(this.teamService.find().me)) return '참여자만 고칠 수 있어요.';
     const writing = this.writings.get(requestId);
     return writing && !writing.problem
       ? 'AI가 이야기를 PRD에 옮겨 적고 있어요. 마치면 고칠 수 있어요.'

@@ -10,6 +10,8 @@ export const ROUTES = {
   queue: '#/queue',
   /** 아이디어 옆에 새로 올릴 양식을 열어요. */
   newIdea: '#/ideas/new',
+  /** PRD 옆에 작업을 바로 시작할 양식을 열어요. */
+  newWork: '#/requests/new',
   idea: (id: string): string => `#/ideas/${encodeURIComponent(id)}`,
   /** `page` 옆에 그 요청의 대화를 열어요. */
   chat: (page: string, request: string): string => `${page}/${encodeURIComponent(request)}`,

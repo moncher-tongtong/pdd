@@ -32,6 +32,7 @@ function serve(
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/requests': [REQUEST],
+      'api/requests/direct': [],
       'api/ideas': [],
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },

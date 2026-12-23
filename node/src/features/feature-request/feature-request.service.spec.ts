@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from './feature-request.service.js';
 
 let root: string;
@@ -24,9 +25,9 @@ describe('기능 요청', () => {
     vi.useFakeTimers({ now: 1000 });
     const service = started();
     expect(service.list()).toEqual([]);
-    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.' };
+    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', ...FROM_IDEA };
     const figma = 'https://www.figma.com/design/abc/App';
-    const opened = [share, { ...share, id: 'b', figma }].map((request) => {
+    const opened = [share, { ...share, id: 'b', figma, direct: true }].map((request) => {
       vi.advanceTimersByTime(1500);
       return service.open(request);
     });

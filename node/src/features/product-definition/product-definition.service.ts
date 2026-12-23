@@ -1,6 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import type { NamedPlace, Place, ProductDefinition } from './entities/product-definition.entity.js';
 import { ProductDefinitionRepository } from './interfaces/product-definition-repository.interface.js';
+
+const PLACES: Record<Place['kind'], string> = { line: '제품군', product: '제품', feature: '기능' };
+
+/** 에이전트에게 어디에 대한 말인지 알려요. */
+export const toldPlace = ({ kind, label }: NamedPlace): string => `맵에서 고른 ${PLACES[kind]}: ${label}`;
 
 /** 사람이 적은 제품 정의를 받아 두고 내줘요. */
 @Injectable()
@@ -19,5 +25,19 @@ export class ProductDefinitionService {
   /** 아직 받지 못했으면 없어요. */
   find(): { value: unknown } | undefined {
     return this.productDefinitionRepository.find();
+  }
+
+  named({ kind, id }: Place): NamedPlace {
+    const {
+      lines = [],
+      products = [],
+      features = [],
+    } = (this.find()?.value ?? {}) as Partial<ProductDefinition>;
+    const feature = features.find((item) => kind === 'feature' && item.id === id);
+    const product = products.find((item) => item.id === (kind === 'product' ? id : feature?.product));
+    const line = lines.find((item) => item.id === (kind === 'line' ? id : product?.line));
+    const path = [line, product, feature].filter((item) => item !== undefined);
+    if (path.at(-1)?.id !== id) throw new BadRequestException('맵에서 사라진 자리예요. 다시 골라요.');
+    return { kind, id, label: path.map(({ label }) => label).join(' › ') };
   }
 }

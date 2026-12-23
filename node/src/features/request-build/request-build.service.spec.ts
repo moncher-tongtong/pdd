@@ -9,6 +9,7 @@ import { SqliteRequestBuildRepository } from '../../infrastructure/sqlite/sqlite
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
@@ -74,7 +75,7 @@ beforeEach(() => {
   builds = started();
   for (const id of ['a', 'b']) {
     const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
-    requests.open({ id, label: id, idea: '보내고 싶어요.' });
+    requests.open({ id, label: id, idea: '보내고 싶어요.', ...FROM_IDEA });
     prds.add(id, PRD);
   }
 });
@@ -120,6 +121,7 @@ describe('확정한 PRD 만들기', () => {
     builds.start('a');
     builds.start('b');
     for (const id of ['a', 'b']) await expect(builds.discard(id)).rejects.toThrow('취소한 뒤에 지워요.');
+    expect(builds.find('a').kept).toContain('취소한 뒤에 지워요.');
     builds.cancel('b');
     await builds.discard('b');
     await asked(1);
@@ -146,7 +148,7 @@ describe('확정한 PRD 만들기', () => {
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(mapped).toEqual(['a', passing()]);
-    expect(started().find('a')).toEqual({ state: 'merged', cancelable: false });
+    expect(started().find('a')).toMatchObject({ state: 'merged', cancelable: false });
     expect(await started().changes('a')).toMatchObject([{ path: 'main..a' }]);
   });
 

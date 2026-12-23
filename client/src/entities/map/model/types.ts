@@ -9,6 +9,7 @@ export type {
   LinkKind,
   MapViewDto as MapView,
   NodeKind,
+  MapPlaceDto as Place,
   State,
 } from '@/shared/api/generated/pdd.schemas';
 

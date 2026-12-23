@@ -1,11 +1,19 @@
 import type { PrdSource } from '../../features/request-prd/interfaces/prd-writer.interface.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { ClaudePrdWriter } from './claude-prd.writer.js';
 import { runClaude } from './claude.process.js';
 
 vi.mock('./claude.process.js');
 
 const SOURCE: PrdSource = {
-  request: { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: true, createdAt: 1 },
+  request: {
+    id: 'a',
+    label: '공유',
+    idea: '사진을 보내고 싶어요.',
+    deployNow: true,
+    ...FROM_IDEA,
+    createdAt: 1,
+  },
   messages: [{ author: 'person', text: '친구요' }],
   policies: [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }],
   lines: [],

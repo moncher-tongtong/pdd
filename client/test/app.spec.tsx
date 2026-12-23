@@ -25,6 +25,7 @@ const pressed = (): string =>
 const remote: Record<string, unknown> = {
   tasks: [],
   ideas: [],
+  direct: [],
   notices: [],
   works: [],
   flags: { flags: [], stale: [], notes: [] },

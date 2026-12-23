@@ -93,7 +93,7 @@ function Frame({
           ) : route === ROUTES.ideas ? (
             <IdeasPage opened={idea} />
           ) : route === ROUTES.requests ? (
-            <RequestsPage talking={talking?.request} building={building} />
+            <RequestsPage opened={talking?.request} building={building} />
           ) : route === ROUTES.queue ? (
             <QueuePage talking={talking?.request} />
           ) : route === ROUTES.settings ? (

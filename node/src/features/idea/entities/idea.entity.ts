@@ -1,4 +1,5 @@
-import type { IDEA_STAGES, PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { IDEA_STAGES, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { NamedPlace, Place } from '../../product-definition/entities/product-definition.entity.js';
 
 /** 사람이 처음 적는 생각이에요. */
 export interface IdeaProposal {
@@ -9,16 +10,6 @@ export interface IdeaProposal {
   figma?: string;
   /** 맵에서 고르고 적었으면 그 자리예요. */
   place?: Place;
-}
-
-export interface Place {
-  kind: (typeof PLACE_KINDS)[number];
-  id: string;
-}
-
-/** 이름은 맵이 바뀌어도 알 수 있게 올릴 때의 것을 제품군부터 이어 적어요. */
-export interface NamedPlace extends Place {
-  label: string;
 }
 
 export interface Opinion {

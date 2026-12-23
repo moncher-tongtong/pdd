@@ -91,7 +91,7 @@ export class TeamController {
   @Put('idea-quorum')
   @ApiOperation({
     operationId: 'putIdeaQuorum',
-    summary: '아이디어를 컨펌할 때 참여자가 몇 명 모여야 하는지 정해요.',
+    summary: '아이디어를 컨펌하거나 바로 시작한 작업을 확정할 때 참여자가 몇 명 모여야 하는지 정해요.',
   })
   @ApiBody({ type: QuorumFormDto })
   @ApiOkResponse({ type: TeamDto })

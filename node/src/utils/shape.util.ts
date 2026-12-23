@@ -1,5 +1,6 @@
 type FieldType =
   | 'text'
+  | 'figma'
   | 'texts'
   | 'id'
   | 'ids'
@@ -35,6 +36,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+
+/** 화면이 링크로 걸고 나중에 AI가 여는 주소라서 다른 곳은 받지 않아요. */
+function isFigma(value: unknown): boolean {
+  const url = URL.parse(String(value));
+  return url?.protocol === 'https:' && /^(www\.)?figma\.com$/.test(url.hostname);
+}
 
 /** 사람이 적은 글을 앞뒤 공백 없이 다듬고, 비워 둔 칸과 줄은 적지 않은 것으로 봐요. */
 export function tidied(value: unknown): unknown {
@@ -79,6 +86,8 @@ function valueErrors(value: unknown, field: Field, specs: Specs, path: string): 
   switch (field.type) {
     case 'text':
       return isText(value) ? [] : [`${path}: 비어 있지 않은 문자열이어야 해요`];
+    case 'figma':
+      return isFigma(value) ? [] : ['Figma 주소는 https://www.figma.com/ 으로 시작해야 해요.'];
     case 'texts':
       return listOf(textProblem);
     case 'id': {

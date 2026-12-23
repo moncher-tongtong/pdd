@@ -6,7 +6,7 @@ export { LEVELS, LINKS } from './model/spec';
 export type { Level } from './model/spec';
 export { STATE_ORDER, worst } from './model/state';
 export { partTree, treeShape } from './model/tree';
-export type { Charted, FlagState, MapView, Remote } from './model/types';
+export type { Charted, FlagState, MapView, Place, Remote } from './model/types';
 export { LinkLegend } from './ui/LinkLine';
 export { MapSvg } from './ui/MapSvg';
 export { Flags, RuleList, StateBadge } from './ui/RuleList';

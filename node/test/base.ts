@@ -59,6 +59,9 @@ export const FOUND: CodeStructure = {
   tests: [],
 };
 
+/** 서버를 띄운 사람이 올린 아이디어에서 나온 요청이에요. */
+export const FROM_IDEA = { author: 'owner', participants: ['owner'], direct: false };
+
 export type Mutate = (model: Model) => void;
 
 export const node = (model: Model, id: string): Node => model.nodes.find((found) => found.id === id)!;

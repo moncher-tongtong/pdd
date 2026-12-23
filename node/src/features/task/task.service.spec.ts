@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
-import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -48,7 +48,7 @@ let next: () => Prd | Promise<Prd>;
 /** 에이전트가 답을 마치게 해요. */
 let answer: () => void;
 let team: TeamService;
-let ideas: SqliteIdeaRepository;
+let database: SqliteDatabase;
 let repository: SqliteTaskRepository;
 let chat: RequestChatService;
 let tasks: TaskService;
@@ -57,14 +57,12 @@ let id: string;
 
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'pdd-task-'));
-  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new SqliteDatabase(join(root, 'pdd.db'));
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
   team = new TeamService(new SqliteTeamRepository(database));
-  ideas = new SqliteIdeaRepository(database);
   const prds = new RequestPrdService(
     requests,
-    ideas,
     new ProductDefinitionService(new MemoryProductDefinitionRepository()),
     team,
     chats,
@@ -77,11 +75,9 @@ beforeEach(async () => {
     });
   chat = new RequestChatService(requests, chats, { reply }, prds, team);
   repository = new SqliteTaskRepository(database);
-  tasks = new TaskService(repository, team, ideas, requests, chat, prds);
-  deploys = new RequestDeployService(requests, ideas, team, tasks);
-  ideas.add({ id: 'a', label: '공유', body: '보내고 싶어요.', author: 'owner', createdAt: 1 });
-  ideas.join('a', 'owner');
-  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.' }).id;
+  tasks = new TaskService(repository, team, requests, chat, prds);
+  deploys = new RequestDeployService(requests, team, tasks);
+  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   next = () => PRD;
   await talked('친구에게요');
 });
@@ -100,10 +96,14 @@ async function answered(): Promise<void> {
 const states = (): string[] => tasks.list().map(({ state }) => state);
 const first = (): TaskResponse => tasks.list()[0];
 
-/** 민지를 팀에 더하고 아이디어에 참여하게 해요. */
+/** 컨펌할 때 정해져서 저장소에 바로 적어요. */
+function joined(...members: string[]): void {
+  database.run('UPDATE feature_request SET participants = ?', JSON.stringify(members));
+}
+/** 민지를 팀에 더하고 함께 확정하게 해요. */
 function minji(roles: string[] = []): string {
   const { id: member } = team.addMember({ name: '민지', roles }).members[1];
-  ideas.join('a', member);
+  joined('owner', member);
   return member;
 }
 /** 다른 사람은 아직 서버에 들어올 수 없어서 저장소에 바로 적어요. */
@@ -134,7 +134,7 @@ describe('PRD 확정', () => {
     expect(deploys.choose(id, { deployNow: true })).toEqual({ deployNow: true, blocked: undefined });
     expect(first()).toMatchObject({ state: 'waiting', votes: [], prdVersion: before.prdVersion });
     expect(first().id).not.toBe(before.id);
-    ideas.leave('a', team.find().members[1].id);
+    joined('owner');
     tasks.decide(first().id, { approve: true });
     expect(deploys.find(id).blocked).toBe('PRD를 확정한 뒤에는 바꿀 수 없어요.');
     expect(() => deploys.choose(id, { deployNow: false })).toThrow(ConflictException);
@@ -142,8 +142,8 @@ describe('PRD 확정', () => {
   });
 
   it('참여자가 아니면 즉시 배포를 바꾸지 못해요', () => {
-    ideas.leave('a', 'owner');
-    expect(() => deploys.choose(id, { deployNow: true })).toThrow('아이디어의 참여자만 바꿀 수 있어요.');
+    joined();
+    expect(() => deploys.choose(id, { deployNow: true })).toThrow('참여자만 바꿀 수 있어요.');
   });
 
   it('PRD를 다 정하면 참여자에게 올라오고, 받아들이면 누가 결정했는지 남아요', () => {
@@ -181,10 +181,20 @@ describe('PRD 확정', () => {
     expect(tasks.decide(first().id, { approve: true })).toMatchObject({ state: 'approved', votes: [{}] });
   });
 
+  it('바로 시작한 작업은 참여자가 정한 수만큼 모이고 모두 확정해야 끝나요', () => {
+    const { id: member } = team.addMember({ name: '민지', roles: [] }).members[1];
+    team.editIdeaQuorum({ count: 2 });
+    expect(first().blocked).toBeUndefined();
+    database.run('UPDATE feature_request SET direct = 1');
+    expect(first().blocked).toBe('참여자가 1명 더 있어야 확정할 수 있어요.');
+    expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
+    joined('owner', member);
+    expect(tasks.decide(first().id, { approve: true }).state).toBe('waiting');
+  });
+
   it('참여자가 아니면 결정하지 못해요', () => {
-    minji();
-    ideas.leave('a', 'owner');
-    const blocked = '아이디어의 참여자만 결정할 수 있어요: 민지';
+    joined(minji());
+    const blocked = '참여자만 결정할 수 있어요: 민지';
     expect(first()).toMatchObject({ mine: false, blocked });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ForbiddenException(blocked));
   });

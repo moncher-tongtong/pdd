@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { ApiPropertyOptions } from '@nestjs/swagger';
+import { PLACE_KINDS } from '../constants/product-definition.constant.js';
 import type {
   Decision,
   Description,
   Feature,
   Line,
+  NamedPlace,
+  Place,
   Product,
   ProductDefinition,
   Rule,
@@ -77,6 +80,15 @@ export class ProductDefinitionDto implements Pick<ProductDefinition, keyof Produ
   @ApiPropertyOptional({ type: [DecisionDto] }) decisions?: DecisionDto[];
 }
 
+export class MapPlaceDto implements Pick<Place, keyof MapPlaceDto> {
+  @ApiProperty({ enum: PLACE_KINDS, enumName: 'MapPlaceKind' }) kind!: Place['kind'];
+  @ApiProperty() id!: string;
+}
+
+export class NamedMapPlaceDto extends MapPlaceDto implements Pick<NamedPlace, keyof NamedMapPlaceDto> {
+  @ApiProperty({ description: '제품군부터 이어 적은 이름이에요.' }) label!: string;
+}
+
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
@@ -88,4 +100,6 @@ export const COVERED: [
   Covers<DescriptionDto, Description>,
   Covers<WordingDto, Wording>,
   Covers<ProductDefinitionDto, ProductDefinition>,
-] = [true, true, true, true, true, true, true, true];
+  Covers<MapPlaceDto, Place>,
+  Covers<NamedMapPlaceDto, NamedPlace>,
+] = [true, true, true, true, true, true, true, true, true, true];

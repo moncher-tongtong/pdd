@@ -11,6 +11,7 @@ import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
 import { RequestBuildModule } from './features/request-build/request-build.module.js';
 import { RequestChatModule } from './features/request-chat/request-chat.module.js';
 import { RequestDeployModule } from './features/request-deploy/request-deploy.module.js';
+import { RequestIntakeModule } from './features/request-intake/request-intake.module.js';
 import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 import { TeamModule } from './features/team/team.module.js';
 import { WorkModule } from './features/work/work.module.js';
@@ -25,6 +26,7 @@ import { WorkModule } from './features/work/work.module.js';
     EventMetricModule,
     IdeaModule,
     FeatureRequestModule,
+    RequestIntakeModule,
     RequestChatModule,
     RequestPrdModule,
     TeamModule,

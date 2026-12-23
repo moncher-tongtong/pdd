@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -29,7 +28,6 @@ export class TaskService {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly teamService: TeamService,
-    private readonly ideaRepository: IdeaRepository,
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
     private readonly requestPrdService: RequestPrdService,
@@ -157,7 +155,7 @@ export class TaskService {
     };
   }
 
-  /** 물음은 맡은 역할이, PRD는 아이디어의 참여자 모두가 결정해요. 맡던 역할의 결정이 지워진 물음도 참여자가 해요. */
+  /** 물음은 맡은 역할이, PRD는 참여자 모두가 결정해요. 맡던 역할의 결정이 지워진 물음도 참여자가 해요. */
   private seats(task: Task, { members, roles, policies }: Team): Seat[] {
     const policy = policies.find(({ id }) => id === task.ask?.topic);
     if (policy) {
@@ -168,7 +166,7 @@ export class TaskService {
         members: members.filter((member) => member.roles.includes(role)).map(({ id }) => id),
       }));
     }
-    const { participants } = this.ideaRepository.findAll().find(({ id }) => id === task.requestId)!;
+    const { participants } = this.featureRequestService.find(task.requestId);
     return members
       .filter(({ id }) => participants.includes(id))
       .map(({ id, name }) => ({ label: name, count: 1, role: false, members: [id] }));
@@ -186,13 +184,22 @@ export class TaskService {
     return replyingSince || writingPrdSince ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
   }
 
+  /** 아이디어는 컨펌할 때 이미 모여서, 바로 시작한 작업만 봐요. */
+  private short(requestId: string, gathered: number): number {
+    return this.featureRequestService.find(requestId).direct
+      ? this.teamService.find().ideaQuorum - gathered
+      : 0;
+  }
+
   private blocked(task: Task, seats: Seat[], me: Member): string | undefined {
     if (!canDecide(seats, me)) {
       const labels = seats.map(({ label }) => label).join(', ');
       return seats.some(({ role }) => role)
         ? `${labels} 역할을 맡은 사람만 결정할 수 있어요.`
-        : `아이디어의 참여자만 결정할 수 있어요: ${labels}`;
+        : `참여자만 결정할 수 있어요: ${labels}`;
     }
+    const short = task.ask ? 0 : this.short(task.requestId, seats.length);
+    if (short > 0) return `참여자가 ${short}명 더 있어야 확정할 수 있어요.`;
     if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
     if (!task.ask && this.requestPrdService.find(task.requestId).state === 'stopped') {
       return '마지막 이야기를 PRD에 옮겨 적지 못했어요. PRD에서 다시 정리하면 결정할 수 있어요.';

@@ -3,7 +3,7 @@ import type { PrdSource } from '../../features/request-prd/interfaces/prd-writer
 import { runClaude } from './claude.process.js';
 
 const ROLE = `\
-새 기능을 요청한 사람(\`person\`)과 기획자(\`agent\`)가 나눈 대화를 읽고, 정한 것을 PRD로 옮겨 적어요. 구현하는 에이전트는 대화를 보지 않고 이 PRD만 보고 만들어요.
+새 기능이나 고칠 것을 요청한 사람(\`person\`)과 기획자(\`agent\`)가 나눈 대화를 읽고, 정한 것을 PRD로 옮겨 적어요. 구현하는 에이전트는 대화를 보지 않고 이 PRD만 보고 만들어요.
 
 옮겨 적는 법이에요.
 - 사람이 정했거나 받아들인 것만 적어요. 요청의 '컨펌한 정리'와 '의견'은 사람들이 담기로 한 것이에요. 의견끼리 부딪히거나 정리와 맞지 않으면 \`open\`에 적어요. 기획자가 추천했지만 사람이 아직 답하지 않은 것은 \`open\`에 선택지 없이 짧은 물음 하나로 적어요. 지어내서 채우지 않아요.
