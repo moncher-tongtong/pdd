@@ -8,6 +8,7 @@ export const UI = {
     queue: '결정할 일',
     settings: '설정',
   },
+  menu: { making: '만드는 일', product: '제품' },
   flag: '플래그',
   ruleCount: (count: number) => `규칙 ${count}개`,
   sorts: {
