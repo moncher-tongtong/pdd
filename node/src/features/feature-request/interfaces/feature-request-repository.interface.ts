@@ -9,4 +9,5 @@ export abstract class FeatureRequestRepository {
   abstract remove(id: string): void;
   /** 먼저 받은 것부터 돌려줘요. */
   abstract findAll(): FeatureRequest[];
+  abstract find(id: string): FeatureRequest | undefined;
 }

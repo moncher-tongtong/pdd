@@ -6,7 +6,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { WatchedMap } from '../../utils/watched-map.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService, toldPlace } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -16,7 +18,7 @@ import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
 import { IDEA_SPECS } from './constants/idea.constant.js';
 import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
-import type { IdeaResponse } from './interfaces/idea-response.interface.js';
+import type { IdeaActionResponse, IdeaResponse } from './interfaces/idea-response.interface.js';
 import { IdeaWriter } from './interfaces/idea-writer.interface.js';
 
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
@@ -25,8 +27,13 @@ const now = (): number => Date.now() / 1000;
 /** 의견을 모아 다듬고, 올린 사람이 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
 @Injectable()
 export class IdeaService {
+  /** 정리를 시작하거나 마치면 알려요. */
+  readonly changes = new Subject<void>();
+
   /** 아이디어마다 마지막으로 시작한 정리예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
-  private readonly writings = new Map<string, { startedAt: number; problem?: string }>();
+  private readonly writings = new WatchedMap<string, { startedAt: number; problem?: string }>(() =>
+    this.changes.next(),
+  );
 
   constructor(
     private readonly ideaRepository: IdeaRepository,
@@ -123,7 +130,7 @@ export class IdeaService {
   }
 
   private async write({ id, label, body, figma, place }: Idea): Promise<void> {
-    const writing: { startedAt: number; problem?: string } = { startedAt: now() };
+    const writing = { startedAt: now() };
     this.writings.set(id, writing);
     try {
       const summary = await this.ideaWriter.write({ label, body, figma, place }, SCHEMA);
@@ -133,7 +140,8 @@ export class IdeaService {
       this.ideaRepository.addSummary(id, summary as IdeaSummary);
       this.writings.delete(id);
     } catch (error) {
-      writing.problem = (error as Error).message;
+      if (this.writings.get(id) === writing)
+        this.writings.set(id, { ...writing, problem: (error as Error).message });
     }
   }
 
@@ -196,7 +204,23 @@ export class IdeaService {
       problem: this.writings.get(idea.id)?.problem,
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
+      actions: confirmation ? [] : this.actions(idea, team),
     };
+  }
+
+  private actions(idea: Idea, team: TeamResponse): IdeaActionResponse[] {
+    const { author, participants } = idea;
+    const mine = author === team.me;
+    const only = (what: string): string | undefined => (mine ? undefined : onlyFor(author, team, what));
+    return [
+      { kind: 'confirm', blocked: this.blocked(idea, team) },
+      { kind: 'opine' },
+      { kind: 'choose', blocked: only('의견을 뺄') },
+      { kind: 'summarize' },
+      ...(mine ? [] : [{ kind: participants.includes(team.me) ? 'leave' : 'join' } as const]),
+      { kind: 'edit', blocked: only('고칠') },
+      { kind: 'remove', blocked: only('지울') },
+    ];
   }
 
   private summaryState({ id }: Idea): IdeaResponse['summaryState'] {

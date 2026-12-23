@@ -16,6 +16,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
@@ -70,6 +71,7 @@ export class IdeaController {
   }
 
   @Delete(':id/opinions/:opinion')
+  @ApiParam({ name: 'opinion', type: 'integer' })
   @ApiOperation({ operationId: 'deleteOpinion', summary: '의견을 PRD로 넘기지 않게 빼요. 적은 것은 남아요.' })
   @ApiOkResponse({ type: IdeaDto })
   deleteOpinion(@Param('id') id: string, @Param('opinion', ParseIntPipe) opinion: number): IdeaResponse {
@@ -77,6 +79,7 @@ export class IdeaController {
   }
 
   @Put(':id/opinions/:opinion')
+  @ApiParam({ name: 'opinion', type: 'integer' })
   @ApiOperation({ operationId: 'putOpinion', summary: '뺀 의견을 다시 넣어요.' })
   @ApiOkResponse({ type: IdeaDto })
   putOpinion(@Param('id') id: string, @Param('opinion', ParseIntPipe) opinion: number): IdeaResponse {

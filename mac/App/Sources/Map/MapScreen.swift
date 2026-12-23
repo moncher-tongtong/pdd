@@ -16,7 +16,7 @@ struct MapScreen: View {
           }
           .padding(.horizontal, 16)
           .padding(.vertical, 8)
-          ProblemList(problems: desk.feed.charted?.problems ?? [])
+          ProblemList(problems: desk.feed.value?.problems ?? [])
           MapBoard(shape: map.shape(at: desk.level), desk: desk).id(desk.level)
           if let feature = desk.feature {
             Theme.hairline.frame(height: 1)

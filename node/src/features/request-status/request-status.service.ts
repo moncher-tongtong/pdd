@@ -1,0 +1,131 @@
+import { Injectable } from '@nestjs/common';
+import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
+import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { RequestBuildResponse } from '../request-build/interfaces/request-build-response.interface.js';
+import { RequestBuildService } from '../request-build/request-build.service.js';
+import type { RequestChatResponse } from '../request-chat/interfaces/request-chat-response.interface.js';
+import { RequestChatService } from '../request-chat/request-chat.service.js';
+import { RequestDeployService } from '../request-deploy/request-deploy.service.js';
+import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
+import { RequestPrdService } from '../request-prd/request-prd.service.js';
+import { TaskService } from '../task/task.service.js';
+import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
+import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
+import { GROUPS } from './constants/request-status.constant.js';
+import type { Group, Phase } from './entities/request-status.entity.js';
+import type {
+  RequestStatusResponse,
+  StatusAction,
+  StatusNote,
+} from './interfaces/request-status-response.interface.js';
+
+const GROUP: Record<Phase, Group> = {
+  drafting: 'drafting',
+  deciding: 'deciding',
+  ready: 'making',
+  queued: 'making',
+  building: 'making',
+  checking: 'making',
+  asking: 'making',
+  stopped: 'making',
+  built: 'review',
+  merging: 'review',
+  merged: 'merged',
+};
+
+/** 대화와 PRD, 확정, 구현에 흩어진 상태를 요청 하나의 모습으로 모아요. */
+@Injectable()
+export class RequestStatusService {
+  constructor(
+    private readonly featureRequestService: FeatureRequestService,
+    private readonly requestBuildService: RequestBuildService,
+    private readonly requestChatService: RequestChatService,
+    private readonly requestDeployService: RequestDeployService,
+    private readonly requestPrdService: RequestPrdService,
+    private readonly taskService: TaskService,
+    private readonly teamService: TeamService,
+  ) {}
+
+  /** 묶음의 차례대로, 묶음 안에서는 나중에 시작한 것부터 돌려줘요. */
+  list(): RequestStatusResponse[] {
+    const team = this.teamService.find();
+    return this.featureRequestService
+      .list()
+      .map((request) => this.told(request, team))
+      .toSorted((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+  }
+
+  find(id: string): RequestStatusResponse {
+    return this.told(this.featureRequestService.find(id), this.teamService.find());
+  }
+
+  private told(request: FeatureRequest, team: TeamResponse): RequestStatusResponse {
+    const { id, author, participants } = request;
+    const build = this.requestBuildService.find(id);
+    const prd = this.requestPrdService.find(id);
+    const phase = this.phase(id, build);
+    return {
+      ...request,
+      author: nameOf(author, team),
+      participants: participants.map((member) => nameOf(member, team)),
+      mine: author === team.me,
+      joined: participants.includes(team.me),
+      phase,
+      group: GROUP[phase],
+      note: working(this.requestChatService.find(id)) ?? noteOn(phase, build, prd),
+      actions: this.actions(request, team, phase, build, prd),
+    };
+  }
+
+  private phase(id: string, { state }: RequestBuildResponse): Phase {
+    if (state !== 'none') return state;
+    return this.taskService.prdStage(id) === 'deciding' ? 'deciding' : 'drafting';
+  }
+
+  private actions(
+    { id, direct, author, participants }: FeatureRequest,
+    team: TeamResponse,
+    phase: Phase,
+    build: RequestBuildResponse,
+    prd: RequestPrdResponse,
+  ): StatusAction[] {
+    const { me } = team;
+    const mine = author === me;
+    const joining = direct && !mine && (phase === 'drafting' || phase === 'deciding');
+    const { locked } = build;
+    return [
+      ...(phase === 'ready' || phase === 'stopped' ? [{ kind: 'build', blocked: locked } as const] : []),
+      ...(phase === 'built' ? [{ kind: 'merge', blocked: locked } as const] : []),
+      ...(build.cancelable ? [{ kind: 'cancel', blocked: locked } as const] : []),
+      ...(prd.state === 'stopped' ? [{ kind: 'rewrite' } as const] : []),
+      ...(joining ? [{ kind: participants.includes(me) ? 'leave' : 'join' } as const] : []),
+      ...(prd.prd ? [{ kind: 'edit', blocked: prd.locked } as const] : []),
+      { kind: 'deploy', blocked: this.requestDeployService.find(id).blocked },
+      { kind: 'remove', blocked: mine ? build.kept : onlyFor(author, team, 'PRD를 지울') },
+    ];
+  }
+}
+
+function working({
+  replyingSince,
+  writingPrdSince,
+  state,
+  problem,
+}: RequestChatResponse): StatusNote | undefined {
+  if (replyingSince) return { tone: 'busy', text: 'AI가 답하고 있어요.', since: replyingSince };
+  if (writingPrdSince) return { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: writingPrdSince };
+  return state === 'stopped' ? { tone: 'stuck', text: problem ?? '답을 받다가 멈췄어요.' } : undefined;
+}
+
+function noteOn(
+  phase: Phase,
+  { doing, startedAt, problem, held }: RequestBuildResponse,
+  prd: RequestPrdResponse,
+): StatusNote | undefined {
+  if (doing) return { tone: 'busy', text: doing.text, since: startedAt };
+  if (problem) return { tone: phase === 'asking' ? 'waiting' : 'stuck', text: problem };
+  if (prd.problem) return { tone: 'stuck', text: prd.problem };
+  if (phase === 'drafting') return { tone: 'waiting', text: `정할 것이 ${prd.left.length}개 남았어요.` };
+  if (phase === 'deciding') return { tone: 'waiting', text: '참여자의 확정을 기다려요.' };
+  return held ? { tone: 'waiting', text: held } : undefined;
+}

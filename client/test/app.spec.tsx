@@ -76,7 +76,7 @@ describe('화면', () => {
   it('처음에는 기능을 상태별로 모아 보여 주고 누르면 맵에서 골라 보여 줘요', async () => {
     window.location.hash = '';
     const map = view();
-    map.features.find((feature) => feature.id === 'style')!.state = 'fail';
+    map.roster.find(({ features }) => features.some(({ id }) => id === 'style'))!.state = 'fail';
     render(<Page charted={{ problems: [], map }} />);
     expect(within(screen.getByRole('region', { name: '실패' })).getAllByRole('link')).toHaveLength(1);
 

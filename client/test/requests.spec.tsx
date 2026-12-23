@@ -28,6 +28,7 @@ const IDEA: Idea = {
   mine: true,
   joined: true,
   summaryState: 'ready',
+  actions: [],
 };
 
 const WORK: DirectWork = {
@@ -331,7 +332,8 @@ describe('PRD 화면', () => {
   });
 
   it('저절로 합치지 못했으면 까닭과 브랜치를 알리고, 보고 나서 합치게 해요', async () => {
-    build = { state: 'built', held: '화면으로 확인할 규칙이 남아 있어요.', branch: 'request/a' };
+    const toSee = ['버튼이 사진 옆에 보여요.'];
+    build = { state: 'built', held: '화면으로 확인할 규칙이 남아 있어요.', branch: 'request/a', toSee };
     serve({ ok: true, status: 200, json: async () => [REQUEST] });
     render(<App />);
     const made = within(await screen.findByRole('article', { name: '공유' }));
@@ -340,7 +342,6 @@ describe('PRD 화면', () => {
     fireEvent.click(made.getByRole('button', { name: 'main에 합치기' }));
     const asked = within(screen.getByRole('dialog', { name: 'main에 합칠까요?' }));
     await asked.findByText('버튼이 사진 옆에 보여요.');
-    expect(asked.queryByText('한 명에게 보내요.')).toBeNull();
     fireEvent.click(asked.getByRole('button', { name: '취소' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(posted).toEqual([]);

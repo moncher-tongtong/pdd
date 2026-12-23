@@ -8,6 +8,18 @@ import { PRD_STAGES } from '../../task/constants/task.constant.js';
  * - `stale`: 정리하지 못했어요. 다시 정리해야 해요.
  * - `ready`: 정리했어요.
  */
+/** `choose`는 PRD로 넘길 의견을 고르는 일이에요. */
+export const IDEA_ACTIONS = [
+  'confirm',
+  'opine',
+  'choose',
+  'summarize',
+  'join',
+  'leave',
+  'edit',
+  'remove',
+] as const;
+
 export const SUMMARY_STATES = ['writing', 'stale', 'ready'] as const;
 
 /** `gathering`은 컨펌하기 전에 의견을 모으는 때예요. 컨펌하면 PRD의 단계를 따라가요. */

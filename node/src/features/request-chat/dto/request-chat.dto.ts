@@ -9,6 +9,7 @@ export class ChatTextDto {
 
 export class ChatMessageDto extends ChatTextDto implements Pick<ChatMessage, keyof ChatMessageDto> {
   @ApiProperty({ enum: AUTHORS, enumName: 'ChatAuthor' }) author!: ChatMessage['author'];
+  @ApiPropertyOptional({ description: '말한 사람의 이름이에요. 에이전트의 말이면 없어요.' }) name?: string;
 }
 
 export class RequestChatDto implements Pick<RequestChatResponse, keyof RequestChatDto> {

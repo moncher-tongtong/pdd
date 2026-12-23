@@ -8,6 +8,7 @@ import { FeatureRequestRepository } from '../../features/feature-request/interfa
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
+import { StoredChanges } from '../../features/live/interfaces/stored-changes.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteAccountRepository } from './sqlite-account.repository.js';
@@ -17,6 +18,7 @@ import { SqliteFeatureRequestRepository } from './sqlite-feature-request.reposit
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
 import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.js';
+import { SqliteStoredChanges } from './sqlite-stored-changes.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 /** 앱 폴더를 지워도 남게 홈 폴더에 둬요. 앱은 서버를 띄운 폴더의 이름으로 갈라요. */
@@ -25,6 +27,11 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     {
       provide: SqliteDatabase,
       useFactory: () => new SqliteDatabase(join(homedir(), '.pdd', basename(process.cwd()), 'pdd.db')),
+    },
+    {
+      provide: StoredChanges,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteStoredChanges(database),
     },
     {
       provide: AccountRepository,
@@ -68,6 +75,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     },
   ],
   exports: [
+    StoredChanges,
     AccountRepository,
     TaskRepository,
     IdeaRepository,

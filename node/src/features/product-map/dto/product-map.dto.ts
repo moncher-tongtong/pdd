@@ -3,7 +3,12 @@ import type { ApiPropertyOptions } from '@nestjs/swagger';
 import { LINK_KINDS, NODE_KINDS } from '../../code-structure/constants/code-structure.constant.js';
 import type { LinkKind, NodeKind } from '../../code-structure/entities/code-structure.entity.js';
 import { BOND_KINDS, LEVELS, NODE_SORTS, STATES } from '../constants/product-map.constant.js';
-import type { ProductMapResponse, ProductMap } from '../interfaces/product-map-response.interface.js';
+import type {
+  ProductMapResponse,
+  ProductMap,
+  RosterFeature,
+  RosterGroup,
+} from '../interfaces/product-map-response.interface.js';
 import type {
   BondLine,
   CardView,
@@ -180,6 +185,25 @@ export class RuleViewDto implements Pick<ProductMap['rules'][number], keyof Rule
   @ApiProperty({ enum: STATES, enumName: 'State' }) state!: State;
 }
 
+export class RosterProductDto implements Pick<RosterFeature['product'], keyof RosterProductDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+}
+
+export class RosterFeatureDto implements Pick<RosterFeature, keyof RosterFeatureDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: '할 수 있는 일이에요. 실패했으면 깨진 규칙이에요.' }) text!: string;
+  @ApiProperty({ type: RosterProductDto }) product!: RosterProductDto;
+  @ApiProperty(strings) flags!: string[];
+  @ApiProperty({ type: 'integer' }) ruleCount!: number;
+}
+
+export class RosterGroupDto implements Pick<RosterGroup, keyof RosterGroupDto> {
+  @ApiProperty({ enum: STATES, enumName: 'State' }) state!: State;
+  @ApiProperty({ type: [RosterFeatureDto] }) features!: RosterFeatureDto[];
+}
+
 export class MapViewDto implements Pick<ProductMap, keyof MapViewDto> {
   @ApiProperty() title!: string;
   @ApiPropertyOptional({ description: '테스트를 돌린 때예요. 1970년부터 센 초예요.' }) ranAt?: number;
@@ -196,6 +220,8 @@ export class MapViewDto implements Pick<ProductMap, keyof MapViewDto> {
   @ApiProperty({ type: [SignalViewDto] }) events!: SignalViewDto[];
   @ApiProperty({ enum: LEVELS, enumName: 'Level', description: '처음 펼쳐 보일 깊이예요.' }) opened!: Level;
   @ApiProperty({ type: MapShapesDto, description: '깊이마다 맵을 그릴 자리예요.' }) shapes!: MapShapesDto;
+  @ApiProperty({ type: [RosterGroupDto], description: '목록으로 볼 때의 기능이에요. 급한 상태부터예요.' })
+  roster!: RosterGroupDto[];
 }
 
 export class ChartedDto implements Pick<ProductMapResponse, keyof ChartedDto> {
@@ -216,6 +242,8 @@ export const COVERED: [
   Covers<BasisDto, Basis>,
   Covers<BondDto, ProductMap['bonds'][number]>,
   Covers<RuleViewDto, ProductMap['rules'][number]>,
+  Covers<RosterFeatureDto, RosterFeature>,
+  Covers<RosterGroupDto, RosterGroup>,
   Covers<MapViewDto, ProductMap>,
   Covers<ChartedDto, ProductMapResponse>,
   Covers<CardDto, CardView>,
@@ -224,4 +252,24 @@ export const COVERED: [
   Covers<BondLineDto, BondLine>,
   Covers<MapShapeDto, MapShape>,
   Covers<TreeShapeDto, TreeShape>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+];

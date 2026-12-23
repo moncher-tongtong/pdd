@@ -26,13 +26,19 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
   const merge = usePostBuildMerge({ mutation });
   const cancel = useDeleteBuild({ mutation });
   if (!data || data.state === 'none') return null;
-  const { state, doing, cancelable } = data;
+  const { state, doing, cancelable, locked, toSee = [] } = data;
   const sending = build.isPending || merge.isPending || cancel.isPending;
+  const disabled = sending || !!locked;
   const error = build.error ?? merge.error ?? cancel.error;
   return (
     <>
       {doing && (
-        <ActionButton busy disabled={!cancelable || sending} onClick={() => cancel.mutate({ id: requestId })}>
+        <ActionButton
+          busy
+          disabled={!cancelable || disabled}
+          title={locked}
+          onClick={() => cancel.mutate({ id: requestId })}
+        >
           {!cancelable ? UI.build.canceling : state === 'merging' ? UI.build.cancelMerge : UI.build.cancel}
         </ActionButton>
       )}
@@ -40,20 +46,27 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
         <ActionButton
           icon={Hammer}
           busy={sending}
-          disabled={sending}
+          disabled={disabled}
+          title={locked}
           onClick={() => build.mutate({ id: requestId })}
         >
           {state === 'ready' ? UI.build.start : UI.build.retry}
         </ActionButton>
       )}
       {state === 'built' && (
-        <ActionButton icon={GitMerge} busy={sending} disabled={sending} onClick={() => setAsking(true)}>
+        <ActionButton
+          icon={GitMerge}
+          busy={sending}
+          disabled={disabled}
+          title={locked}
+          onClick={() => setAsking(true)}
+        >
           {UI.build.merge}
         </ActionButton>
       )}
       {asking && (
         <MergeDialog
-          requestId={requestId}
+          toSee={toSee}
           onConfirm={() => merge.mutate({ id: requestId })}
           onClose={() => setAsking(false)}
         />

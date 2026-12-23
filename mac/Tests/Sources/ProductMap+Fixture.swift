@@ -26,6 +26,7 @@ extension ProductMap {
       events: [],
       opened: .init(value1: .feature),
       shapes: .init(value1: .init(line: line, product: product, feature: feature)),
+      roster: [],
     )
   }
 }

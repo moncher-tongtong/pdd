@@ -33,6 +33,23 @@ export interface ProductMap extends Omit<ProductMapContent, 'features'> {
   /** 처음 펼쳐 보일 깊이예요. */
   opened: Level;
   shapes: Record<Level, MapShape>;
+  /** 목록으로 볼 때의 기능이에요. 급한 상태부터예요. */
+  roster: RosterGroup[];
+}
+
+export interface RosterGroup {
+  state: State;
+  features: RosterFeature[];
+}
+
+export interface RosterFeature {
+  id: string;
+  label: string;
+  /** 할 수 있는 일이에요. 실패했으면 깨진 규칙이에요. */
+  text: string;
+  product: { id: string; label: string };
+  flags: string[];
+  ruleCount: number;
 }
 
 /** 원격 플래그나 이벤트를 코드에서 쓴 곳과 그 곳이 놓인 기능이에요. 원격의 값은 싣지 않아요. */

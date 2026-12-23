@@ -161,6 +161,9 @@ describe('서버', () => {
         '/api/ideas/{id}/confirmation',
         '/api/requests',
         '/api/requests/{id}',
+        '/api/requests/statuses',
+        '/api/requests/{id}/status',
+        '/api/live',
         '/api/requests/direct',
         '/api/requests/direct/{id}/participants/me',
         '/api/requests/{id}/chat',
@@ -205,6 +208,7 @@ describe('서버', () => {
       'events',
       'opened',
       'shapes',
+      'roster',
     ]);
     expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass', 'screen'] });
   });

@@ -15,6 +15,7 @@ const IDEA: Idea = {
   mine: true,
   joined: true,
   summaryState: 'ready',
+  actions: [],
   summary: { proposal: '사진을 친구에게 보내요.' },
 };
 

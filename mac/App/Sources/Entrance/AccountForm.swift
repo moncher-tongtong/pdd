@@ -1,0 +1,148 @@
+import PDDApi
+import SwiftUI
+
+/// 로그인하거나 계정을 만들어요.
+struct AccountForm: View {
+  enum Purpose {
+    case signIn
+    /// 서버를 띄운 사람의 첫 계정이에요.
+    case first
+    case invited
+  }
+
+  private enum Field {
+    case name
+    case email
+    case password
+  }
+
+  let session: Session
+  @State private var purpose: Purpose
+  @State private var name = ""
+  @State private var email = ""
+  @State private var password = ""
+  @State private var invite = ""
+  @FocusState private var focused: Field?
+
+  init(session: Session, purpose: Purpose) {
+    self.session = session
+    _purpose = State(initialValue: purpose)
+  }
+
+  private var isReady: Bool {
+    let needed =
+      switch purpose {
+      case .signIn: [email, password]
+      case .first: [name, email, password]
+      case .invited: [name, email, password, invite]
+      }
+    return needed.allSatisfy { !$0.isBlank }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(purpose.title).font(.title.weight(.semibold))
+        Text(purpose.guide(to: session.visit?.project ?? "")).foregroundStyle(.secondary)
+      }
+      VStack(spacing: 10) {
+        if purpose == .invited {
+          TextField("초대 코드", text: $invite).fieldBox()
+        }
+        if purpose != .signIn {
+          TextField("이름", text: $name)
+            .textContentType(.name)
+            .focused($focused, equals: .name)
+            .fieldBox()
+        }
+        TextField("이메일", text: $email)
+          .textContentType(.username)
+          .focused($focused, equals: .email)
+          .fieldBox()
+        SecureField("비밀번호", text: $password)
+          .textContentType(purpose == .signIn ? .password : .newPassword)
+          .focused($focused, equals: .password)
+          .fieldBox()
+      }
+      .textFieldStyle(.plain)
+      .onSubmit(send)
+      RefusalLabel(reason: session.errand.refusal)
+      HStack {
+        Button(action: send) {
+          BusyLabel(title: purpose.verb, isBusy: session.errand.running != nil)
+            .padding(.horizontal, 10)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!isReady || session.errand.running != nil)
+        Spacer()
+        Button(purpose.otherwise) {
+          session.errand.dismissRefusal()
+          switch purpose {
+          case .signIn: purpose = .invited
+          case .first: session.postponesAccount = true
+          case .invited: purpose = .signIn
+          }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+      }
+      .controlSize(.large)
+    }
+    .frame(width: 340)
+    .navigationTitle(session.visit?.project ?? "")
+    .onAppear { focused = purpose == .signIn ? .email : .name }
+  }
+
+  private func send() {
+    guard isReady else { return }
+    Task {
+      switch purpose {
+      case .signIn:
+        await session.signIn(email: email, password: password)
+      case .first,
+           .invited:
+        await session.join(.init(
+          email: email,
+          password: password,
+          name: name,
+          invite: purpose == .invited ? invite : nil,
+        ))
+      }
+    }
+  }
+}
+
+extension AccountForm.Purpose {
+  fileprivate var title: String {
+    switch self {
+    case .signIn: "로그인"
+    case .first: "계정 만들기"
+    case .invited: "초대받은 계정 만들기"
+    }
+  }
+
+  fileprivate var verb: String {
+    switch self {
+    case .signIn: "로그인"
+    case .first,
+         .invited: "만들기"
+    }
+  }
+
+  /// 다른 길로 가는 버튼의 글자예요.
+  fileprivate var otherwise: String {
+    switch self {
+    case .signIn: "초대 코드가 있어요"
+    case .first: "나중에 하기"
+    case .invited: "이미 계정이 있어요"
+    }
+  }
+
+  fileprivate func guide(to project: String) -> String {
+    switch self {
+    case .signIn: "\(project)에서 쓰는 계정으로 로그인해요."
+    case .first: "\(project)의 첫 계정이에요. 팀을 꾸리고 사람을 초대할 수 있어요."
+    case .invited: "\(project)에 초대한 사람에게 받은 코드를 적어요."
+    }
+  }
+}

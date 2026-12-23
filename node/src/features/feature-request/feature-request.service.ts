@@ -12,7 +12,7 @@ export class FeatureRequestService {
   }
 
   find(id: string): FeatureRequest {
-    const request = this.featureRequestRepository.findAll().find((item) => item.id === id);
+    const request = this.featureRequestRepository.find(id);
     if (!request) throw new NotFoundException('없는 요청이에요.');
     return request;
   }

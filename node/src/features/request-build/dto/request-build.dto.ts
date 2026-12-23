@@ -16,6 +16,9 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiProperty() cancelable!: boolean;
   @ApiPropertyOptional({ description: '만들지 못했거나 이어 가지 못하는 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
+  @ApiPropertyOptional({ description: '내가 만들거나 취소하거나 합칠 수 없는 까닭이에요.' }) locked?: string;
+  @ApiPropertyOptional({ type: [String], description: '합치기 전에 사람이 화면에서 봐야 하는 규칙이에요.' })
+  toSee?: string[];
   @ApiPropertyOptional({ description: '지금 PRD를 지울 수 없는 까닭이에요.' }) kept?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;
 }

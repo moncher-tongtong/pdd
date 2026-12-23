@@ -36,7 +36,8 @@ let project: Project = .init(
         // 이 컴퓨터에 뜬 서버는 http로 불러요.
         "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],
       ]),
-      resources: ["App/AppIcon.icon"],
+      // `server`는 앱이 띄우는 서버예요. `mise run server`가 모아요.
+      resources: ["App/AppIcon.icon", .folderReference(path: "../.build/server")],
       buildableFolders: ["App/Sources"],
       dependencies: [.target(name: "PDDApi")],
       // Tuist가 넣는 `AccentColor`를 비워서 사용자가 시스템 설정에서 고른 강조색을 써요.

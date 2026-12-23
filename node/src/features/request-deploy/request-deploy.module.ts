@@ -10,5 +10,6 @@ import { RequestDeployService } from './request-deploy.service.js';
   imports: [FeatureRequestModule, TaskModule, TeamModule],
   controllers: [RequestDeployController],
   providers: [RequestDeployService],
+  exports: [RequestDeployService],
 })
 export class RequestDeployModule {}

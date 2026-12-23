@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { spawnGroup } from '../process/group.process.js';
 
 const TIMEOUT_MS = 10 * 60_000;
 
@@ -41,8 +41,8 @@ export function runClaude(
   onStream: (event: StreamEvent) => void = () => {},
   signal?: AbortSignal,
 ): Promise<ClaudeResult> {
-  const child = spawn('claude', [...COMMON, ...READ_ONLY, ...options], { cwd: app, timeout: TIMEOUT_MS });
-  signal?.addEventListener('abort', () => child.kill());
+  const ended = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(TIMEOUT_MS)]);
+  const child = spawnGroup('claude', [...COMMON, ...READ_ONLY, ...options], app, ended);
   return talkTo(child, prompt, (said) => {
     if (said.type === 'stream_event') onStream(said.event);
   });

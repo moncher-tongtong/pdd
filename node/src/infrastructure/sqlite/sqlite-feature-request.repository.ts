@@ -51,17 +51,24 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
   }
 
   findAll(): FeatureRequest[] {
-    return this.database.all('SELECT * FROM feature_request ORDER BY created_at').map((row) => ({
-      id: row.id as string,
-      createdAt: row.created_at as number,
-      label: row.label as string,
-      idea: row.idea as string,
-      ...(row.figma !== null && { figma: row.figma as string }),
-      ...(row.place !== null && { place: JSON.parse(row.place as string) as FeatureRequest['place'] }),
-      deployNow: row.deploy_now === 1,
-      direct: row.direct === 1,
-      author: row.author as string,
-      participants: JSON.parse(row.participants as string) as string[],
-    }));
+    return this.database.all('SELECT * FROM feature_request ORDER BY created_at').map(requestIn);
+  }
+
+  find(id: string): FeatureRequest | undefined {
+    const [row] = this.database.all('SELECT * FROM feature_request WHERE id = ?', id);
+    return row && requestIn(row);
   }
 }
+
+const requestIn = (row: ReturnType<SqliteDatabase['all']>[number]): FeatureRequest => ({
+  id: row.id as string,
+  createdAt: row.created_at as number,
+  label: row.label as string,
+  idea: row.idea as string,
+  ...(row.figma !== null && { figma: row.figma as string }),
+  ...(row.place !== null && { place: JSON.parse(row.place as string) as FeatureRequest['place'] }),
+  deployNow: row.deploy_now === 1,
+  direct: row.direct === 1,
+  author: row.author as string,
+  participants: JSON.parse(row.participants as string) as string[],
+});

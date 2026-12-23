@@ -24,15 +24,21 @@ export class SqliteTaskRepository extends TaskRepository {
   }
 
   findAll(): Task[] {
-    return this.database.all('SELECT * FROM task ORDER BY rowid').map((row) => ({
-      id: row.id as string,
-      kind: row.kind as Task['kind'],
-      requestId: row.request_id as string,
-      ask: row.ask ? (JSON.parse(row.ask as string) as Task['ask']) : undefined,
-      prdVersion: row.prd_id as number,
-      createdAt: row.created_at as number,
-      state: row.state as TaskState,
-      votes: JSON.parse(row.votes as string) as Task['votes'],
-    }));
+    return this.database.all('SELECT * FROM task ORDER BY rowid').map(taskIn);
+  }
+
+  of(requestId: string): Task[] {
+    return this.database.all('SELECT * FROM task WHERE request_id = ? ORDER BY rowid', requestId).map(taskIn);
   }
 }
+
+const taskIn = (row: ReturnType<SqliteDatabase['all']>[number]): Task => ({
+  id: row.id as string,
+  kind: row.kind as Task['kind'],
+  requestId: row.request_id as string,
+  ask: row.ask ? (JSON.parse(row.ask as string) as Task['ask']) : undefined,
+  prdVersion: row.prd_id as number,
+  createdAt: row.created_at as number,
+  state: row.state as TaskState,
+  votes: JSON.parse(row.votes as string) as Task['votes'],
+});

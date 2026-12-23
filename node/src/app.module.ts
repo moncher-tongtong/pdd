@@ -5,6 +5,7 @@ import { TaskModule } from './features/task/task.module.js';
 import { EventMetricModule } from './features/event-metric/event-metric.module.js';
 import { FeatureRequestModule } from './features/feature-request/feature-request.module.js';
 import { IdeaModule } from './features/idea/idea.module.js';
+import { LiveModule } from './features/live/live.module.js';
 import { NoticeModule } from './features/notice/notice.module.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
@@ -14,6 +15,7 @@ import { RequestChatModule } from './features/request-chat/request-chat.module.j
 import { RequestDeployModule } from './features/request-deploy/request-deploy.module.js';
 import { RequestIntakeModule } from './features/request-intake/request-intake.module.js';
 import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
+import { RequestStatusModule } from './features/request-status/request-status.module.js';
 import { TeamModule } from './features/team/team.module.js';
 import { WorkModule } from './features/work/work.module.js';
 
@@ -21,6 +23,7 @@ import { WorkModule } from './features/work/work.module.js';
 @Module({
   imports: [
     AccountModule,
+    LiveModule,
     ProductDefinitionModule,
     CodeStructureModule,
     ProductMapModule,
@@ -36,6 +39,7 @@ import { WorkModule } from './features/work/work.module.js';
     RequestBuildModule,
     RequestDeployModule,
     NoticeModule,
+    RequestStatusModule,
     WorkModule,
   ],
 })
