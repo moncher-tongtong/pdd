@@ -235,7 +235,16 @@ SIMULATOR = "iPhone 18 Pro"
 
 결정할 사람이 모자라게 되는 변경은 서버가 받지 않아요. 바꿀 때마다 누가 바꿨는지와 함께 `pdd.db`에 쌓여요.
 
-아직 로그인이 없어서 서버를 띄운 사람만 화면을 쓸 수 있어요. 다른 사람은 미리 더해 둘 수만 있어요.
+## 로그인하기
+
+처음에는 로그인하지 않아도 돼요. 계정이 하나도 없으면 서버를 띄운 컴퓨터에서 연 사람을 팀의 주인으로 보고, 다른 컴퓨터에서 온 요청은 받지 않아요. 주인이 첫 계정을 만들면 그때부터는 모두 로그인해야 해요.
+
+- 다른 사람은 주인이 만든 초대 코드로 계정을 만들어요. 코드는 7일 동안 쓸 수 있고, 다시 만들면 앞의 것은 쓸 수 없어요.
+- 팀과 역할, 결정 표는 주인만 바꿔요.
+- 비밀번호를 잊은 사람도 초대 코드를 새로 받아 다시 정해요. 주인이 잊었으면 서버를 띄운 컴퓨터의 앱 저장소에서 `pdd invite`를 돌려 코드를 받아요.
+- 비밀번호를 바꾸면 다른 곳의 로그인은 모두 풀려요.
+
+스캐너는 로그인하지 않아요. 대신 서버를 띄운 컴퓨터에서 보낸 것만 받아요.
 
 ## 코드와 맵이 맞는지 검사하기
 
@@ -317,7 +326,7 @@ node/src/
 ├── main.ts                            pdd 명령의 진입점
 ├── cli/                               명령마다 파일 하나. 인자를 읽고 끝날 코드를 돌려줘요. init과 start는 서버 없이 돌아요
 ├── app.module.ts                      루트 모듈 (pdd serve)
-├── commands/                          serve, check, openapi가 AppModule의 서비스를 불러서 하는 일
+├── commands/                          serve, check, invite, openapi가 AppModule의 서비스를 불러서 하는 일
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .controller.ts, .service.ts
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
@@ -329,7 +338,8 @@ node/src/
 │   ├── request-intake/                /api/requests/direct  아이디어 없이 작업을 바로 시작하고, 시작한 것을 지워요
 │   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
 │   ├── request-prd/                   /api/requests/:id/prd  대화에서 정한 것을 PrdWriter 포트로 옮겨 적고, 규격에 맞는지와 더 정할 것을 봐요
-│   ├── team/                          /api/team  사람과 역할, 누가 무엇을 결정하는지를 정해 두고, 서버를 띄운 사람만 들여보내요
+│   ├── team/                          /api/team  사람과 역할, 누가 무엇을 결정하는지를 정해 두고, 누구인지 아는 사람만 들여보내요
+│   ├── account/                       /api/session, /api/account  로그인한 사람을 알아보고, 초대받은 사람의 계정을 만들어요
 │   ├── task/                          /api/tasks  사람이 결정해야 하는 일을 올리고, 결정할 수 있는 사람의 결정만 받아요
 │   ├── notice/                        GET /api/notices  에이전트가 멈추고 사람을 기다리는 일 가운데 알릴 것을 정해요
 │   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
@@ -382,6 +392,9 @@ node/src/
 | `POST /api/requests/:id/build` | 만들기 시작하거나 멈춘 것을 이어서 만들어요 |
 | `POST /api/requests/:id/build/merge` | 저절로 합치지 않은 것을 사람이 보고 `main`에 합쳐요 |
 | `GET`, `PUT /api/requests/:id/deploy` | 승인을 기다리지 않고 배포할지 보고 골라요 |
+| `GET`, `POST`, `DELETE /api/session` | 로그인했는지와 누구인지 내놓고, 로그인하고, 로그아웃해요 |
+| `POST /api/account`, `PUT /api/account/password` | 첫 계정이나 초대받은 계정을 만들고, 비밀번호를 바꿔요 |
+| `POST /api/team/members/:id/invite` | 팀에 더한 사람이 계정을 만들 초대 코드를 만들어요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |
 | `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |
@@ -414,7 +427,7 @@ mise run dev
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
 | `pages` | 화면 한 장. 기능 목록, 기능 맵, 아이디어, PRD, 결정할 일, 설정이 있어요 |
 | `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소, 요청의 PRD와 구현, 옆에 여는 대화 |
-| `features` | 맵에서 고르기, 색 바꾸기, 아이디어 올리기, 아이디어 다듬기, 작업 바로 시작하기, PRD 고치기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
+| `features` | 로그인하기, 맵에서 고르기, 색 바꾸기, 아이디어 올리기, 아이디어 다듬기, 작업 바로 시작하기, PRD 고치기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
 | `entities` | 맵과 아이디어, 기능 요청, 대화, PRD, 구현, 팀, 결정할 일, 알릴 일. 맵을 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 

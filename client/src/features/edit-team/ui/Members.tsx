@@ -25,7 +25,7 @@ export function Members({ team: { members, roles, me } }: { team: Team }) {
         {members.map((member) => (
           <li key={member.id}>
             <NameInput label={UI.team.name} value={member.name} onSave={(name) => edit(member, { name })} />
-            <span className="fm-muted team-email">{member.id === me ? UI.team.owner : member.email}</span>
+            <span className="fm-muted team-email">{member.email ?? (member.id === me && UI.team.owner)}</span>
             <span className="team-roles" role="group" aria-label={UI.team.rolesOf(member.name)}>
               {roles.map(({ id, label }) => {
                 const held = member.roles.includes(id);

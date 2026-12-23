@@ -30,6 +30,7 @@ function serve(
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method && init.method !== 'GET') sent.push([url, init.body && JSON.parse(init.body as string)]);
     const bodies: Record<string, unknown> = {
+      'api/session': { state: 'new', project: 'Shop' },
       'api/map': { problems: [], map: view() },
       'api/requests': [REQUEST],
       'api/requests/direct': [],

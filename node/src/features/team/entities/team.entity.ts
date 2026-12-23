@@ -6,7 +6,7 @@ export interface Role {
 export interface Member {
   id: string;
   name: string;
-  /** 로그인이 생기면 이 주소로 누구인지 알아봐요. */
+  /** 이 주소로 로그인해요. */
   email?: string;
   /** 맡은 역할의 id예요. */
   roles: string[];

@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -9,12 +10,19 @@ import { ProductDefinitionRepository } from '../src/features/product-definition/
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
+import { SqliteDatabase } from '../src/infrastructure/sqlite/sqlite-database.js';
+
+/** 홈 폴더의 저장소를 건드리지 않게 메모리에만 적어요. */
+const testing = (): TestingModuleBuilder =>
+  Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(SqliteDatabase)
+    .useValue(new SqliteDatabase(':memory:'));
 
 describe('서버', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const module = await testing().compile();
     app = module.createNestApplication();
     await app.init();
   });
@@ -78,7 +86,7 @@ describe('서버', () => {
   });
 
   it('잇는 원격은 바꿔 끼울 수 있어요', async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule] })
+    const module = await testing()
       .overrideProvider(FlagSource)
       .useValue({ read: async () => ({ hello: 'off' }) })
       .compile();
@@ -98,16 +106,47 @@ describe('서버', () => {
     const reply = (headers: Record<string, string>) =>
       request(app.getHttpServer()).post('/api/requests/none/chat/reply').set(headers);
     await reply({ Origin: 'https://evil.example' }).expect(403);
-    await reply({ Host: 'evil.example' }).expect(403);
-    await reply({ Origin: 'http://localhost:5173' }).expect(404);
+    await reply({ Host: 'evil.example' }).expect(401);
+    await reply({ Origin: 'http://localhost:5173' }).expect(403);
+    await reply({ Origin: 'http://localhost:5173', Host: 'localhost:5173' }).expect(404);
     const rewrite = request(app.getHttpServer()).post('/api/requests/none/prd');
     await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
+    const scan = request(app.getHttpServer()).put('/api/structure').send(split().structure);
+    await scan.set({ Host: 'evil.example' }).expect(403);
+  });
+
+  it('첫 계정을 만들면 로그인한 사람만 쓰고, 스캐너는 그대로 보내요', async () => {
+    const server = app.getHttpServer();
+    const account = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
+    await request(server).post('/api/account').set({ Host: 'pdd.example' }).send(account).expect(403);
+    const opened = await request(server).post('/api/account').send(account).expect(201);
+    expect(opened.body).toMatchObject({ state: 'signed-in', name: '민지' });
+    const [cookie] = opened.get('Set-Cookie')!;
+    expect(cookie).toMatch(/^pdd_[0-9a-f]{8}=.+; Max-Age=\d+; .*HttpOnly; SameSite=Strict$/);
+
+    const open = ['/api/session', '/api/account', '/api/definition', '/api/structure'];
+    const guarded = Object.entries(describeApi(app).paths).filter(([path]) => !open.includes(path));
+    for (const [path, methods] of [...guarded, ['/api/events', { get: {} }] as const])
+      for (const method of Object.keys(methods) as ('get' | 'post' | 'put' | 'delete')[])
+        await request(server)[method](path).expect(401);
+    await request(server).put('/api/structure').send(split().structure).expect(204);
+    const { body: team } = await request(server).get('/api/team').set({ Cookie: cookie }).expect(200);
+    expect(team.members).toMatchObject([{ id: team.me, name: '민지', email: 'minji@example.com' }]);
+
+    await request(server).delete('/api/session').set({ Cookie: cookie }).expect(204);
+    await request(server).get('/api/team').set({ Cookie: cookie }).expect(401);
+    const { body: session } = await request(server).get('/api/session').expect(200);
+    expect(session).toMatchObject({ state: 'signed-out' });
   });
 
   it('맵의 모양을 OpenAPI로 적어요', () => {
     const { paths, components } = describeApi(app);
     expect(new Set(Object.keys(paths))).toEqual(
       new Set([
+        '/api/session',
+        '/api/account',
+        '/api/account/password',
+        '/api/team/members/{id}/invite',
         '/api/definition',
         '/api/structure',
         '/api/map',
@@ -172,7 +211,7 @@ describe('서버', () => {
 
   it('맵은 메모리에 둔 정의와 구조를 읽어 계산해요', async () => {
     const { definition, structure } = split();
-    const module = await Test.createTestingModule({ imports: [AppModule] })
+    const module = await testing()
       .overrideProvider(ProductDefinitionRepository)
       .useValue({ find: () => ({ value: definition }) })
       .overrideProvider(CodeStructureRepository)

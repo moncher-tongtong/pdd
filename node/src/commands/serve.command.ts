@@ -9,6 +9,8 @@ export async function serve(port: number, host: string): Promise<void> {
     forceCloseConnections: true,
   });
   app.enableShutdownHooks();
+  // 기능이 많은 앱은 정의와 구조가 기본 크기인 100KB를 넘어요.
+  app.useBodyParser('json', { limit: '20mb' });
   app.useStaticAssets(join(import.meta.dirname, '..', 'client'));
   await app.listen(port, host);
   console.log(`http://${host}:${port} 에서 맵을 보여 줘요. 끄려면 Ctrl-C를 눌러요.`);

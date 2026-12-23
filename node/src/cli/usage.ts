@@ -5,6 +5,7 @@ const USAGE = `쓰는 법:
   pdd start                                    Xcode 워크스페이스를 만들어 열고, 브라우저에 맵을 열어요
   pdd serve [--port 3000] [--host 127.0.0.1]   맵을 보여 주는 서버를 띄워요
   pdd check <제품 정의> [구조]                 코드와 맵이 맞는지 봐요. 구조를 주지 않으면 표준 입력에서 읽어요
+  pdd invite                                   비밀번호를 잊었을 때 서버를 띄운 사람이 다시 정할 초대 코드를 만들어요
   pdd openapi                                  서버가 받고 내놓는 것을 OpenAPI로 적어 내놓아요`;
 
 export function usage(problem?: string): number {
