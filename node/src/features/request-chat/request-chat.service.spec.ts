@@ -6,6 +6,7 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import type { ChatTurn } from './interfaces/chat-agent.interface.js';
 import { RequestChatService } from './request-chat.service.js';
@@ -29,9 +30,12 @@ class FakeAgent extends ChatAgent {
 
 let root: string;
 let agent: FakeAgent;
+/** PRD를 다시 적으라고 한 요청이에요. */
+let rewritten: string[];
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
+  rewritten = [];
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
@@ -40,7 +44,9 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   return {
     requests,
-    chat: new RequestChatService(requests, new SqliteRequestChatRepository(database), agent),
+    chat: new RequestChatService(requests, new SqliteRequestChatRepository(database), agent, {
+      rewrite: (id: string) => void rewritten.push(id),
+    } as unknown as RequestPrdService),
   };
 }
 
@@ -51,6 +57,18 @@ function requested(): { id: string; chat: RequestChatService } {
 }
 
 describe('요청을 두고 나누는 대화', () => {
+  it('답을 받을 때마다 PRD를 다시 적게 하고, 답을 마치지 못했으면 그대로 둬요', async () => {
+    const { id, chat } = requested();
+    chat.ask(id);
+    agent.fail('로그인해요');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('new'));
+    expect(rewritten).toEqual([]);
+    chat.ask(id);
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    expect(rewritten).toEqual([id]);
+  });
+
   it('에이전트가 먼저 묻고, 쓰는 만큼 보여 주고, 서버를 다시 띄워도 이어 가요', async () => {
     const { id, chat } = requested();
     expect(chat.find(id)).toEqual({ state: 'new', messages: [] });

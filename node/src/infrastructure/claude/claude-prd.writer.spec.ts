@@ -1,0 +1,29 @@
+import type { PrdSource } from '../../features/request-prd/interfaces/prd-writer.interface.js';
+import { ClaudePrdWriter } from './claude-prd.writer.js';
+import { runClaude } from './claude.process.js';
+
+vi.mock('./claude.process.js');
+
+const SOURCE: PrdSource = {
+  request: { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: true, createdAt: 1 },
+  messages: [{ author: 'person', text: '친구요' }],
+  lines: [],
+  products: [{ id: 'share', line: 'photo', label: '나누기', problem: '혼자만 봐요.' }],
+};
+
+describe('Claude가 옮겨 적는 PRD', () => {
+  it('도구 없이 정해진 모양으로만 답하게 하고 그 답을 그대로 돌려줘요', async () => {
+    vi.mocked(runClaude).mockResolvedValue({
+      type: 'result',
+      is_error: false,
+      session_id: 's',
+      structured_output: { open: [] },
+    });
+    expect(await new ClaudePrdWriter('/app').write(SOURCE, { type: 'object' })).toEqual({ open: [] });
+    const [app, options, prompt] = vi.mocked(runClaude).mock.lastCall!;
+    expect(app).toBe('/app');
+    expect(options.slice(0, 2)).toEqual(['--tools', '']);
+    expect(options.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
+    for (const told of ['사진을 보내고 싶어요.', '친구요', '혼자만 봐요.']) expect(prompt).toContain(told);
+  });
+});

@@ -69,5 +69,17 @@ export const UI = {
     send: '보내기',
     down: '맨 아래로',
   },
+  prd: {
+    title: 'PRD',
+    states: { writing: '정리하는 중', stopped: '정리하지 못함', settled: '다 정함' },
+    leftCount: (count: number) => `정할 것 ${count}개`,
+    left: '더 정할 것',
+    can: '할 수 있게 되는 일',
+    checks: { test: '테스트로 확인', screen: '화면으로 확인' },
+    excluded: '이번에 하지 않는 것',
+    events: '셀 행동',
+    decided: '정한 것',
+    retry: '다시 정리하기',
+  },
   problems: (count: number) => `코드와 맵이 맞지 않는 곳 ${count}개`,
 };

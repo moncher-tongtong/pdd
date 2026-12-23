@@ -78,13 +78,13 @@ describe('서버의 층', () => {
     expect(reached.filter(({ from }) => !/\.(interface|entity)\.js$/.test(from))).toEqual([]);
   });
 
-  it('기능끼리는 모듈, 서비스, 엔티티, 인터페이스, 상수, DTO로만 이어요', () => {
+  it('기능끼리는 모듈, 서비스, 엔티티, 인터페이스, 상수, DTO, 가드로만 이어요', () => {
     const crossed = sources.filter(({ file, from }) => {
       const [own, other] = [featureOf(file), featureOf(from)];
       return own && other && own !== other;
     });
     expect(
-      crossed.filter(({ from }) => !/\.(module|service|entity|interface|constant|dto)\.js$/.test(from)),
+      crossed.filter(({ from }) => !/\.(module|service|entity|interface|constant|dto|guard)\.js$/.test(from)),
     ).toEqual([]);
   });
 

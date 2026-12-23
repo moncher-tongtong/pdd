@@ -1,0 +1,46 @@
+import type { Line, Product } from '../../product-definition/entities/product-definition.entity.js';
+import type { PRD_STATES, RULE_CHECKS } from '../constants/request-prd.constant.js';
+
+/** 구현하는 에이전트가 이것만 보고 만드는 문서예요. 대화에서 정한 것만 적고, 정하지 않은 칸은 비워 둬요. */
+export interface Prd {
+  /** 기능이 들어갈 제품군이에요. 맵에 없는 것이면 새로 만들어요. */
+  line?: Line;
+  /** 기능이 들어갈 제품이에요. 맵에 없는 것이면 새로 만들어요. */
+  product?: Omit<Product, 'line'>;
+  /** 사람이 할 수 있게 되는 일이에요. */
+  can?: string;
+  /** 만들면 달라질 거라고 보는 것이에요. */
+  hypothesis?: string;
+  rules: PrdRule[];
+  /** 화면이 없는 기능이면 비어 있어요. */
+  screens: PrdScreen[];
+  /** 이번에 하지 않는 것이에요. */
+  excluded: string[];
+  /** 가설이 맞는지 보려고 셀 행동이에요. */
+  events: string[];
+  /** 다른 칸에 적을 수 없는 결정이에요. */
+  decided: PrdDecision[];
+  /** 아직 정하지 않은 물음이에요. */
+  open: string[];
+}
+
+export interface PrdRule {
+  /** 맵의 규칙과 테스트, 스크린샷이 함께 쓰는 이름이에요. PRD를 고쳐도 같은 규칙이면 그대로예요. */
+  id: string;
+  text: string;
+  check: (typeof RULE_CHECKS)[number];
+}
+
+export interface PrdScreen {
+  label: string;
+  /** 어디에 나오는지예요. */
+  place: string;
+  states: string[];
+}
+
+export interface PrdDecision {
+  question: string;
+  answer: string;
+}
+
+export type PrdState = (typeof PRD_STATES)[number];

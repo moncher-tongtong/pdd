@@ -1,0 +1,20 @@
+import type { FeatureRequest } from '../../feature-request/entities/feature-request.entity.js';
+import type { Line, Product } from '../../product-definition/entities/product-definition.entity.js';
+import type { ChatMessage } from '../../request-chat/entities/request-chat.entity.js';
+import type { Prd } from '../entities/request-prd.entity.js';
+
+export interface PrdSource {
+  request: FeatureRequest;
+  messages: ChatMessage[];
+  /** 지난번에 적은 것이에요. 처음이면 없어요. */
+  prd?: Prd;
+  /** 맵에 이미 있는 제품군과 제품이에요. */
+  lines: Line[];
+  products: Product[];
+}
+
+/** 대화에서 정한 것을 PRD로 옮겨 적는 에이전트예요. */
+export abstract class PrdWriter {
+  /** `schema`에 맞춰 적어요. 맞는지는 받는 쪽이 다시 봐요. */
+  abstract write(source: PrdSource, schema: object): Promise<unknown>;
+}

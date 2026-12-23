@@ -5,9 +5,12 @@ import type { FeatureRequest } from '../model/types';
 
 export function RequestCard({
   request: { label, idea, figma, deployNow, createdAt },
+  prd,
   children,
 }: {
   request: FeatureRequest;
+  /** 요청 아래에 붙는 PRD예요. */
+  prd: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -18,6 +21,7 @@ export function RequestCard({
         <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
       </header>
       <p className="req-idea">{idea}</p>
+      {prd}
       <footer>
         {figma && (
           <a className="fm-button" href={figma} target="_blank" rel="noreferrer">

@@ -6,6 +6,7 @@ import { ProductDefinitionModule } from './features/product-definition/product-d
 import { ProductMapModule } from './features/product-map/product-map.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
 import { RequestChatModule } from './features/request-chat/request-chat.module.js';
+import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 
 /** 맵 서버예요. */
 @Module({
@@ -17,6 +18,7 @@ import { RequestChatModule } from './features/request-chat/request-chat.module.j
     EventMetricModule,
     FeatureRequestModule,
     RequestChatModule,
+    RequestPrdModule,
   ],
 })
 export class AppModule {}

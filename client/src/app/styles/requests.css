@@ -80,3 +80,21 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.prd > summary {
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.prd > summary .chip {
+  margin-left: 8px;
+}
+.prd > .panel-section {
+  margin-top: 16px;
+}
+.prd-problem {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}

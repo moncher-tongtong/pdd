@@ -1,15 +1,31 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '@/app/App';
 import type { RequestChat } from '@/entities/request-chat';
+import type { Prd, RequestPrd } from '@/entities/request-prd';
 import { view } from '../../node/test/base.js';
 
 const REQUEST = { id: 'a', label: '공유', idea: '친구에게 보내요.', deployNow: false, createdAt: 1 };
+const PRD: Prd = {
+  rules: [{ id: 'one', text: '한 명에게 보내요.', check: 'test' }],
+  screens: [],
+  excluded: [],
+  events: [],
+  decided: [],
+  open: ['언제 보내나요?'],
+};
 const QUESTION = { author: 'agent', text: '누구에게 **먼저** 보내요?' } as const;
 
-/** 서버 대신 `chats`를 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
-function serve(chats: RequestChat[]): { sent: [string, unknown][] } {
+/** 서버 대신 `chats`를 차례로, `prds`는 무엇을 보낸 뒤부터 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
+function serve(
+  chats: RequestChat[],
+  prds: RequestPrd[] = [{ state: 'new', left: [] }],
+): { sent: [string, unknown][] } {
   const sent: [string, unknown][] = [];
   const next = (): RequestChat => (chats.length > 1 ? chats.shift()! : chats[0]);
+  const nextPrd = (): RequestPrd => {
+    if (sent.length && prds.length > 1) prds.shift();
+    return prds[0];
+  };
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') sent.push([url, init.body && JSON.parse(init.body as string)]);
     const bodies: Record<string, unknown> = {
@@ -18,7 +34,11 @@ function serve(chats: RequestChat[]): { sent: [string, unknown][] } {
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
     };
-    return { ok: true, status: 200, json: async () => bodies[url] ?? next() };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => bodies[url] ?? (url === 'api/requests/a/prd' ? nextPrd() : next()),
+    };
   });
   return { sent };
 }
@@ -87,6 +107,42 @@ describe('AI와 이야기하는 패널', () => {
     await screen.findByText('친구요', { selector: '.chat-person *' });
     expect(sent).toEqual([['api/requests/a/chat/messages', { text: '친구요' }]]);
     await waitFor(() => expect(input.value).toBe(''));
+  });
+
+  it('답을 받으면 대화에서 정한 것이 요청에 붙어요', async () => {
+    const left = ['언제 보내나요?'];
+    serve(
+      [
+        { state: 'ready', messages: [QUESTION] },
+        { state: 'replying', messages: [QUESTION, { author: 'person', text: '친구요' }] },
+        { state: 'ready', messages: [QUESTION, { author: 'person', text: '친구요' }, { ...QUESTION }] },
+      ],
+      [
+        { state: 'new', left: [] },
+        { state: 'writing', left: [] },
+        { state: 'open', left, prd: PRD },
+      ],
+    );
+    render(<App />);
+    const card = within(await screen.findByRole('article', { name: '공유' }));
+    await screen.findByText('먼저');
+    expect(card.queryByText('PRD')).toBeNull();
+    fireEvent.change(screen.getByLabelText('할 말'), { target: { value: '친구요' } });
+    fireEvent.click(screen.getByRole('button', { name: '보내기' }));
+    await card.findByText('정리하는 중');
+    await card.findByText('정할 것 1개', undefined, { timeout: 2000 });
+    for (const told of ['언제 보내나요?', '한 명에게 보내요.', '테스트로 확인']) card.getByText(told);
+  });
+
+  it('PRD로 옮겨 적지 못하면 까닭을 보여 주고 다시 적을 수 있어요', async () => {
+    const { sent } = serve(
+      [{ state: 'ready', messages: [QUESTION] }],
+      [{ state: 'stopped', problem: '로그인해요', left: [] }],
+    );
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toBe('로그인해요');
+    fireEvent.click(screen.getByRole('button', { name: '다시 정리하기' }));
+    await waitFor(() => expect(sent.map(([url]) => url)).toEqual(['api/requests/a/prd']));
   });
 
   it('답을 받다가 멈추면 까닭을 보여 주고 다시 받을 수 있어요', async () => {

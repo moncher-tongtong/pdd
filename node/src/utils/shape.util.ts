@@ -105,3 +105,33 @@ function valueErrors(value: unknown, field: Field, specs: Specs, path: string): 
         .map(([test]) => `${path}.${test}: ${field.choices!.join(', ')} 가운데 하나여야 해요`);
   }
 }
+
+/** 에이전트가 이 모양으로 답하게 묶음에서 이름으로 고른 모양을 JSON Schema로 적어요. */
+export function jsonSchema(specs: Specs, name: string): object {
+  const fields = Object.entries(specs[name]);
+  return {
+    type: 'object',
+    properties: Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, specs)])),
+    required: fields.filter(([, field]) => field.required).map(([key]) => key),
+    additionalProperties: false,
+  };
+}
+
+function fieldSchema(field: Field, specs: Specs): object {
+  switch (field.type) {
+    case 'text':
+      return { type: 'string' };
+    case 'texts':
+      return { type: 'array', items: { type: 'string' } };
+    case 'id':
+      return { type: 'string', pattern: ID_RE.source };
+    case 'choice':
+      return { type: 'string', enum: field.choices };
+    case 'list':
+      return { type: 'array', items: jsonSchema(specs, field.of!) };
+    case 'object':
+      return jsonSchema(specs, field.of!);
+    default:
+      throw new Error(`${field.type}: JSON Schema로 옮길 줄 몰라요`);
+  }
+}

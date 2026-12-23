@@ -1,0 +1,69 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PRD_STATES, RULE_CHECKS } from '../constants/request-prd.constant.js';
+import type { Prd, PrdDecision, PrdRule, PrdScreen, PrdState } from '../entities/request-prd.entity.js';
+import type { RequestPrdResponse } from '../interfaces/request-prd-response.interface.js';
+
+export class PrdLineDto implements Pick<NonNullable<Prd['line']>, keyof PrdLineDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() goal!: string;
+}
+
+export class PrdProductDto implements Pick<NonNullable<Prd['product']>, keyof PrdProductDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() problem!: string;
+}
+
+export class PrdRuleDto implements Pick<PrdRule, keyof PrdRuleDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() text!: string;
+  @ApiProperty({ enum: RULE_CHECKS, enumName: 'RuleCheck' }) check!: PrdRule['check'];
+}
+
+export class PrdScreenDto implements Pick<PrdScreen, keyof PrdScreenDto> {
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: '어디에 나오는지예요.' }) place!: string;
+  @ApiProperty({ type: [String] }) states!: string[];
+}
+
+export class PrdDecisionDto implements Pick<PrdDecision, keyof PrdDecisionDto> {
+  @ApiProperty() question!: string;
+  @ApiProperty() answer!: string;
+}
+
+export class PrdDto implements Pick<Prd, keyof PrdDto> {
+  @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
+  @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
+  @ApiPropertyOptional({ description: '사람이 할 수 있게 되는 일이에요.' }) can?: string;
+  @ApiPropertyOptional({ description: '만들면 달라질 거라고 보는 것이에요.' }) hypothesis?: string;
+  @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
+  @ApiProperty({ type: [PrdScreenDto] }) screens!: PrdScreenDto[];
+  @ApiProperty({ type: [String], description: '이번에 하지 않는 것이에요.' }) excluded!: string[];
+  @ApiProperty({ type: [String], description: '가설이 맞는지 보려고 셀 행동이에요.' }) events!: string[];
+  @ApiProperty({ type: [PrdDecisionDto] }) decided!: PrdDecisionDto[];
+  @ApiProperty({ type: [String], description: '아직 정하지 않은 물음이에요.' }) open!: string[];
+}
+
+export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {
+  @ApiProperty({ enum: PRD_STATES, enumName: 'PrdState' }) state!: PrdState;
+  @ApiPropertyOptional({ description: '옮겨 적지 못한 까닭이에요.' }) problem?: string;
+  @ApiPropertyOptional({
+    type: PrdDto,
+    description: '마지막으로 적은 것이에요. 다시 적는 동안에도 내놓아요.',
+  })
+  prd?: PrdDto;
+  @ApiProperty({ type: [String], description: '만들기 전에 정해야 하는 것이에요.' }) left!: string[];
+}
+
+/** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
+type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
+export const COVERED: [
+  Covers<PrdLineDto, NonNullable<Prd['line']>>,
+  Covers<PrdProductDto, NonNullable<Prd['product']>>,
+  Covers<PrdRuleDto, PrdRule>,
+  Covers<PrdScreenDto, PrdScreen>,
+  Covers<PrdDecisionDto, PrdDecision>,
+  Covers<PrdDto, Prd>,
+  Covers<RequestPrdDto, RequestPrdResponse>,
+] = [true, true, true, true, true, true, true];
