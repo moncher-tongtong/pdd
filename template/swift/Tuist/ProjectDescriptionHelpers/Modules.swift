@@ -6,7 +6,7 @@ public let destinations: Destinations = [.iPhone, .iPad]
 
 extension [Target] {
   public static let core: [Target] = [
-    module("Core", .staticFramework, in: "Core/Sources", bundleId: "\(bundlePrefix).core"),
+    module("Core", .staticFramework, in: "Core/Sources", bundleId: "\(bundlePrefix).core")
   ]
 
   /// 기능 하나를 TMA에서 예제 앱을 뺀 타깃 네 개로 만들어요. 다른 기능은 `uses`에 적고 그 기능의

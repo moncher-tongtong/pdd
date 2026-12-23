@@ -4,6 +4,7 @@ paths:
   - "**/*.spec.tsx"
   - "**/test/**"
   - "local/scanner/**/Tests/**"
+  - "plugins/tests/**"
 ---
 
 # 테스트
@@ -26,3 +27,4 @@ paths:
 | 뼈대 깔기 | `node/src/cli`의 파일 옆 `*.spec.ts` |
 | 스캐너 | `local/scanner/swift/codemap/Tests/codemapTests` |
 | 편집 훅 | `.claude/hooks/test_*.py` |
+| 플러그인의 스킬이 지킬 층과 훅 | `plugins/tests/test_*.py` |

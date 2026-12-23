@@ -4,6 +4,7 @@
 input=$(cat)
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 [ -f product/map.json ] || exit 0
+command -v mise >/dev/null || exit 0
 out=$(mise run map 2>&1) && exit 0
 if echo "$input" | grep -Eq '"stop_hook_active" *: *true'; then
   echo '{"systemMessage": "코드와 product/map.json이 아직 맞지 않아요. mise run map으로 확인해요."}'

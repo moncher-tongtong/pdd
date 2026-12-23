@@ -24,6 +24,7 @@ MAP_PORT = "8765"
 tuist = "4.214.0"
 xcsift = "1.7.5"
 node = "24.24.0"
+swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 # Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
 # mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
 "http:codemap" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
@@ -31,6 +32,10 @@ node = "24.24.0"
 # ---------------------------------------------------------------------------------------------------
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
 # xcodebuild 출력은 xcsift를 거쳐 오류, 경고, 실패한 테스트만 짧게 요약돼요.
+
+[tasks.format]
+description = "Swift 코드의 모양을 SwiftFormat으로 고쳐요."
+run = "swiftformat --quiet ."
 
 [tasks.generate]
 description = "Tuist로 워크스페이스를 만들어요. 새로 클론했거나 프로젝트 매니페스트를 바꿨을 때 돌려요."
@@ -56,8 +61,11 @@ xcodebuild test -workspace "$WORKSPACE" -scheme "$TEST_SCHEME" \
 """
 
 [tasks.lint]
-description = "Project.swift에 선언하지 않은 모듈을 import했는지 Tuist로 검사해요."
-run = "tuist inspect dependencies --only implicit"
+description = "Swift 코드의 모양을 SwiftFormat으로, Project.swift에 선언하지 않은 모듈을 import했는지를 Tuist로 검사해요."
+run = [
+  "swiftformat --lint --quiet . || { echo '모양은 mise run format으로 고쳐요.' >&2; exit 1; }",
+  "tuist inspect dependencies --only implicit",
+]
 
 [tasks.map]
 description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."

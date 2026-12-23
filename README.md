@@ -59,7 +59,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 도구 | 고정하는 곳 |
 |---|---|
 | `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
-| 스캐너 `codemap`, Tuist, xcsift, Node | 앱의 `mise.toml` |
+| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, Node | 앱의 `mise.toml` |
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
@@ -69,7 +69,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
 | `Tests/Sources/` | 뷰와 모델의 짝을 검사하는 테스트예요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `test`, `map`, `map:live`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `test`, `map`, `map:live`, `check` 태스크예요 |
 
 ## 설치하기
 
@@ -172,9 +172,25 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 | 하네스 | 자리 | 담는 것 |
 |---|---|---|
 | 이 저장소에서 PDD를 만들 때 | `CLAUDE.md`, `.claude/` | 린트, 포매터, 테스트, mise 규칙과 편집 훅 |
-| PDD로 앱을 만들 때 | `plugins/swift/` | PDD가 코드를 읽는 데 기대는 구조. 모듈, 뷰와 모델, 플래그, 테스트를 둘 자리와 기능을 더하는 순서 |
+| PDD로 앱을 만들 때 | `plugins/swift/` | 기능을 더하고 코드를 고치는 순서, PDD가 코드를 읽는 데 기대는 구조, Swift와 SwiftUI와 테스트를 쓰는 법, 편집 훅 |
 
-일반 코딩 습관은 플러그인에 넣지 않아요. 플러그인은 경로로 거는 규칙과 `CLAUDE.md`를 싣지 못해서 지침을 스킬로 두고, 세션이 열릴 때 훅이 그 스킬을 알려 줘요. 응답을 마칠 때마다 훅이 `mise run map`을 돌려 코드와 맵이 어긋나면 Claude에게 돌려줘요. 되먹인 뒤에도 어긋나면 막지 않고 사용자에게 알려요.
+플러그인은 경로로 거는 규칙과 `CLAUDE.md`를 싣지 못해서 지침을 스킬로 둬요. 스킬은 네 층이고, Claude는 지금 하는 일에 필요한 층까지만 읽어요.
+
+| 층 | 자리 | 담는 것 | 읽히는 때 |
+|---|---|---|---|
+| 진입 | `hooks/session-start.md` | 어느 작업 흐름으로 시작할지 | 세션이 열릴 때 |
+| 작업 흐름 | `add-feature`, `change-code`, `connect-remote` | 하는 순서와 단계마다 부를 지식 스킬 | 그 일을 시작할 때 |
+| 지식 | `product-map`, `structure`, `swift`, `swiftui`, `testing`, `slop` | 주제 하나의 규칙 | 작업 흐름의 그 단계에 왔을 때 |
+| 참고 | 스킬의 `references/` | 일부 작업에만 필요한 방법과 예제 | 스킬이 적어 둔 상황일 때 |
+
+참조는 위에서 아래로만 가고 같은 규칙은 한 곳에만 적어요. 스킬을 새로 만들면 `plugins/tests/test_skill_layers.py`의 층 목록에 올려요. 이 테스트가 층을 거스르는 참조, 끊긴 링크, 가리켜지지 않는 파일, 너무 긴 스킬을 잡아요.
+
+글로 부탁하지 않아도 되는 것은 훅이 해요.
+
+| 훅 | 때 | 하는 일 |
+|---|---|---|
+| `flag_added_comments.py` | Swift 파일을 고친 직후 | 이번 편집으로 늘어난 주석 줄을 Claude에게 알려요. 문서 주석, `MARK`, 도구 지시는 빼요 |
+| `check-map.sh` | 응답을 마칠 때 | `mise run map`을 돌려 코드와 맵이 어긋나면 Claude에게 돌려줘요. 되먹인 뒤에도 어긋나면 막지 않고 사용자에게 알려요 |
 
 플러그인을 고치면 `claude plugin validate .`로 확인하고, 빈 폴더에서 `claude plugin marketplace add <이 저장소 경로> --scope project`와 `claude plugin install pdd-swift@pdd --scope project`로 깔아 봐요.
 
@@ -224,7 +240,7 @@ node/src/
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
 - 피처는 다른 피처의 모듈을 가져와 그 서비스를 주입받아 써요. `product-map`은 `product-definition`과 `code-structure`의 서비스로 맵을 계산해요.
-- 기능은 어느 원격을 읽는지 몰라요. Firebase 응답을 플래그 값과 지표로 바꾸는 일은 `infrastructure/remote/firebase`가 맡고, 어느 구현을 끼울지는 `remote.module.ts`가 정해요. Firebase가 아닌 원격은 같은 꼴로 답하는 다리 서버를 직접 띄워 `PDD_FLAGS_URL`, `PDD_METRICS_URL`로 읽어요. 다리 서버가 답할 꼴은 `plugins/swift/skills/connect-remote/SKILL.md`에 있어요.
+- 기능은 어느 원격을 읽는지 몰라요. Firebase 응답을 플래그 값과 지표로 바꾸는 일은 `infrastructure/remote/firebase`가 맡고, 어느 구현을 끼울지는 `remote.module.ts`가 정해요. Firebase가 아닌 원격은 같은 꼴로 답하는 다리 서버를 직접 띄워 `PDD_FLAGS_URL`, `PDD_METRICS_URL`로 읽어요. 다리 서버가 답할 꼴은 `plugins/swift/skills/connect-remote/references/map-custom.md`에 있어요.
 - 내놓는 모양은 `interfaces`의 `-response`에 적고, `dto`의 클래스가 그것을 OpenAPI로 옮겨요. 화면의 API 코드가 여기서 나와요.
 - `commands`는 `pdd`의 명령이에요. 컨트롤러가 HTTP의 입구라면 명령은 터미널의 입구예요. `check`도 서버와 같은 서비스에 넣어 물어서 화면에 나오는 문제와 늘 같아요.
 - 단위 테스트는 코드 옆에 `*.spec.ts`로, HTTP로 묻는 테스트는 `test/*.e2e-spec.ts`로 둬요.
