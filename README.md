@@ -127,6 +127,12 @@ mise run build
 
 서버는 마지막으로 받은 것을 메모리에만 들고 있어요. 서버를 다시 띄우면 스캐너도 다시 돌려요.
 
+## 새 기능 요청하기
+
+맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 지금은 받아서 쌓아 두기만 해요.
+
+요청은 서버를 띄운 폴더의 `.pdd/requests/<id>/request.json`에 있어요. git에는 올라가지 않아요.
+
 ## 코드와 맵이 맞는지 검사하기
 
 ```sh
@@ -194,9 +200,11 @@ node/src/
 │   ├── product-map/                   GET /api/map, /api/events  둘을 합쳐 맵을 계산해요
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
+│   ├── feature-request/               /api/requests       새 기능을 요청받아 쌓아 둬요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
+│   ├── file/                          서버를 다시 띄워도 남아야 하는 것을 파일로 둬요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -220,6 +228,7 @@ node/src/
 | `GET /api/events` | 새로 받을 때마다 열린 화면에 알려요 |
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
+| `GET /api/requests`, `POST /api/requests` | 기능 요청을 내놓고 새로 받아요 |
 
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
@@ -245,10 +254,10 @@ mise run dev
 | 층 | 담는 것 |
 |---|---|
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
-| `pages` | 화면 한 장. 기능 목록과 맵이 있어요 |
+| `pages` | 화면 한 장. 기능 목록, 맵, 요청이 있어요 |
 | `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소 |
-| `features` | 맵에서 고르기, 색 바꾸기, 서버의 알림 따라가기 |
-| `entities` | 맵. 맵을 놓는 계산과 그리는 SVG |
+| `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기, 서버의 알림 따라가기 |
+| `entities` | 맵과 기능 요청. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기

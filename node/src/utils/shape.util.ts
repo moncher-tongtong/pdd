@@ -4,6 +4,7 @@ type FieldType =
   | 'id'
   | 'ids'
   | 'number'
+  | 'boolean'
   | 'tests'
   | 'choice'
   | 'list'
@@ -78,6 +79,8 @@ function valueErrors(value: unknown, field: Field, specs: Specs, path: string): 
       return listOf(idProblem);
     case 'number':
       return Number.isInteger(value) && (value as number) >= 1 ? [] : [`${path}: 1 이상의 정수여야 해요`];
+    case 'boolean':
+      return typeof value === 'boolean' ? [] : [`${path}: true나 false여야 해요`];
     case 'tests':
       return listOf((item) =>
         typeof item === 'string' && TEST_RE.test(item) ? null : "'Suite/테스트 이름' 꼴이어야 해요",
