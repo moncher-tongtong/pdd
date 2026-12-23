@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRD_STATES, RULE_CHECKS } from '../constants/request-prd.constant.js';
 import type {
+  EditedRule,
   Prd,
   PrdAsk,
   PrdDecision,
+  PrdEdit,
   PrdRule,
   PrdScreen,
   PrdState,
@@ -48,18 +50,34 @@ export class PrdAskDto implements Pick<PrdAsk, keyof PrdAskDto> {
   @ApiPropertyOptional({ description: '역할이 정한 답이에요. 아직 기다리면 없어요.' }) answer?: string;
 }
 
-export class PrdDto implements Pick<Prd, keyof PrdDto> {
-  @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
-  @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
+export class EditedRuleDto implements Pick<EditedRule, keyof EditedRuleDto> {
+  @ApiPropertyOptional({ description: '새로 더한 규칙이면 없어요.' }) id?: string;
+  @ApiProperty() text!: string;
+  @ApiProperty({ enum: RULE_CHECKS, enumName: 'RuleCheck' }) check!: PrdRule['check'];
+}
+
+/** 사람이 화면에서 바로 고칠 수 있는 칸이에요. */
+class PrdWrittenDto implements Pick<Prd, keyof PrdWrittenDto> {
   @ApiPropertyOptional({ description: '사람이 할 수 있게 되는 일이에요.' }) can?: string;
   @ApiPropertyOptional({ description: '만들면 달라질 거라고 보는 것이에요.' }) hypothesis?: string;
-  @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
   @ApiProperty({ type: [PrdScreenDto] }) screens!: PrdScreenDto[];
   @ApiProperty({ type: [String], description: '이번에 하지 않는 것이에요.' }) excluded!: string[];
   @ApiProperty({ type: [String], description: '가설이 맞는지 보려고 셀 행동이에요.' }) events!: string[];
   @ApiProperty({ type: [PrdDecisionDto] }) decided!: PrdDecisionDto[];
-  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음이에요.' }) asks!: PrdAskDto[];
   @ApiProperty({ type: [String], description: '아직 정하지 않은 물음이에요.' }) open!: string[];
+}
+
+export class PrdEditDto extends PrdWrittenDto implements Pick<PrdEdit, keyof PrdEditDto> {
+  @ApiProperty({ description: '보고 고친 PRD의 version이에요. 그사이 바뀌었으면 받지 않아요.' })
+  version!: number;
+  @ApiProperty({ type: [EditedRuleDto] }) rules!: EditedRuleDto[];
+}
+
+export class PrdDto extends PrdWrittenDto implements Pick<Prd, keyof PrdDto> {
+  @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
+  @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
+  @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
+  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음이에요.' }) asks!: PrdAskDto[];
 }
 
 export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {
@@ -72,6 +90,8 @@ export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdD
     description: '마지막으로 적은 것이에요. 다시 적는 동안에도 내놓아요.',
   })
   prd?: PrdDto;
+  @ApiPropertyOptional({ description: '내놓은 PRD를 가리켜요. 내용이 바뀌면 달라져요.' }) version?: number;
+  @ApiPropertyOptional({ description: '지금 내가 바로 고칠 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({ type: [String], description: '만들기 전에 정해야 하는 것이에요.' }) left!: string[];
 }
 
@@ -84,6 +104,8 @@ export const COVERED: [
   Covers<PrdScreenDto, PrdScreen>,
   Covers<PrdDecisionDto, PrdDecision>,
   Covers<PrdAskDto, PrdAsk>,
+  Covers<EditedRuleDto, EditedRule>,
+  Covers<PrdEditDto, PrdEdit>,
   Covers<PrdDto, Prd>,
   Covers<RequestPrdDto, RequestPrdResponse>,
-] = [true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true];

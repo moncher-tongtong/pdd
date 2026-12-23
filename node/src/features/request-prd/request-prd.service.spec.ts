@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
@@ -52,6 +53,7 @@ let root: string;
 let writer: FakeWriter;
 let prds: RequestPrdService;
 let requests: FeatureRequestService;
+let ideas: SqliteIdeaRepository;
 let id: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-prd-'));
@@ -61,8 +63,12 @@ beforeEach(() => {
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
   const chats = new SqliteRequestChatRepository(database);
+  ideas = new SqliteIdeaRepository(database);
+  ideas.add({ id: 'a', label: '공유', body: '보내고 싶어요.', author: 'owner', createdAt: 1 });
+  ideas.join('a', 'owner');
   prds = new RequestPrdService(
     requests,
+    ideas,
     definitions,
     new TeamService(new SqliteTeamRepository(database)),
     chats,
@@ -82,10 +88,10 @@ const written = async (value: unknown): Promise<void> => {
 
 describe('요청의 PRD', () => {
   it('대화와 맵의 제품, 지난 PRD를 보고 적어요', async () => {
-    expect(prds.find(id)).toEqual({ state: 'new', prd: undefined, left: [] });
+    expect(prds.find(id)).toMatchObject({ state: 'new', prd: undefined, left: [] });
     expect(prds.rewrite(id)).toMatchObject({ state: 'writing', writingSince: expect.any(Number) });
     writer.calls[0].finish(SETTLED);
-    await vi.waitFor(() => expect(prds.find(id)).toEqual({ state: 'settled', prd: SETTLED, left: [] }));
+    await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SETTLED, left: [] }));
     prds.rewrite(id);
     expect(writer.calls[1].source).toMatchObject({
       messages: [{ author: 'person', text: '친구에게요' }],
@@ -151,6 +157,47 @@ describe('요청의 PRD', () => {
     expect(prds.find(id).prd).toMatchObject({ asks: [], open: ['글꼴은요?', '돈을 받나요?'] });
   });
 
+  it('사람이 바로 고치면 비운 칸은 지우고, 새 규칙에는 id를 지어요', async () => {
+    const heard: PrdVersion[] = [];
+    await written({ ...SETTLED, asks: [ASK] });
+    prds.written.subscribe((version) => heard.push(version));
+    const { version } = prds.find(id);
+    const { can: _can, line: _line, product: _product, asks: _asks, ...form } = SETTLED;
+    const rules = [
+      { ...SETTLED.rules[0], text: ' 두 명까지 보내요. ' },
+      { id: '', text: '하루에 한 번만 보내요.', check: 'test' },
+    ];
+    const edited = prds.edit(id, { ...form, can: ' ', rules, excluded: ['영상', ' ', ''], version });
+    expect(edited.prd).toEqual({
+      ...SETTLED,
+      can: undefined,
+      excluded: ['영상'],
+      rules: [
+        { id: 'one-friend', text: '두 명까지 보내요.', check: 'test' },
+        { id: expect.stringMatching(/^rule-[0-9a-f]{8}$/), text: '하루에 한 번만 보내요.', check: 'test' },
+      ],
+      asks: [ASK],
+    });
+    expect(heard).toEqual([{ requestId: id, version: edited.version, settled: false, asks: [ASK] }]);
+    expect(edited.version).not.toBe(version);
+    expect(() => prds.edit(id, { ...form, version })).toThrow('고치는 사이에 PRD가 바뀌었어요.');
+    expect(() => prds.edit(id, { ...form, rules: [{ check: 'test' }], version: edited.version })).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('참여자가 아니거나 에이전트가 옮겨 적는 동안에는 고치지 못해요', async () => {
+    await written(SETTLED);
+    expect(prds.find(id).locked).toBeUndefined();
+    prds.rewrite(id);
+    expect(prds.find(id).locked).toContain('마치면 고칠 수 있어요.');
+    expect(() => prds.edit(id, {})).toThrow(ConflictException);
+    writer.calls.at(-1)!.finish(SETTLED);
+    await vi.waitFor(() => expect(prds.find(id).locked).toBeUndefined());
+    ideas.leave('a', 'owner');
+    expect(() => prds.edit(id, {})).toThrow('아이디어의 참여자만 고칠 수 있어요.');
+  });
+
   it('적는 동안 이야기가 더 오가면 나중 대화로 적은 것만 남겨요', async () => {
     prds.rewrite(id);
     prds.rewrite(id);
@@ -171,6 +218,7 @@ describe('요청의 PRD', () => {
 
   it('없는 요청이나 나눈 이야기가 없는 요청은 적지 않아요', () => {
     expect(() => prds.rewrite('none')).toThrow(NotFoundException);
+    ideas.add({ id: 'b', label: '인쇄', body: '뽑고 싶어요.', author: 'owner', createdAt: 1 });
     const silent = requests.open({ id: 'b', label: '인쇄', idea: '뽑고 싶어요.' });
     expect(() => prds.rewrite(silent.id)).toThrow(BadRequestException);
   });

@@ -36,6 +36,16 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
 
+/** 사람이 적은 글을 앞뒤 공백 없이 다듬고, 비워 둔 칸과 줄은 적지 않은 것으로 봐요. */
+export function tidied(value: unknown): unknown {
+  if (typeof value === 'string') return value.trim();
+  const isFilled = (item: unknown): boolean => item !== '';
+  if (Array.isArray(value)) return value.map(tidied).filter(isFilled);
+  if (!isObject(value)) return value;
+  const fields = Object.entries(value).map(([key, item]): [string, unknown] => [key, tidied(item)]);
+  return Object.fromEntries(fields.filter(([, item]) => isFilled(item)));
+}
+
 /** 값이 묶음에서 이름으로 고른 모양인지 보고 틀린 곳을 돌려줘요. 무엇의 모양인지는 모르고 적힌 대로만 봐요. */
 export function shapeErrors(value: unknown, specs: Specs, name: string, path: string): string[] {
   const spec = specs[name];
