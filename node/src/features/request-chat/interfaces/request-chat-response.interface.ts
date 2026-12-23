@@ -1,0 +1,9 @@
+import type { ChatMessage, ChatState } from '../entities/request-chat.entity.js';
+
+export interface RequestChatResponse {
+  state: ChatState;
+  /** 에이전트가 답을 마치지 못한 까닭이에요. */
+  problem?: string;
+  /** 먼저 적은 것부터예요. 쓰고 있는 답은 쓴 만큼 마지막에 들어 있어요. */
+  messages: ChatMessage[];
+}

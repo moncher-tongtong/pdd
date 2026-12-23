@@ -8,5 +8,6 @@ import { FeatureRequestService } from './feature-request.service.js';
   imports: [SqliteModule],
   controllers: [FeatureRequestController],
   providers: [FeatureRequestService],
+  exports: [FeatureRequestService],
 })
 export class FeatureRequestModule {}

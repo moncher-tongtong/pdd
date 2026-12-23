@@ -5,10 +5,10 @@
   gap: 20px;
   padding: 20px;
 }
-.req-page :is(h2, p) {
+:is(.req-page, .chat-page) :is(h2, p) {
   margin: 0;
 }
-.req-page h2 {
+:is(.req-page, .chat-page) h2 {
   font-size: 15px;
 }
 .req-page > section {
@@ -26,6 +26,7 @@
 }
 .req-card > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -64,7 +65,7 @@
 .req-check small {
   grid-column: 2;
 }
-.req-page button {
+:is(.req-page, .chat-page) button {
   padding: 6px 12px;
   border: 1px solid var(--edge);
   border-radius: 6px;
@@ -72,7 +73,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.req-page button:disabled {
+:is(.req-page, .chat-page) button:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -81,7 +82,7 @@
   background: var(--accent);
   color: var(--on-accent);
 }
-.req-page [role='alert'] {
+:is(.req-page, .chat-page) [role='alert'] {
   color: var(--bad);
 }
 .req-idea {

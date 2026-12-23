@@ -84,6 +84,6 @@ describe('기능 요청 화면', () => {
     const card = within(await screen.findByRole('article', { name: '공유' }));
     expect(card.getByText('친구에게 보내요.')).toBeTruthy();
     expect(card.getByText('즉시 배포')).toBeTruthy();
-    expect(card.getByRole<HTMLAnchorElement>('link').href).toBe(REQUEST.figma);
+    expect(card.getByRole<HTMLAnchorElement>('link', { name: 'Figma 주소' }).href).toBe(REQUEST.figma);
   });
 });

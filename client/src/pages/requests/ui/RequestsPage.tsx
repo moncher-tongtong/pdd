@@ -1,7 +1,7 @@
-import { useRequests } from '@/entities/feature-request';
-import type { FeatureRequest } from '@/entities/feature-request';
+import { RequestCard, useRequests } from '@/entities/feature-request';
 import { RequestForm } from '@/features/request-feature';
 import { UI } from '@/shared/config/ui';
+import { ROUTES } from '@/shared/lib/route';
 
 /** 새 기능을 요청하고 받은 요청을 봐요. */
 export function RequestsPage() {
@@ -11,28 +11,12 @@ export function RequestsPage() {
       <section aria-label={UI.request.list}>
         {requests.length === 0 && <p className="fm-muted">{UI.request.empty}</p>}
         {requests.map((request) => (
-          <RequestCard key={request.id} request={request} />
+          <RequestCard key={request.id} request={request}>
+            <a href={ROUTES.chat(request.id)}>{UI.chat.open}</a>
+          </RequestCard>
         ))}
       </section>
       <RequestForm />
     </div>
-  );
-}
-
-function RequestCard({ request: { label, idea, figma, deployNow, createdAt } }: { request: FeatureRequest }) {
-  return (
-    <article className="req-card" aria-label={label}>
-      <header>
-        <h2>{label}</h2>
-        {deployNow && <span className="chip">{UI.request.fields.deployNow}</span>}
-        <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
-      </header>
-      <p className="req-idea">{idea}</p>
-      {figma && (
-        <a href={figma} target="_blank" rel="noreferrer">
-          {UI.request.fields.figma}
-        </a>
-      )}
-    </article>
   );
 }

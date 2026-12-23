@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StateIcon, worst } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { UI } from '@/shared/config/ui';
-import { ROUTES } from '@/shared/lib/route';
+import { chatIn, ROUTES } from '@/shared/lib/route';
 
 function Item({
   href,
@@ -29,6 +29,7 @@ function Item({
 
 /** 볼 화면과 제품을 고르는 자리예요. 제품의 상태는 그 안의 기능 가운데 가장 나쁜 것이에요. */
 export function Sidebar({ view, route, product }: { view: MapView; route: string; product?: string }) {
+  const onRequests = route === ROUTES.requests || chatIn(route) !== undefined;
   return (
     <nav className="side">
       <div className="side-brand">
@@ -38,7 +39,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
       <div className="side-group">
         <Item
           href={ROUTES.features}
-          current={route !== ROUTES.map && route !== ROUTES.requests && !product}
+          current={route !== ROUTES.map && !onRequests && !product}
           icon={<LayoutList size={16} />}
           label={UI.pages.features}
           count={view.features.length}
@@ -51,7 +52,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
         />
         <Item
           href={ROUTES.requests}
-          current={route === ROUTES.requests}
+          current={onRequests}
           icon={<ListPlus size={16} />}
           label={UI.pages.requests}
         />

@@ -1,0 +1,82 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
+import { ClaudeChatAgent } from './claude-chat.agent.js';
+
+const TURN: ChatTurn = {
+  request: { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: true, createdAt: 1 },
+  messages: [
+    { author: 'agent', text: '누구에게 보내요?' },
+    { author: 'person', text: '친구요' },
+  ],
+};
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'pdd-claude-'));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true });
+});
+
+/** `claude` 대신 받은 것을 적어 두고 정한 줄을 내놓는 명령을 깔아요. */
+function install(lines: object[], complaint = ''): void {
+  writeFileSync(join(root, 'lines'), lines.map((line) => JSON.stringify(line)).join('\n'));
+  writeFileSync(
+    join(root, 'claude'),
+    `#!/bin/sh\necho "$@" > "${root}/args"\ncat > "${root}/stdin"\ncat "${root}/lines"\necho "${complaint}" >&2\n`,
+    { mode: 0o755 },
+  );
+  vi.stubEnv('PATH', `${root}:/bin:/usr/bin`);
+}
+
+const start = { type: 'stream_event', event: { type: 'message_start' } };
+const delta = (text: string): object => ({
+  type: 'stream_event',
+  event: { type: 'content_block_delta', delta: { type: 'text_delta', text } },
+});
+const result = { type: 'result', is_error: false, result: '좋아요. 언제요?', session_id: 'next' };
+const received = (name: string): string => readFileSync(join(root, name), 'utf8');
+
+describe('Claude와 나누는 대화', () => {
+  it('쓰는 만큼 알리고, 코드를 읽기 전에 한 말은 답에 넣지 않아요', async () => {
+    install([start, delta('코드를 볼게요.'), start, delta('좋아요.'), delta(' 언제요?'), result]);
+    const written: string[] = [];
+    const answer = await new ClaudeChatAgent(root).reply(TURN, (text) => written.push(text));
+    expect(answer).toEqual({ text: '좋아요. 언제요?', session: 'next' });
+    expect(written).toEqual(['코드를 볼게요.', '좋아요.', '좋아요. 언제요?']);
+  });
+
+  it('처음에는 요청과 대화를 들려주고, 이어 갈 때는 새로 한 말만 보내요', async () => {
+    install([result]);
+    await new ClaudeChatAgent(root).reply(TURN, () => {});
+    for (const told of ['사진을 보내고 싶어요.', '누구에게 보내요?', '친구요']) {
+      expect(received('stdin')).toContain(told);
+    }
+    expect(received('args')).not.toContain('--resume');
+
+    await new ClaudeChatAgent(root).reply({ ...TURN, session: 'first' }, () => {});
+    expect(received('stdin')).toBe('친구요');
+    expect(received('args')).toContain('--resume first');
+  });
+
+  it('앱을 읽는 도구만 줘요', async () => {
+    install([result]);
+    await new ClaudeChatAgent(root).reply(TURN, () => {});
+    expect(received('args')).toContain(
+      '--restricted --strict-mcp-config --tools Read,Glob,Grep --permission',
+    );
+  });
+
+  it('답을 마치지 못하면 Claude가 말한 까닭으로 실패해요', async () => {
+    const reply = (): Promise<unknown> => new ClaudeChatAgent(root).reply(TURN, () => {});
+    install([{ ...result, is_error: true, result: 'Not logged in' }]);
+    await expect(reply()).rejects.toThrow('Not logged in');
+    install([], 'unknown option');
+    await expect(reply()).rejects.toThrow('unknown option');
+    vi.stubEnv('PATH', '/nowhere');
+    await expect(reply()).rejects.toThrow('Claude Code를 켜지 못했어요');
+  });
+});

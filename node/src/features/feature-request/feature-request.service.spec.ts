@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
+import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import type { FeatureProposal } from './entities/feature-request.entity.js';
 import { FeatureRequestService } from './feature-request.service.js';
@@ -18,7 +19,9 @@ afterEach(() => {
 });
 
 const started = (): FeatureRequestService =>
-  new FeatureRequestService(new SqliteFeatureRequestRepository(join(root, 'app', 'pdd.db')));
+  new FeatureRequestService(
+    new SqliteFeatureRequestRepository(new SqliteDatabase(join(root, 'app', 'pdd.db'))),
+  );
 
 describe('기능 요청', () => {
   it('서버를 다시 띄워도 남아 있고 나중에 받은 것부터 내놓아요', () => {

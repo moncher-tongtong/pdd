@@ -1,0 +1,108 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
+import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { ChatAgent } from './interfaces/chat-agent.interface.js';
+import type { ChatTurn } from './interfaces/chat-agent.interface.js';
+import { RequestChatService } from './request-chat.service.js';
+
+/** 테스트가 정한 때에 답해요. */
+class FakeAgent extends ChatAgent {
+  readonly turns: ChatTurn[] = [];
+  write!: (text: string) => void;
+  finish!: (text: string) => void;
+  fail!: (reason: string) => void;
+
+  reply(turn: ChatTurn, onText: (text: string) => void): Promise<{ text: string; session: string }> {
+    this.turns.push(turn);
+    this.write = onText;
+    return new Promise((resolve, reject) => {
+      this.finish = (text) => resolve({ text, session: 'first' });
+      this.fail = (reason) => reject(new Error(reason));
+    });
+  }
+}
+
+let root: string;
+let agent: FakeAgent;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
+  agent = new FakeAgent();
+});
+afterEach(() => rmSync(root, { recursive: true }));
+
+function started(): { requests: FeatureRequestService; chat: RequestChatService } {
+  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
+  return {
+    requests,
+    chat: new RequestChatService(requests, new SqliteRequestChatRepository(database), agent),
+  };
+}
+
+function requested(): { id: string; chat: RequestChatService } {
+  const { requests, chat } = started();
+  const { id } = requests.propose({ label: '공유', idea: '사진을 보내고 싶어요.', deployNow: false });
+  return { id, chat };
+}
+
+describe('요청을 두고 나누는 대화', () => {
+  it('에이전트가 먼저 묻고, 쓰는 만큼 보여 주고, 서버를 다시 띄워도 이어 가요', async () => {
+    const { id, chat } = requested();
+    expect(chat.find(id)).toEqual({ state: 'new', messages: [] });
+
+    expect(chat.ask(id)).toEqual({ state: 'replying', messages: [] });
+    agent.write('누구');
+    expect(chat.find(id)).toEqual({ state: 'replying', messages: [{ author: 'agent', text: '누구' }] });
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+
+    const { chat: restarted } = started();
+    expect(restarted.say(id, { text: ' 친구요 ' }).state).toBe('replying');
+    const messages = [
+      { author: 'agent', text: '누구에게 보내요?' },
+      { author: 'person', text: '친구요' },
+    ];
+    expect(agent.turns[1]).toMatchObject({ request: { id, label: '공유' }, messages, session: 'first' });
+  });
+
+  it('답을 마치지 못하면 까닭을 알리고, 다시 받을 때는 대화를 처음부터 들려줘요', async () => {
+    const { id, chat } = requested();
+    chat.ask(id);
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    chat.say(id, { text: '친구요' });
+    agent.write('그럼');
+    agent.fail('로그인해요');
+    await vi.waitFor(() => expect(chat.find(id)).toMatchObject({ state: 'stopped', problem: '로그인해요' }));
+    expect(chat.find(id).messages).toHaveLength(2);
+
+    expect(chat.ask(id)).toMatchObject({ state: 'replying' });
+    expect(agent.turns[2].session).toBeUndefined();
+    expect(agent.turns[2].messages).toHaveLength(2);
+  });
+
+  it('답을 쓰는 동안에는 새 말을 받지 않고, 답할 말이 없으면 답을 받지 않아요', async () => {
+    const { id, chat } = requested();
+    chat.ask(id);
+    expect(() => chat.say(id, { text: '잠깐' })).toThrow(ConflictException);
+    expect(() => chat.ask(id)).toThrow(ConflictException);
+    agent.finish('누구에게 보내요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    expect(() => chat.ask(id)).toThrow(ConflictException);
+    expect(chat.find(id).messages).toHaveLength(1);
+  });
+
+  it('빈 말과 없는 요청은 받지 않아요', () => {
+    const { id, chat } = requested();
+    for (const form of [undefined, {}, { text: ' ' }]) {
+      expect(() => chat.say(id, form)).toThrow(BadRequestException);
+    }
+    expect(() => chat.find('none')).toThrow(NotFoundException);
+    expect(agent.turns).toEqual([]);
+  });
+});
