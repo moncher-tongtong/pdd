@@ -9,7 +9,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
 | `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `client/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 `node/` 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
-| `mac/` | 결정할 일을 결정하고 기능 맵을 보는 맥앱이에요. 떠 있는 서버에 붙어요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 쓰는 사람의 Mac |
+| `mac/` | 결정할 일을 결정하고 기능 맵을 보는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 쓰는 사람의 Mac |
 | `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code |
@@ -437,10 +437,10 @@ mise run dev
 
 ### 맥앱
 
-맥앱은 `mac/`에 있고 Xcode 27.2가 필요해요. 서버를 먼저 빌드한 뒤 `mac` 폴더에서 돌려요.
+맥앱은 `mac/`에 있고 Xcode 27.2가 필요해요. 서버와 화면을 먼저 빌드한 뒤 `mac` 폴더에서 돌려요.
 
 ```sh
-npm --prefix node run build
+mise run build
 cd mac
 mise trust && mise install
 mise run generate
@@ -449,7 +449,8 @@ open ../.build/mac/Build/Products/Release/PDD.app
 ```
 
 - 서버를 부르는 코드는 화면과 마찬가지로 서버의 OpenAPI에서 만들어요. 서버의 API를 바꿨으면 `mise run generate`를 다시 돌려요.
-- 앱은 서버를 띄우지 않아요. 떠 있는 서버의 주소를 앱의 설정(⌘,)에 적어요. 처음 주소는 `pdd serve`가 쓰는 `http://127.0.0.1:3000`이에요.
+- 앱의 저장소 폴더를 열면 앱에 든 서버가 그 폴더에서 떠요. 로그인 셸에서 띄워서 에이전트와 도구를 터미널에서처럼 찾아요. 창을 닫아도 서버는 돌고, 앱을 끄면 함께 꺼져요.
+- 터미널에서 `pdd serve`로 먼저 띄웠으면 그 서버에 붙어요. 다른 컴퓨터에 띄운 서버에는 주소로 붙어요.
 - 테스트는 `mise run test`로 돌려요.
 
 ## 내보내기

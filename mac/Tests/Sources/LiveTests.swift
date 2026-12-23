@@ -1,0 +1,64 @@
+import Foundation
+import Observation
+import PDDApi
+import Testing
+@testable import PDD
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct LiveTests {
+  private let fake: FakeServer = .init()
+
+  private func notices(_ topics: [String]) -> Feed<[String]> {
+    let fake = fake
+    return Feed(Set(topics.compactMap(Topic.init(rawValue:)))) {
+      try await fake.server.client.getTasks().ok.body.json.map(\.id)
+    }
+  }
+
+  private func answer(_ ids: [String]) throws {
+    try fake.answer("getTasks", with: ids.map { Components.Schemas.TaskDto.fixture(id: $0) })
+  }
+
+  private func wait(until feed: Feed<[String]>, holds ids: [String]) async {
+    for await value in Observations({ feed.value }) where value == ids {
+      break
+    }
+  }
+
+  @Test
+  func `이어지면 받고, 보고 있는 주제가 바뀌었을 때만 다시 받아요`() async throws {
+    let live = Live(server: fake.server)
+    let feed = notices(["task"])
+    try answer(["a"])
+    async let _: Void = live.run()
+    async let _: Void = feed.follow(live)
+    await wait(until: feed, holds: ["a"])
+    let count = fake.receivedCount(of: "getTasks")
+    try answer(["a", "b"])
+    fake.tell(.team)
+    fake.tell(.task)
+    await wait(until: feed, holds: ["a", "b"])
+    #expect(fake.receivedCount(of: "getTasks") == count + 1)
+  }
+
+  @Test
+  func `끊기면 받아 둔 것을 그대로 두고, 다시 이으면 그동안 바뀐 것을 받아요`() async throws {
+    let live = Live(server: fake.server)
+    let feed = notices(["task"])
+    try answer(["a"])
+    async let _: Void = live.run()
+    async let _: Void = feed.follow(live)
+    await wait(until: feed, holds: ["a"])
+    fake.fail("getTasks", with: URLError(.cannotConnectToHost))
+    fake.cutLive()
+    for await problem in Observations({ feed.problem }) where problem != nil {
+      break
+    }
+    #expect(feed.value == ["a"])
+    try answer(["b"])
+    await wait(until: feed, holds: ["b"])
+    #expect(feed.problem == nil)
+    #expect(live.status == .connected)
+  }
+}

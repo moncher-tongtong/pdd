@@ -5,7 +5,7 @@ import PDDApi
 @MainActor
 @Observable
 final class MapDesk {
-  let feed: MapFeed
+  let feed: Feed<Charted>
   var hovered: MapTarget?
   var hoveredPart: String?
   var showsAllLinks = false
@@ -13,12 +13,12 @@ final class MapDesk {
   private var chosen: MapTarget?
   private var chosenPart: String?
 
-  init(feed: MapFeed) {
-    self.feed = feed
+  init(server: Server) {
+    feed = Feed([.map, .prd]) { try await server.client.getMap().ok.body.json }
   }
 
   var map: ProductMap? {
-    feed.charted?.map?.value1
+    feed.value?.map?.value1
   }
 
   var level: Level {

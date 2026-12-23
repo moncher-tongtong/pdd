@@ -16,9 +16,19 @@ swift run --package-path generator --scratch-path ../.build/mac-generator -q swi
   --config Api/openapi-generator-config.yaml --output-directory Api/Generated > /dev/null
 """
 
+[tasks.server]
+description = "앱에 넣을 서버를 모아요. 서버와 화면을 빌드한 뒤에 돌려요."
+run = """
+set -e
+rm -rf ../.build/server
+npm --prefix ../node run --silent bundle
+cp -R ../node/dist/client ../.build/server/client
+cp "$(node -p process.execPath)" ../.build/server/node/node
+"""
+
 [tasks.generate]
-description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift를 바꿨을 때 돌려요."
-depends = ["api"]
+description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift나 서버를 바꿨을 때 돌려요."
+depends = ["api", "server"]
 run = ["tuist install", "tuist generate --no-open"]
 
 [tasks.build]

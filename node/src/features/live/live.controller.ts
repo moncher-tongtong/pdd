@@ -1,24 +1,27 @@
 import { Controller, Sse, UseGuards } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
-import { ApiExcludeEndpoint } from '@nestjs/swagger';
+import { ApiExtraModels, ApiOkResponse, ApiOperation, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import { interval, map, merge } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { TeamGuard } from '../team/team.guard.js';
 import { BEAT_MILLISECONDS } from './constants/live.constant.js';
+import { ChangeDto } from './dto/live.dto.js';
 import { LiveService } from './live.service.js';
 
+@ApiTags('live')
 @Controller('api/live')
 @UseGuards(TeamGuard)
 export class LiveController {
   constructor(private readonly liveService: LiveService) {}
 
-  /** GET /api/live 로 바뀐 것의 주제를 `data`에 적어 알려요. */
-  // 알리는 흐름이라 요청과 응답으로 적을 수 없어서 OpenAPI에서는 빼요.
+  /** GET /api/live 로 바뀐 것을 알려요. */
   @Sse()
-  @ApiExcludeEndpoint()
+  @ApiOperation({ operationId: 'getLive', summary: '무엇이 바뀌었는지 이어서 알려요.' })
+  @ApiExtraModels(ChangeDto)
+  @ApiOkResponse({ content: { 'text/event-stream': { schema: { $ref: getSchemaPath(ChangeDto) } } } })
   streamTopics(): Observable<MessageEvent> {
     return merge(
-      this.liveService.topics.pipe(map((topic) => ({ data: topic }))),
+      this.liveService.topics.pipe(map((topic) => ({ data: { topic } satisfies ChangeDto }))),
       interval(BEAT_MILLISECONDS).pipe(map(() => ({ type: 'beat', data: '' }))),
     );
   }

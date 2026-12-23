@@ -4,17 +4,18 @@ import Testing
 
 @MainActor
 struct WorkspaceTests {
-  private func workspace(_ decisions: [Decision]) async -> Workspace {
-    let desk = DecisionDesk(queue: DecisionQueue(source: FakeDecisions(decisions)))
-    await desk.queue.refresh()
-    desk.selectFirstIfNeeded()
-    let feed = MapFeed(source: FakeMap(.fixture(features: ["a"])))
-    return Workspace(desk: desk, map: MapDesk(feed: feed))
+  private func workspace(_ tasks: [Components.Schemas.TaskDto]) async throws -> Workspace {
+    let fake = FakeServer()
+    try fake.answer("getTasks", with: tasks)
+    let workspace = Workspace(server: fake.server)
+    await workspace.desk.queue.refresh()
+    workspace.desk.selectFirstIfNeeded()
+    return workspace
   }
 
   @Test
-  func `맵을 보는 동안에는 보이지 않는 결정을 확정하거나 돌려보낼 수 없어요`() async {
-    let workspace = await workspace([.fixture()])
+  func `맵을 보는 동안에는 보이지 않는 결정을 확정하거나 돌려보낼 수 없어요`() async throws {
+    let workspace = try await workspace([.fixture()])
     #expect(workspace.commands(matching: "").contains(.approve))
     workspace.page = .map
     #expect(workspace.visibleDesk == nil)
@@ -23,10 +24,9 @@ struct WorkspaceTests {
   }
 
   @Test
-  func `물음의 말로 결정을 찾아요`() async {
+  func `물음의 말로 결정을 찾아요`() async throws {
     let ask = Decision.Ask(id: "ask", question: "몇 번부터 바꿀까요?", why: "", suggestion: "5번")
-    let decision = Decision.fixture(ask: ask)
-    let workspace = await workspace([decision])
-    #expect(workspace.commands(matching: "몇 번부터") == [.open(decision)])
+    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b", ask: ask)])
+    #expect(workspace.commands(matching: "몇 번부터").map(\.id) == ["b"])
   }
 }
