@@ -7,11 +7,12 @@ export async function serve(args: string[]): Promise<number> {
     options: {
       port: { type: 'string', default: '3000' },
       host: { type: 'string', default: '127.0.0.1' },
+      name: { type: 'string' },
       // 맥앱이 띄운 서버예요. 맥앱이 꺼져서 표준 입력이 닫히면 함께 꺼지고, 스캐너도 스스로 띄워요.
       attached: { type: 'boolean', default: false },
     },
   });
-  const { port, host, attached } = values;
+  const { port, host, name, attached } = values;
   const running = await runningServer();
   if (running && running.folder !== process.cwd()) {
     console.error(
@@ -28,7 +29,7 @@ export async function serve(args: string[]): Promise<number> {
     return 0;
   }
   const command = await import('../commands/serve.command.js');
-  const url = await command.serve(Number(port), host, attached);
+  const url = await command.serve({ port: Number(port), host, name, scans: attached });
   announce(url);
   if (attached) {
     process.stdin.resume().once('end', () => process.kill(process.pid, 'SIGTERM'));

@@ -7,12 +7,15 @@ enum SettingsSection: String {
   case roles
   case deciders
   case agent
+  case nearby
 
-  /// 왼쪽 목록에 나누어 보여 줄 차례예요.
-  static let groups: [(title: String, sections: [Self])] = [
-    ("나", [.account, .appearance, .notices]),
-    ("팀", [.people, .roles, .deciders, .agent]),
-  ]
+  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 다른 기기에 열지는 앱이 띄운 서버에서만 골라요.
+  static func groups(isHost: Bool) -> [(title: String, sections: [Self])] {
+    [
+      ("나", [.account, .appearance, .notices]),
+      ("팀", [.people, .roles, .deciders, .agent]),
+    ] + (isHost ? [("이 Mac", [.nearby])] : [])
+  }
 
   var title: String {
     switch self {
@@ -23,6 +26,7 @@ enum SettingsSection: String {
     case .roles: "역할"
     case .deciders: "누가 결정하나요"
     case .agent: "에이전트"
+    case .nearby: "다른 기기"
     }
   }
 
@@ -35,6 +39,7 @@ enum SettingsSection: String {
     case .roles: "tag"
     case .deciders: "checkmark.seal"
     case .agent: "sparkles"
+    case .nearby: "macbook.and.iphone"
     }
   }
 }

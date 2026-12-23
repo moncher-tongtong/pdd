@@ -14,6 +14,8 @@ import { OWNER } from '../team/constants/team.constant.js';
 import { TeamService } from '../team/team.service.js';
 import {
   ACCOUNT_SPECS,
+  ADDRESS_MISSES,
+  FORGOTTEN_SECONDS,
   INVITE_SECONDS,
   LOCKED_SECONDS,
   MISSES,
@@ -35,8 +37,8 @@ const hashOf = (secret: string): string => createHash('sha256').update(secret).d
 /** 누가 서버를 쓰고 있는지 알아봐요. 첫 계정은 서버를 띄운 사람의 것이고, 나머지는 초대받아 만들어요. */
 @Injectable()
 export class AccountService {
-  /** 이메일마다 이어서 틀린 횟수와, 다시 받을 때예요. */
-  private readonly misses = new Map<string, { count: number; until: number }>();
+  /** 이메일과 부른 컴퓨터의 주소마다 이어서 틀린 횟수와, 마지막으로 넣어 본 때예요. 오래된 것이 앞에 있어요. */
+  private readonly misses = new Map<string, { count: number; at: number }>();
 
   constructor(
     private readonly accountRepository: AccountRepository,
@@ -60,11 +62,13 @@ export class AccountService {
   }
 
   /** 첫 계정이거나 초대받았을 때만 만들어요. 이미 계정이 있는 사람이 초대받으면 비밀번호를 새로 정해요. */
-  async open(form: unknown, local: boolean): Promise<SignedIn> {
+  async open(form: unknown, address: string, local: boolean): Promise<SignedIn> {
     const { name, email, password, invite } = shaped<AccountForm>(form, 'account');
     if (!/^\S+@\S+$/.test(email)) throw new BadRequestException('이메일 주소를 적어야 해요.');
     assertLong(password);
+    if (invite) this.countTry(address, ADDRESS_MISSES);
     this.invited(invite, local);
+    this.misses.delete(address);
     const hashed = await hashedPassword(password);
     // 해시하는 사이에 같은 코드로 먼저 만든 사람이 있을 수 있어서 다시 봐요.
     const member = this.invited(invite, local);
@@ -73,19 +77,16 @@ export class AccountService {
     return this.signedIn(member);
   }
 
-  async login(form: unknown): Promise<SignedIn> {
+  async login(form: unknown, address: string): Promise<SignedIn> {
     const { email, password } = shaped<Pick<AccountForm, 'email' | 'password'>>(form, 'login');
     const key = email.toLowerCase();
-    const missed = this.misses.get(key) ?? { count: 0, until: 0 };
-    if (missed.until > now()) throw new HttpException('여러 번 틀렸어요. 1분 뒤에 다시 해요.', 429);
+    this.countTry(address, ADDRESS_MISSES);
+    this.countTry(key, MISSES);
     const member = this.teamService.memberWith(email)?.id;
     // 없는 이메일도 똑같이 걸려야 어느 이메일이 있는지 알 수 없어요.
     const same = await isSame(password, (member && this.accountRepository.password(member)) ?? NOBODY);
-    if (!member || !same) {
-      const count = missed.count + 1;
-      this.misses.set(key, { count, until: count < MISSES ? 0 : now() + LOCKED_SECONDS });
-      throw new UnauthorizedException('이메일이나 비밀번호가 맞지 않아요.');
-    }
+    if (!member || !same) throw new UnauthorizedException('이메일이나 비밀번호가 맞지 않아요.');
+    this.misses.delete(address);
     this.misses.delete(key);
     return this.signedIn(member);
   }
@@ -100,7 +101,9 @@ export class AccountService {
     const { me } = this.teamService.find();
     const kept = this.accountRepository.password(me);
     if (!kept) throw new ConflictException('계정을 만든 뒤에 바꿀 수 있어요.');
+    this.countTry(me, MISSES);
     if (!(await isSame(current, kept))) throw new BadRequestException('지금 비밀번호가 맞지 않아요.');
+    this.misses.delete(me);
     assertLong(next);
     this.accountRepository.setPassword(me, await hashedPassword(next));
     return this.signedIn(me);
@@ -125,6 +128,20 @@ export class AccountService {
     const expiresAt = now() + INVITE_SECONDS;
     this.accountRepository.replaceInvite({ hash: hashOf(code), member, expiresAt });
     return { code, expiresAt };
+  }
+
+  /** 비밀번호나 초대 코드가 맞는지 보기 전에 불러요. 보고 나서 세면 한꺼번에 보낸 것이 모두 첫 번째가 돼요. */
+  private countTry(key: string, limit: number): void {
+    const time = now();
+    const { count, at } = this.misses.get(key) ?? { count: 0, at: 0 };
+    if (count >= limit && at + LOCKED_SECONDS > time)
+      throw new HttpException('여러 번 틀렸어요. 1분 뒤에 다시 해요.', 429);
+    this.misses.delete(key);
+    this.misses.set(key, { count: count + 1, at: time });
+    for (const [old, { at }] of this.misses) {
+      if (at + FORGOTTEN_SECONDS > time) break;
+      this.misses.delete(old);
+    }
   }
 
   private invited(code: string | undefined, local: boolean): string {

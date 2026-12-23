@@ -13,9 +13,13 @@ export const SESSION_SECONDS = 90 * DAY;
 export const INVITE_SECONDS = 7 * DAY;
 export const PASSWORD_LENGTH = 8;
 
-/** 이만큼 이어서 틀리면 잠깐 받지 않아요. */
+/** 한 계정의 비밀번호를 이만큼 이어서 틀리면 `LOCKED_SECONDS`에 한 번만 받아요. */
 export const MISSES = 5;
+/** 한 컴퓨터에서 어느 계정이나 초대 코드든 이만큼 이어서 틀렸을 때예요. 공유기 뒤의 여럿이 한 주소를 써서 더 너그러워요. */
+export const ADDRESS_MISSES = 20;
 export const LOCKED_SECONDS = 60;
+/** 틀린 지 이만큼 지나면 잊어요. */
+export const FORGOTTEN_SECONDS = DAY;
 
 export const ACCOUNT_SPECS: Specs = {
   account: { name: text, email: text, password: text, invite: { type: 'text' } },

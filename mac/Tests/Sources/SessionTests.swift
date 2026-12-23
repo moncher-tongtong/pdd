@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import PDDApi
 import Testing
@@ -31,6 +32,22 @@ struct SessionTests {
     for await visit in Observations({ session.visit }) where visit?.state.value1 == .signedOut {
       break
     }
+  }
+
+  @Test
+  func `서버가 꺼져 있으면 까닭을 알리고, 다시 뜨면 이어서 들어가요`() async throws {
+    fake.fail("getSession", with: URLError(.cannotConnectToHost))
+    let session = Session(server: fake.server)
+    async let _: Void = session.follow()
+    for await problem in Observations({ session.problem }) where problem != nil {
+      break
+    }
+    #expect(session.problem == "서버가 꺼져 있거나, 이 기기에 열려 있지 않아요.")
+    try answer(.signedOut, to: "getSession")
+    for await visit in Observations({ session.visit }) where visit != nil {
+      break
+    }
+    #expect(session.problem == nil)
   }
 
   @Test

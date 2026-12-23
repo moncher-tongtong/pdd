@@ -4,10 +4,15 @@ import SwiftUI
 struct SettingsList: View {
   let current: SettingsSection
   let open: (SettingsSection) -> Void
+  @Environment(\.nearbyHost) private var nearbyHost
+
+  private var groups: [(title: String, sections: [SettingsSection])] {
+    SettingsSection.groups(isHost: nearbyHost != nil)
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 1) {
-      ForEach(SettingsSection.groups, id: \.title) { group in
+      ForEach(groups, id: \.title) { group in
         SidebarHeading(title: group.title)
         ForEach(group.sections, id: \.self) { section in
           Button { open(section) } label: {
@@ -36,7 +41,7 @@ struct SettingsList: View {
   }
 
   private func move(by offset: Int) {
-    let sections = SettingsSection.groups.flatMap(\.sections)
+    let sections = groups.flatMap(\.sections)
     guard let index = sections.firstIndex(of: current) else { return }
     if sections.indices.contains(index + offset) {
       open(sections[index + offset])

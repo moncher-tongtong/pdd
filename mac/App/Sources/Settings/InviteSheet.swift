@@ -1,5 +1,4 @@
 public import PDDApi
-import AppKit
 import SwiftUI
 
 /// 방금 만든 초대 코드예요. 서버가 다시 보여 주지 않아서 여기서 옮겨 가야 해요.
@@ -8,11 +7,26 @@ struct InviteSheet: View {
   let name: String
   /// 이미 계정이 있어서 비밀번호만 다시 정하는지예요.
   let isReset: Bool
-  @State private var isCopied = false
+  @Environment(\.nearbyHost) private var nearbyHost
   @Environment(\.dismiss) private var dismiss
 
   private var until: Date {
     Date(timeIntervalSince1970: invite.expiresAt)
+  }
+
+  /// 앱이 띄운 서버를 다른 기기에 열어 두었으면 어디로 붙는지예요.
+  private var address: String? {
+    nearbyHost?.isOpenNearby == true ? nearbyHost?.nearbyAddresses.first : nil
+  }
+
+  private var guide: String {
+    if isReset {
+      "로그인 화면의 ‘초대 코드가 있어요’에서 코드와 새 비밀번호를 적으면 돼요."
+    } else if address != nil {
+      "앱에서 ‘가까이 있는 프로젝트’의 이 프로젝트를 누르거나 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
+    } else {
+      "앱에서 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
+    }
   }
 
   var body: some View {
@@ -25,26 +39,34 @@ struct InviteSheet: View {
         )
         .foregroundStyle(.secondary)
       }
-      HStack {
-        Text(invite.code).font(.title2.monospaced()).textSelection(.enabled)
-        Spacer()
-        Button(
-          isCopied ? "복사했어요" : "복사",
-          systemImage: isCopied ? "checkmark" : "doc.on.doc",
-          action: copy,
-        )
+      VStack(spacing: 10) {
+        HStack {
+          Text(invite.code).font(.title2.monospaced()).textSelection(.enabled)
+          Spacer()
+          CopyButton(text: invite.code)
+        }
+        if !isReset, let address {
+          HStack {
+            Text(address).monospaced().textSelection(.enabled)
+            Spacer()
+            CopyButton(text: address)
+          }
+        }
       }
       .padding(14)
       .background(Theme.raised, in: .rect(cornerRadius: 10))
       .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.edge) }
+      if !isReset, let nearbyHost, !nearbyHost.isOpenNearby {
+        Label(
+          "이 프로젝트는 지금 이 Mac에서만 열려요. 설정의 ‘다른 기기’에서 먼저 열어요.",
+          systemImage: "exclamationmark.triangle",
+        )
+        .foregroundStyle(Theme.waiting)
+        .fixedSize(horizontal: false, vertical: true)
+      }
       VStack(alignment: .leading, spacing: 6) {
         Text(isReset ? "\(name) 님에게 이 코드를 보내요." : "\(name) 님에게 이 코드와 서버 주소를 보내요.")
-        Text(
-          isReset
-            ? "로그인 화면의 ‘초대 코드가 있어요’에서 코드와 새 비밀번호를 적으면 돼요."
-            : "앱에서 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
-        )
-        .foregroundStyle(.secondary)
+        Text(guide).foregroundStyle(.secondary)
       }
       .fixedSize(horizontal: false, vertical: true)
       HStack {
@@ -54,12 +76,6 @@ struct InviteSheet: View {
     }
     .padding(24)
     .frame(width: 440)
-  }
-
-  private func copy() {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(invite.code, forType: .string)
-    isCopied = true
   }
 }
 

@@ -1,12 +1,10 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
+import { isLoopback } from '../../utils/loopback.util.js';
 import { acting } from './team.service.js';
 
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
-const LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
-
-const isLoopback = (url: string): boolean => LOOPBACK.includes(URL.parse(url)?.hostname ?? '');
 
 /**
  * 서버를 띄운 컴퓨터에서 부른 것이에요.
@@ -14,7 +12,7 @@ const isLoopback = (url: string): boolean => LOOPBACK.includes(URL.parse(url)?.h
  * Host는 부르는 쪽이 적는 값이라 그것만 믿지 않아요. 자기 도메인을 이 컴퓨터로 돌려 부르는 웹사이트를 막는 데 써요.
  */
 export const isLocal = ({ headers, socket }: Request): boolean =>
-  isLoopback(`http://${headers.host}`) && LOOPBACK_ADDRESSES.includes(socket.remoteAddress ?? '');
+  LOOPBACK.includes(URL.parse(`http://${headers.host}`)?.hostname ?? '') && isLoopback(socket);
 
 const headersOf = (context: ExecutionContext): Request['headers'] =>
   context.switchToHttp().getRequest<Request>().headers;

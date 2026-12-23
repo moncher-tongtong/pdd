@@ -38,8 +38,10 @@ let project: Project = .init(
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "NSHumanReadableCopyright": "Copyright © 2026 박형석",
         "LSApplicationCategoryType": "public.app-category.developer-tools",
-        // 이 컴퓨터에 뜬 서버는 http로 불러요.
+        // 이 컴퓨터나 같은 네트워크의 Mac에 뜬 서버는 http로 불러요.
         "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],
+        "NSLocalNetworkUsageDescription": "같은 네트워크의 Mac에 열어 둔 PDD 프로젝트를 찾아서 열어요.",
+        "NSBonjourServices": ["_pdd._tcp"],
       ]),
       // `server`는 앱이 띄우는 서버예요. `mise run server`가 모아요.
       resources: ["App/AppIcon.icon", .folderReference(path: "../.build/server")],

@@ -74,7 +74,9 @@ final class Session {
 
   private func refresh() async {
     do {
-      visit = try await server.client.getSession().ok.body.json
+      visit = try await within(.seconds(10)) { [server] in
+        try await server.client.getSession().ok.body.json
+      }
       problem = nil
     } catch {
       problem = error.reason

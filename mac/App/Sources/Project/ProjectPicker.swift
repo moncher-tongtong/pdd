@@ -40,6 +40,7 @@ struct ProjectPicker: View {
         }
         .padding(.horizontal, -8)
       }
+      NearbyList(open: open)
     }
     .frame(width: 440)
     .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in

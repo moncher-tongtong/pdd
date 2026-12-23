@@ -1,4 +1,3 @@
-import AppKit
 import PDDApi
 import SwiftUI
 
@@ -27,7 +26,7 @@ struct FileHeader: View {
       .disabled(file.patch == nil)
       .accessibilityValue(isOpen ? "펼침" : "접힘")
       Button("경로 복사", systemImage: "square.on.square") {
-        NSPasteboard.general.copy(file.path)
+        Pasteboard.copy(file.path)
         toaster.show("파일 경로를 복사했어요", detail: file.path)
       }
       .labelStyle(.iconOnly)

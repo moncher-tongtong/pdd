@@ -6,15 +6,18 @@ struct ConnectionNotice: View {
 
   var body: some View {
     if case .lost(let reason) = status {
-      HStack(spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
         ProgressView().controlSize(.mini).frame(width: 16)
-        Text("다시 잇고 있어요")
+        VStack(alignment: .leading, spacing: 2) {
+          Text("다시 잇고 있어요")
+          Text(reason).font(.caption).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       .font(.callout)
       .foregroundStyle(.secondary)
       .padding(.horizontal, 8)
       .padding(.vertical, 5)
-      .help(reason)
     }
   }
 }

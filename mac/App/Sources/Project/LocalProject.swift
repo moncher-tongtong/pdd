@@ -12,6 +12,7 @@ struct LocalProject: View {
       }
     } else if let url = server.url {
       Entrance(url: url).id(url)
+        .environment(\.nearbyHost, server.isOwned ? server : nil)
     } else {
       VStack(spacing: 12) {
         ProgressView().controlSize(.small)
