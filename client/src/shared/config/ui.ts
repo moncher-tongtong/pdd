@@ -175,7 +175,7 @@ export const UI = {
     uncounted: '셀 것이 없는 까닭',
     uncountedHint: '셀 행동이 없을 때만 적어요',
     decided: '정한 것',
-    answered: '역할이 정한 것',
+    answered: '결정할 일에서 정한 것',
     retry: '다시 정리하기',
   },
   build: {
@@ -184,6 +184,7 @@ export const UI = {
       queued: '구현 대기',
       building: '구현 중',
       checking: '검사 중',
+      asking: '답 기다림',
       built: '합치기 전',
       merging: '합치는 중',
       merged: '합침',
@@ -229,7 +230,7 @@ export const UI = {
       },
       ask: {
         note: '돌려보내는 까닭',
-        placeholder: '역할이 정할 일이 아닌 까닭을 적으면 AI와 이야기하며 정해요',
+        placeholder: '여기서 정하지 않는 까닭을 적으면 AI와 이야기하며 정해요',
         send: '대화로 돌려보내기',
       },
     },

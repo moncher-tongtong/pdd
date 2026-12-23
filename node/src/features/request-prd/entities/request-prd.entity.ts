@@ -22,7 +22,7 @@ export interface Prd {
   uncounted?: string;
   /** 다른 칸에 적을 수 없는 결정이에요. */
   decided: PrdDecision[];
-  /** 대화에서 정하지 않고 역할에게 넘긴 물음이에요. */
+  /** 대화에서 정하지 않고 역할에게 넘긴 물음과, 구현하다 막혀서 물은 것이에요. */
   asks: PrdAsk[];
   /** 아직 정하지 않은 물음이에요. */
   open: string[];
@@ -49,16 +49,21 @@ export interface PrdDecision {
 
 export interface PrdAsk {
   id: string;
-  /** 팀이 정한 결정 가운데 어디에 들어가는지예요. */
-  topic: string;
+  /** 팀이 정한 결정 가운데 어디에 들어가는지예요. 어디에도 들어가지 않으면 참여자가 정해요. */
+  topic?: string;
   question: string;
-  /** 왜 역할이 정해야 하는지예요. */
+  /** 왜 사람이 정해야 하는지예요. */
   why: string;
   /** 에이전트가 추천하는 답이에요. */
   suggestion: string;
-  /** 역할이 정한 답이에요. 아직 기다리면 없어요. */
+  /** 확정한 PRD를 구현하다 막혀서 물은 것인지예요. 답하면 확정을 다시 받지 않고 이어서 만들어요. */
+  fromBuild?: boolean;
+  /** 사람이 정한 답이에요. 아직 기다리면 없어요. */
   answer?: string;
 }
+
+/** 구현하는 에이전트가 막혀서 물은 것이에요. */
+export type BuildAsk = Pick<PrdAsk, 'topic' | 'question' | 'why' | 'suggestion'>;
 
 /** 사람이 화면에서 바로 고친 것이에요. 여기에 없는 칸은 대화와 결정으로만 바뀌어요. */
 export interface PrdEdit extends Omit<Prd, 'line' | 'product' | 'rules' | 'asks'> {
@@ -76,7 +81,7 @@ export interface PrdVersion {
   version: number;
   /** 더 정할 것이 없는지예요. */
   settled: boolean;
-  /** 역할의 답을 기다리는 물음이에요. */
+  /** 답을 기다리는 물음이에요. */
   asks: PrdAsk[];
 }
 

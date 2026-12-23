@@ -39,7 +39,9 @@ export function RequestPrd({
   const working = chat && <ChatWork chat={chat} />;
   if (!data || data.state === 'new') return working;
   const { state, problem, prd, version, left } = data;
-  const waiting = tasks?.some((item) => item.requestId === requestId && item.state === 'waiting');
+  const waiting = tasks?.some(
+    (item) => item.requestId === requestId && item.kind === 'prd' && item.state === 'waiting',
+  );
   const shown = state === 'settled' ? waiting && 'waiting' : state;
   return (
     <>

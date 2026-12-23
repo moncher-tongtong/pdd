@@ -28,7 +28,7 @@ describe('Claude가 만드는 앱', () => {
 
   it('사본에서 PRD를 가리켜 시키고, 앱의 설정과 플러그인만 쓰게 해요', async () => {
     const built = await new ClaudeBuildAgent().build(
-      { folder, requestId: 'a' },
+      { folder, requestId: 'a', policies: [] },
       { type: 'object' },
       () => {},
       signal,
@@ -40,7 +40,7 @@ describe('Claude가 만드는 앱', () => {
   });
 
   it('검사와 사람이 정한 것은 고치지 못하고, 앱을 내보내지도 못하게 해요', async () => {
-    await new ClaudeBuildAgent().build({ folder, requestId: 'a' }, {}, () => {}, signal);
+    await new ClaudeBuildAgent().build({ folder, requestId: 'a', policies: [] }, {}, () => {}, signal);
     const [, denied] = /--disallowedTools (.*) --json-schema/.exec(received('args'))!;
     for (const rule of [
       'Edit(mise.toml)',
@@ -54,9 +54,22 @@ describe('Claude가 만드는 앱', () => {
 
   it('검사에 걸리면 하던 자리에서 걸린 것을 고치게 해요', async () => {
     const rework = { session: 'before', problem: '테스트가 실패했어요' };
-    await new ClaudeBuildAgent().build({ folder, requestId: 'a', rework }, {}, () => {}, signal);
+    await new ClaudeBuildAgent().build(
+      { folder, requestId: 'a', policies: [], rework },
+      {},
+      () => {},
+      signal,
+    );
     expect(received('args')).toContain('--resume before');
     expect(received('stdin')).toContain('테스트가 실패했어요');
+  });
+
+  it('막혔을 때 맡은 역할에게 물을 수 있게 넘길 결정을 알려요', async () => {
+    const policies = [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }];
+    await new ClaudeBuildAgent().build({ folder, requestId: 'a', policies }, {}, () => {}, signal);
+    expect(received('stdin')).toContain(
+      '비즈니스에 들어가는 물음(돈을 받는 것)이면 `topic`에 `business`를 적어요.',
+    );
   });
 
   it('말과 쓴 도구, 막힌 까닭을 한 차례대로 알려요', async () => {
@@ -82,7 +95,12 @@ describe('Claude가 만드는 앱', () => {
       RESULT,
     ]);
     const steps: Omit<BuildStep, 'at'>[] = [];
-    await new ClaudeBuildAgent().build({ folder, requestId: 'a' }, {}, (step) => steps.push(step), signal);
+    await new ClaudeBuildAgent().build(
+      { folder, requestId: 'a', policies: [] },
+      {},
+      (step) => steps.push(step),
+      signal,
+    );
     expect(steps).toEqual([
       { kind: 'say', text: '볼게요.' },
       { kind: 'skill', text: 'pdd-swift:add-feature' },

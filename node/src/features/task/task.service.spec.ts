@@ -13,7 +13,7 @@ import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
-import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
+import type { BuildAsk, Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestDeployService } from '../request-deploy/request-deploy.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TeamService } from '../team/team.service.js';
@@ -335,5 +335,56 @@ describe('역할에게 넘긴 물음', () => {
     votes(member, '유료요');
     expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }] });
     expect(tasks.decide(first().id, { approve: true, note: '유료요' }).state).toBe('approved');
+  });
+});
+
+describe('구현하다 막힌 물음', () => {
+  const STUCK: BuildAsk = { question: '빈 화면은요?', why: 'PRD에 없어요.', suggestion: '비워 둬요.' };
+  let settled: string[];
+
+  beforeEach(() => {
+    tasks.decide(first().id, { approve: true });
+    settled = [];
+    tasks.settled.subscribe((requestId) => settled.push(requestId));
+    tasks.askFromBuild(id, STUCK);
+  });
+
+  it('참여자에게 올라오고, 답하면 PRD 확정을 다시 받지 않고 이어서 만들게 해요', async () => {
+    expect(first()).toMatchObject({
+      kind: 'ask',
+      topic: '구현 중 결정',
+      ask: STUCK,
+      needs: [{ label: me() }],
+    });
+    expect(tasks.prdStage(id)).toBe('settled');
+    await talked('고마워요');
+    const said = chat.find(id).messages.length;
+    tasks.decide(first().id, { approve: true, note: '안내를 보여 줘요' });
+    expect(settled).toEqual([id]);
+    expect(chat.find(id).messages).toHaveLength(said);
+    await talked('또 고마워요');
+    expect(tasks.prdStage(id)).toBe('settled');
+    expect(states()).toEqual(['approved', 'approved']);
+  });
+
+  it('기다리는 사이에 PRD가 바뀌었으면 확정까지 받아야 이어서 만들어요', async () => {
+    next = () => FASTER;
+    await talked('여러 명에게 보내기는 빼요');
+    const [asked, prd] = tasks.list();
+    expect([asked.kind, prd.kind]).toEqual(['ask', 'prd']);
+    tasks.decide(asked.id, { approve: true, note: '안내를 보여 줘요' });
+    expect(settled).toEqual([]);
+    tasks.decide(prd.id, { approve: true });
+    expect(settled).toEqual([id]);
+  });
+
+  it('돌려보내면 대화에서 정하고, 바뀐 PRD의 확정을 다시 받아요', async () => {
+    tasks.decide(first().id, { approve: false, note: '더 이야기해요' });
+    expect(chat.find(id).messages.at(-1)?.text).toContain('구현 중 결정으로 넘기지 않고 여기서 정해요.');
+    expect(tasks.prdStage(id)).toBe('drafting');
+    next = () => FASTER;
+    await answered();
+    expect(first()).toMatchObject({ kind: 'prd', state: 'waiting' });
+    expect(settled).toEqual([]);
   });
 });

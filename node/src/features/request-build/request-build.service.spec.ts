@@ -12,8 +12,9 @@ import type { CodeStructure } from '../code-structure/entities/code-structure.en
 import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import type { Prd } from '../request-prd/entities/request-prd.entity.js';
+import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { PrdStage } from '../task/entities/task.entity.js';
+import type { TeamService } from '../team/team.service.js';
 import type { TaskService } from '../task/task.service.js';
 import type { BuildOutcome, BuildStep } from './entities/request-build.entity.js';
 import type { BuildTurn } from './interfaces/build-agent.interface.js';
@@ -22,12 +23,14 @@ import { RequestBuildService } from './request-build.service.js';
 const PRD = {
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
   events: ['친구에게 보내기'],
+  asks: [] as Prd['asks'],
 } as Prd;
 const SEEN: Prd = {
   ...PRD,
   rules: [...PRD.rules, { id: 'near-photo', text: '버튼이 사진 옆에 보여요.', check: 'screen' }],
 };
 const TEST = 'ShareTests/한 명에게만 보내요';
+const ASK = { question: '돈을 받나요?', why: '값이 없어요.', suggestion: '무료요.' };
 const COVERED: BuildOutcome = {
   covered: [{ rule: 'one-friend', tests: [TEST] }],
   counted: [{ event: '친구에게 보내기', key: 'photo_sent' }],
@@ -87,7 +90,12 @@ function started(): RequestBuildService {
     new SqliteRequestBuildRepository(database),
     new FeatureRequestService(new SqliteFeatureRequestRepository(database)),
     prds,
-    { settled, prdStage: () => stage } as unknown as TaskService,
+    {
+      settled,
+      prdStage: () => stage,
+      askFromBuild: (id: string, ask: BuildAsk) => answered(id, ask),
+    } as unknown as TaskService,
+    { find: () => ({ policies: [] }) } as unknown as TeamService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
@@ -112,6 +120,9 @@ function started(): RequestBuildService {
     },
   );
 }
+/** 구현하다 막힌 물음이 붙은 PRD예요. `answer`가 있으면 답도 붙어요. */
+const answered = (id: string, ask: BuildAsk, answer?: string): void =>
+  prds.add(id, { ...PRD, asks: [{ ...ask, id: 'build-1', fromBuild: true, answer }] });
 const state = (id = 'a'): string => builds.find(id).state;
 /** 에이전트가 `count`번째 일을 받을 때까지 기다려요. */
 const asked = (count: number): Promise<void> => vi.waitFor(() => expect(turns).toHaveLength(count));
@@ -144,7 +155,7 @@ describe('확정한 PRD 만들기', () => {
       doing: { kind: 'read', text: 'Hello.swift' },
       cancelable: true,
     });
-    expect(turns[0].turn).toEqual({ folder: '/builds/a', requestId: 'a' });
+    expect(turns[0].turn).toEqual({ folder: '/builds/a', requestId: 'a', policies: [] });
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(mapped).toEqual(['a', passing()]);
@@ -192,8 +203,9 @@ describe('확정한 PRD 만들기', () => {
     turns[0].step({ kind: 'edit', text: 'Hello.swift', detail: '+ 새 줄' });
     turns[0].finish(COVERED);
     await asked(2);
-    turns[1].finish({ covered: [], counted: [], question: '돈을 받나요?' });
-    await vi.waitFor(() => expect(state()).toBe('stopped'));
+    turns[1].finish({ covered: [], counted: [], ask: ASK });
+    await vi.waitFor(() => expect(state()).toBe('asking'));
+    answered('a', ASK, '무료요');
     builds = started();
     builds.start('a');
     await asked(3);
@@ -204,7 +216,7 @@ describe('확정한 PRD 만들기', () => {
       'stage 서버가 앱의 검사를 다시 돌려요.',
       'failed 빌드가 깨졌어요',
       'stage 걸린 것을 고치게 해요.',
-      'failed 돈을 받나요?',
+      'failed 막혀서 결정할 일에 물었어요: 돈을 받나요?',
       'stage 앱 저장소의 사본을 준비해요.',
       'stage PRD를 보고 만들게 해요.',
     ]);
@@ -260,13 +272,42 @@ describe('확정한 PRD 만들기', () => {
     expect(turns).toHaveLength(1);
   });
 
-  it('사람이 정해야 하는 것이 나오면 물음을 남기고 멈춰요', async () => {
+  it('막혀서 물으면 답을 기다리고, 답하면 이어서 만들어요', async () => {
     builds.start('a');
     await asked(1);
-    turns[0].finish({ covered: [], counted: [], question: '돈을 받나요?' });
+    turns[0].finish({ covered: [], counted: [], ask: ASK });
     await vi.waitFor(() =>
-      expect(builds.find('a')).toMatchObject({ state: 'stopped', problem: '돈을 받나요?' }),
+      expect(builds.find('a')).toMatchObject({
+        state: 'asking',
+        problem: '결정할 일에서 답을 기다려요: 돈을 받나요?',
+      }),
     );
+    settled.next('a');
+    expect(state()).toBe('asking');
+    answered('a', ASK, '무료요');
+    settled.next('a');
+    await asked(2);
+  });
+
+  it('만드는 사이에 PRD가 바뀌면 옛 PRD로 묻거나 합치지 않아요', async () => {
+    builds.start('a');
+    await asked(1);
+    prds.add('a', SEEN);
+    turns[0].finish({ covered: [], counted: [], ask: ASK });
+    await vi.waitFor(() => expect(state()).toBe('ready'));
+    expect(builds.steps('a').at(-1)?.text).toContain('PRD가 바뀌어서 멈췄어요');
+    prds.add('a', PRD);
+    merges = [
+      () => {
+        prds.add('a', SEEN);
+        return false;
+      },
+    ];
+    builds.start('a');
+    await asked(2);
+    turns[1].finish(COVERED);
+    await vi.waitFor(() => expect(state()).toBe('ready'));
+    expect(mapped).toEqual([]);
   });
 
   it('한 번에 하나만 만들고, 기다리는 사이에 확정이 풀린 PRD는 만들지 않아요', async () => {

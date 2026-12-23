@@ -1,9 +1,12 @@
+import type { Policy } from '../../team/entities/team.entity.js';
 import type { BuildStep } from '../entities/request-build.entity.js';
 
 export interface BuildTurn {
   /** 앱 저장소의 사본이 있는 폴더예요. 확정한 PRD도 여기에 있어요. */
   folder: string;
   requestId: string;
+  /** 막혔을 때 맡은 역할에게 물어야 하는 결정이에요. */
+  policies: Policy[];
   /** 앞서 만든 것에서 고칠 것이에요. 처음이면 없어요. */
   rework?: { session: string; problem: string };
 }

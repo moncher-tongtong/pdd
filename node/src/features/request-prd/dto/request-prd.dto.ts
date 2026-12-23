@@ -43,11 +43,12 @@ export class PrdDecisionDto implements Pick<PrdDecision, keyof PrdDecisionDto> {
 
 export class PrdAskDto implements Pick<PrdAsk, keyof PrdAskDto> {
   @ApiProperty() id!: string;
-  @ApiProperty({ description: '팀이 정한 결정의 id예요.' }) topic!: string;
+  @ApiPropertyOptional({ description: '팀이 정한 결정의 id예요. 없으면 참여자가 정해요.' }) topic?: string;
   @ApiProperty() question!: string;
-  @ApiProperty({ description: '왜 역할이 정해야 하는지예요.' }) why!: string;
+  @ApiProperty({ description: '왜 사람이 정해야 하는지예요.' }) why!: string;
   @ApiProperty({ description: 'AI가 추천하는 답이에요.' }) suggestion!: string;
-  @ApiPropertyOptional({ description: '역할이 정한 답이에요. 아직 기다리면 없어요.' }) answer?: string;
+  @ApiPropertyOptional({ description: '구현하다 막혀서 물은 것인지예요.' }) fromBuild?: boolean;
+  @ApiPropertyOptional({ description: '사람이 정한 답이에요. 아직 기다리면 없어요.' }) answer?: string;
 }
 
 export class EditedRuleDto implements Pick<EditedRule, keyof EditedRuleDto> {
@@ -78,7 +79,8 @@ export class PrdDto extends PrdWrittenDto implements Pick<Prd, keyof PrdDto> {
   @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
   @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
   @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
-  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음이에요.' }) asks!: PrdAskDto[];
+  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음과 구현하다 막혀서 물은 것이에요.' })
+  asks!: PrdAskDto[];
 }
 
 export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {

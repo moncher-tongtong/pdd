@@ -29,7 +29,7 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ description: '보고 결정할 PRD의 판이에요.' }) prdVersion!: number;
   @ApiProperty({ description: '어느 요청의 결정인지예요.' }) label!: string;
   @ApiProperty({ description: '무엇을 결정하는지예요.' }) topic!: string;
-  @ApiPropertyOptional({ type: PrdAskDto, description: '역할이 답할 물음이에요.' }) ask?: PrdAskDto;
+  @ApiPropertyOptional({ type: PrdAskDto, description: '답할 물음이에요.' }) ask?: PrdAskDto;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ enum: TASK_STATES, enumName: 'TaskState' }) state!: TaskState;
   @ApiProperty({ type: [VoteDto] }) votes!: VoteDto[];
