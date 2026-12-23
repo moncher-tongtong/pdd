@@ -28,6 +28,15 @@ function Item({
   );
 }
 
+function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="side-group" role="group" aria-label={title}>
+      <h2 title={hint}>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
 /** 볼 화면과 제품을 고르는 자리예요. 제품의 상태는 그 안의 기능 가운데 가장 나쁜 것이에요. */
 export function Sidebar({ view, route, product }: { view: MapView; route: string; product?: string }) {
   const pages: string[] = [ROUTES.map, ROUTES.ideas, ROUTES.requests, ROUTES.queue, ROUTES.settings];
@@ -38,20 +47,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
         <img src="favicon.svg" alt="" width={24} height={24} />
         <strong className="side-label">{view.title}</strong>
       </div>
-      <div className="side-group">
-        <Item
-          href={ROUTES.features}
-          current={!pages.includes(route) && !product}
-          icon={<LayoutList size={16} />}
-          label={UI.pages.features}
-          count={view.features.length}
-        />
-        <Item
-          href={ROUTES.map}
-          current={route === ROUTES.map}
-          icon={<Network size={16} />}
-          label={UI.pages.map}
-        />
+      <Group title={UI.menu.making}>
         <Item
           href={ROUTES.ideas}
           current={route === ROUTES.ideas}
@@ -71,16 +67,24 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
           label={UI.pages.queue}
           count={tasks?.filter(({ mine }) => mine).length || undefined}
         />
+      </Group>
+      <Group title={UI.menu.product}>
         <Item
-          href={ROUTES.settings}
-          current={route === ROUTES.settings}
-          icon={<Users size={16} />}
-          label={UI.pages.settings}
+          href={ROUTES.features}
+          current={!pages.includes(route) && !product}
+          icon={<LayoutList size={16} />}
+          label={UI.pages.features}
+          count={view.features.length}
         />
-      </div>
+        <Item
+          href={ROUTES.map}
+          current={route === ROUTES.map}
+          icon={<Network size={16} />}
+          label={UI.pages.map}
+        />
+      </Group>
       {view.lines.map((line) => (
-        <div key={line.id} className="side-group">
-          <h2 title={line.goal}>{line.label}</h2>
+        <Group key={line.id} title={line.label} hint={line.goal}>
           {view.products
             .filter((item) => item.line === line.id)
             .map((item) => {
@@ -102,8 +106,16 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
                 />
               );
             })}
-        </div>
+        </Group>
       ))}
+      <div className="side-group side-last">
+        <Item
+          href={ROUTES.settings}
+          current={route === ROUTES.settings}
+          icon={<Users size={16} />}
+          label={UI.pages.settings}
+        />
+      </div>
     </nav>
   );
 }

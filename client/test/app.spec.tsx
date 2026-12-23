@@ -70,6 +70,17 @@ describe('화면', () => {
     await waitFor(() => expect(text('fm-panel')).toContain('스타일'));
   });
 
+  it('왼쪽 메뉴는 만드는 일과 제품으로 나누고, 설정은 따로 둬요', () => {
+    render(<Page charted={{ problems: [], map: view() }} />);
+    const labels = (name: string): string[] =>
+      within(screen.getByRole('group', { name }))
+        .getAllByRole('link')
+        .map((link) => link.querySelector('.side-label')!.textContent!);
+    expect(labels('만드는 일')).toEqual(['아이디어', 'PRD', '결정할 일']);
+    expect(labels('제품')).toEqual(['기능', '맵']);
+    expect(screen.getByRole('link', { name: '설정' }).closest('[role=group]')).toBeNull();
+  });
+
   it('제품을 고르면 그 제품의 기능만 보여요', () => {
     window.location.hash = '#/products/album';
     const map = view((m) => {
