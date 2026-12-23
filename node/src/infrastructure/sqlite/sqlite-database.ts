@@ -62,6 +62,7 @@ const TABLES = `
   CREATE TABLE IF NOT EXISTS task (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
+    ask TEXT,
     request_id TEXT NOT NULL REFERENCES feature_request (id),
     prd_id INTEGER NOT NULL REFERENCES prd (id),
     created_at REAL NOT NULL,
@@ -112,6 +113,10 @@ export class SqliteDatabase {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
       this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
+      // 물음을 역할에게 넘기기 전에 만든 표에는 ask가 없어요.
+      const columns = this.connection.prepare('PRAGMA table_info(task)').all();
+      if (!columns.some(({ name }) => name === 'ask'))
+        this.connection.exec('ALTER TABLE task ADD COLUMN ask TEXT');
     }
     return this.connection;
   }

@@ -27,6 +27,7 @@ export const PRD_SPECS: Specs = {
     excluded: texts,
     events: texts,
     decided: list('decision', 0, true),
+    asks: list('ask', 0, true),
     open: texts,
   },
   line: TREE_SPECS.line,
@@ -34,4 +35,6 @@ export const PRD_SPECS: Specs = {
   rule: { id, text, check: { type: 'choice', choices: RULE_CHECKS, required: true } },
   screen: { label: text, place: text, states: texts },
   decision: { question: text, answer: text },
+  /** 답은 역할이 정하고 서버가 붙여서 에이전트가 적는 모양에는 없어요. */
+  ask: { id, topic: id, question: text, why: text, suggestion: text },
 };

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
@@ -12,7 +13,7 @@ import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.re
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
-import type { Prd } from '../request-prd/entities/request-prd.entity.js';
+import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TeamService } from '../team/team.service.js';
 import { TaskService } from './task.service.js';
@@ -28,7 +29,15 @@ const PRD: Prd = {
   excluded: [],
   events: [],
   decided: [],
+  asks: [],
   open: [],
+};
+const ASK: PrdAsk = {
+  id: 'price',
+  topic: 'business',
+  question: '돈을 받나요?',
+  why: '값을 정하면 되돌리기 어려워요.',
+  suggestion: '무료로 시작해요.',
 };
 const FASTER: Prd = { ...PRD, excluded: ['여러 명에게 보내기'] };
 
@@ -38,6 +47,8 @@ let next: () => Prd | Promise<Prd>;
 /** 에이전트가 답을 마치게 해요. */
 let answer: () => void;
 let team: TeamService;
+let ideas: SqliteIdeaRepository;
+let repository: SqliteTaskRepository;
 let chat: RequestChatService;
 let tasks: TaskService;
 let id: string;
@@ -47,9 +58,11 @@ beforeEach(async () => {
   const database = new SqliteDatabase(join(root, 'pdd.db'));
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
+  team = new TeamService(new SqliteTeamRepository(database));
   const prds = new RequestPrdService(
     requests,
     new ProductDefinitionService(new MemoryProductDefinitionRepository()),
+    team,
     chats,
     new SqliteRequestPrdRepository(database),
     { write: async () => next() },
@@ -58,9 +71,12 @@ beforeEach(async () => {
     new Promise<{ text: string; session: string }>((resolve) => {
       answer = () => resolve({ text: '네', session: 's' });
     });
-  chat = new RequestChatService(requests, chats, { reply }, prds);
-  team = new TeamService(new SqliteTeamRepository(database));
-  tasks = new TaskService(new SqliteTaskRepository(database), team, requests, chat, prds);
+  chat = new RequestChatService(requests, chats, { reply }, prds, team);
+  ideas = new SqliteIdeaRepository(database);
+  repository = new SqliteTaskRepository(database);
+  tasks = new TaskService(repository, team, ideas, requests, chat, prds);
+  ideas.add({ id: 'a', label: '공유', body: '보내고 싶어요.', author: 'owner', createdAt: 1 });
+  ideas.join('a', 'owner');
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
   next = () => PRD;
   await talked('친구에게요');
@@ -80,22 +96,30 @@ async function answered(): Promise<void> {
 const states = (): string[] => tasks.list().map(({ state }) => state);
 const first = (): TaskResponse => tasks.list()[0];
 
-/** 개발 역할을 만들고 PRD 확정에 기획과 개발이 모두 있어야 하게 해요. */
-function together(): { planner: string; dev: string } {
-  const [planner, dev] = team.addRole({ label: '개발' }).roles.map((role) => role.id);
-  team.addMember({ name: '민지', roles: [dev] });
-  team.editPolicy('prd', { needs: [planner, dev].map((role) => ({ role, count: 1 })) });
-  return { planner, dev };
+/** 민지를 팀에 더하고 아이디어에 참여하게 해요. */
+function minji(roles: string[] = []): string {
+  const { id: member } = team.addMember({ name: '민지', roles }).members[1];
+  ideas.join('a', member);
+  return member;
 }
+/** 다른 사람은 아직 서버에 들어올 수 없어서 저장소에 바로 적어요. */
+function votes(member: string, note: string): void {
+  const { id: task } = first();
+  const saved = repository.findAll().find((item) => item.id === task)!;
+  const vote = { member, name: '민지', roles: [], approve: true, note, createdAt: 9e9 };
+  repository.save({ ...saved, votes: [...saved.votes, vote] });
+}
+const me = (): string => team.find().members[0].name;
 
-describe('사람이 결정할 일', () => {
-  it('PRD를 다 정하면 올라오고, 받아들이면 누가 결정했는지 남아요', () => {
+describe('PRD 확정', () => {
+  it('PRD를 다 정하면 참여자에게 올라오고, 받아들이면 누가 결정했는지 남아요', () => {
     expect(first()).toMatchObject({
       kind: 'prd',
+      topic: 'PRD 확정',
       requestId: id,
       label: '공유',
       state: 'waiting',
-      needs: [{ label: '기획', count: 1, done: 0 }],
+      needs: [{ label: me(), count: 1, done: 0 }],
       mine: true,
       blocked: undefined,
     });
@@ -105,6 +129,30 @@ describe('사람이 결정할 일', () => {
       votes: [{ member: 'owner', roles: ['기획'], approve: true }],
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
+  });
+
+  it('참여자가 모두 받아들여야 끝나요. 기다리던 사람이 팀에서 나가면 다시 눌러 끝내요', () => {
+    const member = minji();
+    expect(tasks.decide(first().id, { approve: true })).toMatchObject({
+      state: 'waiting',
+      needs: [
+        { label: me(), done: 1 },
+        { label: '민지', done: 0 },
+      ],
+      mine: false,
+    });
+    expect(() => tasks.decide(first().id, { approve: true })).toThrow('다른 사람을 기다리고 있어요');
+    team.removeMember(member);
+    expect(first()).toMatchObject({ mine: true, blocked: undefined });
+    expect(tasks.decide(first().id, { approve: true })).toMatchObject({ state: 'approved', votes: [{}] });
+  });
+
+  it('참여자가 아니면 결정하지 못해요', () => {
+    minji();
+    ideas.leave('a', 'owner');
+    const blocked = '아이디어의 참여자만 결정할 수 있어요: 민지';
+    expect(first()).toMatchObject({ mine: false, blocked });
+    expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ForbiddenException(blocked));
   });
 
   it('돌려보내면 고칠 것을 에이전트에게 말하고, 고친 PRD로 다시 올라와요', async () => {
@@ -124,7 +172,7 @@ describe('사람이 결정할 일', () => {
   });
 
   it('묻기만 해서 PRD가 그대로면 앞의 결정이 남고, 내용이 바뀌면 처음부터 다시 받아요', async () => {
-    together();
+    minji();
     tasks.decide(first().id, { approve: true });
     await talked('한 명은 왜예요?');
     expect(first()).toMatchObject({ state: 'waiting', votes: [{ approve: true }] });
@@ -139,30 +187,6 @@ describe('사람이 결정할 일', () => {
   it('확정한 뒤에 이야기를 더 나눠도 PRD가 그대로면 다시 묻지 않아요', async () => {
     tasks.decide(first().id, { approve: true });
     await talked('고마워요');
-    expect(states()).toEqual(['approved']);
-  });
-
-  it('맡은 역할이 아니면 결정하지 못해요', () => {
-    const { planner, dev } = together();
-    team.editPolicy('prd', { needs: [{ role: dev, count: 1 }] });
-    team.editMember('owner', { name: '나', roles: [planner] });
-    const blocked = '개발 역할을 맡은 사람만 결정할 수 있어요.';
-    expect(first()).toMatchObject({ mine: false, blocked });
-    expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ForbiddenException(blocked));
-  });
-
-  it('함께 결정하는 일은 모두 받아들여야 끝나요. 역할이 바뀌면 다시 세요', () => {
-    const { planner, dev } = together();
-    expect(tasks.decide(first().id, { approve: true })).toMatchObject({
-      state: 'waiting',
-      needs: [
-        { label: '기획', done: 1 },
-        { label: '개발', done: 0 },
-      ],
-      mine: false,
-    });
-    expect(() => tasks.decide(first().id, { approve: true })).toThrow('다른 사람을 기다리고 있어요');
-    team.editMember('owner', { name: '나', roles: [planner, dev] });
     expect(states()).toEqual(['approved']);
   });
 
@@ -185,5 +209,73 @@ describe('사람이 결정할 일', () => {
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
     await answered();
     expect(first().blocked).toBeUndefined();
+  });
+});
+
+describe('역할에게 넘긴 물음', () => {
+  beforeEach(async () => {
+    next = () => ({ ...PRD, asks: [ASK] });
+    await talked('돈은 어떻게 하죠?');
+  });
+
+  it('PRD 확정을 거두고 물음을 올려요. 이야기를 더 나눠도 한 번만 올려요', async () => {
+    await talked('또 있나요?');
+    expect(tasks.list()).toMatchObject([
+      {
+        kind: 'ask',
+        topic: '비즈니스 결정',
+        ask: ASK,
+        state: 'waiting',
+        needs: [{ label: '기획' }],
+        mine: true,
+      },
+    ]);
+  });
+
+  it('답하면 PRD에 붙이고 에이전트에게 말한 뒤, PRD 확정을 올려요', async () => {
+    const { id: asked } = first();
+    expect(() => tasks.decide(asked, { approve: true })).toThrow('무엇으로 정했는지 적어야 해요.');
+    expect(tasks.decide(asked, { approve: true, note: '무료요' })).toMatchObject({
+      state: 'approved',
+      doing: 'AI가 이야기를 PRD에 반영하고 있어요.',
+    });
+    expect(chat.find(id).messages.at(-1)?.text).toBe('비즈니스 결정이 끝났어요.\n\n돈을 받나요?\n→ 무료요');
+    await answered();
+    expect(tasks.list()).toMatchObject([
+      { kind: 'prd', prd: { asks: [{ ...ASK, answer: '무료요' }] } },
+      { kind: 'ask', state: 'approved' },
+    ]);
+  });
+
+  it('역할이 정할 일이 아니면 까닭을 적어 대화로 돌려보내요', async () => {
+    next = () => ({ ...PRD, open: [ASK.question] });
+    tasks.decide(first().id, { approve: false, note: '작은 일이에요' });
+    expect(chat.find(id).messages.at(-1)?.text).toContain('비즈니스 결정으로 넘기지 않고 여기서 정해요.');
+    await answered();
+    expect(states()).toEqual(['returned']);
+  });
+
+  it('맡은 역할만 답해요. 맡던 결정이 지워지면 참여자가 답해요', () => {
+    const dev = team.addRole({ label: '개발' }).roles[1].id;
+    minji([dev]);
+    team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: dev, count: 1 }] });
+    const blocked = '개발 역할을 맡은 사람만 결정할 수 있어요.';
+    expect(first()).toMatchObject({ mine: false, blocked });
+    expect(() => tasks.decide(first().id, { approve: true, note: '무료요' })).toThrow(
+      new ForbiddenException(blocked),
+    );
+    team.removePolicy('business');
+    expect(first()).toMatchObject({ mine: true, needs: [{ label: me() }, { label: '민지' }] });
+  });
+
+  it('함께 정하는 물음은 같은 답에 모여야 끝나요', () => {
+    const { roles } = team.find();
+    const member = minji([roles[0].id]);
+    team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: roles[0].id, count: 2 }] });
+    tasks.decide(first().id, { approve: true, note: '무료요' });
+    expect(first()).toMatchObject({ state: 'waiting', mine: false, needs: [{ done: 1 }] });
+    votes(member, '유료요');
+    expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }] });
+    expect(tasks.decide(first().id, { approve: true, note: '유료요' }).state).toBe('approved');
   });
 });

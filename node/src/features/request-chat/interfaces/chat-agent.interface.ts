@@ -1,5 +1,6 @@
 import type { FeatureRequest } from '../../feature-request/entities/feature-request.entity.js';
 import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
+import type { Policy } from '../../team/entities/team.entity.js';
 import type { ChatMessage } from '../entities/request-chat.entity.js';
 
 export interface ChatTurn {
@@ -8,6 +9,8 @@ export interface ChatTurn {
   session?: string;
   /** 지금까지 옮겨 적은 PRD예요. 사람이 옆에서 보고 있어서 에이전트도 같은 것을 봐야 말이 어긋나지 않아요. */
   prd?: Prd;
+  /** 대화에서 정하지 않고 역할에게 넘기는 결정이에요. */
+  policies: Policy[];
 }
 
 /** 요청을 함께 구체화하는 에이전트예요. 앱의 코드를 읽기만 해요. */

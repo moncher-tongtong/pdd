@@ -4,7 +4,9 @@ import type { Task } from '../entities/task.entity.js';
 export interface TaskResponse extends Task {
   /** 어느 요청의 결정인지예요. */
   label: string;
-  /** 기다리는 동안 어느 역할이 몇 명 더 필요한지예요. 끝났으면 비어 있어요. */
+  /** 무엇을 결정하는지예요. */
+  topic: string;
+  /** 기다리는 동안 누가 몇 명 더 필요한지예요. 끝났으면 비어 있어요. */
   needs: NeedProgress[];
   /** 내가 결정할 차례인지예요. */
   mine: boolean;
@@ -12,7 +14,7 @@ export interface TaskResponse extends Task {
   blocked?: string;
   /** 기다리는 동안 보고 결정할 PRD예요. */
   prd?: Prd;
-  /** 돌려보낸 것을 에이전트가 고치는 동안 무엇을 하고 있는지예요. */
+  /** 결정을 에이전트가 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
   doing?: string;
 }
 

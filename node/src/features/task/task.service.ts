@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -14,7 +15,7 @@ import type { Member, Team } from '../team/entities/team.entity.js';
 import { TeamService } from '../team/team.service.js';
 import type { Task, TaskState, Vote } from './entities/task.entity.js';
 import { TaskRepository } from './interfaces/task-repository.interface.js';
-import type { TaskResponse, NeedProgress } from './interfaces/task-response.interface.js';
+import type { TaskResponse } from './interfaces/task-response.interface.js';
 
 const now = (): number => Date.now() / 1000;
 
@@ -24,107 +25,149 @@ export class TaskService {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly teamService: TeamService,
+    private readonly ideaRepository: IdeaRepository,
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
     private readonly requestPrdService: RequestPrdService,
   ) {
     requestPrdService.written.subscribe((version) => this.raise(version));
-    teamService.changes.subscribe(() => this.recount());
   }
 
   /** 기다리는 것은 먼저 올라온 것부터, 끝난 것은 나중에 끝난 것부터 그 뒤에 이어요. */
   list(): TaskResponse[] {
     const tasks = this.taskRepository.findAll();
     const waiting = tasks.filter(({ state }) => state === 'waiting');
-    const closed = tasks.filter(({ state }) => state === 'approved' || state === 'returned').toReversed();
+    const closed = tasks
+      .filter(({ state }) => state === 'approved' || state === 'returned')
+      .toSorted((a, b) => closedAt(b) - closedAt(a));
     return [...waiting, ...closed].map((task) => this.told(task));
   }
 
   decide(id: string, form: unknown): TaskResponse {
-    const { approve, note } = shaped(form);
     const task = this.taskRepository.findAll().find((item) => item.id === id);
     if (!task) throw new NotFoundException('없는 결정이에요.');
+    const { approve, note } = shaped(form, task);
     if (task.state !== 'waiting') throw new ConflictException('내용이 바뀌었거나 이미 끝난 결정이에요.');
     const team = this.teamService.find();
     const me = team.members.find((member) => member.id === team.me)!;
-    if (!canDecide(task, me, team)) throw new ForbiddenException(this.blocked(task, me, team));
-    const blocked = this.blocked(task, me, team);
+    const seats = this.seats(task, team);
+    const blocked = this.blocked(task, seats, me);
+    if (!canDecide(seats, me)) throw new ForbiddenException(blocked);
     if (blocked) throw new ConflictException(blocked);
 
     const roles = team.roles.filter((role) => me.roles.includes(role.id)).map(({ label }) => label);
     const vote: Vote = { member: me.id, name: me.name, roles, approve, note, createdAt: now() };
-    const voted = { ...task, votes: [...task.votes, vote] };
-    // 대화를 이어 가지 못하면 돌려보낸 것으로 적지 않게 먼저 말해요.
-    if (!approve) this.requestChatService.say(task.requestId, { text: note });
-    const closed: Task = { ...voted, state: approve ? counted(voted, team) : 'returned' };
+    const votes = [...task.votes.filter(({ member }) => member !== me.id), vote];
+    const done = isFull({ ...task, votes }, seats);
+    const state: TaskState = !approve ? 'returned' : done ? 'approved' : 'waiting';
+    // 대화를 이어 가지 못하면 끝난 것으로 적지 않게 먼저 말해요.
+    if (state !== 'waiting') this.tell(task, vote, team);
+    const closed: Task = { ...task, votes, state };
     this.taskRepository.save(closed);
     return this.told(closed);
   }
 
-  /** PRD를 다 정했으면 확정을 받아요. 기다리던 것의 내용이 바뀌었으면 앞의 결정을 거두고 새로 올려요. */
-  private raise({ requestId, version, settled }: PrdVersion): void {
-    const last = this.taskRepository
-      .findAll()
-      .findLast((item) => item.requestId === requestId && item.state !== 'withdrawn');
+  /** 끝난 결정을 에이전트에게 말해요. 받아들인 PRD는 고칠 것이 없어서 말하지 않아요. */
+  private tell({ requestId, ask }: Task, { approve, note }: Vote, team: Team): void {
+    if (!ask) {
+      if (!approve) this.requestChatService.say(requestId, { text: note });
+      return;
+    }
+    const topic = topicOf({ ask }, team);
+    const told = approve ? `${topic}이 끝났어요.` : `${topic}으로 넘기지 않고 여기서 정해요.`;
+    this.requestPrdService.settle(requestId, ask.id, approve ? note : undefined);
+    this.requestChatService.say(requestId, { text: `${told}\n\n${ask.question}\n→ ${note}` });
+  }
+
+  /** 넘긴 물음은 역할에게, 다 정한 PRD는 참여자에게 올려요. */
+  private raise({ requestId, version, settled, asks }: PrdVersion): void {
+    const tasks = this.taskRepository.findAll().filter((item) => item.requestId === requestId);
+    const waiting = tasks.filter(({ state }) => state === 'waiting');
+    for (const ask of asks) {
+      if (!waiting.some((task) => task.ask?.id === ask.id))
+        this.add({ kind: 'ask', requestId, ask }, version);
+    }
+    this.raisePrd(
+      tasks.findLast(({ kind, state }) => kind === 'prd' && state !== 'withdrawn'),
+      { requestId, version, settled },
+    );
+  }
+
+  /** 기다리던 PRD의 내용이 바뀌었으면 앞의 결정을 거두고 새로 올려요. */
+  private raisePrd(
+    last: Task | undefined,
+    { requestId, version, settled }: Pick<PrdVersion, 'requestId' | 'version' | 'settled'>,
+  ): void {
     const same = last?.prdVersion === version && settled;
     if (same && last.state !== 'returned') return;
     if (last?.state === 'waiting') this.taskRepository.save({ ...last, state: 'withdrawn' });
-    if (!settled) return;
-    this.taskRepository.save({
-      id: randomUUID().slice(0, 8),
-      kind: 'prd',
-      requestId,
-      prdVersion: version,
-      createdAt: now(),
-      state: 'waiting',
-      votes: [],
-    });
+    if (settled) this.add({ kind: 'prd', requestId }, version);
   }
 
-  /** 역할이나 결정 표가 바뀌면 기다리던 결정이 끝날 수 있어요. */
-  private recount(): void {
-    const team = this.teamService.find();
-    for (const task of this.taskRepository.findAll()) {
-      if (task.state !== 'waiting') continue;
-      const state = counted(task, team);
-      if (state !== 'waiting') this.taskRepository.save({ ...task, state });
-    }
+  private add(task: Pick<Task, 'kind' | 'requestId' | 'ask'>, prdVersion: number): void {
+    const id = randomUUID().slice(0, 8);
+    this.taskRepository.save({ ...task, id, prdVersion, createdAt: now(), state: 'waiting', votes: [] });
   }
 
   private told(task: Task): TaskResponse {
     const { label } = this.featureRequestService.find(task.requestId);
-    if (task.state !== 'waiting') {
-      const doing = task.state === 'returned' && this.isLast(task) ? this.doing(task) : undefined;
-      return { ...task, label, needs: [], mine: false, doing };
-    }
     const team = this.teamService.find();
+    const topic = topicOf(task, team);
+    if (task.state !== 'waiting') {
+      const doing = this.isMoving(task) ? this.doing(task) : undefined;
+      return { ...task, label, topic, needs: [], mine: false, doing };
+    }
     const me = team.members.find((member) => member.id === team.me)!;
+    const seats = this.seats(task, team);
     return {
       ...task,
       label,
-      needs: progress(task, team),
-      mine: canDecide(task, me, team) && !hasVoted(task, me),
-      blocked: this.blocked(task, me, team),
+      topic,
+      needs: seats.map((seat) => ({ label: seat.label, count: seat.count, done: doneIn(task, seat) })),
+      mine: canDecide(seats, me) && !isWaitingOthers(task, seats, me),
+      blocked: this.blocked(task, seats, me),
       prd: this.requestPrdService.find(task.requestId).prd,
     };
   }
 
-  private isLast({ id, requestId }: Task): boolean {
-    return this.taskRepository.findAll().findLast((item) => item.requestId === requestId)?.id === id;
+  /** 물음은 맡은 역할이, PRD는 아이디어의 참여자 모두가 결정해요. 맡던 역할의 결정이 지워진 물음도 참여자가 해요. */
+  private seats(task: Task, { members, roles, policies }: Team): Seat[] {
+    const policy = policies.find(({ id }) => id === task.ask?.topic);
+    if (policy) {
+      return policy.needs.map(({ role, count }) => ({
+        label: roles.find(({ id }) => id === role)!.label,
+        count,
+        role: true,
+        members: members.filter((member) => member.roles.includes(role)).map(({ id }) => id),
+      }));
+    }
+    const { participants } = this.ideaRepository.findAll().find(({ id }) => id === task.requestId)!;
+    return members
+      .filter(({ id }) => participants.includes(id))
+      .map(({ id, name }) => ({ label: name, count: 1, role: false, members: [id] }));
   }
 
-  private doing({ requestId }: Votable): string | undefined {
+  /** 에이전트가 PRD에 옮길 것이 있는 마지막 결정인지예요. */
+  private isMoving(task: Task): boolean {
+    if (task.kind === 'prd' && task.state === 'approved') return false;
+    const same = this.taskRepository.findAll().filter(({ requestId }) => requestId === task.requestId);
+    return Math.max(...same.map(closedAt)) === closedAt(task);
+  }
+
+  private doing({ requestId }: Task): string | undefined {
     const { state, writingPrd } = this.requestChatService.find(requestId);
     return state === 'replying' || writingPrd ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
   }
 
-  private blocked(task: Votable, me: Member, team: Team): string | undefined {
-    if (!canDecide(task, me, team)) {
-      const labels = progress(task, team).map(({ label }) => label);
-      return `${labels.join(', ')} 역할을 맡은 사람만 결정할 수 있어요.`;
+  private blocked(task: Task, seats: Seat[], me: Member): string | undefined {
+    if (!canDecide(seats, me)) {
+      const labels = seats.map(({ label }) => label).join(', ');
+      return seats.some(({ role }) => role)
+        ? `${labels} 역할을 맡은 사람만 결정할 수 있어요.`
+        : `아이디어의 참여자만 결정할 수 있어요: ${labels}`;
     }
-    if (hasVoted(task, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
-    if (this.requestPrdService.find(task.requestId).state === 'stopped') {
+    if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
+    if (!task.ask && this.requestPrdService.find(task.requestId).state === 'stopped') {
       return '마지막 이야기를 PRD에 옮겨 적지 못했어요. PRD에서 다시 정리하면 결정할 수 있어요.';
     }
     const doing = this.doing(task);
@@ -132,33 +175,45 @@ export class TaskService {
   }
 }
 
-type Votable = Pick<Task, 'kind' | 'requestId' | 'votes'>;
+/** 이 사람들 가운데 `count`명이 결정해야 해요. */
+interface Seat {
+  label: string;
+  count: number;
+  /** 역할로 맡은 자리인지예요. 아니면 참여자 한 사람의 자리예요. */
+  role: boolean;
+  members: string[];
+}
 
-function shaped(form: unknown): { approve: boolean; note?: string } {
+function shaped(form: unknown, { kind }: Task): { approve: boolean; note?: string } {
   const { approve, note } = (form ?? {}) as { approve?: unknown; note?: unknown };
   if (typeof approve !== 'boolean') throw new BadRequestException('받아들일지 돌려보낼지 정해야 해요.');
-  if (approve) return { approve };
-  if (typeof note !== 'string' || !note.trim()) throw new BadRequestException('고칠 것을 적어야 해요.');
+  if (approve && kind === 'prd') return { approve };
+  if (typeof note !== 'string' || !note.trim()) {
+    throw new BadRequestException(
+      approve ? '무엇으로 정했는지 적어야 해요.' : '돌려보내는 까닭을 적어야 해요.',
+    );
+  }
   return { approve, note: note.trim() };
 }
 
-const needsOf = ({ kind }: Votable, { policies }: Team) =>
-  policies.find((policy) => policy.kind === kind)!.needs;
+const topicOf = ({ ask }: Pick<Task, 'ask'>, { policies }: Team): string =>
+  ask ? `${policies.find(({ id }) => id === ask.topic)?.label ?? '넘긴'} 결정` : 'PRD 확정';
 
-const canDecide = (task: Votable, me: Member, team: Team): boolean =>
-  needsOf(task, team).some(({ role }) => me.roles.includes(role));
+const closedAt = ({ votes }: Task): number => votes.at(-1)?.createdAt ?? 0;
 
-const hasVoted = ({ votes }: Votable, me: Member): boolean => votes.some(({ member }) => member === me.id);
+const canDecide = (seats: Seat[], me: Member): boolean =>
+  seats.some(({ members }) => members.includes(me.id));
 
-/** 결정한 뒤에 역할을 내려놓았으면 그 역할로 세지 않아요. */
-function progress(task: Votable, team: Team): NeedProgress[] {
-  return needsOf(task, team).map(({ role, count }) => ({
-    label: team.roles.find(({ id }) => id === role)!.label,
-    count,
-    done: team.members.filter((member) => member.roles.includes(role) && hasVoted(task, member)).length,
-  }));
-}
+/** 답이 서로 다르면 마지막 답에 모인 사람만 세요. */
+const agreed = ({ votes }: Task): string[] =>
+  votes.filter(({ note }) => note === votes.at(-1)?.note).map(({ member }) => member);
 
-function counted(task: Votable, team: Team): TaskState {
-  return progress(task, team).every(({ count, done }) => done >= count) ? 'approved' : 'waiting';
-}
+const doneIn = (task: Task, { members }: Seat): number =>
+  agreed(task).filter((member) => members.includes(member)).length;
+
+const isFull = (task: Task, seats: Seat[]): boolean =>
+  seats.every((seat) => doneIn(task, seat) >= seat.count);
+
+/** 역할이 바뀌어서 이미 다 찼으면 한 번 더 눌러 끝낼 수 있게 기다리지 않아요. */
+const isWaitingOthers = (task: Task, seats: Seat[], me: Member): boolean =>
+  agreed(task).includes(me.id) && !isFull(task, seats);

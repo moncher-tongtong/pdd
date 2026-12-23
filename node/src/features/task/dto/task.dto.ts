@@ -1,14 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PrdDto } from '../../request-prd/dto/request-prd.dto.js';
-import { TASK_KINDS } from '../../team/constants/team.constant.js';
-import type { TaskKind } from '../../team/entities/team.entity.js';
-import { TASK_STATES } from '../constants/task.constant.js';
-import type { TaskState, Vote } from '../entities/task.entity.js';
+import { PrdAskDto, PrdDto } from '../../request-prd/dto/request-prd.dto.js';
+import { TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
+import type { TaskKind, TaskState, Vote } from '../entities/task.entity.js';
 import type { TaskResponse, NeedProgress } from '../interfaces/task-response.interface.js';
 
 export class VoteFormDto {
-  @ApiProperty({ description: '받아들이면 true, 고치라고 돌려보내면 false예요.' }) approve!: boolean;
-  @ApiPropertyOptional({ description: '돌려보낼 때 고칠 것이에요.' }) note?: string;
+  @ApiProperty({ description: '받아들이거나 답하면 true, 돌려보내면 false예요.' }) approve!: boolean;
+  @ApiPropertyOptional({ description: '물음에 정한 답이나 돌려보내는 까닭이에요.' }) note?: string;
 }
 
 export class VoteDto extends VoteFormDto implements Pick<Vote, keyof VoteDto> {
@@ -30,6 +28,8 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty() requestId!: string;
   @ApiProperty({ description: '보고 결정할 PRD의 판이에요.' }) prdVersion!: number;
   @ApiProperty({ description: '어느 요청의 결정인지예요.' }) label!: string;
+  @ApiProperty({ description: '무엇을 결정하는지예요.' }) topic!: string;
+  @ApiPropertyOptional({ type: PrdAskDto, description: '역할이 답할 물음이에요.' }) ask?: PrdAskDto;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ enum: TASK_STATES, enumName: 'TaskState' }) state!: TaskState;
   @ApiProperty({ type: [VoteDto] }) votes!: VoteDto[];
@@ -37,7 +37,7 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ description: '내가 결정할 차례인지예요.' }) mine!: boolean;
   @ApiPropertyOptional({ description: '지금 내가 결정할 수 없는 까닭이에요.' }) blocked?: string;
   @ApiPropertyOptional({ description: '기다리는 동안 보고 결정할 PRD예요.' }) prd?: PrdDto;
-  @ApiPropertyOptional({ description: '돌려보낸 것을 에이전트가 고치는 동안 무엇을 하고 있는지예요.' })
+  @ApiPropertyOptional({ description: '결정을 AI가 PRD에 옮기는 동안 무엇을 하고 있는지예요.' })
   doing?: string;
 }
 

@@ -1,5 +1,6 @@
 import { ChatAgent } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
+import type { Policy } from '../../features/team/entities/team.entity.js';
 import { runClaude } from './claude.process.js';
 
 const ROLE = `\
@@ -57,12 +58,24 @@ function options({ session }: ChatTurn): string[] {
   ];
 }
 
-/** 앞의 대화를 기억하면 새로 한 말만, 아니면 요청과 대화를 처음부터 들려줘요. PRD는 그사이 바뀌어서 늘 보여 줘요. */
+/** 앞의 대화를 기억하면 새로 한 말만, 아니면 요청과 대화를 처음부터 들려줘요. PRD와 역할에게 넘기는 결정은 그사이 바뀌어서 늘 보여 줘요. */
 function prompt(turn: ChatTurn): string {
-  const { prd } = turn;
-  if (!prd) return told(turn);
-  return `${PRD_GUIDE}\n\n${JSON.stringify(prd, null, 2)}\n\n${told(turn)}`;
+  const { prd, policies } = turn;
+  return [
+    ...(policies.length ? [handing(policies)] : []),
+    ...(prd ? [PRD_GUIDE, JSON.stringify(prd, null, 2)] : []),
+    told(turn),
+  ].join('\n\n');
 }
+
+const handing = (policies: Policy[]): string => `\
+다음은 여기서 정하지 않고 맡은 역할에게 '결정할 일'로 넘겨요.
+${policies.map(({ label, when }) => `- ${label}: ${when}`).join('\n')}
+넘기는 법이에요.
+- 이 가운데 하나를 정해야 하면 상대에게 고르라고 하지 않아요. 무엇을 왜 넘기는지와 추천하는 답을 짧게 말하면 답을 마친 뒤 저절로 넘어가요. 그리고 다음 물음으로 가요.
+- 정말 여기에 들어가는 것만 넘겨요. 애매하면 여기서 정해요. 상대가 넘겨 달라고 하면 넘겨요.
+- 넘긴 물음은 PRD의 \`asks\`에 있어요. 다시 묻지 않아요. \`answer\`가 있으면 역할이 정한 것이니 그대로 따라요.
+- 넘긴 물음의 답만 남았으면 누구의 결정을 기다리는지 알리고 마쳐요.`;
 
 function told({ request, messages, session }: ChatTurn): string {
   if (session) {

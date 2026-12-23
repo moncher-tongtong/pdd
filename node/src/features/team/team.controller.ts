@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { TASK_KINDS } from './constants/team.constant.js';
+import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MemberFormDto, PolicyFormDto, QuorumFormDto, RoleFormDto, TeamDto } from './dto/team.dto.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
@@ -66,13 +65,27 @@ export class TeamController {
     return this.teamService.removeMember(id);
   }
 
-  @Put('policies/:kind')
-  @ApiOperation({ operationId: 'putPolicy', summary: '그 결정을 어느 역할이 몇 명 하는지 정해요.' })
-  @ApiParam({ name: 'kind', enum: TASK_KINDS, enumName: 'TaskKind' })
+  @Post('policies')
+  @ApiOperation({ operationId: 'postPolicy', summary: '역할에게 넘기는 결정을 더해요.' })
+  @ApiBody({ type: PolicyFormDto })
+  @ApiCreatedResponse({ type: TeamDto })
+  postPolicy(@Body() body: unknown): TeamResponse {
+    return this.teamService.addPolicy(body);
+  }
+
+  @Put('policies/:id')
+  @ApiOperation({ operationId: 'putPolicy', summary: '언제 넘기고 어느 역할이 몇 명 결정하는지 바꿔요.' })
   @ApiBody({ type: PolicyFormDto })
   @ApiOkResponse({ type: TeamDto })
-  putPolicy(@Param('kind') kind: string, @Body() body: unknown): TeamResponse {
-    return this.teamService.editPolicy(kind, body);
+  putPolicy(@Param('id') id: string, @Body() body: unknown): TeamResponse {
+    return this.teamService.editPolicy(id, body);
+  }
+
+  @Delete('policies/:id')
+  @ApiOperation({ operationId: 'deletePolicy', summary: '역할에게 넘기는 결정을 지워요.' })
+  @ApiOkResponse({ type: TeamDto })
+  deletePolicy(@Param('id') id: string): TeamResponse {
+    return this.teamService.removePolicy(id);
   }
 
   @Put('idea-quorum')

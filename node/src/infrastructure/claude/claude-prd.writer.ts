@@ -20,7 +20,15 @@ const ROLE = `\
 - \`screens\`: 화면이나 창마다 하나. \`place\`는 어디에 나오는지, \`states\`는 비었을 때처럼 달라지는 모습
 - \`excluded\`: 이번에 하지 않기로 한 것
 - \`events\`: 가설이 맞는지 보려고 세기로 한 행동
-- \`decided\`: 위의 어느 칸에도 적을 수 없지만 만들 때 알아야 하는 결정`;
+- \`decided\`: 위의 어느 칸에도 적을 수 없지만 만들 때 알아야 하는 결정
+- \`asks\`: \`topics\`에 적힌 일이라서 역할에게 넘길 물음. 아래를 따라요.
+
+역할에게 넘기는 법이에요.
+- \`topics\`의 \`when\`에 들어가는 결정이 필요하면 \`asks\`에 적어요. \`topic\`에는 그 \`id\`를 적어요. 대화하던 사람이 이미 답했어도 역할이 정해야 하니 그 답을 \`suggestion\`에 옮기고 넘겨요. 다른 칸에는 정한 것처럼 적지 않아요.
+- \`when\`에 또렷하게 들어가는 것만 넘겨요. 애매하면 넘기지 않고 다른 물음처럼 다뤄요. 사람이 넘겨 달라고 한 것은 넘겨요.
+- 역할은 대화를 보지 않아요. \`question\`은 그것만 읽고도 답할 수 있게, \`why\`는 무엇이 달라지는지 알 수 있게, \`suggestion\`은 그대로 정해도 되는 한 문장으로 적어요.
+- 지난 PRD의 \`asks\`에 있는 물음은 다시 적지 않아요. 넘기지 않고 대화에서 정하기로 돌아온 물음도 다시 넘기지 않아요.
+- 지난 PRD의 \`asks\`에 \`answer\`가 있으면 역할이 정한 것이에요. 그 답에 맞게 규칙이나 화면을 고치되 \`decided\`에 되풀이하지 않아요.`;
 
 /** 도구 없이 받은 글만 읽고 정해진 모양의 JSON으로 답하게 해요. */
 export class ClaudePrdWriter extends PrdWriter {
@@ -35,7 +43,10 @@ export class ClaudePrdWriter extends PrdWriter {
   }
 }
 
-function prompt({ request: { label, idea, figma }, messages, prd, lines, products }: PrdSource): string {
-  const told = { map: { lines, products }, request: { label, idea, figma }, messages, prd };
-  return `맵에 있는 제품과 요청, 나눈 대화, 지난 PRD예요. PRD를 적어요.\n\n${JSON.stringify(told, null, 2)}`;
+function prompt(source: PrdSource): string {
+  const { messages, prd, lines, products, policies } = source;
+  const { label, idea, figma } = source.request;
+  const topics = policies.map(({ id, label, when }) => ({ id, label, when }));
+  const told = { map: { lines, products }, topics, request: { label, idea, figma }, messages, prd };
+  return `맵에 있는 제품과 역할에게 넘길 일, 요청, 나눈 대화, 지난 PRD예요. PRD를 적어요.\n\n${JSON.stringify(told, null, 2)}`;
 }

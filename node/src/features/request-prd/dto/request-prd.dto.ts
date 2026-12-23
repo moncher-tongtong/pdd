@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRD_STATES, RULE_CHECKS } from '../constants/request-prd.constant.js';
-import type { Prd, PrdDecision, PrdRule, PrdScreen, PrdState } from '../entities/request-prd.entity.js';
+import type {
+  Prd,
+  PrdAsk,
+  PrdDecision,
+  PrdRule,
+  PrdScreen,
+  PrdState,
+} from '../entities/request-prd.entity.js';
 import type { RequestPrdResponse } from '../interfaces/request-prd-response.interface.js';
 
 export class PrdLineDto implements Pick<NonNullable<Prd['line']>, keyof PrdLineDto> {
@@ -32,6 +39,15 @@ export class PrdDecisionDto implements Pick<PrdDecision, keyof PrdDecisionDto> {
   @ApiProperty() answer!: string;
 }
 
+export class PrdAskDto implements Pick<PrdAsk, keyof PrdAskDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: '팀이 정한 결정의 id예요.' }) topic!: string;
+  @ApiProperty() question!: string;
+  @ApiProperty({ description: '왜 역할이 정해야 하는지예요.' }) why!: string;
+  @ApiProperty({ description: 'AI가 추천하는 답이에요.' }) suggestion!: string;
+  @ApiPropertyOptional({ description: '역할이 정한 답이에요. 아직 기다리면 없어요.' }) answer?: string;
+}
+
 export class PrdDto implements Pick<Prd, keyof PrdDto> {
   @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
   @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
@@ -42,6 +58,7 @@ export class PrdDto implements Pick<Prd, keyof PrdDto> {
   @ApiProperty({ type: [String], description: '이번에 하지 않는 것이에요.' }) excluded!: string[];
   @ApiProperty({ type: [String], description: '가설이 맞는지 보려고 셀 행동이에요.' }) events!: string[];
   @ApiProperty({ type: [PrdDecisionDto] }) decided!: PrdDecisionDto[];
+  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음이에요.' }) asks!: PrdAskDto[];
   @ApiProperty({ type: [String], description: '아직 정하지 않은 물음이에요.' }) open!: string[];
 }
 
@@ -64,6 +81,7 @@ export const COVERED: [
   Covers<PrdRuleDto, PrdRule>,
   Covers<PrdScreenDto, PrdScreen>,
   Covers<PrdDecisionDto, PrdDecision>,
+  Covers<PrdAskDto, PrdAsk>,
   Covers<PrdDto, Prd>,
   Covers<RequestPrdDto, RequestPrdResponse>,
-] = [true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true];

@@ -1,7 +1,3 @@
-import type { TASK_KINDS } from '../constants/team.constant.js';
-
-export type TaskKind = (typeof TASK_KINDS)[number];
-
 export interface Role {
   id: string;
   label: string;
@@ -22,9 +18,12 @@ export interface Need {
   count: number;
 }
 
-/** `needs`를 모두 채워야 결정이 끝나요. */
+/** 대화하는 사람끼리 정하지 않고 역할에게 넘기는 결정이에요. `needs`를 모두 채워야 끝나요. */
 export interface Policy {
-  kind: TaskKind;
+  id: string;
+  label: string;
+  /** 어떤 물음이 여기에 들어가는지예요. 에이전트가 읽고 넘길지 정해요. */
+  when: string;
   needs: Need[];
 }
 

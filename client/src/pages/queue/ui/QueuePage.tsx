@@ -27,6 +27,7 @@ export function QueuePage({ talking }: { talking?: string }) {
               {closed.map((task) => (
                 <article key={task.id} className="req-card" aria-label={task.label}>
                   <Title task={task} />
+                  {task.ask && <p>{task.ask.question}</p>}
                   <Votes task={task} />
                   {task.doing && (
                     <p role="status" className="fm-muted">
@@ -51,11 +52,11 @@ export function QueuePage({ talking }: { talking?: string }) {
   );
 }
 
-function Title({ task: { kind, label, state, createdAt, needs } }: { task: Task }) {
+function Title({ task: { topic, label, state, createdAt, needs } }: { task: Task }) {
   return (
     <header>
       <h2>{label}</h2>
-      <span className="chip">{UI.team.kinds[kind]}</span>
+      <span className="chip">{topic}</span>
       {state === 'waiting' ? (
         needs.map((need) => (
           <span key={need.label} className={`chip ${need.done >= need.count ? 's-pass' : ''}`}>
@@ -71,20 +72,37 @@ function Title({ task: { kind, label, state, createdAt, needs } }: { task: Task 
 }
 
 function Votes({ task: { votes } }: { task: Task }) {
-  return votes.map(({ member, name, roles, approve, note }) => (
+  return votes.map(({ member, name, roles, note }) => (
     <p key={member}>
       <strong>{name}</strong> <span className="fm-muted">{roles.join(', ')}</span>{' '}
-      {approve ? UI.queue.states.approved : note}
+      {note ?? UI.queue.states.approved}
     </p>
   ));
 }
 
 function Waiting({ task, talking }: { task: Task; talking: boolean }) {
+  const { ask, prd } = task;
   return (
     <article className="req-card" aria-label={task.label}>
       <Title task={task} />
+      {ask && (
+        <>
+          <strong>{ask.question}</strong>
+          <p className="fm-muted">{ask.why}</p>
+        </>
+      )}
       <Votes task={task} />
-      <div className="prd">{task.prd && <PrdDocument prd={task.prd} />}</div>
+      {prd &&
+        (ask ? (
+          <details className="prd">
+            <summary>{UI.queue.seePrd}</summary>
+            <PrdDocument prd={prd} />
+          </details>
+        ) : (
+          <div className="prd">
+            <PrdDocument prd={prd} />
+          </div>
+        ))}
       <Decide task={task}>
         <a
           className="fm-button"

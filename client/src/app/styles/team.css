@@ -53,6 +53,18 @@
   border-color: transparent;
   background: none;
 }
+.team-section li.team-policy {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+.team-policy > .team-when,
+.team-policy > .team-roles {
+  flex: 1 0 100%;
+}
+.team-add > .team-when {
+  flex: 1 1 260px;
+}
 .team-email {
   flex: none;
   width: 170px;

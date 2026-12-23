@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { TASK_KINDS } from '../constants/team.constant.js';
-import type { TaskKind, Member, Need, Policy, Role } from '../entities/team.entity.js';
+import type { Member, Need, Policy, Role } from '../entities/team.entity.js';
 import type { TeamResponse } from '../interfaces/team-response.interface.js';
 
 export class RoleFormDto {
@@ -27,11 +26,13 @@ export class NeedDto implements Pick<Need, keyof NeedDto> {
 }
 
 export class PolicyFormDto {
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: '어떤 물음이 여기에 들어가는지예요. AI가 읽고 넘길지 정해요.' }) when!: string;
   @ApiProperty({ type: [NeedDto], description: '모두 채워야 결정이 끝나요.' }) needs!: NeedDto[];
 }
 
 export class PolicyDto extends PolicyFormDto implements Pick<Policy, keyof PolicyDto> {
-  @ApiProperty({ enum: TASK_KINDS, enumName: 'TaskKind' }) kind!: TaskKind;
+  @ApiProperty() id!: string;
 }
 
 export class QuorumFormDto {
