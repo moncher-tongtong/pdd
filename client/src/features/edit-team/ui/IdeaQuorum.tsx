@@ -5,10 +5,10 @@ import { useTeamChange } from '../model/useTeamChange';
 import { TeamSection } from './TeamSection';
 
 export function IdeaQuorum({ team: { ideaQuorum, members } }: { team: Team }) {
-  const { mutate, error } = useTeamChange();
+  const { mutate, isPending, error } = useTeamChange();
   const change = (count: number): void => mutate(() => putIdeaQuorum({ count }));
   return (
-    <TeamSection title={UI.team.ideaQuorum} hint={UI.team.ideaQuorumHint} error={error}>
+    <TeamSection title={UI.team.ideaQuorum} hint={UI.team.ideaQuorumHint} saving={isPending} error={error}>
       <label className="fm-button team-quorum">
         {UI.team.ideaQuorumLabel}
         <select value={ideaQuorum} onChange={({ target }) => change(Number(target.value))}>

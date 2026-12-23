@@ -96,7 +96,9 @@ describe('결정할 일 화면', () => {
       [fixed, returned],
     );
     render(<App />);
-    expect((await screen.findByRole('status')).textContent).toBe('AI가 이야기를 PRD에 반영하고 있어요.');
+    expect(
+      (await screen.findByText('AI가 이야기를 PRD에 반영하고 있어요.')).closest('[role=status]'),
+    ).toBeTruthy();
     sent.push('고침');
     await screen.findByText('여러 명에게 보내기', undefined, { timeout: 4000 });
     expect(screen.queryByRole('status')).toBeNull();

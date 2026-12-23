@@ -2,6 +2,7 @@ import type { SubmitEvent } from 'react';
 import type { Idea } from '@/entities/idea';
 import { postOpinion } from '@/shared/api/generated/idea/idea';
 import { UI } from '@/shared/config/ui';
+import { ActionButton } from '@/shared/ui/ActionButton';
 import { useIdeaChange } from '../model/useIdeaChange';
 
 export function OpinionForm({ idea: { id } }: { idea: Idea }) {
@@ -22,9 +23,9 @@ export function OpinionForm({ idea: { id } }: { idea: Idea }) {
         placeholder={UI.idea.opinionPlaceholder}
       />
       {error && <p role="alert">{error.message}</p>}
-      <button className="fm-button" disabled={isPending}>
+      <ActionButton busy={isPending} disabled={isPending}>
         {UI.idea.addOpinion}
-      </button>
+      </ActionButton>
     </form>
   );
 }

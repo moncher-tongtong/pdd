@@ -10,7 +10,7 @@ import { TeamSection } from './TeamSection';
 
 /** 어떤 일을 넘기고 역할마다 몇 명이 결정하는지 정해요. 0명이면 그 역할은 결정하지 않아요. */
 export function Policies({ team: { policies, roles, members } }: { team: Team }) {
-  const { mutate, error } = useTeamChange();
+  const { mutate, isPending, error } = useTeamChange();
   const save = ({ id, ...policy }: Policy, change: Partial<Policy>): void =>
     mutate(() => putPolicy(id, { ...policy, ...change }));
   const choose = (policy: Policy, role: string, count: number): void => {
@@ -24,7 +24,7 @@ export function Policies({ team: { policies, roles, members } }: { team: Team })
     mutate(() => postPolicy({ label, when, needs: [{ role, count: 1 }] }), { onSuccess: () => form.reset() });
   };
   return (
-    <TeamSection title={UI.team.policies} hint={UI.team.policiesHint} error={error}>
+    <TeamSection title={UI.team.policies} hint={UI.team.policiesHint} saving={isPending} error={error}>
       <ul>
         {policies.map((policy) => (
           <li key={policy.id} className="team-policy">

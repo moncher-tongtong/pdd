@@ -1,6 +1,5 @@
 import {
   AssistantRuntimeProvider,
-  AuiIf,
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
@@ -9,15 +8,18 @@ import {
 import type { AppendMessage, ThreadMessageLike } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Square } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
+import { ChatWork } from '@/entities/request-chat';
 import type { ChatMessage, RequestChat } from '@/entities/request-chat';
 import {
   getGetChatQueryKey,
+  useDeleteChatReply,
   usePostChatMessage,
   usePostChatReply,
 } from '@/shared/api/generated/request-chat/request-chat';
 import { UI } from '@/shared/config/ui';
+import { ActionButton } from '@/shared/ui/ActionButton';
 
 const ROLES = { person: 'user', agent: 'assistant' } as const;
 
@@ -40,6 +42,7 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
   };
   const say = usePostChatMessage({ mutation });
   const ask = usePostChatReply({ mutation });
+  const cancel = useDeleteChatReply({ mutation });
   const runtime = useExternalStoreRuntime({
     messages: chat.messages,
     convertMessage,
@@ -48,16 +51,20 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
       const text = content.map((part) => (part.type === 'text' ? part.text : '')).join('');
       await say.mutateAsync({ id: requestId, data: { text } });
     },
+    onCancel: async () => {
+      await cancel.mutateAsync({ id: requestId });
+    },
   });
-  const error = say.error ?? ask.error;
+  const error = say.error ?? ask.error ?? cancel.error;
   const askButton = (
-    <button
-      className="fm-button fm-primary"
+    <ActionButton
+      primary
+      busy={ask.isPending}
       disabled={ask.isPending}
       onClick={() => ask.mutate({ id: requestId })}
     >
       {chat.state === 'new' ? UI.chat.start : UI.chat.retry}
-    </button>
+    </ActionButton>
   );
   return (
     <AssistantRuntimeProvider runtime={runtime}>
@@ -73,11 +80,7 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
           <ThreadPrimitive.Messages>
             {({ message }) => (message.role === 'user' ? <PersonMessage /> : <AgentMessage />)}
           </ThreadPrimitive.Messages>
-          {chat.writingPrd && (
-            <p role="status" className="fm-muted">
-              {UI.chat.writingPrd}
-            </p>
-          )}
+          <ChatWork chat={chat} />
           {chat.state === 'stopped' && (
             <div className="chat-notice">
               <p role="alert">{chat.problem ?? UI.chat.stopped}</p>
@@ -96,9 +99,19 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
                 aria-label={UI.chat.input}
                 placeholder={UI.chat.placeholder}
               />
-              <ComposerPrimitive.Send className="fm-button fm-primary" aria-label={UI.chat.send}>
-                <ArrowUp size={16} />
-              </ComposerPrimitive.Send>
+              {chat.state === 'replying' ? (
+                <ComposerPrimitive.Cancel
+                  className="fm-button fm-primary"
+                  aria-label={UI.chat.cancel}
+                  title={UI.chat.cancel}
+                >
+                  <Square size={16} />
+                </ComposerPrimitive.Cancel>
+              ) : (
+                <ComposerPrimitive.Send className="fm-button fm-primary" aria-label={UI.chat.send}>
+                  <ArrowUp size={16} />
+                </ComposerPrimitive.Send>
+              )}
             </ComposerPrimitive.Root>
           </ThreadPrimitive.ViewportFooter>
         </ThreadPrimitive.Viewport>
@@ -119,9 +132,6 @@ function AgentMessage() {
   return (
     <MessagePrimitive.Root className="chat-agent">
       <MessagePrimitive.Parts components={{ Text: Markdown }} />
-      <AuiIf condition={({ message }) => message.parts.length === 0}>
-        <p className="fm-muted">{UI.chat.thinking}</p>
-      </AuiIf>
     </MessagePrimitive.Root>
   );
 }

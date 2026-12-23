@@ -94,6 +94,7 @@
 }
 .prd > summary .chip {
   margin-left: 8px;
+  vertical-align: middle;
 }
 .prd > .panel-section {
   margin-top: 16px;

@@ -22,7 +22,7 @@ export class RequestPrdService {
   readonly written = new Subject<PrdVersion>();
 
   /** 요청마다 마지막으로 시작한 옮겨 적기예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
-  private readonly writings = new Map<string, { problem?: string }>();
+  private readonly writings = new Map<string, { startedAt: number; problem?: string }>();
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -38,9 +38,8 @@ export class RequestPrdService {
     const prd = this.requestPrdRepository.latest(requestId)?.prd;
     const left = prd ? leftIn(prd) : [];
     const writing = this.writings.get(requestId);
-    if (writing) {
-      return { state: writing.problem ? 'stopped' : 'writing', problem: writing.problem, prd, left };
-    }
+    if (writing?.problem) return { state: 'stopped', problem: writing.problem, prd, left };
+    if (writing) return { state: 'writing', writingSince: writing.startedAt, prd, left };
     return { state: !prd ? 'new' : left.length ? 'open' : 'settled', prd, left };
   }
 
@@ -69,7 +68,7 @@ export class RequestPrdService {
 
   private async write(source: PrdSource): Promise<void> {
     const { id } = source.request;
-    const writing: { problem?: string } = {};
+    const writing: { startedAt: number; problem?: string } = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
     try {
       const prd = handed(checked(await this.prdWriter.write(source, SCHEMA)), source);

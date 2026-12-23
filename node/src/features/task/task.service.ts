@@ -152,6 +152,7 @@ export class TaskService {
       needs: seats.map((seat) => ({ label: seat.label, count: seat.count, done: doneIn(task, seat) })),
       mine: canDecide(seats, me) && !isWaitingOthers(task, seats, me),
       blocked: this.blocked(task, seats, me),
+      doing: this.doing(task),
       prd: this.requestPrdService.find(task.requestId).prd,
     };
   }
@@ -181,8 +182,8 @@ export class TaskService {
   }
 
   private doing({ requestId }: Task): string | undefined {
-    const { state, writingPrd } = this.requestChatService.find(requestId);
-    return state === 'replying' || writingPrd ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
+    const { replyingSince, writingPrdSince } = this.requestChatService.find(requestId);
+    return replyingSince || writingPrdSince ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
   }
 
   private blocked(task: Task, seats: Seat[], me: Member): string | undefined {

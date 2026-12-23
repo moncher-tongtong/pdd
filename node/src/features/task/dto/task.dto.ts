@@ -37,7 +37,7 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ description: '내가 결정할 차례인지예요.' }) mine!: boolean;
   @ApiPropertyOptional({ description: '지금 내가 결정할 수 없는 까닭이에요.' }) blocked?: string;
   @ApiPropertyOptional({ description: '기다리는 동안 보고 결정할 PRD예요.' }) prd?: PrdDto;
-  @ApiPropertyOptional({ description: '결정을 AI가 PRD에 옮기는 동안 무엇을 하고 있는지예요.' })
+  @ApiPropertyOptional({ description: 'AI가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요.' })
   doing?: string;
 }
 

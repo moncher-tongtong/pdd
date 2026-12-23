@@ -10,6 +10,7 @@ import { RequestsPage } from '@/pages/requests';
 import { SettingsPage } from '@/pages/settings';
 import { UI } from '@/shared/config/ui';
 import { buildIn, chatIn, ideaIn, ROUTES, useRoute } from '@/shared/lib/route';
+import { Working } from '@/shared/ui/Working';
 import { Sidebar } from '@/widgets/sidebar';
 
 function ranAt(seconds: number): string {
@@ -20,7 +21,16 @@ function ranAt(seconds: number): string {
 }
 
 /** 문제가 있으면 화면 위에 보여요. 그릴 수 없을 만큼 틀렸으면 문제만 보여요. */
-export function Shell({ charted: { problems, map }, remote }: { charted: Charted; remote?: Remote }) {
+export function Shell({
+  charted: { problems, map },
+  remote,
+  lost,
+}: {
+  charted: Charted;
+  remote?: Remote;
+  /** 서버와 끊겨서 지금 보이는 것이 멈춰 있는지예요. */
+  lost?: boolean;
+}) {
   const notice = problems.length > 0 && (
     <section className="fm-problems">
       <h2>{UI.problems(problems.length)}</h2>
@@ -33,7 +43,7 @@ export function Shell({ charted: { problems, map }, remote }: { charted: Charted
   );
   if (!map) return notice;
   return (
-    <Frame view={map} remote={remote}>
+    <Frame view={map} remote={remote} lost={lost}>
       {notice}
     </Frame>
   );
@@ -47,7 +57,17 @@ const TITLES: Record<string, string> = {
   [ROUTES.settings]: UI.pages.settings,
 };
 
-function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
+function Frame({
+  view,
+  remote,
+  lost,
+  children,
+}: {
+  view: MapView;
+  remote?: Remote;
+  lost?: boolean;
+  children: ReactNode;
+}) {
   const address = useRoute();
   const talking = chatIn(address);
   const building = buildIn(address);
@@ -61,6 +81,7 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
         <header className="shell-head">
           <h1>{product?.label ?? TITLES[route] ?? UI.pages.features}</h1>
           <span className="shell-note">{product?.problem}</span>
+          {lost && <Working>{UI.disconnected}</Working>}
           <span className="fm-run">{view.ranAt === undefined ? UI.noRun : UI.ranAt(ranAt(view.ranAt))}</span>
           <NotifyButton />
           <ThemeButton />

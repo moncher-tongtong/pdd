@@ -22,5 +22,6 @@ import { IdeaService } from './idea.service.js';
   ],
   controllers: [IdeaController],
   providers: [IdeaService],
+  exports: [IdeaService],
 })
 export class IdeaModule {}

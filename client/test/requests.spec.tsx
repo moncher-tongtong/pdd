@@ -53,7 +53,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
-      'api/requests/a/chat': { state: 'new', messages: [], writingPrd: false },
+      'api/requests/a/chat': { state: 'new', messages: [] },
       'api/requests/a/prd': { state: 'settled', left: [], prd: PRD },
       'api/requests/a/build': build,
       'api/requests/a/build/steps': STEPS,

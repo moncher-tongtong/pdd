@@ -6,6 +6,8 @@ export interface RequestChatResponse {
   problem?: string;
   /** 먼저 적은 것부터예요. 쓰고 있는 답은 쓴 만큼 마지막에 들어 있어요. */
   messages: ChatMessage[];
-  /** 마친 답을 PRD로 옮겨 적고 있는지예요. */
-  writingPrd: boolean;
+  /** 답을 쓰고 있으면 쓰기 시작한 때예요. 1970년부터 센 초예요. */
+  replyingSince?: number;
+  /** 마친 답을 PRD로 옮겨 적고 있으면 적기 시작한 때예요. 1970년부터 센 초예요. */
+  writingPrdSince?: number;
 }

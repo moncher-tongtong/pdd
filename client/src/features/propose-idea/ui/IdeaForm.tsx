@@ -3,13 +3,16 @@ import type { ReactNode, SubmitEvent } from 'react';
 import { getGetIdeasQueryKey, usePostIdea } from '@/shared/api/generated/idea/idea';
 import type { Place } from '@/entities/idea';
 import { UI } from '@/shared/config/ui';
+import { ActionButton } from '@/shared/ui/ActionButton';
 
 const { fields, examples, hints } = UI.idea;
 
-/** 적은 그대로 서버에 보내요. 서버가 받으면 양식을 비우고 `onDone`을 불러요. 맵에서 고른 자리에 적을 때는 그 자리를 함께 보내요. */
+/** 적은 그대로 서버에 보내요. 목록에 나오면 양식을 비우고 `onDone`을 불러요. 맵에서 고른 자리에 적을 때는 그 자리를 함께 보내요. */
 export function IdeaForm({ place, onDone }: { place?: Place; onDone: () => void }) {
   const client = useQueryClient();
-  const { mutate, isPending, error } = usePostIdea();
+  const { mutate, isPending, error } = usePostIdea({
+    mutation: { onSuccess: () => client.invalidateQueries({ queryKey: getGetIdeasQueryKey() }) },
+  });
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -23,7 +26,6 @@ export function IdeaForm({ place, onDone }: { place?: Place; onDone: () => void 
         onSuccess: () => {
           form.reset();
           onDone();
-          void client.invalidateQueries({ queryKey: getGetIdeasQueryKey() });
         },
       },
     );
@@ -40,9 +42,9 @@ export function IdeaForm({ place, onDone }: { place?: Place; onDone: () => void 
         <input name="figma" placeholder={examples.figma} />
       </Field>
       {error instanceof Error && <p role="alert">{error.message}</p>}
-      <button className="fm-button fm-primary" disabled={isPending}>
+      <ActionButton primary busy={isPending} disabled={isPending}>
         {UI.idea.submit}
-      </button>
+      </ActionButton>
     </form>
   );
 }

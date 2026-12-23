@@ -1,0 +1,36 @@
+import { Injectable } from '@nestjs/common';
+import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { IdeaService } from '../idea/idea.service.js';
+import { RequestBuildService } from '../request-build/request-build.service.js';
+import { RequestChatService } from '../request-chat/request-chat.service.js';
+import { WORK_KINDS } from './constants/work.constant.js';
+import type { Work } from './entities/work.entity.js';
+
+@Injectable()
+export class WorkService {
+  constructor(
+    private readonly ideaService: IdeaService,
+    private readonly featureRequestService: FeatureRequestService,
+    private readonly requestChatService: RequestChatService,
+    private readonly requestBuildService: RequestBuildService,
+  ) {}
+
+  list(): Work[] {
+    const summaries = this.ideaService
+      .list()
+      .flatMap(({ id, label, summarizingSince: startedAt }): Work[] =>
+        startedAt ? [{ kind: 'summary', id, label, startedAt }] : [],
+      );
+    const requests = this.featureRequestService.list().flatMap(({ id, label }): Work[] => {
+      const { replyingSince, writingPrdSince } = this.requestChatService.find(id);
+      const { state, startedAt } = this.requestBuildService.find(id);
+      const building = WORK_KINDS.find((kind) => kind === state);
+      return [
+        ...(replyingSince ? [{ kind: 'reply', id, label, startedAt: replyingSince } as const] : []),
+        ...(writingPrdSince ? [{ kind: 'prd', id, label, startedAt: writingPrdSince } as const] : []),
+        ...(building ? [{ kind: building, id, label, startedAt }] : []),
+      ];
+    });
+    return [...summaries, ...requests];
+  }
+}

@@ -5,6 +5,7 @@ import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { Elapsed } from '@/shared/ui/Elapsed';
 import { IconButton } from '@/shared/ui/IconButton';
+import { Loading } from '@/shared/ui/Loading';
 import { Head } from '@/shared/ui/panel';
 import { Spinner } from '@/shared/ui/Spinner';
 import { BuildChip } from './BuildChip';
@@ -12,7 +13,7 @@ import { StepText } from './StepText';
 
 /** 목록 옆에서 에이전트가 만들면서 한 일을 차례로 봐요. 맨 아래를 보고 있으면 새로 한 일을 따라가요. */
 export function BuildPanel({ requestId, label }: { requestId: string; label?: string }) {
-  const { data: steps, error } = useBuildSteps(requestId);
+  const { data: steps, error, isPending } = useBuildSteps(requestId);
   const { data: build } = useBuild(requestId);
   return (
     <aside className="panel chat-panel" aria-label={UI.build.steps}>
@@ -23,6 +24,7 @@ export function BuildPanel({ requestId, label }: { requestId: string; label?: st
         {label} <BuildChip requestId={requestId} />
       </Head>
       {error instanceof Error && <p role="alert">{error.message}</p>}
+      {isPending && <Loading />}
       <div className="build-steps">
         <ol>
           {steps?.map((step, index) => (

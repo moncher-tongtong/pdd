@@ -2,6 +2,7 @@ import { ChatAgent } from '../../features/request-chat/interfaces/chat-agent.int
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import type { Policy } from '../../features/team/entities/team.entity.js';
 import { runClaude } from './claude.process.js';
+import type { StreamEvent } from './claude.process.js';
 
 const ROLE = `\
 이 앱에 더할 새 기능을 요청한 사람들과 이야기하며 무엇을 만들지 정하는 기획자예요. 요청에는 컨펌한 정리와 사람들이 더한 의견이 적혀 있어요. 의견은 만들 때 담기로 하고 남긴 것이니 다시 묻지 않고 받아들여요. 의견끼리 부딪히거나 정리와 맞지 않는 것부터 물어요.
@@ -34,15 +35,20 @@ export class ClaudeChatAgent extends ChatAgent {
     super();
   }
 
-  async reply(turn: ChatTurn, onText: (text: string) => void): Promise<{ text: string; session: string }> {
+  async reply(
+    turn: ChatTurn,
+    onText: (text: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ text: string; session: string }> {
     let text = '';
-    const { result, session_id } = await runClaude(this.app, options(turn), prompt(turn), (event) => {
+    const onStream = (event: StreamEvent): void => {
       // 코드를 읽기 전에 한 말은 답이 아니라서 새 말을 시작하면 비워요.
       if (event.type === 'message_start') text = '';
       if (event.delta?.type !== 'text_delta') return;
       text += event.delta.text;
       onText(text);
-    });
+    };
+    const { result, session_id } = await runClaude(this.app, options(turn), prompt(turn), onStream, signal);
     return { text: result!, session: session_id };
   }
 }

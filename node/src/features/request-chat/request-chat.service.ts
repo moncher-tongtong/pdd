@@ -7,10 +7,17 @@ import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
 
+/** 쓰고 있는 답이에요. */
+interface Reply {
+  text: string;
+  startedAt: number;
+  abort: AbortController;
+}
+
 @Injectable()
 export class RequestChatService {
   /** 요청마다 쓰고 있는 답이나 답을 마치지 못한 까닭이에요. 마친 답은 저장소에 있어요. */
-  private readonly replies = new Map<string, { text: string } | { problem: string }>();
+  private readonly replies = new Map<string, Reply | { problem: string }>();
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -23,18 +30,18 @@ export class RequestChatService {
   find(requestId: string): RequestChatResponse {
     this.featureRequestService.find(requestId);
     const messages = this.requestChatRepository.messages(requestId);
-    const writingPrd = this.requestPrdService.find(requestId).state === 'writing';
+    const writingPrdSince = this.requestPrdService.find(requestId).writingSince;
     const reply = this.replies.get(requestId);
     if (reply && 'text' in reply) {
       if (reply.text) messages.push({ author: 'agent', text: reply.text });
-      return { state: 'replying', messages, writingPrd };
+      return { state: 'replying', messages, replyingSince: reply.startedAt, writingPrdSince };
     }
     const last = messages.at(-1);
     return {
       state: !last ? 'new' : last.author === 'agent' ? 'ready' : 'stopped',
       problem: reply?.problem,
       messages,
-      writingPrd,
+      writingPrdSince,
     };
   }
 
@@ -58,8 +65,18 @@ export class RequestChatService {
     return this.find(requestId);
   }
 
+  /** 쓰던 답을 버려요. 사람이 한 말은 남아서 다시 답을 받거나 말을 더할 수 있어요. */
+  cancel(requestId: string): RequestChatResponse {
+    const reply = this.replies.get(requestId);
+    if (!reply || !('abort' in reply)) throw new ConflictException('지금은 쓰고 있는 답이 없어요.');
+    reply.abort.abort();
+    this.stop(requestId, '답 받기를 취소했어요.');
+    return this.find(requestId);
+  }
+
   private async reply(request: FeatureRequest): Promise<void> {
-    this.replies.set(request.id, { text: '' });
+    const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
+    this.replies.set(request.id, reply);
     try {
       const { text, session } = await this.chatAgent.reply(
         {
@@ -69,16 +86,22 @@ export class RequestChatService {
           prd: this.requestPrdService.find(request.id).prd,
           policies: this.teamService.find().policies,
         },
-        (written) => this.replies.set(request.id, { text: written }),
+        (written) => (reply.text = written),
+        reply.abort.signal,
       );
+      if (reply.abort.signal.aborted) return;
       this.requestChatRepository.add(request.id, { author: 'agent', text });
       this.requestChatRepository.keepSession(request.id, session);
       this.replies.delete(request.id);
       this.requestPrdService.rewrite(request.id);
     } catch (error) {
-      // 이어 가던 자리가 지워져서 실패했을 수 있어요. 다음에는 처음부터 들려줘요.
-      this.requestChatRepository.keepSession(request.id, undefined);
-      this.replies.set(request.id, { problem: (error as Error).message });
+      if (!reply.abort.signal.aborted) this.stop(request.id, (error as Error).message);
     }
+  }
+
+  /** 이어 가던 자리가 지워졌거나 쓰다 만 답이 남아 있을 수 있어서, 다음에는 처음부터 들려줘요. */
+  private stop(requestId: string, problem: string): void {
+    this.requestChatRepository.keepSession(requestId, undefined);
+    this.replies.set(requestId, { problem });
   }
 }

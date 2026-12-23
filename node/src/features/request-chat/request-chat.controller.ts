@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { ChatTextDto, RequestChatDto } from './dto/request-chat.dto.js';
@@ -37,5 +37,13 @@ export class RequestChatController {
   @ApiCreatedResponse({ type: RequestChatDto })
   postReply(@Param('id') id: string): RequestChatResponse {
     return this.requestChatService.ask(id);
+  }
+
+  /** DELETE /api/requests/:id/chat/reply 로 쓰고 있는 답을 취소해요. */
+  @Delete('reply')
+  @ApiOperation({ operationId: 'deleteChatReply', summary: '쓰고 있는 답을 취소해요.' })
+  @ApiOkResponse({ type: RequestChatDto })
+  deleteReply(@Param('id') id: string): RequestChatResponse {
+    return this.requestChatService.cancel(id);
   }
 }

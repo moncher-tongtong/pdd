@@ -9,7 +9,7 @@ import { NameInput } from './NameInput';
 import { TeamSection } from './TeamSection';
 
 export function Roles({ team: { roles } }: { team: Team }) {
-  const { mutate, error } = useTeamChange();
+  const { mutate, isPending, error } = useTeamChange();
   const add = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -17,7 +17,7 @@ export function Roles({ team: { roles } }: { team: Team }) {
     mutate(() => postRole({ label }), { onSuccess: () => form.reset() });
   };
   return (
-    <TeamSection title={UI.team.roles} hint={UI.team.rolesHint} error={error}>
+    <TeamSection title={UI.team.roles} hint={UI.team.rolesHint} saving={isPending} error={error}>
       <ul>
         {roles.map(({ id, label }) => (
           <li key={id}>

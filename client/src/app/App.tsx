@@ -4,6 +4,7 @@ import { useMap, useRemote } from '@/entities/map';
 import { useFollowMap } from '@/features/follow-map';
 import { useNotify } from '@/features/notify';
 import { UI } from '@/shared/config/ui';
+import { Loading } from '@/shared/ui/Loading';
 import { Shell } from './Shell';
 
 /**
@@ -29,7 +30,7 @@ export function App() {
 function Served() {
   const { data, isError } = useMap();
   const remote = useRemote();
-  useFollowMap();
+  const lost = useFollowMap();
   useNotify();
 
   const title = data?.map?.title;
@@ -37,6 +38,6 @@ function Served() {
     if (title) document.title = title;
   }, [title]);
 
-  if (data) return <Shell charted={data} remote={remote} />;
-  return isError ? <Shell charted={{ problems: [UI.loadFailed] }} /> : null;
+  if (data) return <Shell charted={data} remote={remote} lost={lost} />;
+  return isError ? <Shell charted={{ problems: [UI.loadFailed] }} /> : <Loading />;
 }

@@ -139,6 +139,7 @@ describe('서버', () => {
       '/api/requests/{id}/build/merge',
       '/api/requests/{id}/deploy',
       '/api/notices',
+      '/api/works',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');
     const schemas = components!.schemas as Record<string, { required?: string[]; properties: object }>;

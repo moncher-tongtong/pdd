@@ -13,6 +13,7 @@ import { RequestChatModule } from './features/request-chat/request-chat.module.j
 import { RequestDeployModule } from './features/request-deploy/request-deploy.module.js';
 import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 import { TeamModule } from './features/team/team.module.js';
+import { WorkModule } from './features/work/work.module.js';
 
 /** 맵 서버예요. */
 @Module({
@@ -31,6 +32,7 @@ import { TeamModule } from './features/team/team.module.js';
     RequestBuildModule,
     RequestDeployModule,
     NoticeModule,
+    WorkModule,
   ],
 })
 export class AppModule {}

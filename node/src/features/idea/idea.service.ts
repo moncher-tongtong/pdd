@@ -28,7 +28,7 @@ const now = (): number => Date.now() / 1000;
 @Injectable()
 export class IdeaService {
   /** 아이디어마다 마지막으로 시작한 정리예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
-  private readonly writings = new Map<string, { problem?: string }>();
+  private readonly writings = new Map<string, { startedAt: number; problem?: string }>();
 
   constructor(
     private readonly ideaRepository: IdeaRepository,
@@ -115,7 +115,7 @@ export class IdeaService {
   }
 
   private async write({ id, label, body, figma, place }: Idea): Promise<void> {
-    const writing: { problem?: string } = {};
+    const writing: { startedAt: number; problem?: string } = { startedAt: now() };
     this.writings.set(id, writing);
     try {
       const summary = await this.ideaWriter.write({ label, body, figma, place }, SCHEMA);
@@ -182,6 +182,7 @@ export class IdeaService {
 
   private told(idea: Idea, team: TeamResponse): IdeaResponse {
     const { confirmation, author, opinions, participants, ...rest } = idea;
+    const summaryState = this.summaryState(idea);
     return {
       ...rest,
       author: nameOf(author, team),
@@ -190,7 +191,8 @@ export class IdeaService {
       opinions: opinions.map((opinion) => ({ ...opinion, author: nameOf(opinion.author, team) })),
       participants: participants.map((member) => nameOf(member, team)),
       joined: participants.includes(team.me),
-      summaryState: this.summaryState(idea),
+      summaryState,
+      summarizingSince: summaryState === 'writing' ? this.writings.get(idea.id)!.startedAt : undefined,
       summary: this.ideaRepository.latestSummary(idea.id),
       problem: this.writings.get(idea.id)?.problem,
       blocked: confirmation ? undefined : this.blocked(idea, team),
