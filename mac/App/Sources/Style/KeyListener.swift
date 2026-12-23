@@ -32,7 +32,7 @@ private struct KeyListener: NSViewRepresentable {
         let window,
         event.window === window,
         window.attachedSheet == nil,
-        !(window.firstResponder is NSText),
+        (window.firstResponder as? NSText)?.isEditable != true,
         event.modifierFlags.isDisjoint(with: [.command, .option, .control]),
         let character = event.charactersIgnoringModifiers?.first
       else { return false }
