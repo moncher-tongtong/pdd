@@ -5,27 +5,22 @@ struct DecisionRow: View {
   let decision: Decision
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Image(systemName: decision.kind == .ask ? "questionmark.bubble" : "doc.text")
-        .foregroundStyle(decision.mine ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-        .frame(width: 20)
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(decision.label)
-          .lineLimit(1)
-          .fontWeight(decision.mine ? .semibold : .regular)
+    HStack(alignment: .top, spacing: 9) {
+      StatusGlyph(state: decision.state, progress: decision.progress)
+        .padding(.top, 1.5)
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(decision.label).fontWeight(.medium)
+          Spacer(minLength: 8)
+          Text(decision.createdAt, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+            .font(.subheadline)
+            .foregroundStyle(.tertiary)
+        }
         Text(decision.ask?.question ?? decision.topic)
-          .lineLimit(2)
           .font(.callout)
           .foregroundStyle(.secondary)
-        HStack {
-          Text(decision.state.label)
-          Spacer()
-          Text(decision.createdAt, format: .relative(presentation: .named))
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
       }
+      .lineLimit(1)
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .combine)

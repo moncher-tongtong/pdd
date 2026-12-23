@@ -1,4 +1,5 @@
 import Foundation
+import PDDApi
 import Testing
 @testable import PDD
 
@@ -9,8 +10,7 @@ struct DecisionQueueTests {
     let queue = DecisionQueue(source: FakeDecisions([.fixture()]))
     await queue.refresh()
     await queue.send(.approve, to: "a")
-    #expect(queue.waiting.isEmpty)
-    #expect(queue.closed.map(\.id) == ["a"])
+    #expect(queue.decisions?.map(\.state) == [.approved])
     #expect(queue.mineCount == 0)
   }
 
@@ -21,7 +21,7 @@ struct DecisionQueueTests {
     await queue.refresh()
     source.whileFetching { await queue.send(.approve, to: "a") }
     await queue.refresh()
-    #expect(queue.waiting.isEmpty)
+    #expect(queue.decisions?.map(\.state) == [.approved])
   }
 
   @Test
@@ -31,7 +31,7 @@ struct DecisionQueueTests {
     await queue.refresh()
     source.fail(with: URLError(.cannotConnectToHost))
     await queue.refresh()
-    #expect(queue.waiting.count == 1)
+    #expect(queue.decisions?.map(\.state) == [.waiting])
     #expect(queue.problem != nil)
     source.fail(with: nil)
     await queue.refresh()
@@ -47,6 +47,6 @@ struct DecisionQueueTests {
     await queue.send(.approve, to: "a")
     #expect(queue.refusal == .init(id: "a", reason: "이미 끝난 결정이에요."))
     #expect(queue.sending == nil)
-    #expect(queue.waiting.count == 1)
+    #expect(queue.decisions?.map(\.state) == [.waiting])
   }
 }

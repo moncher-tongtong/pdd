@@ -1,25 +1,42 @@
 import SwiftUI
 
-/// 기다리는 결정과 끝난 결정을 나눠 보여 줘요.
+/// 고른 묶음의 결정을 촘촘하게 늘어놓아요. J와 K, 화살표로 오르내려요.
 struct DecisionList: View {
-  let queue: DecisionQueue
-  @Binding var selection: Decision.ID?
+  let desk: DecisionDesk
+  @FocusState private var isFocused: Bool
 
   var body: some View {
-    List(selection: $selection) {
-      DecisionSection(title: "기다리는 결정", decisions: queue.waiting)
-      DecisionSection(title: "끝난 결정", decisions: queue.closed)
+    ScrollViewReader { proxy in
+      ScrollView {
+        LazyVStack(spacing: 1) {
+          ForEach(desk.shown) { decision in
+            Button { desk.select(decision.id) } label: { DecisionRow(decision: decision) }
+              .buttonStyle(.quietRow(isSelected: decision.id == desk.selection))
+          }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+      }
+      .onChange(of: desk.selection) { _, selection in proxy.scrollTo(selection) }
     }
-    .overlay { DecisionListNotice(decisions: queue.decisions, problem: queue.problem) }
-    .safeAreaBar(edge: .bottom) {
-      if queue.decisions != nil, let problem = queue.problem {
-        Label(problem, systemImage: "wifi.exclamationmark")
-          .font(.callout)
-          .padding(12)
-          .glassEffect(in: .rect(cornerRadius: 12))
-          .padding(12)
+    .scrollEdgeEffectStyle(.soft, for: .top)
+    .focusable()
+    .focusEffectDisabled()
+    .focused($isFocused)
+    .onKeyPress(keys: ["j", .downArrow]) { _ in move(by: 1) }
+    .onKeyPress(keys: ["k", .upArrow]) { _ in move(by: -1) }
+    .overlay { ListNotice(desk: desk) }
+    .safeAreaBar(edge: .top) { TabPicker(desk: desk) }
+    .onAppear { isFocused = true }
+    .onChange(of: desk.showsCommands) {
+      if !desk.showsCommands {
+        isFocused = true
       }
     }
-    .navigationTitle("결정할 일")
+  }
+
+  private func move(by offset: Int) -> KeyPress.Result {
+    desk.move(by: offset)
+    return .handled
   }
 }
