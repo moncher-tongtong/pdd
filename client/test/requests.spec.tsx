@@ -23,6 +23,20 @@ const CHANGES = [
   { path: 'App/Home.swift', kind: 'modified', added: 1, removed: 1, patch: '@@ -1 +1 @@\n-옛 줄\n+새 줄' },
 ];
 
+const WORKING = { doing: { kind: 'say', text: '테스트를 써요.' }, startedAt: 1, cancelable: true };
+const PRD = {
+  rules: [
+    { id: 'one', text: '한 명에게 보내요.', check: 'test' },
+    { id: 'near', text: '버튼이 사진 옆에 보여요.', check: 'screen' },
+  ],
+  screens: [],
+  excluded: [],
+  events: [],
+  decided: [],
+  asks: [],
+  open: [],
+};
+
 /** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
 let build: object;
 let posted: string[];
@@ -32,14 +46,15 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
     if (url === 'api/requests') return requests;
     if (init?.method === 'POST') {
       posted.push(url);
-      build = { state: 'building', doing: '테스트를 써요.' };
+      build = { ...WORKING, state: url.endsWith('merge') ? 'merging' : 'building' };
     }
+    if (init?.method === 'DELETE') build = { ...WORKING, state: 'merging', cancelable: false };
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/requests/a/chat': { state: 'new', messages: [], writingPrd: false },
-      'api/requests/a/prd': { state: 'new', left: [] },
+      'api/requests/a/prd': { state: 'settled', left: [], prd: PRD },
       'api/requests/a/build': build,
       'api/requests/a/build/steps': STEPS,
       'api/requests/a/build/changes': CHANGES,
@@ -59,6 +74,12 @@ beforeEach(() => {
       close(): void {}
     },
   );
+});
+beforeAll(() => {
+  // jsdom에는 아직 없어요.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
 });
 afterEach(cleanup);
 
@@ -88,7 +109,7 @@ describe('PRD 화면', () => {
     const made = within(await screen.findByRole('article', { name: '공유' }));
     expect((await made.findByRole('alert')).textContent).toBe('테스트가 실패했어요');
     fireEvent.click(made.getByRole('button', { name: '이어서 만들기' }));
-    expect((await made.findByRole('status')).textContent).toBe('테스트를 써요.');
+    expect((await made.findByRole('status')).textContent).toMatch(/^테스트를 써요\.\d+분 \d+초$/);
     expect(made.getByText('구현 중')).toBeTruthy();
     expect(made.queryByRole('button', { name: '이어서 만들기' })).toBeNull();
   });
@@ -132,7 +153,18 @@ describe('PRD 화면', () => {
     const told = await made.findByText(/화면으로 확인할 규칙이 남아 있어요/);
     expect(told.textContent).toContain('request/a');
     fireEvent.click(made.getByRole('button', { name: 'main에 합치기' }));
-    await screen.findByText('구현 중');
+    const asked = within(screen.getByRole('dialog', { name: 'main에 합칠까요?' }));
+    await asked.findByText('버튼이 사진 옆에 보여요.');
+    expect(asked.queryByText('한 명에게 보내요.')).toBeNull();
+    fireEvent.click(asked.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(posted).toEqual([]);
+
+    fireEvent.click(made.getByRole('button', { name: 'main에 합치기' }));
+    fireEvent.click(screen.getByRole('button', { name: '합치기' }));
+    fireEvent.click(await made.findByRole('button', { name: '합치기 취소' }));
+    const canceling = await made.findByRole<HTMLButtonElement>('button', { name: '취소하는 중' });
+    expect(canceling.disabled).toBe(true);
     expect(posted).toEqual(['api/requests/a/build/merge']);
   });
 });

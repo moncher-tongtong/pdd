@@ -127,6 +127,78 @@ body {
 .fm :is(.fm-primary, .fm-button[aria-current='true'], .fm-button[aria-pressed='true']) svg {
   color: inherit;
 }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  flex: none;
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 4s;
+  }
+}
+.working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.working-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.working-text,
+.working-text code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.working-text svg {
+  flex: none;
+}
+.elapsed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.confirm {
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.confirm::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.confirm[open] {
+  display: grid;
+  gap: 12px;
+}
+.confirm :is(h2, p, ul) {
+  margin: 0;
+}
+.confirm h2 {
+  font-size: 15px;
+}
+.confirm ul {
+  padding-left: 20px;
+}
+.confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fm-button[aria-busy='true']:disabled {
+  opacity: 0.7;
+}
 .fm-button:disabled {
   opacity: 0.5;
   cursor: default;

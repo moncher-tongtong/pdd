@@ -10,12 +10,19 @@ export abstract class AppWorkspace {
   abstract commit(requestId: string, message: string, signal: AbortSignal): Promise<void>;
   /** 앱의 검사를 돌려요. 걸리면 고칠 것을 `problem`으로, 통과하면 읽은 구조를 돌려줘요. */
   abstract check(requestId: string, signal: AbortSignal): Promise<{ problem: string } | CodeStructure>;
+  /** 사본의 제품 정의와 코드 구조예요. 합치면 앱의 맵이 돼요. */
+  abstract map(
+    requestId: string,
+    signal: AbortSignal,
+  ): Promise<{ definition: unknown; structure: CodeStructure }>;
   /**
-   * 만든 것을 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면 까닭을 던져요.
+   * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면
+   * 까닭을 던져요.
    *
-   * 만드는 사이에 `main`이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요.
+   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요. 옮기기 시작한 뒤에는
+   * 멈추라고 해도 끝까지 옮겨요.
    */
-  abstract merge(requestId: string, signal: AbortSignal): Promise<boolean>;
+  abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean>;
   /** 아직 `main`에 없는 것의 범위예요. */
   abstract range(requestId: string, signal: AbortSignal): Promise<ChangeRange>;
   abstract changes(range: ChangeRange): Promise<FileChange[]>;

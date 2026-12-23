@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
@@ -9,6 +9,7 @@ import { fileChanges } from './file-changes.js';
 
 const MAIN = 'main';
 const PRDS = 'product/prd';
+const DEFINITION = 'product/map.json';
 
 /** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
 const LOCAL_SETTINGS = 'mise.local.toml';
@@ -76,21 +77,32 @@ export class GitAppWorkspace extends AppWorkspace {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
       if (!ok) return { problem: `\`mise run ${task}\`가 실패했어요.\n${tail}` };
     }
-    return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
+    return this.structure(copy, signal);
   }
 
-  async merge(requestId: string, signal: AbortSignal): Promise<boolean> {
+  async map(
+    requestId: string,
+    signal: AbortSignal,
+  ): Promise<{ definition: unknown; structure: CodeStructure }> {
+    const copy = this.copy(requestId);
+    const definition: unknown = JSON.parse(readFileSync(join(copy, DEFINITION), 'utf8'));
+    return { definition, structure: await this.structure(copy, signal) };
+  }
+
+  async merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean> {
     const branch = this.branch(requestId);
+    const made = (await must(['git', 'rev-parse', branch], this.app, signal)).trim();
     const { ok: current } = await run(['git', 'merge-base', '--is-ancestor', MAIN, branch], this.app, signal);
-    if (!current) return false;
+    if (made !== checked || !current) return false;
     const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
     // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
     const move =
       opened === MAIN
         ? ['git', 'merge', '--quiet', '--ff-only', branch]
         : ['git', 'fetch', '--quiet', '.', `${branch}:${MAIN}`];
-    await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], this.copy(requestId), signal);
-    const { ok, tail } = await run(move, this.app, signal);
+    const { signal: never } = new AbortController();
+    await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], this.copy(requestId), never);
+    const { ok, tail } = await run(move, this.app, never);
     if (!ok)
       throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
     return true;
@@ -119,6 +131,10 @@ export class GitAppWorkspace extends AppWorkspace {
 
   private copy(requestId: string): string {
     return join(this.root, requestId);
+  }
+
+  private async structure(copy: string, signal: AbortSignal): Promise<CodeStructure> {
+    return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
   }
 
   private async create(requestId: string, signal: AbortSignal): Promise<true> {

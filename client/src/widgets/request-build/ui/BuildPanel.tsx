@@ -1,17 +1,19 @@
-import { BookOpen, CircleAlert, FileText, Pencil, Terminal, X } from 'lucide-react';
-import { useBuildSteps } from '@/entities/request-build';
+import { X } from 'lucide-react';
+import { useBuild, useBuildSteps } from '@/entities/request-build';
 import type { BuildStep } from '@/entities/request-build';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import { Elapsed } from '@/shared/ui/Elapsed';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Head } from '@/shared/ui/panel';
+import { Spinner } from '@/shared/ui/Spinner';
 import { BuildChip } from './BuildChip';
-
-const ICONS = { skill: BookOpen, read: FileText, edit: Pencil, run: Terminal, failed: CircleAlert };
+import { StepText } from './StepText';
 
 /** 목록 옆에서 에이전트가 만들면서 한 일을 차례로 봐요. 맨 아래를 보고 있으면 새로 한 일을 따라가요. */
 export function BuildPanel({ requestId, label }: { requestId: string; label?: string }) {
   const { data: steps, error } = useBuildSteps(requestId);
+  const { data: build } = useBuild(requestId);
   return (
     <aside className="panel chat-panel" aria-label={UI.build.steps}>
       <div className="panel-close">
@@ -28,13 +30,21 @@ export function BuildPanel({ requestId, label }: { requestId: string; label?: st
               <Step step={step} />
             </li>
           ))}
+          {build && build.state !== 'none' && build.doing && (
+            <li className="working">
+              <Spinner />
+              {UI.build.states[build.state]}
+              {build.startedAt && <Elapsed since={build.startedAt} />}
+            </li>
+          )}
         </ol>
       </div>
     </aside>
   );
 }
 
-function Step({ step: { at, kind, text, detail } }: { step: BuildStep }) {
+function Step({ step }: { step: BuildStep }) {
+  const { at, kind, text, detail } = step;
   if (kind === 'say') return <p>{text}</p>;
   if (kind === 'stage')
     return (
@@ -43,13 +53,7 @@ function Step({ step: { at, kind, text, detail } }: { step: BuildStep }) {
         <time>{new Date(at * 1000).toLocaleTimeString('ko-KR')}</time>
       </>
     );
-  const Icon = ICONS[kind];
-  const line = (
-    <>
-      <Icon size={14} aria-label={UI.build.kinds[kind]} />
-      <code>{text}</code>
-    </>
-  );
+  const line = <StepText step={step} />;
   if (!detail) return <div>{line}</div>;
   return (
     <details>

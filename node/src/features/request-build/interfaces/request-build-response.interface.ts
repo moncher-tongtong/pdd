@@ -1,9 +1,13 @@
-import type { BuildState } from '../entities/request-build.entity.js';
+import type { BuildState, BuildStep } from '../entities/request-build.entity.js';
 
 export interface RequestBuildResponse {
   state: BuildState;
-  /** 만드는 동안 에이전트가 마지막으로 한 말이에요. */
-  doing?: string;
+  /** 만들거나 합치는 동안 마지막으로 한 일이에요. */
+  doing?: Pick<BuildStep, 'kind' | 'text'>;
+  /** 만들거나 합치기 시작한 때예요. 1970년부터 센 초예요. */
+  startedAt?: number;
+  /** 지금 취소할 수 있는지예요. */
+  cancelable: boolean;
   /** 만들지 못한 까닭이에요. */
   problem?: string;
   /** 만들었지만 아직 `main`에 합치지 않은 까닭이에요. */

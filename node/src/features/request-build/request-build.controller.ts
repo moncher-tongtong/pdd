@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { BuildStepDto, FileChangeDto, RequestBuildDto } from './dto/request-build.dto.js';
@@ -42,6 +42,14 @@ export class RequestBuildController {
   @ApiCreatedResponse({ type: RequestBuildDto })
   postBuild(@Param('id') id: string): RequestBuildResponse {
     return this.requestBuildService.start(id);
+  }
+
+  /** DELETE /api/requests/:id/build 로 만들거나 합치던 것을 취소해요. */
+  @Delete()
+  @ApiOperation({ operationId: 'deleteBuild', summary: '만들거나 합치던 것을 취소해요.' })
+  @ApiOkResponse({ type: RequestBuildDto })
+  deleteBuild(@Param('id') id: string): RequestBuildResponse {
+    return this.requestBuildService.cancel(id);
   }
 
   /** POST /api/requests/:id/build/merge 로 사람이 보고 난 것을 `main`에 합쳐요. */

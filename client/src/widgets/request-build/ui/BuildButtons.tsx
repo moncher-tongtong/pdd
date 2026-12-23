@@ -1,42 +1,64 @@
 import { FileDiff, GitMerge, Hammer, ListTree } from 'lucide-react';
+import { useState } from 'react';
 import { useBuild } from '@/entities/request-build';
-import { usePostBuild, usePostBuildMerge } from '@/shared/api/generated/request-build/request-build';
+import {
+  useDeleteBuild,
+  usePostBuild,
+  usePostBuildMerge,
+} from '@/shared/api/generated/request-build/request-build';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import type { BuildAddress } from '@/shared/lib/route';
+import { ActionButton } from '@/shared/ui/ActionButton';
 import { PanelLink } from '@/shared/ui/PanelLink';
+import { MergeDialog } from './MergeDialog';
 
-/** 만들지 않은 요청은 만들게 하고, 그 뒤로는 과정과 바뀐 파일을 보게 해요. 저절로 합치지 못한 것은 여기서 합쳐요. */
+/**
+ * 만들고 합치는 버튼과, 과정과 바뀐 파일을 여는 버튼이에요.
+ *
+ * 만들거나 합치는 동안 그 버튼은 자리를 지키면서 돌고, 다시 누르면 취소해요. 맵에 반영하는 것까지 끝나야 사라져요.
+ */
 export function BuildButtons({ requestId, open }: { requestId: string; open?: BuildAddress['view'] }) {
   const { data, refetch } = useBuild(requestId);
+  const [asking, setAsking] = useState(false);
   const mutation = { onSettled: () => refetch() };
   const build = usePostBuild({ mutation });
   const merge = usePostBuildMerge({ mutation });
+  const cancel = useDeleteBuild({ mutation });
   if (!data || data.state === 'none') return null;
-  const { state } = data;
+  const { state, doing, cancelable } = data;
+  const sending = build.isPending || merge.isPending || cancel.isPending;
+  const error = build.error ?? merge.error ?? cancel.error;
   return (
     <>
+      {doing && (
+        <ActionButton busy disabled={!cancelable || sending} onClick={() => cancel.mutate({ id: requestId })}>
+          {!cancelable ? UI.build.canceling : state === 'merging' ? UI.build.cancelMerge : UI.build.cancel}
+        </ActionButton>
+      )}
       {(state === 'ready' || state === 'stopped') && (
-        <button
-          className="fm-button"
-          disabled={build.isPending}
+        <ActionButton
+          icon={Hammer}
+          busy={sending}
+          disabled={sending}
           onClick={() => build.mutate({ id: requestId })}
         >
-          <Hammer size={14} />
           {state === 'ready' ? UI.build.start : UI.build.retry}
-        </button>
+        </ActionButton>
       )}
       {state === 'built' && (
-        <button
-          className="fm-button"
-          disabled={merge.isPending}
-          onClick={() => merge.mutate({ id: requestId })}
-        >
-          <GitMerge size={14} />
+        <ActionButton icon={GitMerge} busy={sending} disabled={sending} onClick={() => setAsking(true)}>
           {UI.build.merge}
-        </button>
+        </ActionButton>
       )}
-      {(state === 'built' || state === 'merged') && (
+      {asking && (
+        <MergeDialog
+          requestId={requestId}
+          onConfirm={() => merge.mutate({ id: requestId })}
+          onClose={() => setAsking(false)}
+        />
+      )}
+      {(state === 'built' || state === 'merging' || state === 'merged') && (
         <PanelLink
           icon={FileDiff}
           label={UI.build.seeChanges}
@@ -54,6 +76,7 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
           open={open === 'build'}
         />
       )}
+      {error instanceof Error && <p role="alert">{error.message}</p>}
     </>
   );
 }

@@ -8,6 +8,7 @@ import type { Specs } from '../../../utils/shape.util.js';
  * - `building`: 에이전트가 코드와 테스트를 쓰고 있어요.
  * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가 있는지 봐요.
  * - `built`: 검사를 모두 통과했지만 아직 `main`에 합치지 않았어요.
+ * - `merging`: `main`에 합치고 있어요. 그사이 `main`이 바뀌었으면 합친 것을 다시 검사하느라 오래 걸려요.
  * - `merged`: `main`에 합쳐서 맵에도 나와요.
  * - `stopped`: 만들지 못하고 멈췄어요.
  */
@@ -18,6 +19,7 @@ export const BUILD_STATES = [
   'building',
   'checking',
   'built',
+  'merging',
   'merged',
   'stopped',
 ] as const;

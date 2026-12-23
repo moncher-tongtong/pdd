@@ -7,6 +7,7 @@ import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { PanelLink } from '@/shared/ui/PanelLink';
 import { ChatPanel } from '@/widgets/chat-panel';
+import { BuildChip, BuildProgress } from '@/widgets/request-build';
 import { PrdDocument } from '@/widgets/request-prd';
 
 /** 사람이 결정해야 에이전트가 다음으로 가는 일을 모아 봐요. */
@@ -31,6 +32,7 @@ export function QueuePage({ talking }: { talking?: string }) {
                   <Title task={task} />
                   {task.ask && <p>{task.ask.question}</p>}
                   <Votes task={task} />
+                  {isBuilt(task) && <BuildProgress requestId={task.requestId} />}
                   {task.doing && (
                     <p role="status" className="fm-muted">
                       {task.doing}
@@ -54,7 +56,11 @@ export function QueuePage({ talking }: { talking?: string }) {
   );
 }
 
-function Title({ task: { topic, label, state, createdAt, needs } }: { task: Task }) {
+/** 확정한 PRD는 바로 만들기 시작해서 어디까지 왔는지도 보여 줘요. */
+const isBuilt = ({ kind, state }: Task): boolean => kind === 'prd' && state === 'approved';
+
+function Title({ task }: { task: Task }) {
+  const { requestId, topic, label, state, createdAt, needs } = task;
   return (
     <header>
       <h2>{label}</h2>
@@ -68,6 +74,7 @@ function Title({ task: { topic, label, state, createdAt, needs } }: { task: Task
       ) : (
         <span className={`chip ${state === 'approved' ? 's-pass' : ''}`}>{UI.queue.states[state]}</span>
       )}
+      {isBuilt(task) && <BuildChip requestId={requestId} />}
       <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
     </header>
   );
