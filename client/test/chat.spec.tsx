@@ -34,6 +34,7 @@ function serve(
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/tasks': [],
+      'api/notices': [],
     };
     return {
       ok: true,

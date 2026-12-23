@@ -38,6 +38,7 @@ function serve(before: Task[], after: Task[] = before): { sent: unknown[] } {
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/tasks': sent.length ? after : before,
+      'api/notices': [],
     };
     return { ok: true, status: 200, json: async () => bodies[url] };
   });

@@ -30,6 +30,7 @@ function serve(answer: { status: number; body: unknown }): { sent: unknown[] } {
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/tasks': [],
+      'api/notices': [],
     };
     return { ok: true, status: 200, json: async () => bodies[url] };
   });

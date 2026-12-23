@@ -12,5 +12,6 @@ import { TaskService } from './task.service.js';
   imports: [FeatureRequestModule, RequestChatModule, RequestPrdModule, TeamModule, SqliteModule],
   controllers: [TaskController],
   providers: [TaskService],
+  exports: [TaskService],
 })
 export class TaskModule {}
