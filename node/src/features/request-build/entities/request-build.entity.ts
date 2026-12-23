@@ -1,4 +1,4 @@
-import type { BUILD_STATES } from '../constants/request-build.constant.js';
+import type { BUILD_STATES, STEP_KINDS } from '../constants/request-build.constant.js';
 
 export type BuildState = (typeof BUILD_STATES)[number];
 
@@ -11,6 +11,16 @@ export interface Build {
   finishedAt?: number;
   /** 만들지 못한 까닭이에요. */
   problem?: string;
+}
+
+/** 만들면서 한 일 하나예요. */
+export interface BuildStep {
+  /** 한 때예요. 1970년부터 센 초예요. */
+  at: number;
+  kind: (typeof STEP_KINDS)[number];
+  text: string;
+  /** 고친 파일에 적은 내용이에요. */
+  detail?: string;
 }
 
 /** 에이전트가 일을 마치고 내놓는 것이에요. */

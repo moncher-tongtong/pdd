@@ -15,9 +15,19 @@ interface ClaudeResult {
   session_id: string;
 }
 
+/** 말이나 도구, 도구가 돌려준 것이에요. 도구는 이름에 따라 `input`이 달라요. */
+export type ClaudeBlock =
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; name: string; input: Record<string, string> }
+  | { type: 'tool_result'; is_error?: boolean; content: string | { type: string; text?: string }[] }
+  | { type: 'thinking' };
+
 /** `--output-format stream-json`이 한 줄에 하나씩 내놓는 것 가운데 쓰는 것이에요. */
-type ClaudeEvent =
-  { type: 'stream_event'; event: StreamEvent } | ClaudeResult | { type: 'system' | 'assistant' | 'user' };
+export type ClaudeEvent =
+  | { type: 'stream_event'; event: StreamEvent }
+  | { type: 'assistant' | 'user'; message: { content: string | ClaudeBlock[] } }
+  | ClaudeResult
+  | { type: 'system' };
 
 /**
  * https://code.claude.com/docs/en/headless 의 스트리밍 방식대로 이 컴퓨터에 깔린 Claude Code를 돌려요.
@@ -31,14 +41,16 @@ export function runClaude(
   onStream: (event: StreamEvent) => void = () => {},
 ): Promise<ClaudeResult> {
   const child = spawn('claude', [...COMMON, ...READ_ONLY, ...options], { cwd: app, timeout: TIMEOUT_MS });
-  return talkTo(child, prompt, onStream);
+  return talkTo(child, prompt, (said) => {
+    if (said.type === 'stream_event') onStream(said.event);
+  });
 }
 
 /** 띄운 Claude Code에 말하고 마칠 때까지 기다려요. */
 export async function talkTo(
   child: ChildProcessWithoutNullStreams,
   prompt: string,
-  onStream: (event: StreamEvent) => void,
+  onEvent: (said: ClaudeEvent) => void,
 ): Promise<ClaudeResult> {
   try {
     await once(child, 'spawn');
@@ -55,8 +67,8 @@ export async function talkTo(
   let result: ClaudeResult | undefined;
   for await (const line of createInterface({ input: child.stdout })) {
     const said = JSON.parse(line) as ClaudeEvent;
-    if (said.type === 'stream_event') onStream(said.event);
-    else if (said.type === 'result') result = said;
+    if (said.type === 'result') result = said;
+    else onEvent(said);
   }
   await closed;
   if (!result || result.is_error) {

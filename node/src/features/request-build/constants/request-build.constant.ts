@@ -12,6 +12,14 @@ import type { Specs } from '../../../utils/shape.util.js';
  */
 export const BUILD_STATES = ['none', 'ready', 'queued', 'building', 'checking', 'built', 'stopped'] as const;
 
+/**
+ * - `stage`: 서버가 다음 단계로 넘어갔어요.
+ * - `say`: 에이전트가 말했어요.
+ * - `skill`, `read`, `edit`, `run`: 에이전트가 스킬을 부르거나, 파일을 읽거나 고치거나, 그 밖의 도구를 썼어요.
+ * - `failed`: 방금 한 일이 막히거나 실패했어요.
+ */
+export const STEP_KINDS = ['stage', 'say', 'skill', 'read', 'edit', 'run', 'failed'] as const;
+
 /** 검사에 걸린 것을 사람에게 묻지 않고 에이전트에게 돌려보내는 횟수예요. */
 export const MAX_REWORKS = 2;
 

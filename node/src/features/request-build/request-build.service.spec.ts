@@ -12,7 +12,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { PrdStage } from '../task/entities/task.entity.js';
 import type { TaskService } from '../task/task.service.js';
-import type { BuildOutcome } from './entities/request-build.entity.js';
+import type { BuildOutcome, BuildStep } from './entities/request-build.entity.js';
 import type { BuildTurn } from './interfaces/build-agent.interface.js';
 import { RequestBuildService } from './request-build.service.js';
 
@@ -38,7 +38,11 @@ let settled: Subject<string>;
 let stage: PrdStage;
 let builds: RequestBuildService;
 /** 에이전트에게 시킨 것과 그 답을 정하는 함수예요. */
-let turns: { turn: BuildTurn; say: (text: string) => void; finish: (outcome: unknown) => void }[];
+let turns: {
+  turn: BuildTurn;
+  step: (step: Omit<BuildStep, 'at'>) => void;
+  finish: (outcome: unknown) => void;
+}[];
 /** 앱의 검사가 차례로 내놓을 것이에요. 다 쓰면 통과해요. */
 let checks: ({ problem: string } | CodeStructure)[];
 
@@ -72,9 +76,9 @@ function started(): RequestBuildService {
       branch: (id) => `request/${id}`,
     },
     {
-      build: (turn, _schema, say) =>
+      build: (turn, _schema, step) =>
         new Promise((resolve) => {
-          turns.push({ turn, say, finish: (outcome) => resolve({ outcome, session: 's' }) });
+          turns.push({ turn, step, finish: (outcome) => resolve({ outcome, session: 's' }) });
         }),
     },
   );
@@ -88,7 +92,8 @@ describe('확정한 PRD 만들기', () => {
     expect(state()).toBe('ready');
     settled.next('a');
     await asked(1);
-    turns[0].say('테스트를 써요.');
+    turns[0].step({ kind: 'say', text: '테스트를 써요.' });
+    turns[0].step({ kind: 'read', text: 'Hello.swift' });
     expect(builds.find('a')).toEqual({ state: 'building', doing: '테스트를 써요.' });
     expect(turns[0].turn).toEqual({ folder: '/builds/a', requestId: 'a' });
     turns[0].finish(COVERED);
@@ -112,6 +117,33 @@ describe('확정한 PRD 만들기', () => {
       '규칙 one-friend를 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
     );
     expect(builds.start('a').state).toBe('building');
+  });
+
+  it('서버의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {
+    checks = [{ problem: '빌드가 깨졌어요' }];
+    builds.start('a');
+    await asked(1);
+    turns[0].step({ kind: 'edit', text: 'Hello.swift', detail: '+ 새 줄' });
+    turns[0].finish(COVERED);
+    await asked(2);
+    turns[1].finish({ covered: [], question: '돈을 받나요?' });
+    await vi.waitFor(() => expect(state()).toBe('stopped'));
+    builds = started();
+    builds.start('a');
+    await asked(3);
+    expect(builds.steps('a').map(({ kind, text }) => `${kind} ${text}`)).toEqual([
+      'stage 앱 저장소의 사본을 준비해요.',
+      'stage PRD를 보고 만들게 해요.',
+      'edit Hello.swift',
+      'stage 서버가 앱의 검사를 다시 돌려요.',
+      'failed 빌드가 깨졌어요',
+      'stage 걸린 것을 고치게 해요.',
+      'failed 돈을 받나요?',
+      'stage 앱 저장소의 사본을 준비해요.',
+      'stage PRD를 보고 만들게 해요.',
+    ]);
+    expect(builds.steps('a')[2].detail).toBe('+ 새 줄');
+    expect(builds.steps('b')).toEqual([]);
   });
 
   it('사람이 정해야 하는 것이 나오면 물음을 남기고 멈춰요', async () => {

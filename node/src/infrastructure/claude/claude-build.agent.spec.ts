@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
 import { ClaudeBuildAgent } from './claude-build.agent.js';
 
 const RESULT = { type: 'result', is_error: false, session_id: 's', structured_output: { covered: [] } };
@@ -8,12 +9,16 @@ const RESULT = { type: 'result', is_error: false, session_id: 's', structured_ou
 describe('Claude가 만드는 앱', () => {
   const { signal } = new AbortController();
   let folder: string;
+  const install = (events: object[]): void => {
+    const said = events.map((event) => JSON.stringify(event)).join('\n');
+    const script = `#!/bin/sh\necho "$@" > args\ncat > stdin\ncat <<'E'\n${said}\nE\n`;
+    writeFileSync(join(folder, 'claude'), script, { mode: 0o755 });
+  };
   const received = (name: string): string => readFileSync(join(folder, name), 'utf8');
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'pdd-build-'));
-    const script = `#!/bin/sh\necho "$@" > args\ncat > stdin\necho '${JSON.stringify(RESULT)}'\n`;
-    writeFileSync(join(folder, 'claude'), script, { mode: 0o755 });
+    install([RESULT]);
     vi.stubEnv('PATH', `${folder}${delimiter}${process.env.PATH}`);
   });
   afterEach(() => {
@@ -52,5 +57,39 @@ describe('Claude가 만드는 앱', () => {
     await new ClaudeBuildAgent().build({ folder, requestId: 'a', rework }, {}, () => {}, signal);
     expect(received('args')).toContain('--resume before');
     expect(received('stdin')).toContain('테스트가 실패했어요');
+  });
+
+  it('말과 쓴 도구, 막힌 까닭을 한 차례대로 알려요', async () => {
+    const path = join(folder, 'App/Home.swift');
+    const use = (name: string, input: object): object => ({
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', name, input }] },
+    });
+    const returned = (content: unknown, is_error: boolean): object => ({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', is_error, content }] },
+    });
+    install([
+      { type: 'assistant', message: { content: [{ type: 'thinking' }, { type: 'text', text: '볼게요.' }] } },
+      use('Skill', { skill: 'pdd-swift:add-feature' }),
+      { type: 'user', message: { content: [{ type: 'text', text: '스킬의 본문' }] } },
+      use('Read', { file_path: path }),
+      returned('파일의 내용', false),
+      use('Edit', { file_path: path, old_string: 'a', new_string: 'b\nc' }),
+      use('Bash', { command: 'mise run check' }),
+      returned([{ type: 'text', text: '테스트가 실패했어요' }], true),
+      use('StructuredOutput', { covered: [] }),
+      RESULT,
+    ]);
+    const steps: Omit<BuildStep, 'at'>[] = [];
+    await new ClaudeBuildAgent().build({ folder, requestId: 'a' }, {}, (step) => steps.push(step), signal);
+    expect(steps).toEqual([
+      { kind: 'say', text: '볼게요.' },
+      { kind: 'skill', text: 'pdd-swift:add-feature' },
+      { kind: 'read', text: 'App/Home.swift' },
+      { kind: 'edit', text: 'App/Home.swift', detail: '- a\n+ b\n+ c' },
+      { kind: 'run', text: 'mise run check' },
+      { kind: 'failed', text: '테스트가 실패했어요' },
+    ]);
   });
 });

@@ -78,6 +78,14 @@ const TABLES = `
     finished_at REAL,
     problem TEXT
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS build_step (
+    id INTEGER PRIMARY KEY,
+    build_id INTEGER NOT NULL REFERENCES build (id),
+    created_at REAL NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    detail TEXT
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS team (
     id INTEGER PRIMARY KEY,
     created_at REAL NOT NULL,

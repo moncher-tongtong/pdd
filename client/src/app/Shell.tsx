@@ -9,7 +9,7 @@ import { QueuePage } from '@/pages/queue';
 import { RequestsPage } from '@/pages/requests';
 import { SettingsPage } from '@/pages/settings';
 import { UI } from '@/shared/config/ui';
-import { chatIn, ideaIn, ROUTES, useRoute } from '@/shared/lib/route';
+import { buildIn, chatIn, ideaIn, ROUTES, useRoute } from '@/shared/lib/route';
 import { Sidebar } from '@/widgets/sidebar';
 
 function ranAt(seconds: number): string {
@@ -50,8 +50,9 @@ const TITLES: Record<string, string> = {
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
   const address = useRoute();
   const talking = chatIn(address);
+  const building = buildIn(address);
   const idea = ideaIn(address);
-  const route = talking?.page ?? (idea ? ROUTES.ideas : address);
+  const route = talking?.page ?? (building ? ROUTES.requests : idea ? ROUTES.ideas : address);
   const product = view.products.find((item) => ROUTES.product(item.id) === route);
   return (
     <div className="shell">
@@ -71,7 +72,7 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
           ) : route === ROUTES.ideas ? (
             <IdeasPage opened={idea} />
           ) : route === ROUTES.requests ? (
-            <RequestsPage talking={talking?.request} />
+            <RequestsPage talking={talking?.request} building={building} />
           ) : route === ROUTES.queue ? (
             <QueuePage talking={talking?.request} />
           ) : route === ROUTES.settings ? (

@@ -1,4 +1,4 @@
-import type { Build } from '../../features/request-build/entities/request-build.entity.js';
+import type { Build, BuildStep } from '../../features/request-build/entities/request-build.entity.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 
@@ -24,6 +24,32 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       problem ?? null,
       id,
     );
+  }
+
+  addStep(id: number, { kind, text, detail }: Omit<BuildStep, 'at'>): void {
+    this.database.run(
+      'INSERT INTO build_step (build_id, created_at, kind, text, detail) VALUES (?, ?, ?, ?, ?)',
+      id,
+      Date.now() / 1000,
+      kind,
+      text,
+      detail ?? null,
+    );
+  }
+
+  steps(requestId: string): BuildStep[] {
+    return this.database
+      .all(
+        `SELECT build_step.* FROM build_step JOIN build ON build.id = build_id
+         WHERE request_id = ? ORDER BY build_step.id`,
+        requestId,
+      )
+      .map((row) => ({
+        at: row.created_at as number,
+        kind: row.kind as BuildStep['kind'],
+        text: row.text as string,
+        detail: (row.detail as string | null) ?? undefined,
+      }));
   }
 
   latest(requestId: string): Build | undefined {

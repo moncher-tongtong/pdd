@@ -3,12 +3,13 @@ import { RequestCard, useRequests } from '@/entities/feature-request';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { ChatPanel } from '@/widgets/chat-panel';
-import { BuildButton, BuildChip, BuildProgress } from '@/widgets/request-build';
+import { BuildButtons, BuildChip, BuildPanel, BuildProgress } from '@/widgets/request-build';
 import { RequestPrd } from '@/widgets/request-prd';
 
-/** 컨펌한 아이디어의 PRD를 봐요. 이야기할 것을 고르면 옆에 대화가 열려요. */
-export function RequestsPage({ talking }: { talking?: string }) {
+/** 컨펌한 아이디어의 PRD를 봐요. 옆에 대화나 만드는 과정을 열어요. */
+export function RequestsPage({ talking, building }: { talking?: string; building?: string }) {
   const { data: requests, error } = useRequests();
+  const labelOf = (request: string) => requests?.find(({ id }) => id === request)?.label;
   return (
     <div className="req-page">
       <div className="req-main">
@@ -27,7 +28,7 @@ export function RequestsPage({ talking }: { talking?: string }) {
                 </>
               }
             >
-              <BuildButton requestId={request.id} />
+              <BuildButtons requestId={request.id} open={request.id === building} />
               <a
                 className="fm-button"
                 href={ROUTES.chat(ROUTES.requests, request.id)}
@@ -45,13 +46,9 @@ export function RequestsPage({ talking }: { talking?: string }) {
         </section>
       </div>
       {talking && (
-        <ChatPanel
-          key={talking}
-          requestId={talking}
-          label={requests?.find(({ id }) => id === talking)?.label}
-          back={ROUTES.requests}
-        />
+        <ChatPanel key={talking} requestId={talking} label={labelOf(talking)} back={ROUTES.requests} />
       )}
+      {building && <BuildPanel key={building} requestId={building} label={labelOf(building)} />}
     </div>
   );
 }
