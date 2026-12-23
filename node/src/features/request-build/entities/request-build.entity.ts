@@ -1,3 +1,4 @@
+import type { BuildAsk } from '../../request-prd/entities/request-prd.entity.js';
 import type { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 
 export type BuildState = (typeof BUILD_STATES)[number];
@@ -54,5 +55,5 @@ export interface BuildOutcome {
   /** PRD의 셀 행동마다 그것을 남기는 이벤트예요. 키는 원격에서 쓰는 이름이에요. */
   counted: { event: string; key: string }[];
   /** 사람이 정해야만 이어 갈 수 있는 물음이에요. */
-  question?: string;
+  ask?: BuildAsk;
 }

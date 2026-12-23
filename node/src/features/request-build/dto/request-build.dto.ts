@@ -14,7 +14,7 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiPropertyOptional({ description: '만들거나 합치기 시작한 때예요. 1970년부터 센 초예요.' })
   startedAt?: number;
   @ApiProperty() cancelable!: boolean;
-  @ApiPropertyOptional({ description: '만들지 못한 까닭이에요.' }) problem?: string;
+  @ApiPropertyOptional({ description: '만들지 못했거나 이어 가지 못하는 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
   @ApiPropertyOptional({ description: '지금 PRD를 지울 수 없는 까닭이에요.' }) kept?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;

@@ -71,6 +71,7 @@ let posted: string[];
 /** 지금 PRD를 지울 수 없는 까닭이에요. */
 let kept: string | undefined;
 let removed: boolean;
+let tasks: object[];
 /** 바로 시작한 작업의 참여자예요. */
 let works: DirectWork[];
 /** 바로 시작하려고 보낸 작업이에요. */
@@ -109,6 +110,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/metrics': { events: [], notes: [] },
       'api/ideas': [IDEA],
       'api/requests/direct': works,
+      'api/tasks': tasks,
       'api/requests/a/chat': { state: 'new', messages: [] },
       'api/requests/a/prd': { state: 'settled', left: [], prd: PRD, version: 3 },
       'api/requests/a/build': { ...build, kept },
@@ -124,6 +126,7 @@ beforeEach(() => {
   build = { state: 'none' };
   posted = [];
   works = [];
+  tasks = [];
   kept = undefined;
   removed = false;
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -283,6 +286,17 @@ describe('PRD 화면', () => {
     expect((await made.findByRole('status')).textContent).toMatch(/^테스트를 써요\.\d+분 \d+초$/);
     expect(made.getByText('구현 중')).toBeTruthy();
     expect(made.queryByRole('button', { name: '이어서 만들기' })).toBeNull();
+  });
+
+  it('구현하다 막혀서 물었으면 PRD 확정이 아니라 답을 기다린다고 보여 줘요', async () => {
+    build = { state: 'asking', problem: '결정할 일에서 답을 기다려요: 몇 번이요?' };
+    tasks = [{ id: 't', kind: 'ask', requestId: 'a', state: 'waiting' }];
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const made = within(await screen.findByRole('article', { name: '공유' }));
+    await made.findByText('답 기다림');
+    expect(made.getByRole('status').textContent).toContain('몇 번이요?');
+    expect(made.queryByText('확정 대기')).toBeNull();
   });
 
   it('과정을 열면 한 일과 막힌 것을 차례로 보여 주고, 고친 내용도 펼쳐 봐요', async () => {

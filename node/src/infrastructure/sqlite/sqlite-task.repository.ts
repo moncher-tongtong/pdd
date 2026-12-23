@@ -11,7 +11,7 @@ export class SqliteTaskRepository extends TaskRepository {
     this.database.run(
       `INSERT INTO task (id, kind, request_id, ask, prd_id, created_at, state, votes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET state = excluded.state, votes = excluded.votes`,
+       ON CONFLICT (id) DO UPDATE SET prd_id = excluded.prd_id, state = excluded.state, votes = excluded.votes`,
       id,
       kind,
       requestId,

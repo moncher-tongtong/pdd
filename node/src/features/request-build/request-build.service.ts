@@ -5,8 +5,9 @@ import { CodeStructureService } from '../code-structure/code-structure.service.j
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import type { Prd } from '../request-prd/entities/request-prd.entity.js';
+import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
+import { TeamService } from '../team/team.service.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type {
@@ -36,6 +37,7 @@ const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기
 interface Running {
   id: number;
   requestId: string;
+  prdVersion: number;
   startedAt: number;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
@@ -56,6 +58,7 @@ export class RequestBuildService implements OnModuleDestroy {
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestPrdRepository: RequestPrdRepository,
     private readonly taskService: TaskService,
+    private readonly teamService: TeamService,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly codeStructureService: CodeStructureService,
     private readonly appWorkspace: AppWorkspace,
@@ -138,12 +141,20 @@ export class RequestBuildService implements OnModuleDestroy {
   /** 만들지도 기다리지도 않을 때의 상태예요. */
   private rest(requestId: string): Omit<RequestBuildResponse, 'cancelable'> {
     if (this.taskService.prdStage(requestId) !== 'settled') return { state: 'none' };
+    const ask = this.asked(requestId);
+    if (ask) return { state: 'asking', problem: `결정할 일에서 답을 기다려요: ${ask.question}` };
     const build = this.requestBuildRepository.latest(requestId);
     if (build?.prdVersion !== this.requestPrdRepository.latest(requestId)!.version) return { state: 'ready' };
     if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged' };
     return { state: 'built', held: build.held, branch: this.appWorkspace.branch(requestId) };
+  }
+
+  /** 만들다 막혀서 묻고 아직 답을 받지 못한 것이에요. */
+  private asked(requestId: string): PrdAsk | undefined {
+    const { prd } = this.requestPrdRepository.latest(requestId)!;
+    return prd.asks.find(({ fromBuild, answer }) => fromBuild && !answer);
   }
 
   private enqueue(requestId: string, looked: boolean): void {
@@ -154,13 +165,21 @@ export class RequestBuildService implements OnModuleDestroy {
   private async work(): Promise<void> {
     for (const [requestId, looked] of this.queue) {
       this.queue.delete(requestId);
-      // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면 다시 들어와요.
-      if (this.taskService.prdStage(requestId) !== 'settled') continue;
+      // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면, 막혀서 물은 것은 답하면 다시 들어와요.
+      if (this.taskService.prdStage(requestId) !== 'settled' || this.asked(requestId)) continue;
       const { version, prd } = this.requestPrdRepository.latest(requestId)!;
       const made = looked ? this.requestBuildRepository.latest(requestId)?.range : undefined;
       const id = this.requestBuildRepository.start(requestId, version);
       const abort = new AbortController();
-      this.running = { id, requestId, startedAt: now(), state: 'building', merging: looked, abort };
+      this.running = {
+        id,
+        requestId,
+        prdVersion: version,
+        startedAt: now(),
+        state: 'building',
+        merging: looked,
+        abort,
+      };
       try {
         const range = made ?? (await this.build(this.running, prd, looked));
         this.requestBuildRepository.finish(id, await this.land(this.running, prd, looked, range));
@@ -192,14 +211,18 @@ export class RequestBuildService implements OnModuleDestroy {
       running.state = 'building';
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
       const { outcome, session } = await this.buildAgent.build(
-        { folder, requestId, rework },
+        { folder, requestId, policies: this.teamService.find().policies, rework },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
       );
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
-      const { covered, counted, question } = checked(outcome);
-      if (question) throw new Error(question);
+      this.assertSettled(running);
+      const { covered, counted, ask } = checked(outcome);
+      if (ask) {
+        this.taskService.askFromBuild(requestId, ask);
+        throw new Error(`막혀서 결정할 일에 물었어요: ${ask.question}`);
+      }
       const problem = await this.check(running, (structure) =>
         [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
       );
@@ -207,6 +230,13 @@ export class RequestBuildService implements OnModuleDestroy {
       if (!left) throw new Error(problem);
       rework = { session, problem };
     }
+  }
+
+  /** 만드는 사이에 PRD가 바뀌었으면 옛 PRD로 묻거나 합치지 않게 던져요. */
+  private assertSettled({ requestId, prdVersion }: Running): void {
+    const { version } = this.requestPrdRepository.latest(requestId)!;
+    if (version !== prdVersion || this.taskService.prdStage(requestId) !== 'settled')
+      throw new Error('만드는 사이에 PRD가 바뀌어서 멈췄어요. 확정하면 바뀐 PRD로 이어서 만들어요.');
   }
 
   /** 앱의 검사를 돌리고 걸린 까닭을 돌려줘요. 통과하면 `more`로 더 볼 것을 봐요. */
@@ -243,6 +273,7 @@ export class RequestBuildService implements OnModuleDestroy {
       for (;;) {
         this.note(running, 'stage', '`main`에 합쳐요.');
         const { definition, structure } = await this.appWorkspace.map(requestId, abort.signal);
+        this.assertSettled(running);
         if (await this.appWorkspace.merge(requestId, range.head, abort.signal)) {
           this.productDefinitionService.receive(definition);
           this.codeStructureService.receive(structure);

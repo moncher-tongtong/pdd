@@ -15,12 +15,14 @@ export function BuildProgress({ requestId }: { requestId: string }) {
         {data.startedAt && <Elapsed since={data.startedAt} />}
       </p>
     );
-  if (data?.problem)
+  if (data?.problem) {
+    const waiting = data.state === 'asking';
     return (
-      <p role="alert" className="req-problem">
+      <p role={waiting ? 'status' : 'alert'} className={`req-problem ${waiting ? 'fm-muted' : ''}`}>
         {data.problem}
       </p>
     );
+  }
   if (!data?.branch) return null;
   return (
     <p className="fm-muted req-problem">

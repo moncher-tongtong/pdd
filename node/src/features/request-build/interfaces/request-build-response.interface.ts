@@ -8,7 +8,7 @@ export interface RequestBuildResponse {
   startedAt?: number;
   /** 지금 취소할 수 있는지예요. */
   cancelable: boolean;
-  /** 만들지 못한 까닭이에요. */
+  /** 만들지 못했거나 이어 가지 못하는 까닭이에요. */
   problem?: string;
   /** 만들었지만 아직 `main`에 합치지 않은 까닭이에요. */
   held?: string;
