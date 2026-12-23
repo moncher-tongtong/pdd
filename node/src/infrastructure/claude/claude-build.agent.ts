@@ -25,7 +25,7 @@ const task = (requestId: string): string => `\
 
 - 만들 것은 PRD가 정해요. PRD에 없는 것을 더하지 않고 \`excluded\`에 있는 것은 하지 않아요. \`events\`가 비었으면 이벤트를 새로 만들지 않아요.
 - 새 기능이면 \`pdd-swift:add-feature\`, 이미 있는 것을 고치면 \`pdd-swift:change-code\` 스킬로 시작해요. 스킬이 사용자에게 받으라는 것은 PRD에서 찾아요.
-- \`check\`가 \`test\`인 규칙은 하나도 빠짐없이 테스트로 확인해요. \`screen\`인 규칙은 만들기만 해요. 화면은 나중에 따로 봐요.
+- \`check\`가 \`test\`인 규칙은 하나도 빠짐없이 테스트로 확인해요. \`screen\`인 규칙은 만들기만 하고 맵에는 \`tests\` 칸 없이 적어요. 화면은 나중에 따로 봐요.
 - 규칙을 \`product/map.json\`에 적을 때는 PRD의 \`id\`와 문장을 그대로 써요.
 - 파일은 Write와 Edit로 써요. 셸로 쓰는 명령은 막혀 있어요.
 - 만들던 것이 있으면 이어서 해요. 병합 충돌 표시가 남아 있으면 먼저 풀고 \`mise run generate\`를 돌려요.

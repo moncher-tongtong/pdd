@@ -99,22 +99,7 @@
   margin-top: 12px;
 }
 
-.req-build {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  font-size: 13px;
-}
-.req-build > p {
-  margin: 0;
-}
-.req-build > p:first-child {
-  font-weight: 500;
-}
-.req-build .chip {
-  margin: 0 8px;
-}
-.req-build [role='alert'] {
+.req-problem {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
