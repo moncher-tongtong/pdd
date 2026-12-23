@@ -4,7 +4,7 @@ import type { FeatureRequest } from '../entities/feature-request.entity.js';
 export class FeatureRequestDto implements Pick<FeatureRequest, keyof FeatureRequestDto> {
   @ApiProperty({ description: '아이디어의 id와 같아요.' }) id!: string;
   @ApiProperty() label!: string;
-  @ApiProperty({ description: '아이디어에 모인 의견과 컨펌한 정리예요.' }) idea!: string;
+  @ApiProperty({ description: '아이디어와 컨펌한 정리, 올린 사람이 남긴 의견이에요.' }) idea!: string;
   @ApiPropertyOptional({ description: '참고할 Figma 화면의 주소예요.' }) figma?: string;
   @ApiProperty({ description: '확인을 통과하면 사람의 승인을 기다리지 않고 배포해요.' }) deployNow!: boolean;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;

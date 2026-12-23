@@ -69,7 +69,7 @@ beforeEach(() => {
     new SqliteRequestPrdRepository(database),
     writer,
   );
-  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
+  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.' }).id;
   chats.add(id, { author: 'person', text: '친구에게요' });
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -164,7 +164,7 @@ describe('요청의 PRD', () => {
 
   it('없는 요청이나 나눈 이야기가 없는 요청은 적지 않아요', () => {
     expect(() => prds.rewrite('none')).toThrow(NotFoundException);
-    const silent = requests.open({ id: 'b', label: '인쇄', idea: '뽑고 싶어요.', deployNow: false });
+    const silent = requests.open({ id: 'b', label: '인쇄', idea: '뽑고 싶어요.' });
     expect(() => prds.rewrite(silent.id)).toThrow(BadRequestException);
   });
 });

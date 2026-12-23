@@ -4,11 +4,12 @@ export abstract class IdeaRepository {
   abstract add(idea: Omit<Idea, 'opinions' | 'participants' | 'confirmation'>): void;
   /** 먼저 올린 것부터 돌려줘요. */
   abstract findAll(): Idea[];
-  abstract addOpinion(id: string, opinion: Opinion): void;
+  abstract addOpinion(id: string, opinion: Omit<Opinion, 'id' | 'dropped'>): void;
+  abstract dropOpinion(opinion: number, dropped: boolean): void;
   abstract join(id: string, member: string): void;
   abstract leave(id: string, member: string): void;
   abstract confirm(id: string, confirmation: Confirmation): void;
-  /** 의견을 `opinions`개까지 읽고 정리한 것이에요. 앞의 것을 지우지 않고 쌓아요. */
-  abstract addSummary(id: string, opinions: number, summary: IdeaSummary): void;
-  abstract latestSummary(id: string): { opinions: number; summary: IdeaSummary } | undefined;
+  /** 앞의 것을 지우지 않고 쌓아요. */
+  abstract addSummary(id: string, summary: IdeaSummary): void;
+  abstract latestSummary(id: string): IdeaSummary | undefined;
 }

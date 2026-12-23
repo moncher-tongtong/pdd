@@ -3,7 +3,7 @@ export interface FeatureRequest {
   /** 아이디어의 id와 같아요. */
   id: string;
   label: string;
-  /** 아이디어에 모인 의견과 컨펌한 정리예요. */
+  /** 아이디어와 컨펌한 정리, 올린 사람이 남긴 의견이에요. */
   idea: string;
   /** 참고할 Figma 화면의 주소예요. */
   figma?: string;

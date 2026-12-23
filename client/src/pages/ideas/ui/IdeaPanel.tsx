@@ -1,7 +1,7 @@
 import { FileText, PenTool, X } from 'lucide-react';
 import { IdeaSummary } from '@/entities/idea';
 import type { Idea } from '@/entities/idea';
-import { Confirm, OpinionForm, Summarize } from '@/features/shape-idea';
+import { Confirm, Opinion, OpinionForm, Summarize } from '@/features/shape-idea';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { IconButton } from '@/shared/ui/IconButton';
@@ -46,11 +46,7 @@ export function IdeaPanel({ idea }: { idea: Idea }) {
       <ListSection
         title={UI.idea.opinions}
         items={opinions.map((opinion) => (
-          <li key={opinion.createdAt}>
-            <strong>{opinion.author}</strong>
-            <time className="panel-side">{new Date(opinion.createdAt * 1000).toLocaleString('ko-KR')}</time>
-            <p className="idea-opinion">{opinion.text}</p>
-          </li>
+          <Opinion key={opinion.id} idea={idea} opinion={opinion} />
         ))}
       />
       {!confirmedBy && <OpinionForm idea={idea} />}

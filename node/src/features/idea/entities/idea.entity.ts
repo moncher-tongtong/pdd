@@ -22,25 +22,24 @@ export interface NamedPlace extends Place {
 }
 
 export interface Opinion {
+  id: number;
   /** 적은 사람의 id예요. */
   author: string;
   text: string;
   /** 1970년부터 센 초예요. */
   createdAt: number;
+  /** 올린 사람이 뺐는지예요. 뺀 의견은 PRD로 넘어가지 않아요. */
+  dropped: boolean;
 }
 
-/** 모인 의견을 에이전트가 정리한 것이에요. 사람들은 이것을 보고 컨펌해요. */
+/** 처음 적은 생각을 에이전트가 정리한 것이에요. 의견은 섞지 않아요. 사람들은 이것을 보고 컨펌해요. */
 export interface IdeaSummary {
-  /** 지금 무엇이 불편한지예요. 의견에 없으면 비워 둬요. */
+  /** 지금 무엇이 불편한지예요. 적지 않았으면 비워 둬요. */
   problem?: string;
   /** 무엇을 하자는 것인지예요. */
   proposal: string;
   /** 하면 무엇이 달라질 거라고 보는지예요. */
   effect?: string;
-  /** 의견이 모인 것이에요. */
-  agreed: string[];
-  /** 의견이 갈리거나 더 이야기해야 하는 것이에요. */
-  open: string[];
 }
 
 export interface Confirmation {

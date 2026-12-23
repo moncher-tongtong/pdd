@@ -61,7 +61,7 @@ beforeEach(() => {
   builds = started();
   for (const id of ['a', 'b']) {
     const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
-    requests.open({ id, label: id, idea: '보내고 싶어요.', deployNow: false });
+    requests.open({ id, label: id, idea: '보내고 싶어요.' });
     prds.add(id, PRD);
   }
 });

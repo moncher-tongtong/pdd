@@ -31,21 +31,17 @@ export class OpinionFormDto {
   @ApiProperty() text!: string;
 }
 
-export class ConfirmationFormDto {
-  @ApiProperty({ description: '확인을 통과하면 사람의 승인을 기다리지 않고 배포해요.' }) deployNow!: boolean;
-}
-
 export class OpinionDto extends OpinionFormDto implements Pick<OpinionResponse, keyof OpinionDto> {
+  @ApiProperty() id!: number;
   @ApiProperty() author!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
+  @ApiProperty({ description: '올린 사람이 뺐는지예요. 뺀 의견은 PRD로 넘어가지 않아요.' }) dropped!: boolean;
 }
 
 export class IdeaSummaryDto implements Pick<IdeaSummary, keyof IdeaSummaryDto> {
   @ApiPropertyOptional({ description: '지금 무엇이 불편한지예요.' }) problem?: string;
   @ApiProperty({ description: '무엇을 하자는 것인지예요.' }) proposal!: string;
   @ApiPropertyOptional({ description: '하면 무엇이 달라질 거라고 보는지예요.' }) effect?: string;
-  @ApiProperty({ type: [String], description: '의견이 모인 것이에요.' }) agreed!: string[];
-  @ApiProperty({ type: [String], description: '더 이야기해야 하는 것이에요.' }) open!: string[];
 }
 
 export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof IdeaDto> {

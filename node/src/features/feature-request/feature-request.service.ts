@@ -17,9 +17,13 @@ export class FeatureRequestService {
     return request;
   }
 
-  open(request: Omit<FeatureRequest, 'createdAt'>): FeatureRequest {
-    const opened = { ...request, createdAt: Date.now() / 1000 };
+  open(request: Omit<FeatureRequest, 'createdAt' | 'deployNow'>): FeatureRequest {
+    const opened = { ...request, deployNow: false, createdAt: Date.now() / 1000 };
     this.featureRequestRepository.save(opened);
     return opened;
+  }
+
+  chooseDeploy(id: string, deployNow: boolean): void {
+    this.featureRequestRepository.chooseDeploy(id, deployNow);
   }
 }

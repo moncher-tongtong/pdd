@@ -33,10 +33,12 @@ export class SqliteIdeaRepository extends IdeaRepository {
       ...(row.place !== null && { place: JSON.parse(row.place as string) as Idea['place'] }),
       opinions: opinions
         .filter(({ idea_id }) => idea_id === row.id)
-        .map(({ author, text, created_at }) => ({
+        .map(({ id, author, text, created_at, dropped }) => ({
+          id: id as number,
           author: author as string,
           text: text as string,
           createdAt: created_at as number,
+          dropped: dropped === 1,
         })),
       participants: participants
         .filter(({ idea_id }) => idea_id === row.id)
@@ -47,7 +49,7 @@ export class SqliteIdeaRepository extends IdeaRepository {
     }));
   }
 
-  addOpinion(id: string, { author, text, createdAt }: Opinion): void {
+  addOpinion(id: string, { author, text, createdAt }: Omit<Opinion, 'id' | 'dropped'>): void {
     this.database.run(
       'INSERT INTO idea_opinion (idea_id, created_at, author, text) VALUES (?, ?, ?, ?)',
       id,
@@ -55,6 +57,10 @@ export class SqliteIdeaRepository extends IdeaRepository {
       author,
       text,
     );
+  }
+
+  dropOpinion(opinion: number, dropped: boolean): void {
+    this.database.run('UPDATE idea_opinion SET dropped = ? WHERE id = ?', Number(dropped), opinion);
   }
 
   join(id: string, member: string): void {
@@ -79,23 +85,20 @@ export class SqliteIdeaRepository extends IdeaRepository {
     );
   }
 
-  addSummary(id: string, opinions: number, summary: IdeaSummary): void {
+  addSummary(id: string, summary: IdeaSummary): void {
     this.database.run(
-      'INSERT INTO idea_summary (idea_id, created_at, opinions, body) VALUES (?, ?, ?, ?)',
+      'INSERT INTO idea_summary (idea_id, created_at, body) VALUES (?, ?, ?)',
       id,
       Date.now() / 1000,
-      opinions,
       JSON.stringify(summary),
     );
   }
 
-  latestSummary(id: string): { opinions: number; summary: IdeaSummary } | undefined {
+  latestSummary(id: string): IdeaSummary | undefined {
     const [row] = this.database.all(
-      'SELECT opinions, body FROM idea_summary WHERE idea_id = ? ORDER BY id DESC LIMIT 1',
+      'SELECT body FROM idea_summary WHERE idea_id = ? ORDER BY id DESC LIMIT 1',
       id,
     );
-    return (
-      row && { opinions: row.opinions as number, summary: JSON.parse(row.body as string) as IdeaSummary }
-    );
+    return row && (JSON.parse(row.body as string) as IdeaSummary);
   }
 }

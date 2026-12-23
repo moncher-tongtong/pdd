@@ -24,12 +24,13 @@ describe('기능 요청', () => {
     vi.useFakeTimers({ now: 1000 });
     const service = started();
     expect(service.list()).toEqual([]);
-    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: false };
+    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.' };
     const figma = 'https://www.figma.com/design/abc/App';
-    const opened = [share, { ...share, id: 'b', figma, deployNow: true }].map((request) => {
+    const opened = [share, { ...share, id: 'b', figma }].map((request) => {
       vi.advanceTimersByTime(1500);
       return service.open(request);
     });
-    expect(started().list()).toEqual(opened.toReversed());
+    service.chooseDeploy('b', true);
+    expect(started().list()).toEqual([{ ...opened[1], deployNow: true }, opened[0]]);
   });
 });

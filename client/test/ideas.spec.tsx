@@ -10,12 +10,12 @@ const IDEA: Idea = {
   author: '나',
   createdAt: 1,
   stage: 'gathering',
-  opinions: [{ author: '민지', text: '친구에게만요', createdAt: 2 }],
+  opinions: [{ id: 1, author: '민지', text: '친구에게만요', createdAt: 2, dropped: false }],
   participants: ['나', '민지'],
   mine: true,
   joined: true,
   summaryState: 'ready',
-  summary: { proposal: '사진을 친구에게 보내요.', agreed: ['한 번에 한 명이에요.'], open: ['언제 보내는지'] },
+  summary: { proposal: '사진을 친구에게 보내요.' },
 };
 
 /** 서버 대신 `before`를 내놓고, 무엇이든 보내면 `status`와 함께 `after`로 답해요. */
@@ -129,36 +129,49 @@ describe('아이디어 화면', () => {
   });
 
   it('고르면 옆에 정리한 것과 누가 적은 의견인지가 열리고, 의견을 더할 수 있어요', async () => {
-    const opinions = [...IDEA.opinions, { author: '나', text: '좋아요', createdAt: 3 }];
-    const { sent } = serve([IDEA], {
-      ...IDEA,
-      opinions,
-      summaryState: 'writing',
-      blocked: '정리하고 있어요.',
-    });
+    const opinions = [
+      ...IDEA.opinions,
+      { id: 2, author: '나', text: '좋아요', createdAt: 3, dropped: false },
+    ];
+    const { sent } = serve([IDEA], { ...IDEA, opinions });
     render(<App />);
     fireEvent.click(await screen.findByRole('link', { name: '의견 보기' }));
     const idea = await panel();
-    for (const told of ['사진을 친구에게 보내요.', '언제 보내는지', '친구에게만요']) idea.getByText(told);
+    for (const told of ['사진을 친구에게 보내요.', '친구에게만요']) idea.getByText(told);
     fireEvent.change(idea.getByLabelText('의견'), { target: { value: '좋아요' } });
     fireEvent.click(idea.getByRole('button', { name: '의견 더하기' }));
     await idea.findByText('좋아요', { selector: '.idea-opinion' });
-    idea.getByText('AI가 의견을 정리하고 있어요…');
-    expect(idea.getByRole<HTMLButtonElement>('button', { name: '컨펌하기' }).disabled).toBe(true);
     expect(sent).toEqual([['POST', 'api/ideas/a/opinions', { text: '좋아요' }]]);
   });
 
-  it('컨펌하면 즉시 배포할지도 함께 보내고, PRD로 가는 길을 보여 줘요', async () => {
+  it('올린 사람은 PRD로 넘기지 않을 의견을 빼고, 뺀 것을 다시 넣어요', async () => {
+    window.location.hash = '#/ideas/a';
+    const { sent } = serve([IDEA], { ...IDEA, opinions: [{ ...IDEA.opinions[0], dropped: true }] });
+    render(<App />);
+    const idea = await panel();
+    fireEvent.click(idea.getByRole('button', { name: '빼기' }));
+    fireEvent.click(await idea.findByRole('button', { name: '다시 넣기' }));
+    await waitFor(() =>
+      expect(sent.map((item) => (item as unknown[]).slice(0, 2))).toEqual([
+        ['DELETE', 'api/ideas/a/opinions/1'],
+        ['PUT', 'api/ideas/a/opinions/1'],
+      ]),
+    );
+  });
+
+  it('컨펌하면 PRD로 가는 길을 보여 주고 더는 의견을 빼지 못해요', async () => {
     window.location.hash = '#/ideas/a';
     const { sent } = serve([IDEA], { ...IDEA, stage: 'drafting', confirmedBy: '나' });
     render(<App />);
     const idea = await panel();
-    fireEvent.click(idea.getByLabelText(/^즉시 배포/));
     fireEvent.click(idea.getByRole('button', { name: '컨펌하기' }));
     const prd = await idea.findByRole('link', { name: 'PRD 보기' });
     expect(prd.getAttribute('href')).toBe('#/requests/a');
     expect(idea.queryByRole('form')).toBeNull();
-    expect(sent).toEqual([['POST', 'api/ideas/a/confirmation', { deployNow: true }]]);
+    expect(idea.queryByRole('button', { name: '빼기' })).toBeNull();
+    expect(sent.map((item) => (item as unknown[]).slice(0, 2))).toEqual([
+      ['POST', 'api/ideas/a/confirmation'],
+    ]);
   });
 
   it('다른 사람이 올린 아이디어에는 컨펌하는 버튼 없이 참여만 하게 해요', async () => {

@@ -114,6 +114,7 @@ describe('서버', () => {
       '/api/metrics',
       '/api/ideas',
       '/api/ideas/{id}/opinions',
+      '/api/ideas/{id}/opinions/{opinion}',
       '/api/ideas/{id}/participants/me',
       '/api/ideas/{id}/summary',
       '/api/ideas/{id}/confirmation',
@@ -136,6 +137,7 @@ describe('서버', () => {
       '/api/requests/{id}/build/steps',
       '/api/requests/{id}/build/changes',
       '/api/requests/{id}/build/merge',
+      '/api/requests/{id}/deploy',
       '/api/notices',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');

@@ -1,6 +1,7 @@
 import { MessageCircle } from 'lucide-react';
 import { useTasks } from '@/entities/task';
 import type { Task } from '@/entities/task';
+import { ChooseDeploy } from '@/features/choose-deploy';
 import { Decide } from '@/features/decide';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
@@ -102,6 +103,7 @@ function Waiting({ task, talking }: { task: Task; talking: boolean }) {
         ) : (
           <div className="prd">
             <PrdDocument prd={prd} />
+            <ChooseDeploy requestId={task.requestId} />
           </div>
         ))}
       <Decide task={task}>

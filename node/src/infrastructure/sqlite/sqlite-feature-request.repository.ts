@@ -19,6 +19,10 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
     );
   }
 
+  chooseDeploy(id: string, deployNow: boolean): void {
+    this.database.run('UPDATE feature_request SET deploy_now = ? WHERE id = ?', Number(deployNow), id);
+  }
+
   findAll(): FeatureRequest[] {
     return this.database.all('SELECT * FROM feature_request ORDER BY created_at').map((row) => ({
       id: row.id as string,

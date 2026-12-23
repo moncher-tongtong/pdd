@@ -20,7 +20,8 @@ const TABLES = `
     idea_id TEXT NOT NULL REFERENCES idea (id),
     created_at REAL NOT NULL,
     author TEXT NOT NULL,
-    text TEXT NOT NULL
+    text TEXT NOT NULL,
+    dropped INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   CREATE TABLE IF NOT EXISTS idea_participant (
     idea_id TEXT NOT NULL REFERENCES idea (id),
@@ -32,7 +33,6 @@ const TABLES = `
     id INTEGER PRIMARY KEY,
     idea_id TEXT NOT NULL REFERENCES idea (id),
     created_at REAL NOT NULL,
-    opinions INTEGER NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS feature_request (
@@ -116,6 +116,7 @@ const ADDED = [
   ['build', 'merged_at', 'REAL'],
   ['build', 'base', 'TEXT'],
   ['build', 'head', 'TEXT'],
+  ['idea_opinion', 'dropped', 'INTEGER NOT NULL DEFAULT 0'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
@@ -145,11 +146,17 @@ export class SqliteDatabase {
       this.connection.open();
       this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
       for (const [table, column, type] of ADDED) {
-        const columns = this.connection.prepare(`PRAGMA table_info(${table})`).all();
-        if (columns.some(({ name }) => name === column)) continue;
-        this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+        if (!this.has(table, column))
+          this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
       }
+      // 정리가 의견을 읽던 때의 칸이에요. 비워 둘 수 없는 칸이라 남겨 두면 새 정리를 적지 못해요.
+      if (this.has('idea_summary', 'opinions'))
+        this.connection.exec('ALTER TABLE idea_summary DROP COLUMN opinions');
     }
     return this.connection;
+  }
+  private has(table: string, column: string): boolean {
+    const columns = this.connection.prepare(`PRAGMA table_info(${table})`).all();
+    return columns.some(({ name }) => name === column);
   }
 }
