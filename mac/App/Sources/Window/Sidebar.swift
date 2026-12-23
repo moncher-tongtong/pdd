@@ -14,7 +14,11 @@ struct Sidebar: View {
         PageRow(page: .ideas, workspace: workspace)
         PageRow(page: .requests, workspace: workspace)
         SidebarHeading(title: "제품")
-        PageRow(page: .features, workspace: workspace)
+        PageRow(
+          page: .features,
+          workspace: workspace,
+          count: workspace.map.map?.features.count ?? 0,
+        )
         PageRow(page: .map, workspace: workspace)
         ForEach(workspace.map.map?.lines ?? []) { line in
           ProductRows(line: line, workspace: workspace)
@@ -34,17 +38,19 @@ struct Sidebar: View {
           }
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
-          .help("아이디어 올리기 (C)")
+          .help("아이디어 올리기", keys: "C")
           .padding(.trailing, 8)
         }
         Button { workspace.showsCommands = true } label: {
           HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").frame(width: 16).accessibilityHidden(true)
-            Text("찾기")
+            Group {
+              Image(systemName: "magnifyingglass").frame(width: 16).accessibilityHidden(true)
+              Text("찾기")
+            }
+            .foregroundStyle(.secondary)
             Spacer()
             KeyHint(keys: "⌘K")
           }
-          .foregroundStyle(.secondary)
         }
         .buttonStyle(.quietRow(isSelected: false))
       }

@@ -54,8 +54,7 @@ struct InviteSheet: View {
         }
       }
       .padding(14)
-      .background(Theme.raised, in: .rect(cornerRadius: 10))
-      .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.edge) }
+      .raisedBox(edge: Theme.edge)
       if !isReset, let nearbyHost, !nearbyHost.isOpenNearby {
         Label(
           "이 프로젝트는 지금 이 Mac에서만 열려요. 설정의 ‘다른 기기’에서 먼저 열어요.",

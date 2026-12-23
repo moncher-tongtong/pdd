@@ -9,6 +9,15 @@ final class RequestDesk {
     case prd
     case steps
     case changes
+
+    /// 메뉴 막대에서 ⌥⌘과 함께 누르는 숫자예요.
+    var number: Character {
+      switch self {
+      case .prd: "1"
+      case .steps: "2"
+      case .changes: "3"
+      }
+    }
   }
 
   var section: Section = .prd

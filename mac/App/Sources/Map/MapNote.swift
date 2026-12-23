@@ -40,3 +40,16 @@ struct MapNote: View {
     }
   }
 }
+
+extension MapNote {
+  init(problems: [String], isBrief: Bool) {
+    self.init(
+      title: "맞지 않는 곳",
+      detail: "코드와 기능 맵이 맞지 않는 곳이에요.",
+      lines: problems,
+      symbol: "exclamationmark.triangle",
+      color: Theme.waiting,
+      isBrief: isBrief,
+    )
+  }
+}

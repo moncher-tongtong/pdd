@@ -26,8 +26,7 @@ struct MarkdownBlockText: View {
           .padding(10)
       }
       .scrollIndicators(.never)
-      .background(Theme.raised, in: .rect(cornerRadius: 8))
-      .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
+      .raisedBox(cornerRadius: 8)
 
     case .tableRow:
       HStack(alignment: .firstTextBaseline, spacing: 10) {

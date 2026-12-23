@@ -29,12 +29,12 @@ struct SignalList<Reading: View>: View {
             ForEach(signal.uses, id: \.self) { use in
               Text(verbatim: "\(use.file):\(Int(use.line))")
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             }
           }
         }
         if let notes {
-          ForEach(notes, id: \.self) { Text($0).font(.callout).foregroundStyle(.tertiary) }
+          ForEach(notes, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
         } else {
           BusyNote(text: "원격의 값을 읽고 있어요").font(.callout)
         }

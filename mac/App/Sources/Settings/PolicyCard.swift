@@ -19,7 +19,7 @@ struct PolicyCard: View {
         RemoveButton(title: "\(policy.label) 지우기") { isRemoving = true }
       }
       VStack(alignment: .leading, spacing: 2) {
-        Text("언제 넘기나요").font(.subheadline).foregroundStyle(.tertiary).padding(.leading, 6)
+        Text("언제 넘기나요").font(.subheadline).foregroundStyle(.secondary).padding(.leading, 6)
         SavedField(title: "언제 넘기나요", value: policy.when, axis: .vertical) { when in
           await desk.edit(policy) { $0.when = when }
         }
@@ -36,8 +36,7 @@ struct PolicyCard: View {
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 12)
-    .background(Theme.raised, in: .rect(cornerRadius: 10))
-    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline) }
+    .raisedBox()
     .confirmationDialog("\(policy.label) 결정을 지울까요?", isPresented: $isRemoving) {
       Button("지우기", role: .destructive) { Task { await desk.remove(policy) } }
     } message: {

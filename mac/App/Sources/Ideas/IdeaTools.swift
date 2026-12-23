@@ -12,7 +12,7 @@ struct IdeaTools: ToolbarContent {
       if let edit = idea.action(.edit), let remove = idea.action(.remove) {
         Menu("더 보기", systemImage: "ellipsis") {
           Button { desk.editing = idea } label: {
-            Text("고치기…")
+            Text("수정…")
             if let blocked = edit.blocked {
               Text(blocked)
             }
@@ -28,9 +28,7 @@ struct IdeaTools: ToolbarContent {
         }
         .menuIndicator(.hidden)
       }
-      Button("속성", systemImage: "sidebar.trailing") { desk.showsProperties.toggle() }
-        .keyboardShortcut("i")
-        .help("속성 ⌘I")
+      PropertiesToggle(panel: desk.panel)
     }
   }
 }

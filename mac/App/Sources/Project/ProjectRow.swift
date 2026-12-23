@@ -13,7 +13,7 @@ struct ProjectRow: View {
       Spacer()
       Text(project.isFolder ? project.place : "서버")
         .font(.callout)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .truncationMode(.middle)
     }
     .lineLimit(1)

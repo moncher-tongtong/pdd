@@ -37,7 +37,7 @@ struct BuildActions: View {
       case .bar:
         HStack(spacing: 10) {
           notes
-          button
+          button.fixedSize()
         }
 
       case .properties:
@@ -72,7 +72,7 @@ struct BuildActions: View {
     if let blocked = desk.action(on: request)?.blocked {
       Text(blocked)
         .font(.callout)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .lineLimit(place == .bar ? 1 : nil)
         .help(blocked)
     }

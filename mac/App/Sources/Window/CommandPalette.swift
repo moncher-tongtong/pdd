@@ -31,7 +31,7 @@ struct CommandPalette: View {
             ForEach(groups) { group in
               Text(group.title)
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
                 .padding(.top, 8)
                 .padding(.bottom, 2)
@@ -48,7 +48,7 @@ struct CommandPalette: View {
       .frame(maxHeight: 360)
       .fixedSize(horizontal: false, vertical: true)
       if commands.isEmpty {
-        Text("찾은 것이 없어요").foregroundStyle(.tertiary).padding(.bottom, 24)
+        Text("찾은 것이 없어요").foregroundStyle(.secondary).padding(.bottom, 24)
       }
     }
     .frame(width: 600)

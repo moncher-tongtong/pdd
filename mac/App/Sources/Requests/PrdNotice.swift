@@ -17,7 +17,6 @@ struct PrdNotice<Content: View>: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(16)
-    .background(Theme.raised, in: .rect(cornerRadius: 10))
-    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(0.35)) }
+    .raisedBox(edge: color.opacity(0.35))
   }
 }

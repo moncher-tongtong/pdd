@@ -41,6 +41,7 @@ struct SavedField: View {
       axis: axis,
     )
     .textFieldStyle(.plain)
+    .truncationMode(.tail)
     .focused($isFocused)
     .onSubmit { isFocused = false }
     .onKeyPress(.escape) {

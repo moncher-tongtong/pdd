@@ -14,7 +14,7 @@ struct Activity: View {
         Image(systemName: "sparkle").font(.caption).frame(width: 18).foregroundStyle(.secondary)
           .accessibilityHidden(true)
         Text("AI가 올렸어요")
-        Text(createdAt, format: .relative(presentation: .numeric)).foregroundStyle(.tertiary)
+        AgoText(date: createdAt)
       }
       .font(.callout)
       .foregroundStyle(.secondary)

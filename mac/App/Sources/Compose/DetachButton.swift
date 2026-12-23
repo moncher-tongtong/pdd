@@ -9,7 +9,7 @@ struct DetachButton: View {
     Button(title, systemImage: "xmark.circle.fill", action: detach)
       .labelStyle(.iconOnly)
       .buttonStyle(.plain)
-      .foregroundStyle(.tertiary)
+      .foregroundStyle(.secondary)
       .help(title)
   }
 }

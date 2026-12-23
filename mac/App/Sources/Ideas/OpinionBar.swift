@@ -21,7 +21,7 @@ struct OpinionBar: View {
         Text(blocked).foregroundStyle(.secondary)
       }
       RefusalLabel(reason: desk.refusal(of: .opine, on: idea.id))
-      HStack(alignment: .bottom, spacing: 12) {
+      WrapRow(alignment: .bottom) {
         ProseField(
           title: "의견",
           prompt: "의견을 적어요. 컨펌하면 PRD를 쓸 때 전달해요",
@@ -36,25 +36,25 @@ struct OpinionBar: View {
           return .handled
         }
         .disabled(blocked != nil || isBusy)
+        .frame(minWidth: 180)
         .padding(.bottom, 1)
-        if !isFocused, text.wrappedValue.isEmpty, blocked == nil {
-          KeyHint(keys: "M").padding(.bottom, 4)
-        }
-        SubmitButton(title: "의견 더하기", isBusy: isBusy) {
-          if await desk.opine(on: idea.id) {
-            onAdded()
+        HStack(spacing: 12) {
+          if !isFocused, text.wrappedValue.isEmpty, blocked == nil {
+            KeyHint(keys: "M")
           }
+          SubmitButton(title: "의견 더하기", isBusy: isBusy) {
+            if await desk.opine(on: idea.id) {
+              onAdded()
+            }
+          }
+          .disabled(
+            desk.opinion(on: idea.id).isBlank || blocked != nil || desk.errand.running != nil
+          )
         }
-        .disabled(desk.opinion(on: idea.id).isBlank || blocked != nil || desk.errand.running != nil)
+        .frame(maxWidth: .infinity, alignment: .trailing)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
-    .glassEffect(in: .rect(cornerRadius: 18))
-    .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.hairline) }
-    .frame(maxWidth: 680)
-    .padding(.horizontal, 24)
-    .padding(.bottom, 16)
+    .floatingBar()
     .onKey { key in
       guard key == "m" else { return false }
       isFocused = true

@@ -6,27 +6,6 @@ import Testing
 struct BuildDeskTests {
   private let fake: FakeServer = .init()
 
-  private func request(
-    _ phase: Components.Schemas.RequestPhase,
-    _ actions: [BuildDesk.Action],
-  ) -> Request {
-    Request(
-      id: "a",
-      label: "인사말 바꾸기",
-      idea: "",
-      direct: true,
-      author: "폴",
-      participants: ["폴"],
-      deployNow: false,
-      createdAt: 0,
-      mine: true,
-      joined: true,
-      phase: .init(value1: phase),
-      group: .init(value1: .making),
-      actions: actions.map { .init(kind: .init(value1: $0)) },
-    )
-  }
-
   private func building(cancelable: Bool = true) -> RequestBuild {
     RequestBuild(
       state: .init(value1: .building),
@@ -40,7 +19,7 @@ struct BuildDeskTests {
     let workspace = Workspace(server: fake.server)
     let desk = BuildDesk(id: "a", workspace: workspace)
     try fake.answer("postBuild", status: 201, with: building())
-    try fake.answer("getStatuses", with: [request(.building, [.cancel])])
+    try fake.answer("getStatuses", with: [Request.fixture(phase: .building, actions: [.cancel])])
     fake.whileAnswering("getStatuses") {
       #expect(await desk.errand.running == .build)
     }
@@ -90,7 +69,8 @@ struct BuildDeskTests {
   @Test
   func `만들고 합치는 것과 상관없는 일은 버튼으로 내놓지 않아요`() {
     let desk = BuildDesk(id: "a", workspace: Workspace(server: fake.server))
-    #expect(desk.action(on: request(.built, [.merge, .edit, .deploy]))?.kind.value1 == .merge)
-    #expect(desk.action(on: request(.merged, [.edit, .deploy, .remove])) == nil)
+    #expect(desk.action(on: .fixture(phase: .built, actions: [.merge, .edit, .deploy]))?.kind
+      .value1 == .merge)
+    #expect(desk.action(on: .fixture(phase: .merged, actions: [.edit, .deploy, .remove])) == nil)
   }
 }

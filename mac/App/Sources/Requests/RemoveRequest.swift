@@ -21,7 +21,7 @@ struct RemoveRequest: View {
         }
         .disabled(remove.blocked != nil || errand.running != nil)
         if let blocked = remove.blocked {
-          Text(blocked).foregroundStyle(.tertiary)
+          Text(blocked).foregroundStyle(.secondary)
         }
         RefusalLabel(reason: errand.refusal)
       }

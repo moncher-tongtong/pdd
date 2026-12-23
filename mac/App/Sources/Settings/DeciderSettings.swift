@@ -22,7 +22,7 @@ struct DeciderSettings: View {
     .padding(.top, 8)
     .sheet(isPresented: $isAdding) { NewPolicyForm(roles: team.roles, desk: desk) }
     if team.policies.isEmpty {
-      Text("넘기는 결정이 없어요. 이야기하는 사람끼리 모두 정해요.").foregroundStyle(.tertiary)
+      Text("넘기는 결정이 없어요. 이야기하는 사람끼리 모두 정해요.").foregroundStyle(.secondary)
     }
     ForEach(team.policies, id: \.id) { policy in
       PolicyCard(policy: policy, roles: team.roles, desk: desk)

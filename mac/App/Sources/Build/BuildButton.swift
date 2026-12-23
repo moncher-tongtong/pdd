@@ -18,14 +18,14 @@ struct BuildButton: View {
       }
       .buttonStyle(.borderedProminent)
       .keyboardShortcut("b")
-      .help("에이전트가 PRD대로 만들어요 (⌘B)")
+      .help("AI가 PRD대로 만들어요", keys: "⌘B")
 
     case .merge:
       Button("main에 합치기") { desk.isConfirming = true }
         .buttonStyle(.borderedProminent)
         .disabled(desk.build.value == nil)
         .keyboardShortcut("m", modifiers: [.shift, .command])
-        .help("만든 것을 앱의 main에 합쳐요 (⇧⌘M)")
+        .help("만든 것을 앱의 main에 합쳐요", keys: "⇧⌘M")
 
     case .cancel:
       Button { Task { await desk.cancel() } } label: {
@@ -35,7 +35,7 @@ struct BuildButton: View {
         )
       }
       .keyboardShortcut(".")
-      .help("하던 것은 남아서 이어서 할 수 있어요 (⌘.)")
+      .help("하던 것은 남아서 이어서 할 수 있어요", keys: "⌘.")
 
     default:
       if desk.build.value?.isCanceling == true {

@@ -22,7 +22,7 @@ struct StepRow: View {
           Spacer(minLength: 12)
           Text(step.at, format: .dateTime.hour().minute().second())
             .font(.subheadline)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .monospacedDigit()
             .help(step.at.formatted(date: .long, time: .standard))
         }

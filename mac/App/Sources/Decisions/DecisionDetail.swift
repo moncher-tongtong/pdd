@@ -14,14 +14,11 @@ struct DecisionDetail: View {
             Text(decision.topic).font(.callout).foregroundStyle(.secondary)
             Spacer()
             Button { workspace.openRequest(of: decision) } label: {
-              HStack(spacing: 6) {
-                Text("PRD 열기")
-                KeyHint(keys: "↩")
-              }
+              KeyLabel(title: "PRD 열기", keys: "↩")
             }
             .buttonStyle(.borderless)
           }
-          Text(decision.label).font(.title).fontWeight(.semibold)
+          DetailTitle(text: decision.label)
           if decision.state != .waiting {
             DecisionProgress(decision: decision, workspace: workspace)
           }

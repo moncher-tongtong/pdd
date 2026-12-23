@@ -7,11 +7,6 @@ struct RequestProperties: View {
   let workspace: Workspace
   @Environment(\.openURL) private var openURL
 
-  private var startedAt: String {
-    Date(timeIntervalSince1970: request.createdAt)
-      .formatted(.dateTime.year().month().day().hour().minute())
-  }
-
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
@@ -25,9 +20,10 @@ struct RequestProperties: View {
             PropertyLine(title: "시작한 사람", value: "\(request.author) 님이 시작") {
               Avatar(name: request.author)
             }
-            PropertyLine(title: "시작한 때", value: startedAt) {
-              Image(systemName: "calendar").accessibilityHidden(true)
-            }
+            PropertyDate(
+              title: "시작한 때",
+              date: Date(timeIntervalSince1970: request.createdAt),
+            )
             if let place = request.place?.value1 {
               PropertyLine(title: "붙은 자리", value: place.label) {
                 workspace.open(place.id, on: .map)

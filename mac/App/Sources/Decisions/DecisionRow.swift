@@ -12,9 +12,7 @@ struct DecisionRow: View {
         HStack(alignment: .firstTextBaseline) {
           Text(decision.label).fontWeight(.medium)
           Spacer(minLength: 8)
-          Text(decision.createdAt, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-            .font(.subheadline)
-            .foregroundStyle(.tertiary)
+          AgoText(date: decision.createdAt).font(.subheadline)
         }
         Group {
           if let doing = decision.doing {

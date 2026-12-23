@@ -12,7 +12,7 @@ struct TabPicker: View {
             Text(tab.label)
             if desk.queue.decisions != nil {
               Text(desk.decisions(in: tab).count, format: .number)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .monospacedDigit()
             }
           }

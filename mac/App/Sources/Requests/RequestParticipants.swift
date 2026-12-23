@@ -14,21 +14,18 @@ struct RequestParticipants: View {
       }
       Group {
         if request.action(.join) != nil {
-          Button { Task { await errand.join(request, in: workspace) } } label: {
-            BusyLabel(title: "참여하기", isBusy: errand.running == .join)
+          PropertyButton(title: "참여하기", symbol: "plus", isBusy: errand.running == .join) {
+            await errand.join(request, in: workspace)
           }
         }
         if request.action(.leave) != nil {
-          Button { Task { await errand.leave(request, in: workspace) }
-          } label: {
-            BusyLabel(title: "참여 그만하기", isBusy: errand.running == .leave)
+          PropertyButton(title: "참여 그만하기", symbol: "minus", isBusy: errand.running == .leave) {
+            await errand.leave(request, in: workspace)
           }
         }
-        RefusalLabel(reason: errand.refusal).font(.subheadline)
       }
       .disabled(errand.running != nil)
-      .padding(.horizontal, 8)
-      .padding(.top, 6)
+      RefusalLabel(reason: errand.refusal).font(.subheadline).padding(.horizontal, 8)
     }
   }
 }

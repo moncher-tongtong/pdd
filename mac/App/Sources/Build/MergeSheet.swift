@@ -21,7 +21,7 @@ struct MergeSheet: View {
           HStack {
             Text("화면에서 다음을 확인했는지 봐요.")
             Spacer()
-            Text("\(seen.count) / \(rules.count)").foregroundStyle(.tertiary).monospacedDigit()
+            Text("\(seen.count) / \(rules.count)").monospacedDigit()
           }
           .font(.callout)
           .foregroundStyle(.secondary)
@@ -39,7 +39,7 @@ struct MergeSheet: View {
           }
         }
         .padding(14)
-        .codeBox()
+        .raisedBox()
       }
       RefusalLabel(reason: desk.errand.refusal)
       HStack(spacing: 8) {

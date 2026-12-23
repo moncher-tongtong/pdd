@@ -18,14 +18,19 @@ struct RequestDetail: View {
     .id(request.id)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .safeAreaBar(edge: .top) {
-      HStack(spacing: 6) {
-        ForEach(RequestDesk.Section.allCases, id: \.self) { section in
-          Button(section.label) { desk.section = section }
-            .buttonStyle(.pill(isSelected: section == desk.section))
+      WrapRow(alignment: .center) {
+        HStack(spacing: 6) {
+          ForEach(RequestDesk.Section.allCases, id: \.self) { section in
+            Button(section.label) { desk.section = section }
+              .buttonStyle(.pill(isSelected: section == desk.section))
+              .help(section.label, keys: "⌥⌘\(section.number)")
+          }
         }
-        Spacer()
-        if !desk.panel.isShowing(.properties) {
-          BuildActions(request: request, workspace: workspace, place: .bar).id(request.id)
+        .fixedSize()
+        HStack {
+          if !desk.panel.isShowing(.properties) {
+            BuildActions(request: request, workspace: workspace, place: .bar).id(request.id)
+          }
         }
       }
       .padding(.horizontal, 20)

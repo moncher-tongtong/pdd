@@ -19,17 +19,14 @@ struct PrdHeader: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .firstTextBaseline, spacing: 16) {
-        Text(request.label).font(.system(size: 24, weight: .semibold))
-        Spacer(minLength: 0)
-        if let edit {
-          Button(action: desk.edit) {
-            HStack(spacing: 6) {
-              Text("수정")
-              KeyHint(keys: "E")
-            }
+      WrapRow {
+        DetailTitle(text: request.label)
+          .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+        HStack {
+          if let edit {
+            Button(action: desk.edit) { KeyLabel(title: "수정", keys: "E") }
+              .disabled(edit.blocked != nil)
           }
-          .disabled(edit.blocked != nil)
         }
       }
       HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -41,7 +38,7 @@ struct PrdHeader: View {
         }
       }
       if let blocked = edit?.blocked {
-        Text(blocked).font(.callout).foregroundStyle(.tertiary)
+        Text(blocked).font(.callout).foregroundStyle(.secondary)
       }
       if let product = desk.feed.value?.prd?.value1.product {
         let line = desk.feed.value?.prd?.value1.line

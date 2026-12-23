@@ -1,18 +1,24 @@
 import Foundation
 
 extension Workspace {
-  /// 명령 메뉴에 보여 줄 묶음이에요. 적은 낱말이 모두 들어 있는 것만 남겨요.
+  /// 명령 메뉴에 보여 줄 묶음이에요. 적은 낱말이 모두 들어 있는 것만 남기고, 이름이 잘 맞는 것부터 보여 줘요.
   func commands(matching text: String) -> [ListGroup<PaletteCommand>] {
     let words = text.split(separator: " ")
+    let phrase = words.joined(separator: " ")
     let all = decisionCommands + createCommands + goCommands + ideaCommands + requestCommands +
       featureCommands
     let found = all.filter { command in
       words.isEmpty ? command.section.isAlwaysShown : words.allSatisfy(command.mentions)
     }
-    return PaletteCommand.Section.allCases.compactMap { section in
-      let items = found.filter { $0.section == section }
-      return items.isEmpty ? nil : ListGroup(title: section.title, items: items)
-    }
+    .map { (command: $0, closeness: $0.closeness(to: phrase)) }
+    .sorted { $0.closeness < $1.closeness }
+    return PaletteCommand.Section.allCases
+      .compactMap { section in
+        let items = found.filter { $0.command.section == section }
+        return items.first.map { (section, $0.closeness, items.map(\.command)) }
+      }
+      .sorted { ($0.0.tier, $0.1) < ($1.0.tier, $1.1) }
+      .map { section, _, commands in ListGroup(title: section.title, items: commands) }
   }
 
   private var createCommands: [PaletteCommand] {
@@ -49,5 +55,12 @@ extension Workspace {
 extension PaletteCommand {
   fileprivate func mentions(_ word: Substring) -> Bool {
     title.localizedStandardContains(word) || detail.localizedStandardContains(word)
+  }
+
+  fileprivate func closeness(to phrase: String) -> Closeness {
+    guard let match = title.range(of: phrase, options: [.anchored, .caseInsensitive]) else {
+      return .loose
+    }
+    return match.upperBound == title.endIndex ? .same : .leading
   }
 }

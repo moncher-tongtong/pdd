@@ -30,7 +30,7 @@ struct StepsPane: View {
             if let note = request.note?.value1 {
               RequestNote(note: note)
             } else {
-              Text("만들기를 누르면 에이전트가 한 일이 여기에 차례로 나와요.")
+              Text("만들기를 누르면 AI가 한 일이 여기에 차례로 나와요.")
             }
           }
         } else {

@@ -12,7 +12,7 @@ struct PlanRow: View {
         status.alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }.accessibilityHidden(true)
         Text(title).lineLimit(2)
         Spacer(minLength: 8)
-        Text(status.label).font(.callout).foregroundStyle(.tertiary).fixedSize()
+        Text(status.label).font(.callout).foregroundStyle(.secondary).fixedSize()
       }
     }
     .buttonStyle(.quietRow(isSelected: false))

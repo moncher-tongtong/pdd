@@ -11,24 +11,6 @@ struct ComposerTests {
     label: "환영 › 인사하기",
   )
 
-  private func request(_ id: String) -> Request {
-    .init(
-      id: id,
-      label: "인사 버튼 색 고치기",
-      idea: "",
-      direct: true,
-      author: "민지",
-      participants: ["민지"],
-      deployNow: false,
-      createdAt: 0,
-      mine: true,
-      joined: true,
-      phase: .init(value1: .drafting),
-      group: .init(value1: .drafting),
-      actions: [],
-    )
-  }
-
   @Test
   func `적던 글이 있으면 붙인 자리까지 이어 쓰고, 없으면 앞서 고른 자리를 버려요`() {
     let composer = Workspace(server: fake.server).composer
@@ -72,7 +54,7 @@ struct ComposerTests {
       participants: ["민지"],
     )
     try fake.answer("postDirectWork", status: 201, with: work)
-    try fake.answer("getStatuses", with: [request("new")])
+    try fake.answer("getStatuses", with: [Request.fixture(id: "new")])
     #expect(await workspace.composer.start() == "new")
     #expect(workspace.requests.value?.map(\.id) == ["new"])
     #expect(workspace.composer.draft == Draft())

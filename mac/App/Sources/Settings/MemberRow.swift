@@ -19,18 +19,19 @@ struct MemberRow: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         Avatar(name: member.name)
-        SavedField(title: "이름", value: member.name) { name in
-          await desk.edit(member) { $0.name = name }
+        VStack(spacing: 0) {
+          SavedField(title: "이름", value: member.name) { name in
+            await desk.edit(member) { $0.name = name }
+          }
+          .fontWeight(.medium)
+          SavedField(title: "이메일", value: member.email ?? "", isRequired: false) { email in
+            await desk.edit(member) { $0.email = email }
+          }
+          .foregroundStyle(.secondary)
         }
-        .fontWeight(.medium)
-        .frame(maxWidth: 150)
-        SavedField(title: "이메일", value: member.email ?? "", isRequired: false) { email in
-          await desk.edit(member) { $0.email = email }
-        }
-        .foregroundStyle(.secondary)
         SavingMark(isSaving: desk.isSaving(.member(member.id)))
         if isMe {
-          Text("나").foregroundStyle(.tertiary)
+          Text("나").foregroundStyle(.secondary)
         } else {
           if let account {
             InviteButton(member: member, account: account) {
@@ -54,7 +55,7 @@ struct MemberRow: View {
           let day = Text(Date(timeIntervalSince1970: until), format: .dateTime.month().day())
           Text(account.opened ? "비밀번호를 다시 정할 코드 · \(day)까지" : "초대함 · \(day)까지")
             .font(.callout)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
         }
       }
       .padding(.leading, 32)

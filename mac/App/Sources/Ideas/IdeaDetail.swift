@@ -12,7 +12,7 @@ struct IdeaDetail: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
         VStack(alignment: .leading, spacing: 10) {
-          Text(idea.label).font(.system(size: 24, weight: .semibold))
+          DetailTitle(text: idea.label)
           RefusalLabel(reason: desk.refusal(of: .remove, on: idea.id))
         }
         IdeaSummary(idea: idea, desk: desk)
@@ -36,7 +36,7 @@ struct IdeaDetail: View {
         }
       }
     }
-    .modifier(SideColumn(isOpen: desk.showsProperties, width: 280 ... 280) {
+    .modifier(SideColumn(isOpen: desk.panel.isOpen, width: 280 ... 280) {
       IdeaProperties(idea: idea, workspace: workspace)
     })
     .toolbar { IdeaTools(idea: idea, desk: desk) }

@@ -14,10 +14,7 @@ struct ThreadHead: View {
         Text(deed).foregroundStyle(.secondary)
       }
       if let at {
-        let date = Date(timeIntervalSince1970: at)
-        Text(date, format: .relative(presentation: .named))
-          .foregroundStyle(.tertiary)
-          .help(date.formatted(date: .long, time: .shortened))
+        AgoText(date: Date(timeIntervalSince1970: at))
       }
     }
     .font(.callout)

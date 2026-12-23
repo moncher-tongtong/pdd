@@ -31,7 +31,7 @@ struct FileHeader: View {
       }
       .labelStyle(.iconOnly)
       .buttonStyle(.borderless)
-      .foregroundStyle(.tertiary)
+      .foregroundStyle(.secondary)
       .help("경로 복사")
     }
     .padding(.horizontal, 20)
@@ -43,9 +43,9 @@ struct FileHeader: View {
 
   private var name: Text {
     let slash = file.path.lastIndex(of: "/").map(file.path.index(after:)) ?? file.path.startIndex
-    let folder = Text(file.path[..<slash]).foregroundStyle(.secondary)
+    let folder = Text(file.path[..<slash]).foregroundStyle(Theme.secondary)
     let last = Text(file.path[slash...]).fontWeight(.medium)
-    let was = Text(file.was.map { "\($0) → " } ?? "").foregroundStyle(.tertiary)
+    let was = Text(file.was.map { "\($0) → " } ?? "").foregroundStyle(Theme.secondary)
     return Text("\(was)\(folder)\(last)")
   }
 

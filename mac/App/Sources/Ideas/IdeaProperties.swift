@@ -9,37 +9,34 @@ struct IdeaProperties: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
+      VStack(alignment: .leading, spacing: 24) {
         IdeaConfirmation(idea: idea, workspace: workspace).padding(.horizontal, 8)
-        VStack(alignment: .leading, spacing: 2) {
+        PropertyGroup(title: "속성") {
           PropertyLine(title: "단계", value: idea.stage.value1.label) {
             StatusGlyph(idea.stage.value1)
           }
-          PropertyLine(title: "올린 사람", value: idea.author) { Avatar(name: idea.author) }
+          PropertyLine(title: "올린 사람", value: "\(idea.author) 님이 올림") {
+            Avatar(name: idea.author)
+          }
+          PropertyDate(title: "올린 때", date: Date(timeIntervalSince1970: idea.createdAt))
           if let place = idea.place?.value1 {
-            PropertyLine(title: "기능 맵에서 보기", value: place.label) {
+            PropertyLine(title: "붙은 자리", value: place.label) {
               workspace.open(place.id, on: .map)
             } icon: {
               Image(systemName: Page.map.symbol).accessibilityHidden(true)
             }
           }
           if let address = idea.figma.flatMap(URL.init(string:)) {
-            PropertyLine(title: "브라우저에서 보기", value: "Figma") { openURL(address) } icon: {
-              Image(systemName: "link").accessibilityHidden(true)
+            PropertyLine(title: address.absoluteString, value: "Figma 화면") {
+              openURL(address)
+            } icon: {
+              Image(systemName: "rectangle.on.rectangle.angled").accessibilityHidden(true)
             }
-          }
-          PropertyLine(
-            title: "올린 때",
-            value: Date(timeIntervalSince1970: idea.createdAt)
-              .formatted(.dateTime.month().day().hour().minute()),
-          ) {
-            Image(systemName: "calendar").accessibilityHidden(true)
           }
         }
         IdeaParticipants(idea: idea, desk: workspace.ideaDesk)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 10)
+      .padding(.horizontal, 8)
       .padding(.vertical, 16)
     }
   }

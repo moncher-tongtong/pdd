@@ -20,7 +20,7 @@ struct IdeaConfirmation: View {
         .buttonStyle(.borderedProminent)
         .keyboardShortcut(.return, modifiers: [.shift, .command])
         .disabled(confirm.blocked != nil || desk.errand.running != nil)
-        .help("⇧⌘↩")
+        .help("컨펌하기", keys: "⇧⌘↩")
         Text(confirm.blocked ?? "컨펌하면 AI와 PRD를 쓰기 시작해요.")
         RefusalLabel(reason: desk.refusal(of: .confirm, on: idea.id))
       } else if let name = idea.confirmedBy {

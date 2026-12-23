@@ -16,8 +16,9 @@ struct PrdForm: View {
       field(.can, draft.can, prompt: "누가 무엇을 할 수 있게 되는지 적어요")
       field(.hypothesis, draft.hypothesis, prompt: "만들면 무엇이 달라질지 적어요")
       rows(.rules, draft.rules, blank: .init(text: "", check: .init(value1: .test))) { rule in
-        HStack(alignment: .top, spacing: 8) {
+        WrapRow(alignment: .top) {
           TextField("꼭 지켜야 하는 것", text: rule.text, axis: .vertical).fieldBox()
+            .frame(minWidth: 160)
           Picker("확인하는 방법", selection: rule.check.value1) {
             ForEach(RuleCheck.allCases, id: \.self) { Text($0.label) }
           }

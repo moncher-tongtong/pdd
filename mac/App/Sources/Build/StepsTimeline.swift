@@ -29,11 +29,12 @@ struct StepsTimeline: View {
             ProgressView().controlSize(.mini)
           } content: {
             HStack(spacing: 6) {
-              Text(label(doing)).foregroundStyle(.secondary)
+              Text(label(doing))
               if let since = build.startedAt {
-                ElapsedTime(since: since).foregroundStyle(.tertiary)
+                ElapsedTime(since: since)
               }
             }
+            .foregroundStyle(.secondary)
           }
         } else {
           StepThread(top: 20, isLast: true) {
@@ -83,7 +84,7 @@ struct StepsTimeline: View {
         .buttonStyle(.plain)
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .keyboardShortcut(.downArrow)
-        .help("맨 아래로 (⌘↓)")
+        .help("맨 아래로", keys: "⌘↓")
         .padding(.bottom, 16)
       }
     }

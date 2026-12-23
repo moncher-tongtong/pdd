@@ -9,7 +9,7 @@ struct PropertyGroup<Content: View>: View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
         .font(.subheadline)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 8)
         .padding(.bottom, 4)
         .accessibilityAddTraits(.isHeader)

@@ -31,7 +31,7 @@ struct OpinionView: View {
           .help(opinion.dropped ? "PRD를 쓸 때 전달해요" : "빼면 PRD를 쓸 때 전달하지 않아요")
         }
       }
-      Text(opinion.text).lineSpacing(4).opacity(opinion.dropped ? 0.4 : 1)
+      Text(opinion.text).lineSpacing(4).foregroundStyle(opinion.dropped ? .secondary : .primary)
     }
   }
 }

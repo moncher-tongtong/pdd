@@ -19,10 +19,7 @@ struct PageRow: View {
         Text(page.title)
         Spacer()
         if count > 0 {
-          Text(count, format: .number)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
+          RowCount(count: count)
         }
       }
     }

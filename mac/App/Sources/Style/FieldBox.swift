@@ -15,10 +15,6 @@ private struct FieldBox: ViewModifier {
       .focused($isFocused)
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
-      .background(Theme.raised, in: .rect(cornerRadius: 8))
-      .overlay {
-        RoundedRectangle(cornerRadius: 8)
-          .strokeBorder(isFocused ? Theme.accent : Theme.edge)
-      }
+      .raisedBox(cornerRadius: 8, edge: isFocused ? Theme.accent : Theme.edge)
   }
 }

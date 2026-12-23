@@ -11,7 +11,7 @@ struct IdeaRow: View {
       if let since = idea.summarizingSince {
         BusyNote(text: "AI가 정리하고 있어요", since: since).font(.callout)
       } else {
-        Text(idea.summary?.proposal ?? idea.body).font(.callout).foregroundStyle(.tertiary)
+        Text(idea.summary?.proposal ?? idea.body).font(.callout).foregroundStyle(.secondary)
       }
       Spacer(minLength: 12)
       if !idea.opinions.isEmpty {

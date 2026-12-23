@@ -6,11 +6,11 @@ struct PrdRule: View {
   let rule: Components.Schemas.PrdRuleDto
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text(rule.text).frame(maxWidth: .infinity, alignment: .leading)
+    WrapRow {
+      Text(rule.text).frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
       Label(rule.check.value1.label, systemImage: rule.check.value1.symbol)
         .font(.subheadline)
-        .foregroundStyle(rule.check.value1 == .screen ? Theme.waiting : .secondary)
+        .foregroundStyle(rule.check.value1 == .screen ? Theme.waiting : Theme.secondary)
         .fixedSize()
     }
     .accessibilityElement(children: .combine)

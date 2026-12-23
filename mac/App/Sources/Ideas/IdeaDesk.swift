@@ -18,7 +18,7 @@ final class IdeaDesk {
   /// 고치려고 연 아이디어예요.
   var editing: Idea?
   var asksRemoval = false
-  var showsProperties = true
+  let panel: SidePanel = .init()
   let errand: Errand<Deed> = .init()
   private var opinions: [Idea.ID: String] = [:]
   private var latest: Deed?

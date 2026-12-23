@@ -10,6 +10,10 @@ struct DecideBar: View {
     desk.queue.sending?.id == decision.id ? desk.queue.sending?.ballot : nil
   }
 
+  private var isGivingBack: Bool {
+    if case .giveBack = sending { true } else { false }
+  }
+
   private var answer: Binding<String> {
     Binding { desk.answer(to: decision) } set: { desk.write($0, to: decision.id) }
   }
@@ -37,10 +41,7 @@ struct DecideBar: View {
       }
       HStack(spacing: 8) {
         Button { desk.isGivingBack = true } label: {
-          HStack(spacing: 6) {
-            Text("돌려보내기")
-            KeyHint(keys: "⌘⌫")
-          }
+          KeyLabel(title: "돌려보내기", keys: "⌘⌫", isBusy: isGivingBack)
         }
         .buttonStyle(.plain)
         .disabled(!desk.canDecide)
@@ -49,27 +50,20 @@ struct DecideBar: View {
             Task { await desk.giveBack(reason) }
           }
         }
-        Spacer()
-        if let sending {
-          ProgressView().controlSize(.small)
-          Text(sending.progress).foregroundStyle(.secondary)
-        }
+        Spacer(minLength: 0)
         Button { Task { await desk.approve() } } label: {
-          HStack(spacing: 6) {
-            Text(decision.ask == nil ? "확정하기" : "이대로 정하기")
-            Text("⌘↩").font(.caption).opacity(0.7).accessibilityHidden(true)
-          }
+          KeyLabel(
+            title: decision.ask == nil ? "확정하기" : "이대로 정하기",
+            keys: "⌘↩",
+            isBusy: sending != nil && !isGivingBack,
+          )
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .disabled(!desk.canApprove)
+        .layoutPriority(1)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
-    .glassEffect(in: .rect(cornerRadius: 18))
-    .frame(maxWidth: 680)
-    .padding(.horizontal, 24)
-    .padding(.bottom, 16)
+    .floatingBar()
   }
 }

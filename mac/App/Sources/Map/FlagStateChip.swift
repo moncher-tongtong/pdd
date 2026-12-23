@@ -11,7 +11,7 @@ struct FlagStateChip: View {
     case .partial: Theme.waiting
     case .missing: Theme.returned
     case .off,
-         .unknown: .secondary
+         .unknown: Theme.secondary
     }
   }
 

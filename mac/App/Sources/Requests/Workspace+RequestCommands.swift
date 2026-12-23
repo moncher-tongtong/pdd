@@ -5,7 +5,7 @@ extension Workspace {
     (requests.value ?? []).map { request in
       PaletteCommand(
         id: "request \(request.id)",
-        section: .requests,
+        section: request.phase.value1 == .merged ? .closedRequests : .requests,
         title: request.label,
         detail: request.phase.value1.label,
         glyph: .status(StatusGlyph(request.phase.value1)),
