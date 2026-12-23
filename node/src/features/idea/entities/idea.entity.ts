@@ -44,7 +44,7 @@ export interface Idea extends IdeaProposal {
   createdAt: number;
   /** 먼저 적은 것부터예요. */
   opinions: Opinion[];
-  /** 함께 다듬고 컨펌하는 사람의 id예요. */
+  /** 함께 다듬고 PRD를 확정하는 사람의 id예요. */
   participants: string[];
   confirmation?: Confirmation;
 }

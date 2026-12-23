@@ -7,8 +7,8 @@ import { deleteParticipant, postConfirmation, putParticipant } from '@/shared/ap
 import { UI } from '@/shared/config/ui';
 import { useIdeaChange } from '../model/useIdeaChange';
 
-/** 참여자로 등록하고, 함께 정했으면 컨펌해요. */
-export function Confirm({ idea: { id, joined, blocked } }: { idea: Idea }) {
+/** 올린 사람은 컨펌하고, 다른 사람은 참여하거나 그만둬요. */
+export function Confirm({ idea: { id, mine, joined, blocked } }: { idea: Idea }) {
   const client = useQueryClient();
   const { mutate, isPending, error } = useIdeaChange();
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
@@ -20,27 +20,32 @@ export function Confirm({ idea: { id, joined, blocked } }: { idea: Idea }) {
   };
   return (
     <form className="idea-form" aria-label={UI.idea.confirm} onSubmit={submit}>
-      <label className="req-check">
-        <input name="deployNow" type="checkbox" />
-        <span>{UI.request.deployNow}</span>
-        <small>{UI.request.deployNowHint}</small>
-      </label>
+      {mine && (
+        <label className="req-check">
+          <input name="deployNow" type="checkbox" />
+          <span>{UI.request.deployNow}</span>
+          <small>{UI.request.deployNowHint}</small>
+        </label>
+      )}
       {blocked && <p className="fm-muted">{blocked}</p>}
       {error && <p role="alert">{error.message}</p>}
       <div className="decide-buttons">
-        <button className="fm-button fm-primary" disabled={Boolean(blocked) || isPending}>
-          <Check size={14} />
-          {UI.idea.confirm}
-        </button>
-        <button
-          type="button"
-          className="fm-button"
-          disabled={isPending}
-          onClick={() => mutate(() => (joined ? deleteParticipant(id) : putParticipant(id)))}
-        >
-          {joined ? <UserMinus size={14} /> : <UserPlus size={14} />}
-          {joined ? UI.idea.leave : UI.idea.join}
-        </button>
+        {mine ? (
+          <button className="fm-button fm-primary" disabled={Boolean(blocked) || isPending}>
+            <Check size={14} />
+            {UI.idea.confirm}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="fm-button"
+            disabled={isPending}
+            onClick={() => mutate(() => (joined ? deleteParticipant(id) : putParticipant(id)))}
+          >
+            {joined ? <UserMinus size={14} /> : <UserPlus size={14} />}
+            {joined ? UI.idea.leave : UI.idea.join}
+          </button>
+        )}
       </div>
     </form>
   );

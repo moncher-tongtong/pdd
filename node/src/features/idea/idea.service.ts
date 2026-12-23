@@ -20,7 +20,7 @@ import { IdeaWriter } from './interfaces/idea-writer.interface.js';
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
 const now = (): number => Date.now() / 1000;
 
-/** 의견을 모아 다듬고, 참여자가 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
+/** 의견을 모아 다듬고, 올린 사람이 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
 @Injectable()
 export class IdeaService {
   /** 아이디어마다 마지막으로 시작한 정리예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
@@ -70,8 +70,10 @@ export class IdeaService {
   }
 
   leave(id: string): IdeaResponse {
-    this.unconfirmed(id);
-    this.ideaRepository.leave(id, this.teamService.find().me);
+    const { me } = this.teamService.find();
+    if (this.unconfirmed(id).author === me)
+      throw new ConflictException('올린 사람은 참여를 그만둘 수 없어요.');
+    this.ideaRepository.leave(id, me);
     return this.one(id);
   }
 
@@ -86,7 +88,7 @@ export class IdeaService {
     const idea = this.unconfirmed(id);
     const { deployNow } = shaped<{ deployNow: boolean }>(form, 'confirmation');
     const team = this.teamService.find();
-    if (!idea.participants.includes(team.me)) throw new ForbiddenException(this.blocked(idea, team));
+    if (idea.author !== team.me) throw new ForbiddenException(this.blocked(idea, team));
     const blocked = this.blocked(idea, team);
     if (blocked) throw new ConflictException(blocked);
     const { label, figma } = idea;
@@ -155,6 +157,7 @@ export class IdeaService {
     return {
       ...rest,
       author: nameOf(author, team),
+      mine: author === team.me,
       opinions: opinions.map((opinion) => ({ ...opinion, author: nameOf(opinion.author, team) })),
       participants: participants.map((member) => nameOf(member, team)),
       joined: participants.includes(team.me),
@@ -172,8 +175,9 @@ export class IdeaService {
     return this.ideaRepository.latestSummary(id)?.opinions === opinions.length ? 'ready' : 'stale';
   }
 
-  private blocked(idea: Idea, { me, members, ideaQuorum }: TeamResponse): string | undefined {
-    if (!idea.participants.includes(me)) return '참여자만 컨펌할 수 있어요.';
+  private blocked(idea: Idea, team: TeamResponse): string | undefined {
+    const { me, members, ideaQuorum } = team;
+    if (idea.author !== me) return `${nameOf(idea.author, team)} 님만 컨펌할 수 있어요.`;
     const short = ideaQuorum - members.filter(({ id }) => idea.participants.includes(id)).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);

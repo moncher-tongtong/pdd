@@ -136,8 +136,8 @@ mise run build
 
 1. **아이디어 올리기**: 떠오르는 만큼만 적어요. 올린 사람은 참여자가 돼요.
 2. **의견 더하기**: 의견이나 만나서 정한 것을 적어요. 의견이 올 때마다 Claude가 문제, 제안, 정해진 것, 더 이야기할 것으로 다시 정리해요.
-3. **참여하기**: 함께 다듬고 컨펌할 사람이 각자 등록해요.
-4. **컨펌하기**: 참여자가 정한 수만큼 모이면 참여자가 눌러요. 몇 명이 모여야 하는지는 **설정**의 **아이디어 컨펌**에서 골라요. 처음에는 1명이에요.
+3. **참여하기**: 함께 다듬고 PRD를 확정할 사람이 각자 등록해요. 올린 사람은 처음부터 참여자예요.
+4. **컨펌하기**: 참여자가 정한 수만큼 모이면 올린 사람이 눌러요. 몇 명이 모여야 하는지는 **설정**의 **아이디어 컨펌**에서 골라요. 처음에는 1명이에요.
 
 컨펌한 아이디어에는 의견을 더하지 못해요. 그 뒤의 이야기는 PRD에서 해요.
 
@@ -286,7 +286,7 @@ node/src/
 │   ├── product-map/                   GET /api/map, /api/events  둘을 합쳐 맵을 계산해요
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
-│   ├── idea/                          /api/ideas  의견을 모아 IdeaWriter 포트로 정리하고, 참여자가 컨펌한 것만 요청으로 넘겨요
+│   ├── idea/                          /api/ideas  의견을 모아 IdeaWriter 포트로 정리하고, 올린 사람이 컨펌한 것만 요청으로 넘겨요
 │   ├── feature-request/               /api/requests       컨펌한 아이디어를 PRD를 쓸 요청으로 쌓아 둬요
 │   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
 │   ├── request-prd/                   /api/requests/:id/prd  대화에서 정한 것을 PrdWriter 포트로 옮겨 적고, 규격에 맞는지와 더 정할 것을 봐요
