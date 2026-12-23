@@ -6,7 +6,7 @@ struct SettingsMenu: Commands {
 
   var body: some Commands {
     CommandGroup(replacing: .appSettings) {
-      Button("설정…") { workspace?.page = .settings }
+      Button("설정…") { workspace?.go(to: .settings) }
         .keyboardShortcut(",")
         .disabled(workspace == nil)
     }

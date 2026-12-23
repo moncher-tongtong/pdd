@@ -7,10 +7,11 @@ struct DecisionDeskTests {
   private typealias Task = Components.Schemas.TaskDto
 
   private let fake: FakeServer = .init()
+  private let toaster: Toaster = .init()
 
   private func desk(_ tasks: [Task]) async throws -> DecisionDesk {
     try fake.answer("getTasks", with: tasks)
-    let desk = DecisionDesk(queue: DecisionQueue(server: fake.server))
+    let desk = DecisionDesk(queue: DecisionQueue(server: fake.server), toaster: toaster)
     await desk.queue.refresh()
     desk.selectFirstIfNeeded()
     return desk
@@ -34,7 +35,7 @@ struct DecisionDeskTests {
     try fake.answer("postVote", status: 201, with: Task.fixture(id: "c", state: .approved))
     await desk.approve()
     #expect(desk.selection == "a")
-    #expect(desk.receipt?.decision.id == "c")
+    #expect(toaster.toast?.spot == Spot(page: .decisions, item: "c"))
   }
 
   @Test
@@ -60,7 +61,7 @@ struct DecisionDeskTests {
   func `끝난 결정을 열면 들어 있는 묶음으로 옮겨 가요`() async throws {
     let closed = Task.fixture(id: "b", state: .approved, ask: ask)
     let desk = try await desk([.fixture(id: "a"), closed])
-    desk.show(Decision(closed))
+    desk.show("b")
     #expect(desk.tab == .closed)
     #expect(desk.selection == "b")
   }

@@ -18,17 +18,13 @@ struct LocalServerTests {
   func `셸 설정이 앞에 다른 말을 찍어도 서버가 알린 주소를 찾고, 다시 띄울 때 같은 포트를 써요`() async {
     let server = server(running: """
       echo 안녕하세요; [ $1 = 0 ] && port=4321 || port=$(($1 + 1))
-      echo "{\\"pdd\\":\\"http://127.0.0.1:$port\\"}"; exit 1
+      echo "{\\"pdd\\":\\"http://127.0.0.1:$port\\"}"; [ $1 = 0 ] && exit 1; read -r _
       """)
     async let _: Void = server.run()
-    var ports = [Int]()
-    for await url in Observations({ server.url }) {
-      ports += [url?.port].compactMap(\.self)
-      if ports.count == 2 {
-        break
-      }
+    for await url in Observations({ server.url }) where url?.port == 4322 {
+      break
     }
-    #expect(ports == [4321, 4322])
+    #expect(server.url?.port == 4322)
   }
 
   @Test

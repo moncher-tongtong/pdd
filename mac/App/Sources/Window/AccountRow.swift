@@ -9,7 +9,7 @@ struct AccountRow: View {
   var body: some View {
     if let name = session.visit?.name {
       Menu {
-        Button("설정…") { workspace.page = .settings }
+        Button("설정…") { workspace.go(to: .settings) }
         Divider()
         Button("로그아웃") { Task { await session.signOut() } }
       } label: {

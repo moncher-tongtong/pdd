@@ -1,45 +1,44 @@
-import PDDApi
 import SwiftUI
 
-/// 결정의 상태를 작은 원 하나로 보여 줘요. 기다리는 결정은 모인 만큼 차올라요.
+/// 상태를 작은 원 하나로 보여 줘요. 색을 구분하지 못해도 모양만으로 읽을 수 있어요.
 struct StatusGlyph: View {
-  let state: Decision.State
-  /// 필요한 결정 가운데 모인 몫이에요. 0부터 1까지예요.
-  var progress = 0.0
+  enum Form {
+    /// 아직 정해지지 않았어요.
+    case dashed
+    /// 하는 중이고, 0부터 1까지 찬 만큼 했어요.
+    case pie(Double)
+    /// 끝났거나 사람을 기다리며 멈춰서 심볼로 알려요.
+    case mark(String)
+  }
+
+  let form: Form
+  let color: Color
+  let label: String
 
   var body: some View {
     Group {
-      switch state {
-      case .waiting:
-        Circle()
-          .strokeBorder(Theme.waiting, lineWidth: 1.5)
-          .overlay {
-            Pie(progress: progress).fill(Theme.waiting).padding(3.5)
-          }
+      switch form {
+      case .dashed:
+        Circle().strokeBorder(color, style: .init(lineWidth: 1.5, dash: [2, 2.1]))
 
-      case .approved: Mark(symbol: "checkmark", color: Theme.accent)
+      case .pie(let progress):
+        Circle().strokeBorder(color, lineWidth: 1.5).overlay {
+          Pie(progress: progress).fill(color).padding(3.5)
+        }
 
-      case .returned: Mark(symbol: "arrow.uturn.backward", color: Theme.returned)
-
-      case .withdrawn: Mark(symbol: "xmark", color: .secondary)
+      case .mark(let symbol):
+        Circle().fill(color).overlay {
+          Image(systemName: symbol)
+            .font(.system(size: 7, weight: .heavy))
+            .foregroundStyle(Theme.surface)
+            .accessibilityHidden(true)
+        }
       }
     }
     .frame(width: 14, height: 14)
-    .accessibilityLabel(state.label)
-  }
-}
-
-private struct Mark: View {
-  let symbol: String
-  let color: Color
-
-  var body: some View {
-    Circle().fill(color).overlay {
-      Image(systemName: symbol)
-        .font(.system(size: 7, weight: .heavy))
-        .foregroundStyle(Theme.surface)
-        .accessibilityHidden(true)
-    }
+    .accessibilityElement()
+    .accessibilityLabel(label)
+    .help(label)
   }
 }
 

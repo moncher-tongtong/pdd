@@ -9,7 +9,7 @@ struct DetailColumn: View {
       if let decision = desk.current {
         DecisionDetail(decision: decision, desk: desk).id(decision.id)
         if desk.showsProperties {
-          PropertyPanel(decision: decision)
+          DecisionProperties(decision: decision)
             .frame(width: 236)
             .transition(.move(edge: .trailing).combined(with: .opacity))
         }
@@ -22,19 +22,7 @@ struct DetailColumn: View {
     .frame(minWidth: 620, minHeight: 420)
     .animation(.snappy(duration: 0.2), value: desk.showsProperties)
     .toolbar {
-      ToolbarItemGroup {
-        if let position = desk.position {
-          Text("\(position + 1) / \(desk.shown.count)")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .padding(.horizontal, 6)
-        }
-        Button("이전 결정", systemImage: "chevron.up") { desk.move(by: -1) }
-          .disabled(desk.position == nil || desk.position == 0)
-        Button("다음 결정", systemImage: "chevron.down") { desk.move(by: 1) }
-          .disabled(desk.position == nil || desk.position == desk.shown.count - 1)
-      }
+      StepButtons(position: desk.position, count: desk.shown.count, move: desk.move)
       ToolbarSpacer(.fixed)
       ToolbarItem {
         Button("속성", systemImage: "sidebar.trailing") { desk.showsProperties.toggle() }

@@ -98,6 +98,8 @@ final class LocalServer {
     // 셸 설정이 띄워 둔 프로그램이 출력을 계속 쥐고 있을 수 있어서, 남은 말은 잠깐만 더 읽어요.
     try? await Task.sleep(for: .milliseconds(200))
     reading.cancel()
+    // 취소되면 서버는 아직 돌고 있어요. 여기서 돌아가면 서버의 입력이 닫혀서 함께 꺼져요.
+    guard !Task.isCancelled else { return }
 
     while process.terminationStatus == 0, isAnnounced, await answers() {
       try? await Task.sleep(for: .seconds(3))

@@ -18,14 +18,10 @@ struct DeskMenu: Commands {
         .disabled(desk?.canDecide != true)
       Divider()
       Button("다음 결정") { desk?.move(by: 1) }
-        .keyboardShortcut("]")
+        .keyboardShortcut(.downArrow, modifiers: [.option, .command])
         .disabled(desk == nil)
       Button("이전 결정") { desk?.move(by: -1) }
-        .keyboardShortcut("[")
-        .disabled(desk == nil)
-      Divider()
-      Button("속성 보이기 또는 가리기") { desk?.showsProperties.toggle() }
-        .keyboardShortcut("i", modifiers: [.option, .command])
+        .keyboardShortcut(.upArrow, modifiers: [.option, .command])
         .disabled(desk == nil)
     }
   }

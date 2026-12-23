@@ -12,22 +12,17 @@ final class DecisionDesk {
     case closed
   }
 
-  /// 방금 끝낸 결정이에요. 목록에서 사라진 뒤에도 무엇을 했는지 알려 줘요.
-  struct Receipt: Equatable {
-    let decision: Decision
-    let ballot: Ballot
-  }
-
   let queue: DecisionQueue
   private(set) var tab: Tab = .mine
   private(set) var selection: Decision.ID?
-  private(set) var receipt: Receipt?
   var isGivingBack = false
   var showsProperties = true
   private var drafts: [Decision.ID: String] = [:]
+  @ObservationIgnored private let toaster: Toaster
 
-  init(queue: DecisionQueue) {
+  init(queue: DecisionQueue, toaster: Toaster) {
     self.queue = queue
+    self.toaster = toaster
   }
 
   var shown: [Decision] {
@@ -78,14 +73,11 @@ final class DecisionDesk {
   }
 
   /// 결정이 들어 있는 묶음을 열고 그 결정을 골라요.
-  func show(_ decision: Decision) {
-    if
-      let tab = Tab.allCases
-        .first(where: { decisions(in: $0).contains { $0.id == decision.id } })
-    {
+  func show(_ id: Decision.ID) {
+    if let tab = Tab.allCases.first(where: { decisions(in: $0).contains { $0.id == id } }) {
       self.tab = tab
     }
-    select(decision.id)
+    select(id)
   }
 
   func select(_ id: Decision.ID?) {
@@ -119,16 +111,16 @@ final class DecisionDesk {
     await send(.giveBack(reason: reason), to: current)
   }
 
-  func dismissReceipt() {
-    receipt = nil
-  }
-
   /// 보낸 결정이 목록에서 빠지면 그 자리에 온 다음 결정으로 넘어가요.
   private func send(_ ballot: Ballot, to decision: Decision) async {
     let place = position
     await queue.send(ballot, to: decision.id)
     guard queue.refusal == nil else { return }
-    receipt = Receipt(decision: decision, ballot: ballot)
+    toaster.show(
+      ballot.done,
+      detail: decision.label,
+      at: Spot(page: .decisions, item: decision.id),
+    )
     drafts[decision.id] = nil
     if let place, position == nil, selection == decision.id {
       select(shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id)
