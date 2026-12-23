@@ -124,6 +124,18 @@ describe('아이디어', () => {
     expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 뺄 수 있어요.');
     expect(() => ideas.edit('a', PROPOSAL)).toThrow('민지 님만 고칠 수 있어요.');
     expect(() => ideas.remove('a')).toThrow('민지 님만 지울 수 있어요.');
+    expect(ideas.list().map(({ actions }) => actions)).toEqual([
+      [],
+      [
+        { kind: 'confirm', blocked: '민지 님만 컨펌할 수 있어요.' },
+        { kind: 'opine' },
+        { kind: 'choose', blocked: '민지 님만 의견을 뺄 수 있어요.' },
+        { kind: 'summarize' },
+        { kind: 'join' },
+        { kind: 'edit', blocked: '민지 님만 고칠 수 있어요.' },
+        { kind: 'remove', blocked: '민지 님만 지울 수 있어요.' },
+      ],
+    ]);
   });
 
   it('컨펌하기 전에는 올린 사람이 고치고, 의견과 고른 자리는 그대로 두고 다시 정리해요', async () => {

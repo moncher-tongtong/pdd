@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { Subject } from 'rxjs';
+import { WatchedMap } from '../../utils/watched-map.util.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
-import { TeamService } from '../team/team.service.js';
+import { nameOf, TeamService } from '../team/team.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
@@ -16,8 +18,13 @@ interface Reply {
 
 @Injectable()
 export class RequestChatService {
+  /** 답을 쓰기 시작하거나 그치면 알려요. */
+  readonly changes = new Subject<void>();
+  /** 쓰고 있는 답이 바뀔 때마다 알려요. */
+  readonly written = new Subject<void>();
+
   /** 요청마다 쓰고 있는 답이나 답을 마치지 못한 까닭이에요. 마친 답은 저장소에 있어요. */
-  private readonly replies = new Map<string, Reply | { problem: string }>();
+  private readonly replies = new WatchedMap<string, Reply | { problem: string }>(() => this.changes.next());
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -51,7 +58,9 @@ export class RequestChatService {
     if (typeof text !== 'string' || !text.trim()) throw new BadRequestException('할 말을 적어야 해요.');
     const request = this.featureRequestService.find(requestId);
     if (this.find(requestId).state === 'replying') throw new ConflictException('답을 다 쓴 뒤에 보내요.');
-    this.requestChatRepository.add(requestId, { author: 'person', text: text.trim() });
+    const team = this.teamService.find();
+    const said = { author: 'person', name: nameOf(team.me, team), text: text.trim() } as const;
+    this.requestChatRepository.add(requestId, said);
     void this.reply(request);
     return this.find(requestId);
   }
@@ -96,7 +105,10 @@ export class RequestChatService {
           left,
           policies: this.teamService.find().policies,
         },
-        (written) => (reply.text = written),
+        (text) => {
+          reply.text = text;
+          this.written.next();
+        },
         reply.abort.signal,
       );
       if (reply.abort.signal.aborted) return;

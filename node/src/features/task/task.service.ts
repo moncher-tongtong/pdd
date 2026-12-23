@@ -73,9 +73,7 @@ export class TaskService {
 
   /** 확정한 뒤에 다시 이야기해서 정할 것이 생겼으면 PRD를 쓰는 중으로 돌아가요. */
   prdStage(requestId: string): PrdStage {
-    const last = this.taskRepository
-      .findAll()
-      .findLast((task) => task.requestId === requestId && task.kind === 'prd');
+    const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd');
     if (last?.state === 'waiting') return 'deciding';
     return last?.state === 'approved' && !this.requestPrdService.find(requestId).left.length
       ? 'settled'
@@ -85,8 +83,8 @@ export class TaskService {
   /** PRD와 함께 확정할 것이 바뀌었을 때, 앞의 것을 보고 한 확정을 거두고 새로 올려요. */
   restartPrd(requestId: string): void {
     const task = this.taskRepository
-      .findAll()
-      .find((item) => item.requestId === requestId && item.kind === 'prd' && item.state === 'waiting');
+      .of(requestId)
+      .find(({ kind, state }) => kind === 'prd' && state === 'waiting');
     if (!task?.votes.length) return;
     this.taskRepository.save({ ...task, state: 'withdrawn' });
     this.add({ kind: 'prd', requestId }, task.prdVersion);
@@ -100,9 +98,7 @@ export class TaskService {
 
   /** 물음이나 답만 붙은 새 판을 앞서 올린 PRD 확정에 이어서, 확정을 다시 받지 않게 해요. 새 판을 돌려줘요. */
   private follow(requestId: string): number {
-    const last = this.taskRepository
-      .findAll()
-      .findLast((task) => task.requestId === requestId && task.kind === 'prd')!;
+    const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd')!;
     const prdVersion = this.requestPrdService.find(requestId).version!;
     this.taskRepository.save({ ...last, prdVersion });
     return prdVersion;
@@ -130,7 +126,7 @@ export class TaskService {
 
   /** 넘긴 물음은 역할에게, 다 정한 PRD는 참여자에게 올려요. */
   private raise({ requestId, version, settled, asks }: PrdVersion): void {
-    const tasks = this.taskRepository.findAll().filter((item) => item.requestId === requestId);
+    const tasks = this.taskRepository.of(requestId);
     const waiting = tasks.filter(({ state }) => state === 'waiting');
     for (const ask of asks) {
       if (!waiting.some((task) => task.ask?.id === ask.id))
@@ -200,8 +196,7 @@ export class TaskService {
   /** 에이전트가 PRD에 옮길 것이 있는 마지막 결정인지예요. */
   private isMoving(task: Task): boolean {
     if (task.kind === 'prd' && task.state === 'approved') return false;
-    const same = this.taskRepository.findAll().filter(({ requestId }) => requestId === task.requestId);
-    return Math.max(...same.map(closedAt)) === closedAt(task);
+    return Math.max(...this.taskRepository.of(task.requestId).map(closedAt)) === closedAt(task);
   }
 
   private doing({ requestId }: Task): string | undefined {

@@ -5,4 +5,6 @@ export abstract class TaskRepository {
   abstract save(task: Task): void;
   /** 먼저 올라온 것부터 돌려줘요. */
   abstract findAll(): Task[];
+  /** 요청 하나에 올라온 것을 먼저 올라온 것부터 돌려줘요. */
+  abstract of(requestId: string): Task[];
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
@@ -23,8 +24,13 @@ export class RequestPrdService {
   /** 대화를 옮겨 적을 때마다 알려요. 바뀐 것이 없어도 알려요. */
   readonly written = new Subject<PrdVersion>();
 
+  /** 옮겨 적기를 시작하거나 마치면 알려요. */
+  readonly changes = new Subject<void>();
+
   /** 요청마다 마지막으로 시작한 옮겨 적기예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
-  private readonly writings = new Map<string, { startedAt: number; problem?: string }>();
+  private readonly writings = new WatchedMap<string, { startedAt: number; problem?: string }>(() =>
+    this.changes.next(),
+  );
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -109,7 +115,7 @@ export class RequestPrdService {
 
   private async write(source: PrdSource): Promise<void> {
     const { id } = source.request;
-    const writing: { startedAt: number; problem?: string } = { startedAt: Date.now() / 1000 };
+    const writing = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
     try {
       const prd = checked(await this.prdWriter.write(source, SCHEMA));
@@ -117,7 +123,8 @@ export class RequestPrdService {
       this.writings.delete(id);
       this.keep(id, handed(prd, this.requestPrdRepository.latest(id)?.prd.asks ?? [], source.policies));
     } catch (error) {
-      writing.problem = (error as Error).message;
+      if (this.writings.get(id) === writing)
+        this.writings.set(id, { ...writing, problem: (error as Error).message });
     }
   }
 

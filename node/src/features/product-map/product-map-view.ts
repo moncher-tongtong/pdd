@@ -17,6 +17,7 @@ import {
 } from './product-map-abstract.js';
 import type { FeatureMap } from './entities/feature-map.entity.js';
 import { merge } from './product-map-merge.js';
+import { roster } from './product-map-roster.js';
 import { mapShape, opened } from './product-map-shape.js';
 import { treeShape } from './product-map-tree.js';
 import { validate } from './product-map-validate.js';
@@ -136,5 +137,6 @@ export function mapView(
       product: mapShape(content, 'product'),
       feature: mapShape(content, 'feature'),
     },
+    roster: roster(content),
   };
 }

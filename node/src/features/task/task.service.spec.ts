@@ -204,7 +204,7 @@ describe('PRD 확정', () => {
     expect(() => tasks.decide(before, { approve: false, note: ' ' })).toThrow(BadRequestException);
     expect(tasks.decide(before, { approve: false, note: '한 명만요' }).state).toBe('returned');
     expect(first()).toMatchObject({ state: 'returned', doing: 'AI가 이야기를 PRD에 반영하고 있어요.' });
-    expect(chat.find(id).messages.at(-1)).toEqual({ author: 'person', text: '한 명만요' });
+    expect(chat.find(id).messages.at(-1)).toMatchObject({ author: 'person', text: '한 명만요' });
     next = () => FASTER;
     await answered();
     expect(states()).toEqual(['waiting', 'returned']);

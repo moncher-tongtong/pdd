@@ -1,5 +1,7 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
+import { Subject } from 'rxjs';
+import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
@@ -49,8 +51,11 @@ interface Running {
 /** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 한 번에 하나만 만들어요. */
 @Injectable()
 export class RequestBuildService implements OnModuleDestroy {
+  /** 차례를 기다리거나 취소하면 알려요. 만들면서 한 일은 저장소에 적으면서 알려요. */
+  readonly progress = new Subject<void>();
+
   /** 값은 사람이 만든 것을 보고 합치라고 했는지예요. */
-  private readonly queue = new Map<string, boolean>();
+  private readonly queue = new WatchedMap<string, boolean>(() => this.progress.next());
   private running?: Running;
 
   constructor(
@@ -68,8 +73,19 @@ export class RequestBuildService implements OnModuleDestroy {
   }
 
   find(requestId: string): RequestBuildResponse {
-    this.featureRequestService.find(requestId);
-    return { ...this.now(requestId), kept: this.kept(requestId) };
+    const { participants } = this.featureRequestService.find(requestId);
+    const joined = participants.includes(this.teamService.find().me);
+    return {
+      ...this.now(requestId),
+      locked: joined ? undefined : '참여자만 만들고 합칠 수 있어요.',
+      kept: this.kept(requestId),
+    };
+  }
+
+  private unlocked(requestId: string): RequestBuildResponse {
+    const build = this.find(requestId);
+    if (build.locked) throw new ForbiddenException(build.locked);
+    return build;
   }
 
   private now(requestId: string): RequestBuildResponse {
@@ -97,7 +113,7 @@ export class RequestBuildService implements OnModuleDestroy {
 
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */
   start(requestId: string): RequestBuildResponse {
-    const { state } = this.find(requestId);
+    const { state } = this.unlocked(requestId);
     if (state === 'none') throw new ConflictException('참여자가 PRD를 모두 확정해야 만들 수 있어요.');
     if (state !== 'ready' && state !== 'stopped')
       throw new ConflictException('이미 만들었거나 만들고 있어요.');
@@ -107,15 +123,18 @@ export class RequestBuildService implements OnModuleDestroy {
 
   /** 화면으로 확인할 규칙까지 사람이 본 것을 `main`에 합쳐요. */
   merge(requestId: string): RequestBuildResponse {
-    if (this.find(requestId).state !== 'built') throw new ConflictException('만든 것만 합칠 수 있어요.');
+    if (this.unlocked(requestId).state !== 'built') throw new ConflictException('만든 것만 합칠 수 있어요.');
     this.enqueue(requestId, true);
     return this.find(requestId);
   }
 
   /** 띄운 명령이 모두 꺼질 때까지는 취소하는 중이에요. 만들던 것은 사본에 남아서 이어서 만들 수 있어요. */
   cancel(requestId: string): RequestBuildResponse {
-    if (!this.find(requestId).cancelable) throw new ConflictException('지금은 취소할 것이 없어요.');
-    if (!this.queue.delete(requestId)) this.running!.abort.abort(CANCELED);
+    if (!this.unlocked(requestId).cancelable) throw new ConflictException('지금은 취소할 것이 없어요.');
+    if (!this.queue.delete(requestId)) {
+      this.running!.abort.abort(CANCELED);
+      this.progress.next();
+    }
     return this.find(requestId);
   }
 
@@ -144,11 +163,17 @@ export class RequestBuildService implements OnModuleDestroy {
     const ask = this.asked(requestId);
     if (ask) return { state: 'asking', problem: `결정할 일에서 답을 기다려요: ${ask.question}` };
     const build = this.requestBuildRepository.latest(requestId);
-    if (build?.prdVersion !== this.requestPrdRepository.latest(requestId)!.version) return { state: 'ready' };
+    const { version, prd } = this.requestPrdRepository.latest(requestId)!;
+    if (build?.prdVersion !== version) return { state: 'ready' };
     if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged' };
-    return { state: 'built', held: build.held, branch: this.appWorkspace.branch(requestId) };
+    return {
+      state: 'built',
+      held: build.held,
+      branch: this.appWorkspace.branch(requestId),
+      toSee: prd.rules.filter(({ check }) => check === 'screen').map(({ text }) => text),
+    };
   }
 
   /** 만들다 막혀서 묻고 아직 답을 받지 못한 것이에요. */

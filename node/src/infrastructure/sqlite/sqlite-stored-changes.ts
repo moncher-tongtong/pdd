@@ -1,0 +1,36 @@
+import { filter, map } from 'rxjs';
+import type { Observable } from 'rxjs';
+import type { Topic } from '../../features/live/entities/live.entity.js';
+import { StoredChanges } from '../../features/live/interfaces/stored-changes.interface.js';
+import type { SqliteDatabase } from './sqlite-database.js';
+
+/** 화면이 보여 주지 않는 표는 비워 둬요. 표를 더하고 여기에 적지 않으면 테스트가 실패해요. */
+export const TABLE_TOPICS: Record<string, Topic | undefined> = {
+  idea: 'idea',
+  idea_opinion: 'idea',
+  idea_participant: 'idea',
+  idea_summary: 'idea',
+  feature_request: 'request',
+  chat_message: 'chat',
+  chat_session: undefined,
+  prd: 'prd',
+  task: 'task',
+  build: 'build',
+  build_step: 'build',
+  team: 'team',
+  account: 'team',
+  session: undefined,
+  invite: undefined,
+};
+
+export class SqliteStoredChanges extends StoredChanges {
+  readonly topics: Observable<Topic>;
+
+  constructor(database: SqliteDatabase) {
+    super();
+    this.topics = database.writes.pipe(
+      map((table) => TABLE_TOPICS[table]),
+      filter((topic) => topic !== undefined),
+    );
+  }
+}

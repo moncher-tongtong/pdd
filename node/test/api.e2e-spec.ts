@@ -126,7 +126,8 @@ describe('서버', () => {
 
     const open = ['/api/session', '/api/account', '/api/definition', '/api/structure'];
     const guarded = Object.entries(describeApi(app).paths).filter(([path]) => !open.includes(path));
-    for (const [path, methods] of [...guarded, ['/api/events', { get: {} }] as const])
+    const streams = ['/api/events', '/api/live'].map((path) => [path, { get: {} }] as const);
+    for (const [path, methods] of [...guarded, ...streams])
       for (const method of Object.keys(methods) as ('get' | 'post' | 'put' | 'delete')[])
         await request(server)[method](path).expect(401);
     await request(server).put('/api/structure').send(split().structure).expect(204);
@@ -161,6 +162,8 @@ describe('서버', () => {
         '/api/ideas/{id}/confirmation',
         '/api/requests',
         '/api/requests/{id}',
+        '/api/requests/statuses',
+        '/api/requests/{id}/status',
         '/api/requests/direct',
         '/api/requests/direct/{id}/participants/me',
         '/api/requests/{id}/chat',
@@ -205,6 +208,7 @@ describe('서버', () => {
       'events',
       'opened',
       'shapes',
+      'roster',
     ]);
     expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass', 'screen'] });
   });

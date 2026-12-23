@@ -59,7 +59,9 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
         find: () => prd,
         forget: () => {},
       } as unknown as RequestPrdService,
-      { find: () => ({ policies: [] }) } as unknown as TeamService,
+      {
+        find: () => ({ policies: [], me: 'owner', members: [{ id: 'owner', name: '나' }] }),
+      } as unknown as TeamService,
     ),
   };
 }

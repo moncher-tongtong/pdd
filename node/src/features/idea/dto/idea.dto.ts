@@ -1,8 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NamedMapPlaceDto, MapPlaceDto } from '../../product-definition/dto/product-definition.dto.js';
-import { IDEA_STAGES, SUMMARY_STATES } from '../constants/idea.constant.js';
-import type { IdeaProposal, IdeaStage, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
-import type { IdeaResponse, OpinionResponse } from '../interfaces/idea-response.interface.js';
+import { IDEA_ACTIONS, IDEA_STAGES, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type {
+  IdeaAction,
+  IdeaProposal,
+  IdeaStage,
+  IdeaSummary,
+  SummaryState,
+} from '../entities/idea.entity.js';
+import type {
+  IdeaActionResponse,
+  IdeaResponse,
+  OpinionResponse,
+} from '../interfaces/idea-response.interface.js';
 
 export class IdeaEditDto implements Pick<IdeaProposal, keyof IdeaEditDto> {
   @ApiProperty() label!: string;
@@ -20,7 +30,7 @@ export class OpinionFormDto {
 }
 
 export class OpinionDto extends OpinionFormDto implements Pick<OpinionResponse, keyof OpinionDto> {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: 'integer' }) id!: number;
   @ApiProperty() author!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ description: '올린 사람이 뺐는지예요. 뺀 의견은 PRD로 넘어가지 않아요.' }) dropped!: boolean;
@@ -30,6 +40,11 @@ export class IdeaSummaryDto implements Pick<IdeaSummary, keyof IdeaSummaryDto> {
   @ApiPropertyOptional({ description: '지금 무엇이 불편한지예요.' }) problem?: string;
   @ApiProperty({ description: '무엇을 하자는 것인지예요.' }) proposal!: string;
   @ApiPropertyOptional({ description: '하면 무엇이 달라질 거라고 보는지예요.' }) effect?: string;
+}
+
+export class IdeaActionDto implements Pick<IdeaActionResponse, keyof IdeaActionDto> {
+  @ApiProperty({ enum: IDEA_ACTIONS, enumName: 'IdeaAction' }) kind!: IdeaAction;
+  @ApiPropertyOptional({ description: '보여 주지만 지금 내가 할 수 없는 까닭이에요.' }) blocked?: string;
 }
 
 export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof IdeaDto> {
@@ -49,6 +64,8 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiPropertyOptional({ description: '정리하지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '지금 내가 컨펌할 수 없는 까닭이에요.' }) blocked?: string;
   @ApiPropertyOptional({ description: '있으면 같은 id의 요청에서 PRD를 쓰고 있어요.' }) confirmedBy?: string;
+  @ApiProperty({ type: [IdeaActionDto], description: '지금 이 아이디어에 할 수 있는 일이에요.' })
+  actions!: IdeaActionDto[];
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
@@ -57,5 +74,6 @@ export const COVERED: [
   Covers<IdeaProposalDto, IdeaProposal>,
   Covers<OpinionDto, OpinionResponse>,
   Covers<IdeaSummaryDto, IdeaSummary>,
+  Covers<IdeaActionDto, IdeaActionResponse>,
   Covers<IdeaDto, IdeaResponse>,
-] = [true, true, true, true];
+] = [true, true, true, true, true];

@@ -1,0 +1,102 @@
+import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
+import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { RequestBuildService } from '../request-build/request-build.service.js';
+import type { RequestChatService } from '../request-chat/request-chat.service.js';
+import type { RequestDeployService } from '../request-deploy/request-deploy.service.js';
+import type { RequestPrdService } from '../request-prd/request-prd.service.js';
+import type { TaskService } from '../task/task.service.js';
+import type { TeamService } from '../team/team.service.js';
+import type { RequestStatusResponse } from './interfaces/request-status-response.interface.js';
+import { RequestStatusService } from './request-status.service.js';
+
+const stub = <Service>(service: object): Service => service as Service;
+
+interface Facts {
+  request?: Partial<FeatureRequest>;
+  chat?: object;
+  prd?: object;
+  stage?: string;
+  build?: object;
+}
+
+/** 요청마다 흩어진 상태가 이럴 때 보여 줄 모습이에요. 나는 `owner`예요. */
+function told(facts: Record<string, Facts>): RequestStatusResponse[] {
+  const members = [
+    { id: 'owner', name: '나', roles: [] },
+    { id: 'minji', name: '민지', roles: [] },
+  ];
+  const requests = Object.entries(facts).map(([id, { request }]) => ({
+    id,
+    label: id,
+    author: 'owner',
+    participants: ['owner'],
+    direct: false,
+    ...request,
+  }));
+  return new RequestStatusService(
+    stub<FeatureRequestService>({ list: () => requests }),
+    stub<RequestBuildService>({ find: (id: string) => ({ state: 'none', ...facts[id].build }) }),
+    stub<RequestChatService>({ find: (id: string) => ({ state: 'ready', ...facts[id].chat }) }),
+    stub<RequestDeployService>({ find: () => ({}) }),
+    stub<RequestPrdService>({ find: (id: string) => ({ left: [], ...facts[id].prd }) }),
+    stub<TaskService>({ prdStage: (id: string) => facts[id].stage ?? 'drafting' }),
+    stub<TeamService>({ find: () => ({ me: 'owner', members }) }),
+  ).list();
+}
+const kinds = ({ actions }: RequestStatusResponse): string[] => actions.map(({ kind }) => kind);
+
+describe('요청의 상태', () => {
+  it('사람이 볼 것부터 묶고, 확정한 뒤에는 구현의 상태를 따라가요', () => {
+    const shown = told({
+      merged: { stage: 'settled', build: { state: 'merged' } },
+      drafting: {},
+      deciding: { stage: 'deciding' },
+      asking: { stage: 'settled', build: { state: 'asking', problem: '답을 기다려요' } },
+      built: { stage: 'settled', build: { state: 'built', held: '보고 합쳐요' } },
+    });
+    expect(shown.map(({ phase, group, note }) => [phase, group, note?.tone])).toEqual([
+      ['built', 'review', 'waiting'],
+      ['asking', 'making', 'waiting'],
+      ['deciding', 'deciding', 'waiting'],
+      ['drafting', 'drafting', 'waiting'],
+      ['merged', 'merged', undefined],
+    ]);
+  });
+
+  it('지금 하고 있는 일을 멈춘 까닭이나 남은 것보다 먼저 알려요', () => {
+    const problem = '멈췄어요';
+    const notes = told({
+      reply: { chat: { replyingSince: 3 }, prd: { problem, left: ['왜'] } },
+      prd: { chat: { writingPrdSince: 4 }, prd: { left: ['왜'] } },
+      stopped: { chat: { state: 'stopped', problem } },
+      building: { stage: 'settled', build: { state: 'building', doing: { text: '검사해요' }, startedAt: 5 } },
+      unwritten: { prd: { problem, left: ['왜'] } },
+      left: { prd: { left: ['왜', '무엇을'] } },
+    }).map(({ id, note }) => [id, note]);
+    expect(Object.fromEntries(notes)).toEqual({
+      reply: { tone: 'busy', text: 'AI가 답하고 있어요.', since: 3 },
+      prd: { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: 4 },
+      stopped: { tone: 'stuck', text: problem },
+      building: { tone: 'busy', text: '검사해요', since: 5 },
+      unwritten: { tone: 'stuck', text: problem },
+      left: { tone: 'waiting', text: '정할 것이 2개 남았어요.' },
+    });
+  });
+
+  it('할 수 있는 일을 차례대로, 막혀 있으면 까닭과 함께 내놓아요', () => {
+    const [mine] = told({ a: { stage: 'settled', prd: { prd: {} }, build: { state: 'built' } } });
+    expect(kinds(mine)).toEqual(['merge', 'edit', 'deploy', 'remove']);
+
+    const request = { author: 'minji', participants: ['minji'], direct: true };
+    const [theirs] = told({ a: { request } });
+    expect(theirs).toMatchObject({ author: '민지', participants: ['민지'], mine: false, joined: false });
+    expect(kinds(theirs)).toEqual(['join', 'deploy', 'remove']);
+    expect(theirs.actions.at(-1)!.blocked).toBe('민지 님만 PRD를 지울 수 있어요.');
+
+    const locked = '참여자만 만들고 합칠 수 있어요.';
+    const [making] = told({
+      a: { request, stage: 'settled', build: { state: 'building', cancelable: true, locked } },
+    });
+    expect(making.actions[0]).toEqual({ kind: 'cancel', blocked: locked });
+  });
+});

@@ -1,9 +1,10 @@
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import type { SQLInputValue, SQLOutputValue, StatementSync } from 'node:sqlite';
+import { Subject } from 'rxjs';
 
-const TABLES = `
+export const TABLES = `
   CREATE TABLE IF NOT EXISTS idea (
     id TEXT PRIMARY KEY,
     created_at REAL NOT NULL,
@@ -117,6 +118,20 @@ const TABLES = `
   ) STRICT;
 `;
 
+/** 요청 하나에 딸린 것을 찾을 때 표를 다 읽지 않게 해요. */
+const INDEXES = `
+  CREATE INDEX IF NOT EXISTS idea_opinion_idea ON idea_opinion (idea_id);
+  CREATE INDEX IF NOT EXISTS idea_summary_idea ON idea_summary (idea_id);
+  CREATE INDEX IF NOT EXISTS chat_message_request ON chat_message (request_id);
+  CREATE INDEX IF NOT EXISTS prd_request ON prd (request_id);
+  CREATE INDEX IF NOT EXISTS task_request ON task (request_id);
+  CREATE INDEX IF NOT EXISTS build_request ON build (request_id);
+  CREATE INDEX IF NOT EXISTS build_step_build ON build_step (build_id);
+`;
+
+/** 적는 말에서 바뀌는 표의 이름을 읽어요. */
+const WRITES = /^\s*(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+(\w+)/;
+
 /** 셀 행동을 꼭 정하게 하기 전에 확정했거나 확정을 받던 PRD예요. 사람들이 이미 본 것이라 다시 정하게 하지 않아요. */
 const CONFIRMED_WITHOUT_EVENTS = `
   UPDATE prd SET body = json_set(body, '$.uncounted', '셀 행동을 꼭 정하기 전에 확정을 올렸어요.')
@@ -137,26 +152,30 @@ const ADDED = [
   ['feature_request', 'author', "TEXT NOT NULL DEFAULT 'owner'"],
   ['feature_request', 'participants', `TEXT NOT NULL DEFAULT '["owner"]'`],
   ['feature_request', 'place', 'TEXT'],
+  ['chat_message', 'name', 'TEXT'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
 export class SqliteDatabase {
+  /** 적을 때마다 그 표의 이름을 알려요. */
+  readonly writes = new Subject<string>();
+
   private readonly connection: DatabaseSync;
+  private readonly statements = new Map<string, StatementSync>();
 
   constructor(private readonly path: string) {
     this.connection = new DatabaseSync(path, { open: false, timeout: 5000 });
   }
 
   run(sql: string, ...values: SQLInputValue[]): void {
-    this.opened()
-      .prepare(sql)
-      .run(...values);
+    this.statement(sql).run(...values);
+    this.tell(sql);
   }
 
   all(sql: string, ...values: SQLInputValue[]): Record<string, SQLOutputValue>[] {
-    return this.opened()
-      .prepare(sql)
-      .all(...values);
+    const rows = this.statement(sql).all(...values);
+    this.tell(sql);
+    return rows;
   }
 
   /** 하나라도 실패하면 모두 없던 일로 해요. */
@@ -171,6 +190,18 @@ export class SqliteDatabase {
     }
   }
 
+  private tell(sql: string): void {
+    const table = WRITES.exec(sql)?.[1];
+    if (table) this.writes.next(table);
+  }
+
+  private statement(sql: string): StatementSync {
+    const connection = this.opened();
+    const kept = this.statements.get(sql) ?? connection.prepare(sql);
+    this.statements.set(sql, kept);
+    return kept;
+  }
+
   /** `pdd check`처럼 저장하지 않는 명령은 파일을 만들지 않게 처음 쓸 때 열어요. */
   private opened(): DatabaseSync {
     if (!this.connection.isOpen) {
@@ -178,7 +209,9 @@ export class SqliteDatabase {
       this.connection.open();
       // 나눈 이야기와 비밀번호의 해시가 있어서 이 컴퓨터의 다른 사용자는 읽지 못하게 해요.
       if (this.path !== ':memory:') chmodSync(this.path, 0o600);
-      this.connection.exec(TABLES + CONFIRMED_WITHOUT_EVENTS);
+      // 서버가 적는 동안에도 `pdd invite` 같은 명령이 읽고, 답을 쓰는 동안 잇달아 적어도 기다리지 않아요.
+      this.connection.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+      this.connection.exec(TABLES + INDEXES + CONFIRMED_WITHOUT_EVENTS);
       for (const [table, column, type] of ADDED) {
         if (!this.has(table, column))
           this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

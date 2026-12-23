@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
@@ -62,6 +62,8 @@ let checks: ({ problem: string } | CodeStructure)[];
 
 /** `main`에 합칠 때마다 차례로 일어날 일이에요. 다 쓰면 합쳐져요. */
 let merges: (() => boolean)[];
+/** 지금 보고 있는 사람이에요. */
+let member: string;
 /** 사본을 지운 요청이에요. */
 let discarded: string[];
 
@@ -70,6 +72,7 @@ beforeEach(() => {
   database = new SqliteDatabase(join(root, 'pdd.db'));
   prds = new SqliteRequestPrdRepository(database);
   stage = 'settled';
+  member = 'owner';
   turns = [];
   checks = [];
   merges = [];
@@ -95,7 +98,7 @@ function started(): RequestBuildService {
       prdStage: () => stage,
       askFromBuild: (id: string, ask: BuildAsk) => answered(id, ask),
     } as unknown as TaskService,
-    { find: () => ({ policies: [] }) } as unknown as TeamService,
+    { find: () => ({ policies: [], me: member }) } as unknown as TeamService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
@@ -142,6 +145,16 @@ describe('확정한 PRD 만들기', () => {
     expect(state()).toBe('ready');
     await expect(builds.discard('a')).rejects.toThrow('이미 main에 합친');
     expect(discarded).toEqual(['b']);
+  });
+
+  it('참여자가 아니면 만들거나 취소하거나 합치지 못해요', async () => {
+    builds.start('b');
+    await asked(1);
+    member = 'minji';
+    expect(builds.find('b').locked).toBe('참여자만 만들고 합칠 수 있어요.');
+    for (const act of [() => builds.start('a'), () => builds.cancel('b'), () => builds.merge('a')])
+      expect(act).toThrow(ForbiddenException);
+    expect(state('b')).toBe('building');
   });
 
   it('PRD를 확정하면 바로 만들고, 검사를 통과하면 main에 합쳐 맵에 반영해요', async () => {
@@ -236,6 +249,7 @@ describe('확정한 PRD 만들기', () => {
       held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
       branch: 'request/a',
       cancelable: false,
+      toSee: ['버튼이 사진 옆에 보여요.'],
     });
     expect(mapped).toEqual([]);
     checks = [{ problem: '이미 통과한 것은 다시 검사하지 않아요' }];
