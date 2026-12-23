@@ -51,13 +51,17 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
   });
   const error = say.error ?? ask.error;
   const askButton = (
-    <button className="req-primary" disabled={ask.isPending} onClick={() => ask.mutate({ id: requestId })}>
+    <button
+      className="fm-button fm-primary"
+      disabled={ask.isPending}
+      onClick={() => ask.mutate({ id: requestId })}
+    >
       {chat.state === 'new' ? UI.chat.start : UI.chat.retry}
     </button>
   );
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <ThreadPrimitive.Root className="chat" aria-label={UI.chat.title}>
+      <ThreadPrimitive.Root className="chat">
         <ThreadPrimitive.Viewport className="chat-viewport">
           {chat.state === 'new' && (
             <div className="chat-notice">
@@ -76,7 +80,7 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
             </div>
           )}
           <ThreadPrimitive.ViewportFooter className="chat-footer">
-            <ThreadPrimitive.ScrollToBottom className="chat-down" aria-label={UI.chat.down}>
+            <ThreadPrimitive.ScrollToBottom className="fm-button chat-down" aria-label={UI.chat.down}>
               <ArrowDown size={16} />
             </ThreadPrimitive.ScrollToBottom>
             {error instanceof Error && <p role="alert">{error.message}</p>}
@@ -87,7 +91,7 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
                 aria-label={UI.chat.input}
                 placeholder={UI.chat.placeholder}
               />
-              <ComposerPrimitive.Send className="req-primary" aria-label={UI.chat.send}>
+              <ComposerPrimitive.Send className="fm-button fm-primary" aria-label={UI.chat.send}>
                 <ArrowUp size={16} />
               </ComposerPrimitive.Send>
             </ComposerPrimitive.Root>

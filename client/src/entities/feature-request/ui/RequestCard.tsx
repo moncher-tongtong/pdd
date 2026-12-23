@@ -1,3 +1,4 @@
+import { PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { UI } from '@/shared/config/ui';
 import type { FeatureRequest } from '../model/types';
@@ -7,7 +8,7 @@ export function RequestCard({
   children,
 }: {
   request: FeatureRequest;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <article className="req-card" aria-label={label}>
@@ -17,12 +18,15 @@ export function RequestCard({
         <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
       </header>
       <p className="req-idea">{idea}</p>
-      {figma && (
-        <a href={figma} target="_blank" rel="noreferrer">
-          {UI.request.fields.figma}
-        </a>
-      )}
-      {children}
+      <footer>
+        {figma && (
+          <a className="fm-button" href={figma} target="_blank" rel="noreferrer">
+            <PenTool size={14} />
+            {UI.request.fields.figma}
+          </a>
+        )}
+        {children}
+      </footer>
     </article>
   );
 }

@@ -1,17 +1,21 @@
-.req-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+.req-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
   align-items: start;
   gap: 20px;
-  padding: 20px;
 }
-:is(.req-page, .chat-page) :is(h2, p) {
+.req-main :is(h2, p) {
   margin: 0;
 }
-:is(.req-page, .chat-page) h2 {
+.req-main h2 {
   font-size: 15px;
 }
-.req-page > section {
+.req-form {
+  flex: 1 1 320px;
+}
+.req-main > section {
+  flex: 999 1 400px;
   display: grid;
   gap: 16px;
 }
@@ -33,17 +37,17 @@
 .req-card time {
   margin-left: auto;
 }
-.req-page label {
+.req-main label {
   display: grid;
   gap: 4px;
   font-size: 13px;
   font-weight: 500;
 }
-.req-page small {
+.req-main small {
   font-weight: 400;
   color: var(--ink-2);
 }
-.req-page :is(input, textarea) {
+.req-main :is(input, textarea) {
   width: 100%;
   padding: 7px 9px;
   border: 1px solid var(--edge);
@@ -54,7 +58,7 @@
   font-weight: 400;
   resize: vertical;
 }
-.req-page .req-check {
+.req-main .req-check {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
@@ -65,35 +69,14 @@
 .req-check small {
   grid-column: 2;
 }
-:is(.req-page, .chat-page) button {
-  padding: 6px 12px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: 13px;
-  cursor: pointer;
-}
-:is(.req-page, .chat-page) button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.fm .req-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-:is(.req-page, .chat-page) [role='alert'] {
+.req-page [role='alert'] {
   color: var(--bad);
 }
 .req-idea {
   white-space: pre-line;
 }
-.req-card a {
-  justify-self: start;
-  font-size: 13px;
-}
-@media (max-width: 1000px) {
-  .req-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.req-card > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

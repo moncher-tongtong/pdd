@@ -1,9 +1,9 @@
-.map-page {
+:is(.map-page, .req-page) {
   position: relative;
   display: flex;
   height: 100%;
 }
-.map-main {
+:is(.map-main, .req-main) {
   flex: 1;
   min-width: 0;
   overflow-y: auto;

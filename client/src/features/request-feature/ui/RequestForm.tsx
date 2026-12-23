@@ -52,7 +52,7 @@ export function RequestForm() {
         <small>{hints.deployNow}</small>
       </label>
       {error instanceof Error && <p role="alert">{error.message}</p>}
-      <button className="req-primary" disabled={isPending}>
+      <button className="fm-button fm-primary" disabled={isPending}>
         {UI.request.submit}
       </button>
     </form>

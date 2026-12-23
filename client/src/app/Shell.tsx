@@ -3,7 +3,6 @@ import type { Charted, MapView, Remote } from '@/entities/map';
 import { ThemeButton } from '@/features/switch-theme';
 import { FeaturesPage } from '@/pages/features';
 import { MapPage } from '@/pages/map';
-import { RequestChatPage } from '@/pages/request-chat';
 import { RequestsPage } from '@/pages/requests';
 import { UI } from '@/shared/config/ui';
 import { chatIn, ROUTES, useRoute } from '@/shared/lib/route';
@@ -42,15 +41,16 @@ const TITLES: Record<string, string> = {
 };
 
 function Frame({ view, remote, children }: { view: MapView; remote?: Remote; children: ReactNode }) {
-  const route = useRoute();
-  const chat = chatIn(route);
+  const address = useRoute();
+  const talking = chatIn(address);
+  const route = talking ? ROUTES.requests : address;
   const product = view.products.find((item) => ROUTES.product(item.id) === route);
   return (
     <div className="shell">
       <Sidebar view={view} route={route} product={product?.id} />
       <main className="shell-main">
         <header className="shell-head">
-          <h1>{product?.label ?? TITLES[route] ?? (chat ? UI.chat.title : UI.pages.features)}</h1>
+          <h1>{product?.label ?? TITLES[route] ?? UI.pages.features}</h1>
           <span className="shell-note">{product?.problem}</span>
           <span className="fm-run">{view.ranAt === undefined ? UI.noRun : UI.ranAt(ranAt(view.ranAt))}</span>
           <ThemeButton />
@@ -60,9 +60,7 @@ function Frame({ view, remote, children }: { view: MapView; remote?: Remote; chi
           {route === ROUTES.map ? (
             <MapPage view={view} remote={remote} />
           ) : route === ROUTES.requests ? (
-            <RequestsPage />
-          ) : chat ? (
-            <RequestChatPage requestId={chat} />
+            <RequestsPage talking={talking} />
           ) : (
             <FeaturesPage view={view} product={product?.id} />
           )}

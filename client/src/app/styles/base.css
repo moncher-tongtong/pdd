@@ -11,7 +11,6 @@
   --edge: #c4c4c4;
   --wire: #737373;
   --accent: #0b68cb;
-  --on-accent: #ffffff;
   --good: #1a7f37;
   --bad: #cf222e;
 }
@@ -26,7 +25,6 @@
   --edge: #454545;
   --wire: #8f8f8f;
   --accent: #52a8ff;
-  --on-accent: #0a0a0a;
   --good: #3fb950;
   --bad: #ff6166;
 }
@@ -97,6 +95,41 @@ body {
 .fm .fm-icon[aria-pressed='true'] {
   color: var(--ink);
   background: var(--hair);
+}
+
+.fm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.fm .fm-button {
+  font-size: 13px;
+}
+.fm-button svg {
+  color: var(--ink-2);
+}
+.fm-button:hover {
+  background: var(--hair);
+}
+.fm :is(.fm-primary, .fm-button[aria-current='true']) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--page);
+}
+.fm :is(.fm-primary, .fm-button[aria-current='true']) svg {
+  color: inherit;
+}
+.fm-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .s-pass {
