@@ -194,9 +194,11 @@ export class RequestBuildService implements OnModuleDestroy {
         abort.signal,
       );
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
-      const { covered, question } = checked(outcome);
+      const { covered, counted, question } = checked(outcome);
       if (question) throw new Error(question);
-      const problem = await this.check(running, (structure) => uncovered(prd, covered, structure));
+      const problem = await this.check(running, (structure) =>
+        [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
+      );
       if (!problem) return this.appWorkspace.range(requestId, abort.signal);
       if (!left) throw new Error(problem);
       rework = { session, problem };
@@ -274,7 +276,7 @@ function checked(outcome: unknown): BuildOutcome {
 }
 
 /** 에이전트의 말만 믿지 않고, 테스트로 확인할 규칙마다 방금 돌려서 통과한 테스트가 있는지 봐요. */
-function uncovered({ rules }: Prd, covered: BuildOutcome['covered'], { results }: CodeStructure): string {
+function uncovered({ rules }: Prd, covered: BuildOutcome['covered'], { results }: CodeStructure): string[] {
   return rules
     .filter(({ check }) => check === 'test')
     .flatMap(({ id, text }) => {
@@ -283,6 +285,16 @@ function uncovered({ rules }: Prd, covered: BuildOutcome['covered'], { results }
       return tests
         .filter((test) => results?.outcomes[test] !== 'passed')
         .map((test) => `규칙 ${id}의 테스트가 통과한 기록이 없어요: ${test}`);
-    })
-    .join('\n');
+    });
+}
+
+/** 셀 행동마다 앱 코드가 정말 부르는 이벤트가 있는지 봐요. */
+function unsent({ events }: Prd, counted: BuildOutcome['counted'], structure: CodeStructure): string[] {
+  return events.flatMap((event) => {
+    const keys = counted.filter((count) => count.event === event).map(({ key }) => key);
+    if (!keys.length) return [`셀 행동을 남기는 이벤트가 없어요: ${event}`];
+    return keys
+      .filter((key) => !structure.events?.some((signal) => signal.key === key && signal.uses.length))
+      .map((key) => `이벤트 ${key}를 남기는 코드가 없어요: ${event}`);
+  });
 }

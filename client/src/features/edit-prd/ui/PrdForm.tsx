@@ -54,14 +54,15 @@ export function PrdForm({
         })),
         excluded: lines('excluded'),
         events: lines('events'),
+        uncounted: all('uncounted')[0],
         decided: all('question').map((question, i) => ({ question, answer: answers[i] })),
         open: lines('open'),
       },
     });
   };
-  const text = (title: string, name: 'can' | 'hypothesis') => (
+  const text = (title: string, name: 'can' | 'hypothesis' | 'uncounted', hint?: string) => (
     <Section title={title}>
-      <textarea name={name} aria-label={title} rows={2} defaultValue={prd[name]} />
+      <textarea name={name} aria-label={title} rows={2} placeholder={hint} defaultValue={prd[name]} />
     </Section>
   );
   const list = (title: string, name: 'excluded' | 'events' | 'open') => (
@@ -123,6 +124,7 @@ export function PrdForm({
       </Rows>
       {list(UI.prd.excluded, 'excluded')}
       {list(UI.prd.events, 'events')}
+      {text(UI.prd.uncounted, 'uncounted', UI.prd.uncountedHint)}
       <Rows title={UI.prd.decided} first={prd.decided}>
         {(decision) => (
           <>

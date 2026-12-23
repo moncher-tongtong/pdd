@@ -104,9 +104,9 @@ describe('요청을 두고 나누는 대화', () => {
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
     const { id, chat } = requested();
     const now = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
-    prd = { state: 'writing', writingSince: 5, prd: now };
+    prd = { state: 'writing', writingSince: 5, prd: now, left: ['왜 만드는지'] };
     expect(chat.say(id, { text: '친구요' }).writingPrdSince).toBe(5);
-    expect(agent.turns[0].prd).toEqual(now);
+    expect(agent.turns[0]).toMatchObject({ prd: now, left: ['왜 만드는지'] });
   });
 
   it('답을 마치지 못하면 까닭을 알리고, 다시 받을 때는 대화를 처음부터 들려줘요', async () => {

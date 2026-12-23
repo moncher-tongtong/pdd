@@ -20,17 +20,22 @@ import { RequestBuildService } from './request-build.service.js';
 
 const PRD = {
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+  events: ['친구에게 보내기'],
 } as Prd;
 const SEEN: Prd = {
   ...PRD,
   rules: [...PRD.rules, { id: 'near-photo', text: '버튼이 사진 옆에 보여요.', check: 'screen' }],
 };
 const TEST = 'ShareTests/한 명에게만 보내요';
-const COVERED: BuildOutcome = { covered: [{ rule: 'one-friend', tests: [TEST] }] };
+const COVERED: BuildOutcome = {
+  covered: [{ rule: 'one-friend', tests: [TEST] }],
+  counted: [{ event: '친구에게 보내기', key: 'photo_sent' }],
+};
 const passing = (outcome = 'passed'): CodeStructure => ({
   nodes: [],
   links: [],
   tests: [TEST],
+  events: [{ name: 'photoSent', key: 'photo_sent', uses: [{ file: 'Share.swift', line: 1 }] }],
   results: { ranAt: 1, outcomes: { [TEST]: outcome } },
 });
 
@@ -145,6 +150,21 @@ describe('확정한 PRD 만들기', () => {
     expect(await started().changes('a')).toMatchObject([{ path: 'main..a' }]);
   });
 
+  it('셀 행동을 남기는 이벤트가 없거나 코드가 부르지 않으면 고치게 해요', async () => {
+    const [sent] = passing().events!;
+    checks = [passing(), { ...passing(), events: [{ ...sent, uses: [] }] }];
+    builds.start('a');
+    await asked(1);
+    turns[0].finish({ ...COVERED, counted: [] });
+    await asked(2);
+    expect(turns[1].turn.rework?.problem).toBe('셀 행동을 남기는 이벤트가 없어요: 친구에게 보내기');
+    turns[1].finish(COVERED);
+    await asked(3);
+    expect(turns[2].turn.rework?.problem).toBe('이벤트 photo_sent를 남기는 코드가 없어요: 친구에게 보내기');
+    turns[2].finish(COVERED);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+  });
+
   it('검사에 걸리거나 규칙을 확인한 테스트가 없으면 까닭을 알려 고치게 하고, 두 번 고쳐도 안 되면 멈춰요', async () => {
     checks = [{ problem: '빌드가 깨졌어요' }, passing('failed')];
     builds.start('a');
@@ -155,7 +175,7 @@ describe('확정한 PRD 만들기', () => {
     turns[1].finish(COVERED);
     await asked(3);
     expect(turns[2].turn.rework?.problem).toBe(`규칙 one-friend의 테스트가 통과한 기록이 없어요: ${TEST}`);
-    turns[2].finish({ covered: [] });
+    turns[2].finish({ ...COVERED, covered: [] });
     await vi.waitFor(() => expect(state()).toBe('stopped'));
     expect(builds.find('a').problem).toBe(
       '규칙 one-friend를 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
@@ -170,7 +190,7 @@ describe('확정한 PRD 만들기', () => {
     turns[0].step({ kind: 'edit', text: 'Hello.swift', detail: '+ 새 줄' });
     turns[0].finish(COVERED);
     await asked(2);
-    turns[1].finish({ covered: [], question: '돈을 받나요?' });
+    turns[1].finish({ covered: [], counted: [], question: '돈을 받나요?' });
     await vi.waitFor(() => expect(state()).toBe('stopped'));
     builds = started();
     builds.start('a');
@@ -241,7 +261,7 @@ describe('확정한 PRD 만들기', () => {
   it('사람이 정해야 하는 것이 나오면 물음을 남기고 멈춰요', async () => {
     builds.start('a');
     await asked(1);
-    turns[0].finish({ covered: [], question: '돈을 받나요?' });
+    turns[0].finish({ covered: [], counted: [], question: '돈을 받나요?' });
     await vi.waitFor(() =>
       expect(builds.find('a')).toMatchObject({ state: 'stopped', problem: '돈을 받나요?' }),
     );

@@ -15,7 +15,7 @@ const answered = ({ question, answer }: { question: string; answer?: string }) =
 
 /** PRD의 칸을 차례로 보여 줘요. 비어 있는 칸은 보이지 않아요. */
 export function PrdDocument({ prd }: { prd: Prd }) {
-  const { line, product, can, hypothesis, rules, screens, excluded, events, decided, asks } = prd;
+  const { line, product, can, hypothesis, rules, screens, excluded, events, uncounted, decided, asks } = prd;
   return (
     <>
       {product && (
@@ -52,6 +52,7 @@ export function PrdDocument({ prd }: { prd: Prd }) {
       />
       <ListSection title={UI.prd.excluded} items={excluded.map(item)} />
       <ListSection title={UI.prd.events} items={events.map(item)} />
+      {!events.length && uncounted && <Section title={UI.prd.uncounted}>{uncounted}</Section>}
       <ListSection title={UI.prd.decided} items={decided.map(answered)} />
       <ListSection title={UI.prd.answered} items={asks.filter(({ answer }) => answer).map(answered)} />
     </>

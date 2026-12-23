@@ -80,7 +80,7 @@ export class RequestPrdService {
     const last = this.requestPrdRepository.latest(requestId);
     if (last?.version !== version)
       throw new ConflictException('고치는 사이에 PRD가 바뀌었어요. 바뀐 PRD를 보고 다시 고쳐요.');
-    const { can: _can, hypothesis: _hypothesis, ...kept } = last.prd;
+    const { can: _can, hypothesis: _hypothesis, uncounted: _uncounted, ...kept } = last.prd;
     const named = rules.map((rule) => ({ id: `rule-${randomUUID().slice(0, 8)}`, ...rule }));
     this.keep(requestId, { ...kept, ...edited, rules: named });
     return this.find(requestId);
@@ -159,12 +159,13 @@ function handed(prd: Prd, { prd: last, policies }: PrdSource): Prd {
 const waitingIn = ({ asks }: Prd): PrdAsk[] => asks.filter(({ answer }) => !answer);
 
 function leftIn(prd: Prd): string[] {
-  const { line, product, can, hypothesis, rules, open } = prd;
+  const { line, product, can, hypothesis, rules, events, uncounted, open } = prd;
   return [
     ...(line && product ? [] : ['어느 제품에 들어가는지']),
     ...(can ? [] : ['무엇을 할 수 있게 되는지']),
     ...(hypothesis ? [] : ['왜 만드는지']),
     ...(rules.length ? [] : ['꼭 지켜야 하는 규칙']),
+    ...(events.length || uncounted ? [] : ['가설이 맞는지 보려고 셀 행동']),
     ...open,
     ...waitingIn(prd).map(({ question }) => `결정을 기다려요: ${question}`),
   ];
