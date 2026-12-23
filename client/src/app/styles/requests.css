@@ -34,20 +34,20 @@
   align-items: center;
   gap: 12px;
 }
-.req-card time {
+.req-card :is(time, .req-when) {
   margin-left: auto;
 }
-.req-form label {
+:is(.req-form, .idea-form) label {
   display: grid;
   gap: 4px;
   font-size: 13px;
   font-weight: 500;
 }
-.req-main small {
+:is(.req-main, .idea-form) small {
   font-weight: 400;
   color: var(--ink-2);
 }
-.req-main :is(input, textarea) {
+:is(.req-main, .idea-form) :is(input, textarea) {
   width: 100%;
   padding: 7px 9px;
   border: 1px solid var(--edge);
@@ -58,12 +58,12 @@
   font-weight: 400;
   resize: vertical;
 }
-.req-main .req-check {
+.idea-form .req-check {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
 }
-.req-check input {
+.req-check input[type='checkbox'] {
   width: auto;
 }
 .req-check small {
@@ -111,4 +111,21 @@
 }
 .decide > form > button {
   justify-self: start;
+}
+
+.panel.idea-panel {
+  width: min(440px, 100%);
+}
+.idea-form {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.idea-panel .panel-section > .fm-button {
+  margin-top: 8px;
+}
+.idea-opinion {
+  flex-basis: 100%;
+  white-space: pre-line;
 }

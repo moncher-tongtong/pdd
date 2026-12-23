@@ -61,7 +61,7 @@ beforeEach(async () => {
   chat = new RequestChatService(requests, chats, { reply }, prds);
   team = new TeamService(new SqliteTeamRepository(database));
   tasks = new TaskService(new SqliteTaskRepository(database), team, requests, chat, prds);
-  id = requests.propose({ label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
+  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
   next = () => PRD;
   await talked('친구에게요');
 });

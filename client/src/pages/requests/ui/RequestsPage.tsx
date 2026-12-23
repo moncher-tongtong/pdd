@@ -1,12 +1,11 @@
-import { MessageCircle } from 'lucide-react';
+import { Lightbulb, MessageCircle } from 'lucide-react';
 import { RequestCard, useRequests } from '@/entities/feature-request';
-import { RequestForm } from '@/features/request-feature';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { ChatPanel } from '@/widgets/chat-panel';
 import { RequestPrd } from '@/widgets/request-prd';
 
-/** 새 기능을 요청하고 받은 요청을 봐요. 이야기할 요청을 고르면 옆에 대화가 열려요. */
+/** 컨펌한 아이디어의 PRD를 봐요. 이야기할 것을 고르면 옆에 대화가 열려요. */
 export function RequestsPage({ talking }: { talking?: string }) {
   const { data: requests, error } = useRequests();
   return (
@@ -29,10 +28,13 @@ export function RequestsPage({ talking }: { talking?: string }) {
                 <MessageCircle size={14} />
                 {UI.chat.open}
               </a>
+              <a className="fm-button" href={ROUTES.idea(request.id)}>
+                <Lightbulb size={14} />
+                {UI.request.idea}
+              </a>
             </RequestCard>
           ))}
         </section>
-        <RequestForm />
       </div>
       {talking && (
         <ChatPanel

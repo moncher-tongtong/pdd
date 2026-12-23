@@ -2,12 +2,14 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
+import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteTaskRepository } from './sqlite-task.repository.js';
+import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
@@ -19,6 +21,11 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     {
       provide: SqliteDatabase,
       useFactory: () => new SqliteDatabase(join(homedir(), '.pdd', basename(process.cwd()), 'pdd.db')),
+    },
+    {
+      provide: IdeaRepository,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteIdeaRepository(database),
     },
     {
       provide: FeatureRequestRepository,
@@ -48,6 +55,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
   ],
   exports: [
     TaskRepository,
+    IdeaRepository,
     FeatureRequestRepository,
     RequestChatRepository,
     RequestPrdRepository,

@@ -1,4 +1,4 @@
-import { Inbox, LayoutList, ListPlus, Network, Users } from 'lucide-react';
+import { FileText, Inbox, LayoutList, Lightbulb, Network, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTasks } from '@/entities/task';
 import { StateIcon, worst } from '@/entities/map';
@@ -30,7 +30,7 @@ function Item({
 
 /** 볼 화면과 제품을 고르는 자리예요. 제품의 상태는 그 안의 기능 가운데 가장 나쁜 것이에요. */
 export function Sidebar({ view, route, product }: { view: MapView; route: string; product?: string }) {
-  const pages: string[] = [ROUTES.map, ROUTES.requests, ROUTES.queue, ROUTES.settings];
+  const pages: string[] = [ROUTES.map, ROUTES.ideas, ROUTES.requests, ROUTES.queue, ROUTES.settings];
   const { data: tasks } = useTasks();
   return (
     <nav className="side">
@@ -53,9 +53,15 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
           label={UI.pages.map}
         />
         <Item
+          href={ROUTES.ideas}
+          current={route === ROUTES.ideas}
+          icon={<Lightbulb size={16} />}
+          label={UI.pages.ideas}
+        />
+        <Item
           href={ROUTES.requests}
           current={route === ROUTES.requests}
-          icon={<ListPlus size={16} />}
+          icon={<FileText size={16} />}
           label={UI.pages.requests}
         />
         <Item

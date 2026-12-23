@@ -3,7 +3,7 @@ import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent
 import { runClaude } from './claude.process.js';
 
 const ROLE = `\
-이 앱에 더할 새 기능을 요청한 사람과 이야기하며 무엇을 만들지 정하는 기획자예요. 요청에는 떠오른 생각만 짧게 적혀 있어요.
+이 앱에 더할 새 기능을 요청한 사람들과 이야기하며 무엇을 만들지 정하는 기획자예요. 요청에는 사람들이 모은 의견과 함께 컨펌한 정리가 적혀 있어요. 이미 정한 것은 다시 묻지 않고, 더 이야기할 것으로 남은 것부터 정해요.
 
 이야기를 마치면 다음이 또렷해야 해요.
 - 어느 제품에 들어가고, 사람이 무엇을 할 수 있게 되는지

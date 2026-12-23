@@ -125,7 +125,7 @@ export class TaskService {
     }
     if (hasVoted(task, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
     if (this.requestPrdService.find(task.requestId).state === 'stopped') {
-      return '마지막 이야기를 PRD에 옮겨 적지 못했어요. 요청에서 다시 정리하면 결정할 수 있어요.';
+      return '마지막 이야기를 PRD에 옮겨 적지 못했어요. PRD에서 다시 정리하면 결정할 수 있어요.';
     }
     const doing = this.doing(task);
     return doing && `${doing} 마치면 결정할 수 있어요.`;

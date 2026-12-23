@@ -57,7 +57,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
 
 function requested(): { id: string; chat: RequestChatService } {
   const { requests, chat } = started();
-  const { id } = requests.propose({ label: '공유', idea: '사진을 보내고 싶어요.', deployNow: false });
+  const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: false });
   return { id, chat };
 }
 

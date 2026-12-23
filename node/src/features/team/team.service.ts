@@ -19,7 +19,7 @@ export class TeamService {
   constructor(private readonly teamRepository: TeamRepository) {}
 
   find(): TeamResponse {
-    return { ...(this.teamRepository.latest() ?? alone()), me: OWNER };
+    return { ...alone(), ...this.teamRepository.latest(), me: OWNER };
   }
 
   addRole(form: unknown): TeamResponse {
@@ -68,6 +68,11 @@ export class TeamService {
     }));
   }
 
+  editIdeaQuorum(form: unknown): TeamResponse {
+    const { count } = shaped<{ count: number }>(form, 'quorum');
+    return this.save((team) => ({ ...team, ideaQuorum: count }));
+  }
+
   private save(change: (team: Team) => Team): TeamResponse {
     const { me, ...team } = this.find();
     const next = change(team);
@@ -86,6 +91,7 @@ function alone(): Team {
     roles: [role],
     members: [{ id: OWNER, name: userInfo().username, roles: [role.id] }],
     policies: TASK_KINDS.map((kind) => ({ kind, needs: [{ role: role.id, count: 1 }] })),
+    ideaQuorum: 1,
   };
 }
 
@@ -119,13 +125,16 @@ function twice(values: string[]): string | undefined {
 }
 
 /** 이대로 두면 결정이 끝나지 않거나 누구인지 헷갈리는 곳을 알려요. */
-function conflictIn({ roles, members, policies }: Team): string | undefined {
+function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | undefined {
   const role = twice(roles.map(({ label }) => label));
   if (role) return `이름이 같은 역할이 있어요: ${role}`;
   const email = twice(members.flatMap((member) => (member.email ? [member.email.toLowerCase()] : [])));
   if (email) return `이메일이 같은 사람이 있어요: ${email}`;
   const known = (id: string): boolean => roles.some((item) => item.id === id);
   if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
+  if (members.length < ideaQuorum) {
+    return `아이디어는 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`;
+  }
   for (const { needs } of policies) {
     if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
     if (twice(needs.map((need) => need.role))) return '같은 역할을 두 번 적었어요.';

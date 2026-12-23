@@ -1,0 +1,54 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { IdeaProposal, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
+import type { IdeaResponse, OpinionResponse } from '../interfaces/idea-response.interface.js';
+
+export class IdeaProposalDto implements Pick<IdeaProposal, keyof IdeaProposalDto> {
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: '무엇을 왜 하고 싶은지예요.' }) body!: string;
+  @ApiPropertyOptional({ description: '참고할 Figma 화면의 주소예요.' }) figma?: string;
+}
+
+export class OpinionFormDto {
+  @ApiProperty() text!: string;
+}
+
+export class ConfirmationFormDto {
+  @ApiProperty({ description: '확인을 통과하면 사람의 승인을 기다리지 않고 배포해요.' }) deployNow!: boolean;
+}
+
+export class OpinionDto extends OpinionFormDto implements Pick<OpinionResponse, keyof OpinionDto> {
+  @ApiProperty() author!: string;
+  @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
+}
+
+export class IdeaSummaryDto implements Pick<IdeaSummary, keyof IdeaSummaryDto> {
+  @ApiPropertyOptional({ description: '지금 무엇이 불편한지예요.' }) problem?: string;
+  @ApiProperty({ description: '무엇을 하자는 것인지예요.' }) proposal!: string;
+  @ApiPropertyOptional({ description: '하면 무엇이 달라질 거라고 보는지예요.' }) effect?: string;
+  @ApiProperty({ type: [String], description: '의견이 모인 것이에요.' }) agreed!: string[];
+  @ApiProperty({ type: [String], description: '더 이야기해야 하는 것이에요.' }) open!: string[];
+}
+
+export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof IdeaDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() author!: string;
+  @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
+  @ApiProperty({ type: [OpinionDto] }) opinions!: OpinionDto[];
+  @ApiProperty({ type: [String] }) participants!: string[];
+  @ApiProperty({ description: '내가 참여하고 있는지예요.' }) joined!: boolean;
+  @ApiProperty({ enum: SUMMARY_STATES, enumName: 'SummaryState' }) summaryState!: SummaryState;
+  @ApiPropertyOptional() summary?: IdeaSummaryDto;
+  @ApiPropertyOptional({ description: '정리하지 못한 까닭이에요.' }) problem?: string;
+  @ApiPropertyOptional({ description: '지금 내가 컨펌할 수 없는 까닭이에요.' }) blocked?: string;
+  @ApiPropertyOptional({ description: '있으면 같은 id의 요청에서 PRD를 쓰고 있어요.' }) confirmedBy?: string;
+}
+
+/** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
+type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
+export const COVERED: [
+  Covers<IdeaProposalDto, IdeaProposal>,
+  Covers<OpinionDto, OpinionResponse>,
+  Covers<IdeaSummaryDto, IdeaSummary>,
+  Covers<IdeaDto, IdeaResponse>,
+] = [true, true, true, true];

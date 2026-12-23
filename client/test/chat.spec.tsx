@@ -70,18 +70,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AI와 이야기하는 패널', () => {
-  it('요청을 고르면 목록 옆에 열리고, 닫아도 적던 양식은 그대로 있어요', async () => {
+  it('요청을 고르면 목록 옆에 열리고, 닫으면 목록만 남아요', async () => {
     window.location.hash = '#/requests';
     serve([{ state: 'new', messages: [] }]);
     render(<App />);
-    const label = await screen.findByLabelText<HTMLInputElement>(/^기능 이름/);
-    fireEvent.change(label, { target: { value: '인쇄' } });
     fireEvent.click(await screen.findByRole('link', { name: 'AI와 이야기하기' }));
     const panel = within(await screen.findByRole('complementary', { name: 'AI와 이야기' }));
     expect(panel.getByRole('heading', { name: '공유' })).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
-    expect(label.isConnected && label.value).toBe('인쇄');
   });
 
   it('이야기를 시작하면 답을 쓰는 만큼 이어서 보여 줘요', async () => {

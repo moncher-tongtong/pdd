@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
-import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { FeatureProposalDto, FeatureRequestDto } from './dto/feature-request.dto.js';
+import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FeatureRequestDto } from './dto/feature-request.dto.js';
 import type { FeatureRequest } from './entities/feature-request.entity.js';
 import { FeatureRequestService } from './feature-request.service.js';
 
@@ -15,14 +15,5 @@ export class FeatureRequestController {
   @ApiOkResponse({ type: [FeatureRequestDto] })
   getRequests(): FeatureRequest[] {
     return this.featureRequestService.list();
-  }
-
-  /** POST /api/requests 로 새 기능을 요청해요. */
-  @Post()
-  @ApiOperation({ operationId: 'postRequest', summary: '새 기능을 요청해요.' })
-  @ApiBody({ type: FeatureProposalDto })
-  @ApiCreatedResponse({ type: FeatureRequestDto })
-  postRequest(@Body() body: unknown): FeatureRequest {
-    return this.featureRequestService.propose(body);
   }
 }

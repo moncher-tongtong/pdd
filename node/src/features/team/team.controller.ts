@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { TASK_KINDS } from './constants/team.constant.js';
-import { MemberFormDto, PolicyFormDto, RoleFormDto, TeamDto } from './dto/team.dto.js';
+import { MemberFormDto, PolicyFormDto, QuorumFormDto, RoleFormDto, TeamDto } from './dto/team.dto.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
 import { TeamService } from './team.service.js';
@@ -73,5 +73,16 @@ export class TeamController {
   @ApiOkResponse({ type: TeamDto })
   putPolicy(@Param('kind') kind: string, @Body() body: unknown): TeamResponse {
     return this.teamService.editPolicy(kind, body);
+  }
+
+  @Put('idea-quorum')
+  @ApiOperation({
+    operationId: 'putIdeaQuorum',
+    summary: '아이디어를 컨펌할 때 참여자가 몇 명 모여야 하는지 정해요.',
+  })
+  @ApiBody({ type: QuorumFormDto })
+  @ApiOkResponse({ type: TeamDto })
+  putIdeaQuorum(@Body() body: unknown): TeamResponse {
+    return this.teamService.editIdeaQuorum(body);
   }
 }

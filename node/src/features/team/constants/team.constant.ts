@@ -13,5 +13,6 @@ export const TEAM_SPECS: Specs = {
   role: { label: text },
   member: { name: text, email: { type: 'text' }, roles: ids },
   policy: { needs: list('need', 1, true) },
+  quorum: { count: { type: 'number', required: true } },
   need: { role: id, count: { type: 'number', required: true } },
 };
