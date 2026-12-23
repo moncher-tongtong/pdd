@@ -11,15 +11,15 @@
 :is(.req-main, .idea-form) h2 {
   font-size: 15px;
 }
-.req-form {
-  flex: 1 1 320px;
-}
 .req-main > section {
-  flex: 999 1 400px;
+  flex: 1;
+  min-width: 0;
   display: grid;
   gap: 16px;
 }
-.req-form,
+.req-main > section > .fm-button {
+  justify-self: end;
+}
 .req-card {
   display: grid;
   gap: 14px;
@@ -37,7 +37,7 @@
 .req-card :is(time, .req-when) {
   margin-left: auto;
 }
-:is(.req-form, .idea-form) label {
+.idea-form label {
   display: grid;
   gap: 4px;
   font-size: 13px;

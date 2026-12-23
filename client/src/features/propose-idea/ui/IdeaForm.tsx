@@ -6,8 +6,8 @@ import { UI } from '@/shared/config/ui';
 
 const { fields, examples, hints } = UI.idea;
 
-/** 적은 그대로 서버에 보내요. 서버가 받으면 양식을 비워요. 맵에서 고른 자리에 적을 때는 그 자리를 함께 보내요. */
-export function IdeaForm({ place, onDone }: { place?: Place; onDone?: () => void }) {
+/** 적은 그대로 서버에 보내요. 서버가 받으면 양식을 비우고 `onDone`을 불러요. 맵에서 고른 자리에 적을 때는 그 자리를 함께 보내요. */
+export function IdeaForm({ place, onDone }: { place?: Place; onDone: () => void }) {
   const client = useQueryClient();
   const { mutate, isPending, error } = usePostIdea();
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
@@ -22,15 +22,14 @@ export function IdeaForm({ place, onDone }: { place?: Place; onDone?: () => void
       {
         onSuccess: () => {
           form.reset();
-          onDone?.();
+          onDone();
           void client.invalidateQueries({ queryKey: getGetIdeasQueryKey() });
         },
       },
     );
   };
   return (
-    <form className={place ? 'idea-form' : 'req-form'} aria-label={UI.idea.title} onSubmit={submit}>
-      <h2>{UI.idea.title}</h2>
+    <form className="idea-form" aria-label={UI.idea.title} onSubmit={submit}>
       <Field name="label">
         <input name="label" required placeholder={examples.label} />
       </Field>

@@ -7,7 +7,13 @@ import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
-import type { BuildOutcome, BuildStep } from './entities/request-build.entity.js';
+import type {
+  Build,
+  BuildOutcome,
+  BuildStep,
+  ChangeRange,
+  FileChange,
+} from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
 import { BuildAgent } from './interfaces/build-agent.interface.js';
 import type { BuildTurn } from './interfaces/build-agent.interface.js';
@@ -63,6 +69,13 @@ export class RequestBuildService implements OnModuleDestroy {
     return this.requestBuildRepository.steps(requestId);
   }
 
+  /** 마지막으로 만들면서 바뀐 파일이에요. `main`에 합친 뒤에도 그대로 볼 수 있어요. */
+  async changes(requestId: string): Promise<FileChange[]> {
+    this.featureRequestService.find(requestId);
+    const range = this.requestBuildRepository.latest(requestId)?.range;
+    return range ? this.appWorkspace.changes(range) : [];
+  }
+
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */
   start(requestId: string): RequestBuildResponse {
     const { state } = this.find(requestId);
@@ -98,9 +111,8 @@ export class RequestBuildService implements OnModuleDestroy {
       const id = this.requestBuildRepository.start(requestId, version);
       this.running = { id, requestId, state: 'building', abort: new AbortController() };
       try {
-        await this.build(this.running, prd, looked);
-        const held = await this.land(this.running, prd, looked);
-        this.requestBuildRepository.finish(id, { held, merged: !held });
+        const range = await this.build(this.running, prd, looked);
+        this.requestBuildRepository.finish(id, await this.land(this.running, prd, looked, range));
       } catch (error) {
         if (this.running.abort.signal.aborted) return;
         const { message } = error as Error;
@@ -112,16 +124,16 @@ export class RequestBuildService implements OnModuleDestroy {
   }
 
   /**
-   * 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
+   * 만들어서 바뀐 범위를 돌려줘요. 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
    *
    * `made`면 이미 만든 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요.
    */
-  private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
+  private async build(running: Running, prd: Prd, made: boolean): Promise<ChangeRange> {
     const { id, requestId, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(id, 'stage', '앱 저장소의 사본을 준비해요.');
     const folder = await this.appWorkspace.open(requestId, prd, abort.signal);
-    if (made && !(await this.check(running))) return;
+    if (made && !(await this.check(running))) return this.appWorkspace.range(requestId, abort.signal);
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
@@ -139,7 +151,7 @@ export class RequestBuildService implements OnModuleDestroy {
       const { covered, question } = checked(outcome);
       if (question) throw new Error(question);
       const problem = await this.check(running, (structure) => uncovered(prd, covered, structure));
-      if (!problem) return;
+      if (!problem) return this.appWorkspace.range(requestId, abort.signal);
       if (!left) throw new Error(problem);
       rework = { session, problem };
     }
@@ -161,24 +173,34 @@ export class RequestBuildService implements OnModuleDestroy {
     return problem;
   }
 
-  /** 확인을 모두 마친 것을 `main`에 합쳐요. 합치지 않았으면 까닭을 돌려줘요. */
-  private async land(running: Running, prd: Prd, looked: boolean): Promise<string | undefined> {
+  /** 확인을 모두 마친 것을 `main`에 합쳐요. 합치지 않았으면 까닭을 `held`로 돌려줘요. */
+  private async land(
+    running: Running,
+    prd: Prd,
+    looked: boolean,
+    made: ChangeRange,
+  ): Promise<Pick<Build, 'held' | 'merged' | 'range'>> {
     const { id, requestId, abort } = running;
     if (!looked && prd.rules.some(({ check }) => check === 'screen'))
-      return '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.';
+      return {
+        held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
+        merged: false,
+        range: made,
+      };
+    let range = made;
     try {
       while (!(await this.appWorkspace.merge(requestId, abort.signal))) {
         this.note(id, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
-        await this.build(running, prd, true);
+        range = await this.build(running, prd, true);
       }
     } catch (error) {
       abort.signal.throwIfAborted();
       const { message } = error as Error;
       this.note(id, 'failed', message);
-      return message;
+      return { held: message, merged: false, range };
     }
     this.note(id, 'stage', '`main`에 합쳤어요.');
-    return undefined;
+    return { merged: true, range };
   }
 
   private note(id: number, kind: 'stage' | 'failed', text: string): void {

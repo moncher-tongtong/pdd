@@ -30,6 +30,8 @@ export const BUILD_STATES = [
  */
 export const STEP_KINDS = ['stage', 'say', 'skill', 'read', 'edit', 'run', 'failed'] as const;
 
+export const CHANGE_KINDS = ['added', 'modified', 'renamed', 'deleted'] as const;
+
 /** 검사에 걸린 것을 사람에게 묻지 않고 에이전트에게 돌려보내는 횟수예요. */
 export const MAX_REWORKS = 2;
 

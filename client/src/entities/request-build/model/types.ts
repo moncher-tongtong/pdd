@@ -1,1 +1,4 @@
-export type { BuildStepDto as BuildStep } from '@/shared/api/generated/pdd.schemas';
+export type {
+  BuildStepDto as BuildStep,
+  FileChangeDto as FileChange,
+} from '@/shared/api/generated/pdd.schemas';

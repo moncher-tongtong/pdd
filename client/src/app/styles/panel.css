@@ -140,6 +140,7 @@
 }
 .panel-link .panel-side {
   flex: none;
+  align-self: center;
   font-weight: 400;
 }
 .panel-link svg {
@@ -168,8 +169,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.panel-add {
-  margin-top: 14px;
+.panel-section h3 > .fm-icon {
+  margin: -8px -8px -8px auto;
+}
+.panel-section h3 + .idea-form {
+  margin-bottom: 16px;
 }
 .panel-bond + .panel-bond {
   margin-top: 24px;

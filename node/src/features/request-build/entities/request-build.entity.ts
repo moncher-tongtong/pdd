@@ -1,4 +1,4 @@
-import type { BUILD_STATES, STEP_KINDS } from '../constants/request-build.constant.js';
+import type { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 
 export type BuildState = (typeof BUILD_STATES)[number];
 
@@ -15,6 +15,26 @@ export interface Build {
   held?: string;
   /** `main`에 합쳤는지예요. */
   merged: boolean;
+  /** 만들면서 바뀐 범위예요. 검사를 통과해야 생겨요. */
+  range?: ChangeRange;
+}
+
+/** 앱 저장소의 두 커밋이에요. `main`에 합친 뒤에도 만든 것만 볼 수 있게 적어 둬요. */
+export interface ChangeRange {
+  base: string;
+  head: string;
+}
+
+/** 만들면서 바뀐 파일 하나예요. */
+export interface FileChange {
+  path: string;
+  /** 옮긴 파일의 앞선 경로예요. */
+  was?: string;
+  kind: (typeof CHANGE_KINDS)[number];
+  added: number;
+  removed: number;
+  /** 바뀐 줄과 그 둘레예요. 줄마다 첫 글자가 `+`, `-`, 빈칸이고 자리를 적은 줄은 `@@`로 시작해요. */
+  patch: string;
 }
 
 /** 만들면서 한 일 하나예요. */

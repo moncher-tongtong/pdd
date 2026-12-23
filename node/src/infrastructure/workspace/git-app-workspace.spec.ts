@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
@@ -144,6 +153,32 @@ describe('앱 저장소의 사본', () => {
       expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
       expect(git('rev-parse', 'main')).toBe(git('rev-parse', workspace.branch('a')));
     });
+  });
+
+  it('합친 뒤에도 만들면서 바뀐 것만 파일마다 보여 줘요', async () => {
+    commit('한글 이름.swift', '하나\n둘\n셋\n');
+    commit('Old.swift', 'old\n');
+    await workspace.open('a', PRD, signal);
+    rmSync(join(copy, 'Old.swift'));
+    renameSync(join(copy, '한글 이름.swift'), join(copy, '새 이름.swift'));
+    writeFileSync(join(copy, 'Image.png'), Buffer.from([0, 1, 2]));
+    writeFileSync(join(copy, 'App.swift'), 'diff --git a/x b/x\n');
+    await workspace.commit('a', '공유 만듦', signal);
+    commit('Mine.swift', 'mine');
+    await workspace.open('a', PRD, signal);
+    const range = await workspace.range('a', signal);
+    mkdirSync(join(copy, 'dd/Logs/Test/1.xcresult'), { recursive: true });
+    expect(await workspace.merge('a', signal)).toBe(true);
+    const changes = await workspace.changes(range);
+    expect(changes.map(({ kind, was, path }) => [kind, was, path])).toEqual([
+      ['added', undefined, 'App.swift'],
+      ['added', undefined, 'Image.png'],
+      ['deleted', undefined, 'Old.swift'],
+      ['added', undefined, 'product/prd/a.json'],
+      ['renamed', '한글 이름.swift', '새 이름.swift'],
+    ]);
+    expect(changes[0]).toMatchObject({ added: 1, removed: 0, patch: '@@ -0,0 +1 @@\n+diff --git a/x b/x' });
+    expect(changes[1]).toMatchObject({ added: 0, patch: '' });
   });
 
   it('앱 폴더의 main에 커밋이 없으면 만들지 않고 알려요', async () => {

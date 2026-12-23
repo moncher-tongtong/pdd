@@ -2,8 +2,10 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import type { ChangeRange, FileChange } from '../../features/request-build/entities/request-build.entity.js';
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { must, run } from './command.js';
+import { fileChanges } from './file-changes.js';
 
 const MAIN = 'main';
 const PRDS = 'product/prd';
@@ -92,6 +94,23 @@ export class GitAppWorkspace extends AppWorkspace {
     if (!ok)
       throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
     return true;
+  }
+
+  async range(requestId: string, signal: AbortSignal): Promise<ChangeRange> {
+    const branch = this.branch(requestId);
+    const base = await must(['git', 'merge-base', MAIN, branch], this.app, signal);
+    const head = await must(['git', 'rev-parse', branch], this.app, signal);
+    return { base: base.trim(), head: head.trim() };
+  }
+
+  async changes({ base, head }: ChangeRange): Promise<FileChange[]> {
+    const { signal } = new AbortController();
+    const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
+    const [counts, patches] = await Promise.all([
+      must([...diff, '--numstat', '-z'], this.app, signal),
+      must([...diff, '--patch'], this.app, signal),
+    ]);
+    return fileChanges(counts, patches);
   }
 
   branch(requestId: string): string {

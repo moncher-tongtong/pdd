@@ -4,6 +4,7 @@ import type { Task } from '@/entities/task';
 import { Decide } from '@/features/decide';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import { PanelLink } from '@/shared/ui/PanelLink';
 import { ChatPanel } from '@/widgets/chat-panel';
 import { PrdDocument } from '@/widgets/request-prd';
 
@@ -104,14 +105,13 @@ function Waiting({ task, talking }: { task: Task; talking: boolean }) {
           </div>
         ))}
       <Decide task={task}>
-        <a
-          className="fm-button"
-          href={ROUTES.chat(ROUTES.queue, task.requestId)}
-          aria-current={talking || undefined}
-        >
-          <MessageCircle size={14} />
-          {UI.queue.ask}
-        </a>
+        <PanelLink
+          icon={MessageCircle}
+          label={UI.queue.ask}
+          to={ROUTES.chat(ROUTES.queue, task.requestId)}
+          back={ROUTES.queue}
+          open={talking}
+        />
       </Decide>
     </article>
   );

@@ -78,7 +78,9 @@ const TABLES = `
     finished_at REAL,
     problem TEXT,
     held TEXT,
-    merged_at REAL
+    merged_at REAL,
+    base TEXT,
+    head TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS build_step (
     id INTEGER PRIMARY KEY,
@@ -112,6 +114,8 @@ const ADDED = [
   ['idea', 'place', 'TEXT'],
   ['build', 'held', 'TEXT'],
   ['build', 'merged_at', 'REAL'],
+  ['build', 'base', 'TEXT'],
+  ['build', 'head', 'TEXT'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
