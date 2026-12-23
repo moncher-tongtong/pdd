@@ -1,5 +1,6 @@
 import type { CodeStructure } from '../../code-structure/entities/code-structure.entity.js';
 import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
+import type { ChangeRange, FileChange } from '../entities/request-build.entity.js';
 
 /** 요청마다 앱 저장소의 사본을 따로 두고 그 안에서 만들어요. 사람이 쓰는 폴더는 건드리지 않아요. */
 export abstract class AppWorkspace {
@@ -15,5 +16,8 @@ export abstract class AppWorkspace {
    * 만드는 사이에 `main`이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요.
    */
   abstract merge(requestId: string, signal: AbortSignal): Promise<boolean>;
+  /** 아직 `main`에 없는 것의 범위예요. */
+  abstract range(requestId: string, signal: AbortSignal): Promise<ChangeRange>;
+  abstract changes(range: ChangeRange): Promise<FileChange[]>;
   abstract branch(requestId: string): string;
 }

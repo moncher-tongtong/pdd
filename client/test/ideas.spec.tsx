@@ -62,7 +62,8 @@ describe('아이디어 화면', () => {
     return form.getByLabelText<HTMLInputElement>(/^아이디어 이름/);
   };
 
-  it('적은 그대로 올리고, 서버가 받으면 양식을 비우고 목록을 다시 받아요', async () => {
+  it('적은 그대로 올리고, 서버가 받으면 양식을 닫고 목록을 다시 받아요', async () => {
+    window.location.hash = '#/ideas/new';
     const { sent } = serve([IDEA], { ...IDEA, id: 'b', label: '인쇄' });
     render(<App />);
     const label = await ask();
@@ -70,6 +71,7 @@ describe('아이디어 화면', () => {
     expect(sent).toEqual([
       ['POST', 'api/ideas', { label: '인쇄', body: '종이로 간직하고 싶어요.', figma: '' }],
     ]);
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
     expect(label.value).toBe('');
   });
 
@@ -86,7 +88,7 @@ describe('아이디어 화면', () => {
     await ask();
     const link = await screen.findByRole('link', { name: /^인쇄/ });
     expect(link.getAttribute('href')).toBe('#/ideas/b');
-    expect(link.closest('li')!.textContent).toBe('인쇄PRD 확정 기다림');
+    expect(link.closest('li')!.textContent).toBe('인쇄확정 대기');
     expect(screen.queryByRole('form')).toBeNull();
     expect(sent).toEqual([
       [
@@ -103,6 +105,7 @@ describe('아이디어 화면', () => {
   });
 
   it('서버가 받지 않으면 까닭을 보여 주고 적은 것을 남겨 둬요', async () => {
+    window.location.hash = '#/ideas/new';
     serve([], undefined, 400, 'Figma 주소가 아니에요.');
     render(<App />);
     const label = await ask();
@@ -110,10 +113,14 @@ describe('아이디어 화면', () => {
     expect(label.value).toBe('인쇄');
   });
 
-  it('옆에 열고 닫아도 적던 양식은 그대로 있어요', async () => {
+  it('누르면 양식이 열리고, 다른 아이디어를 보고 와도 적던 것이 남아 있어요', async () => {
     serve([IDEA]);
     render(<App />);
-    const label = await screen.findByLabelText<HTMLInputElement>(/^아이디어 이름/);
+    const add = await screen.findByRole('link', { name: '아이디어 올리기' });
+    expect(screen.queryByRole('form')).toBeNull();
+    fireEvent.click(add);
+    await screen.findByRole('form', { name: '아이디어 올리기' });
+    const label = screen.getByLabelText<HTMLInputElement>(/^아이디어 이름/);
     fireEvent.change(label, { target: { value: '인쇄' } });
     fireEvent.click(await screen.findByRole('link', { name: '의견 보기' }));
     fireEvent.click((await panel()).getByRole('button', { name: '닫기' }));

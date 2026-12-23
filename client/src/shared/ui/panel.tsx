@@ -10,12 +10,24 @@ export function Head({ kicker, children }: { kicker: string; children: ReactNode
   );
 }
 
-export function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+export function Section({
+  title,
+  count,
+  action,
+  children,
+}: {
+  title: string;
+  count?: number;
+  /** 제목 줄 끝에 놓는 버튼이에요. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="panel-section">
       <h3>
         {title}
         {count !== undefined && <span>{count}</span>}
+        {action}
       </h3>
       {children}
     </section>

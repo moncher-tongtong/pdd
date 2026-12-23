@@ -79,6 +79,10 @@ function started(): RequestBuildService {
       commit: async () => {},
       check: async () => checks.shift() ?? passing(),
       merge: async () => (merges.shift() ?? (() => true))(),
+      range: async (id) => ({ base: 'main', head: id }),
+      changes: async ({ base, head }) => [
+        { path: `${base}..${head}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
+      ],
       branch: (id) => `request/${id}`,
     },
     {
@@ -105,6 +109,7 @@ describe('확정한 PRD 만들기', () => {
     turns[0].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(started().find('a')).toEqual({ state: 'merged' });
+    expect(await started().changes('a')).toMatchObject([{ path: 'main..a' }]);
   });
 
   it('검사에 걸리거나 규칙을 확인한 테스트가 없으면 까닭을 알려 고치게 하고, 두 번 고쳐도 안 되면 멈춰요', async () => {

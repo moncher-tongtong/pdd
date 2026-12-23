@@ -72,7 +72,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AI와 이야기하는 패널', () => {
-  it('요청을 고르면 목록 옆에 열리고, 닫으면 목록만 남아요', async () => {
+  it('요청을 고르면 목록 옆에 열리고, 닫거나 버튼을 다시 누르면 목록만 남아요', async () => {
     window.location.hash = '#/requests';
     serve([{ state: 'new', messages: [] }]);
     render(<App />);
@@ -80,6 +80,10 @@ describe('AI와 이야기하는 패널', () => {
     const panel = within(await screen.findByRole('complementary', { name: 'AI와 이야기' }));
     expect(panel.getByRole('heading', { name: '공유' })).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: 'AI와 이야기하기' }));
+    await screen.findByRole('complementary', { name: 'AI와 이야기' });
+    fireEvent.click(screen.getByRole('link', { name: 'AI와 이야기하기' }));
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
   });
 
@@ -139,7 +143,7 @@ describe('AI와 이야기하는 패널', () => {
     fireEvent.change(screen.getByLabelText('할 말'), { target: { value: '친구요' } });
     fireEvent.click(screen.getByRole('button', { name: '보내기' }));
     await screen.findByText('정한 것을 PRD에 옮겨 적고 있어요…');
-    await card.findByText('정리하는 중');
+    await card.findByText('정리 중');
     await waitFor(() => expect(screen.queryByText('정한 것을 PRD에 옮겨 적고 있어요…')).toBeNull());
     await card.findByText('정할 것 1개', undefined, { timeout: 2000 });
     for (const told of ['언제 보내나요?', '한 명에게 보내요.', '테스트로 확인']) card.getByText(told);

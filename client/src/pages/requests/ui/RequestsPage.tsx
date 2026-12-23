@@ -2,12 +2,14 @@ import { Lightbulb, MessageCircle } from 'lucide-react';
 import { RequestCard, useRequests } from '@/entities/feature-request';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
+import type { BuildAddress } from '@/shared/lib/route';
+import { PanelLink } from '@/shared/ui/PanelLink';
 import { ChatPanel } from '@/widgets/chat-panel';
-import { BuildButtons, BuildChip, BuildPanel, BuildProgress } from '@/widgets/request-build';
+import { BuildButtons, BuildChip, BuildPanel, BuildProgress, ChangesPanel } from '@/widgets/request-build';
 import { RequestPrd } from '@/widgets/request-prd';
 
-/** 컨펌한 아이디어의 PRD를 봐요. 옆에 대화나 만드는 과정을 열어요. */
-export function RequestsPage({ talking, building }: { talking?: string; building?: string }) {
+/** 컨펌한 아이디어의 PRD를 봐요. 옆에 대화나 만드는 과정, 바뀐 파일을 열어요. */
+export function RequestsPage({ talking, building }: { talking?: string; building?: BuildAddress }) {
   const { data: requests, error } = useRequests();
   const labelOf = (request: string) => requests?.find(({ id }) => id === request)?.label;
   return (
@@ -28,15 +30,17 @@ export function RequestsPage({ talking, building }: { talking?: string; building
                 </>
               }
             >
-              <BuildButtons requestId={request.id} open={request.id === building} />
-              <a
-                className="fm-button"
-                href={ROUTES.chat(ROUTES.requests, request.id)}
-                aria-current={request.id === talking || undefined}
-              >
-                <MessageCircle size={14} />
-                {UI.chat.open}
-              </a>
+              <BuildButtons
+                requestId={request.id}
+                open={request.id === building?.request ? building.view : undefined}
+              />
+              <PanelLink
+                icon={MessageCircle}
+                label={UI.chat.open}
+                to={ROUTES.chat(ROUTES.requests, request.id)}
+                back={ROUTES.requests}
+                open={request.id === talking}
+              />
               <a className="fm-button" href={ROUTES.idea(request.id)}>
                 <Lightbulb size={14} />
                 {UI.request.idea}
@@ -48,7 +52,12 @@ export function RequestsPage({ talking, building }: { talking?: string; building
       {talking && (
         <ChatPanel key={talking} requestId={talking} label={labelOf(talking)} back={ROUTES.requests} />
       )}
-      {building && <BuildPanel key={building} requestId={building} label={labelOf(building)} />}
+      {building?.view === 'build' && (
+        <BuildPanel key={building.request} requestId={building.request} label={labelOf(building.request)} />
+      )}
+      {building?.view === 'changes' && (
+        <ChangesPanel key={building.request} requestId={building.request} label={labelOf(building.request)} />
+      )}
     </div>
   );
 }

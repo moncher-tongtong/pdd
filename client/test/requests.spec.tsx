@@ -18,6 +18,11 @@ const STEPS = [
   { at: 3, kind: 'failed', text: '테스트가 실패했어요' },
 ];
 
+const CHANGES = [
+  { path: 'App/New.swift', was: 'App/Old.swift', kind: 'renamed', added: 0, removed: 0, patch: '' },
+  { path: 'App/Home.swift', kind: 'modified', added: 1, removed: 1, patch: '@@ -1 +1 @@\n-옛 줄\n+새 줄' },
+];
+
 /** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
 let build: object;
 let posted: string[];
@@ -37,6 +42,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/requests/a/prd': { state: 'new', left: [] },
       'api/requests/a/build': build,
       'api/requests/a/build/steps': STEPS,
+      'api/requests/a/build/changes': CHANGES,
     };
     return { ok: true, status: 200, json: async () => bodies[url] ?? [] };
   });
@@ -83,7 +89,7 @@ describe('PRD 화면', () => {
     expect((await made.findByRole('alert')).textContent).toBe('테스트가 실패했어요');
     fireEvent.click(made.getByRole('button', { name: '이어서 만들기' }));
     expect((await made.findByRole('status')).textContent).toBe('테스트를 써요.');
-    expect(made.getByText('구현하는 중')).toBeTruthy();
+    expect(made.getByText('구현 중')).toBeTruthy();
     expect(made.queryByRole('button', { name: '이어서 만들기' })).toBeNull();
   });
 
@@ -102,6 +108,22 @@ describe('PRD 화면', () => {
     expect(window.location.hash).toBe('#/requests');
   });
 
+  it('합친 뒤에도 바뀐 파일을 볼 수 있고, 연 버튼을 다시 누르면 닫혀요', async () => {
+    build = { state: 'merged' };
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const follow = async (name: string): Promise<void> => {
+      window.location.hash = (await screen.findByRole('link', { name })).getAttribute('href')!;
+    };
+    await follow('변경 보기');
+    const panel = within(await screen.findByRole('complementary', { name: '바뀐 파일' }));
+    expect(await panel.findByText('App/Old.swift → App/New.swift')).toBeTruthy();
+    expect(panel.getByText('+새 줄').closest('details')?.textContent).toContain('App/Home.swift');
+    await follow('변경 보기');
+    await vi.waitFor(() => expect(screen.queryByRole('complementary', { name: '바뀐 파일' })).toBeNull());
+    expect(window.location.hash).toBe('#/requests');
+  });
+
   it('저절로 합치지 못했으면 까닭과 브랜치를 알리고, 보고 나서 합치게 해요', async () => {
     build = { state: 'built', held: '화면으로 확인할 규칙이 남아 있어요.', branch: 'request/a' };
     serve({ ok: true, status: 200, json: async () => [REQUEST] });
@@ -110,7 +132,7 @@ describe('PRD 화면', () => {
     const told = await made.findByText(/화면으로 확인할 규칙이 남아 있어요/);
     expect(told.textContent).toContain('request/a');
     fireEvent.click(made.getByRole('button', { name: 'main에 합치기' }));
-    await screen.findByText('구현하는 중');
+    await screen.findByText('구현 중');
     expect(posted).toEqual(['api/requests/a/build/merge']);
   });
 });

@@ -179,3 +179,72 @@
 .build-steps .build-failed > div {
   color: var(--bad);
 }
+
+.panel.changes-panel {
+  width: min(680px, 60%);
+}
+.changes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--hair);
+}
+.changes > * {
+  border-bottom: 1px solid var(--hair);
+}
+.change {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 20px;
+}
+.change code {
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.change small {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+summary.change {
+  cursor: pointer;
+}
+summary.change:hover {
+  background: var(--hair);
+}
+.diff-count {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+}
+.changes pre {
+  margin: 0;
+  padding: 8px 0;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.changes pre > span {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+.diff-add {
+  color: var(--good);
+}
+.diff-remove {
+  color: var(--bad);
+}
+.changes pre > .diff-add {
+  background: color-mix(in srgb, var(--good) 10%, transparent);
+}
+.changes pre > .diff-remove {
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+.diff-place {
+  color: var(--ink-2);
+}
