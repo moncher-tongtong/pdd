@@ -8,6 +8,7 @@ import { NoticeModule } from './features/notice/notice.module.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
+import { RequestBuildModule } from './features/request-build/request-build.module.js';
 import { RequestChatModule } from './features/request-chat/request-chat.module.js';
 import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 import { TeamModule } from './features/team/team.module.js';
@@ -26,6 +27,7 @@ import { TeamModule } from './features/team/team.module.js';
     RequestPrdModule,
     TeamModule,
     TaskModule,
+    RequestBuildModule,
     NoticeModule,
   ],
 })

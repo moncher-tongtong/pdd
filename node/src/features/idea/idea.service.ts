@@ -11,8 +11,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
-import { RequestPrdService } from '../request-prd/request-prd.service.js';
-import { TaskRepository } from '../task/interfaces/task-repository.interface.js';
+import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { IDEA_SPECS } from './constants/idea.constant.js';
@@ -38,8 +37,7 @@ export class IdeaService {
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
-    private readonly requestPrdService: RequestPrdService,
-    private readonly taskRepository: TaskRepository,
+    private readonly taskService: TaskService,
   ) {}
 
   /** 나중에 올린 것부터 돌려줘요. */
@@ -182,7 +180,7 @@ export class IdeaService {
       ...rest,
       author: nameOf(author, team),
       mine: author === team.me,
-      stage: this.stage(idea),
+      stage: confirmation ? this.taskService.prdStage(idea.id) : 'gathering',
       opinions: opinions.map((opinion) => ({ ...opinion, author: nameOf(opinion.author, team) })),
       participants: participants.map((member) => nameOf(member, team)),
       joined: participants.includes(team.me),
@@ -192,18 +190,6 @@ export class IdeaService {
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
     };
-  }
-
-  /** 확정한 뒤에 다시 이야기해서 정할 것이 생겼으면 PRD를 쓰는 중으로 돌아가요. */
-  private stage({ id, confirmation }: Idea): IdeaResponse['stage'] {
-    if (!confirmation) return 'gathering';
-    const last = this.taskRepository
-      .findAll()
-      .findLast((task) => task.requestId === id && task.kind === 'prd');
-    if (last?.state === 'waiting') return 'deciding';
-    return last?.state === 'approved' && !this.requestPrdService.find(id).left.length
-      ? 'settled'
-      : 'drafting';
   }
 
   private summaryState({ id, opinions }: Idea): IdeaResponse['summaryState'] {

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
@@ -23,13 +24,22 @@ type ClaudeEvent =
  *
  * 앱의 설정과 훅은 읽지 않아요. `options`로 준 도구만 쓸 수 있어요.
  */
-export async function runClaude(
+export function runClaude(
   app: string,
   options: string[],
   prompt: string,
   onStream: (event: StreamEvent) => void = () => {},
 ): Promise<ClaudeResult> {
-  const child = spawn('claude', [...COMMON, ...options], { cwd: app, timeout: TIMEOUT_MS });
+  const child = spawn('claude', [...COMMON, ...READ_ONLY, ...options], { cwd: app, timeout: TIMEOUT_MS });
+  return talkTo(child, prompt, onStream);
+}
+
+/** 띄운 Claude Code에 말하고 마칠 때까지 기다려요. */
+export async function talkTo(
+  child: ChildProcessWithoutNullStreams,
+  prompt: string,
+  onStream: (event: StreamEvent) => void,
+): Promise<ClaudeResult> {
   try {
     await once(child, 'spawn');
   } catch {
@@ -55,14 +65,13 @@ export async function runClaude(
   return result;
 }
 
-const COMMON = [
+/** 스크립트에서 돌리면서 쓰는 만큼 받아요. */
+export const COMMON = [
   '--print',
   '--verbose',
   '--output-format',
   'stream-json',
   '--include-partial-messages',
-  '--restricted',
   '--strict-mcp-config',
-  '--permission-mode',
-  'dontAsk',
 ];
+const READ_ONLY = ['--restricted', '--permission-mode', 'dontAsk'];

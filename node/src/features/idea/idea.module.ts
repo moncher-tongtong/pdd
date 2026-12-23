@@ -4,7 +4,7 @@ import { SqliteModule } from '../../infrastructure/sqlite/sqlite.module.js';
 import { FeatureRequestModule } from '../feature-request/feature-request.module.js';
 import { ProductDefinitionModule } from '../product-definition/product-definition.module.js';
 import { RequestChatModule } from '../request-chat/request-chat.module.js';
-import { RequestPrdModule } from '../request-prd/request-prd.module.js';
+import { TaskModule } from '../task/task.module.js';
 import { TeamModule } from '../team/team.module.js';
 import { IdeaController } from './idea.controller.js';
 import { IdeaService } from './idea.service.js';
@@ -15,7 +15,7 @@ import { IdeaService } from './idea.service.js';
     FeatureRequestModule,
     ProductDefinitionModule,
     RequestChatModule,
-    RequestPrdModule,
+    TaskModule,
     TeamModule,
     SqliteModule,
     ClaudeModule,

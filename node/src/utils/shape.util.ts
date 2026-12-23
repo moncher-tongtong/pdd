@@ -125,6 +125,8 @@ function fieldSchema(field: Field, specs: Specs): object {
       return { type: 'array', items: { type: 'string' } };
     case 'id':
       return { type: 'string', pattern: ID_RE.source };
+    case 'tests':
+      return { type: 'array', items: { type: 'string', pattern: TEST_RE.source } };
     case 'choice':
       return { type: 'string', enum: field.choices };
     case 'list':

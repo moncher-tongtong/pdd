@@ -1,0 +1,89 @@
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
+import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
+import { must, run } from './command.js';
+
+const MAIN = 'main';
+const PRDS = 'product/prd';
+
+/** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
+const LOCAL_SETTINGS = 'mise.local.toml';
+
+/** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
+const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
+
+/** 요청마다 앱 저장소의 git 워크트리를 하나씩 둬요. */
+export class GitAppWorkspace extends AppWorkspace {
+  /** `app`은 앱 저장소이고 `root`는 사본을 모아 두는 폴더예요. */
+  constructor(
+    private readonly app: string,
+    private readonly root: string,
+  ) {
+    super();
+  }
+
+  async open(requestId: string, prd: Prd, signal: AbortSignal): Promise<string> {
+    const copy = this.copy(requestId);
+    const merged = existsSync(copy)
+      ? await this.update(requestId, signal)
+      : await this.create(requestId, signal);
+    mkdirSync(join(copy, PRDS), { recursive: true });
+    writeFileSync(join(copy, PRDS, `${requestId}.json`), `${JSON.stringify(prd, null, 2)}\n`);
+    // 충돌하면 표시를 남겨 두고 에이전트가 풀어요. 표시가 든 설정으로는 도구를 갖출 수 없어요.
+    if (!merged) return copy;
+    const settings = join(this.app, LOCAL_SETTINGS);
+    if (existsSync(settings)) copyFileSync(settings, join(copy, LOCAL_SETTINGS));
+    await must(['mise', 'trust'], copy, signal);
+    await must(['mise', 'install'], copy, signal);
+    await must(['mise', 'exec', '--', 'npm', 'ci'], copy, signal);
+    await must(PLUGIN, copy, signal);
+    await must(['mise', 'run', 'generate'], copy, signal);
+    return copy;
+  }
+
+  async commit(requestId: string, message: string, signal: AbortSignal): Promise<void> {
+    const copy = this.copy(requestId);
+    await must(['git', 'add', '--all'], copy, signal);
+    await must(['git', 'reset', '--quiet', '--', LOCAL_SETTINGS], copy, signal);
+    const { ok: unchanged } = await run(['git', 'diff', '--cached', '--quiet'], copy, signal);
+    // 충돌을 우리 쪽 그대로 풀면 바뀐 것이 없어도 병합은 커밋해야 끝나요.
+    const { ok: merging } = await run(
+      ['git', 'rev-parse', '--quiet', '--verify', 'MERGE_HEAD'],
+      copy,
+      signal,
+    );
+    if (!unchanged || merging) await must(['git', 'commit', '--quiet', '-m', message], copy, signal);
+  }
+
+  async check(requestId: string, signal: AbortSignal): Promise<{ problem: string } | CodeStructure> {
+    const copy = this.copy(requestId);
+    for (const task of ['generate', 'check']) {
+      const { ok, tail } = await run(['mise', 'run', task], copy, signal);
+      if (!ok) return { problem: `\`mise run ${task}\`가 실패했어요.\n${tail}` };
+    }
+    return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
+  }
+
+  branch(requestId: string): string {
+    return `request/${requestId}`;
+  }
+
+  private copy(requestId: string): string {
+    return join(this.root, requestId);
+  }
+
+  private async create(requestId: string, signal: AbortSignal): Promise<true> {
+    const add = ['git', 'worktree', 'add', '-b', this.branch(requestId), this.copy(requestId), MAIN];
+    await must(add, this.app, signal);
+    return true;
+  }
+
+  /** 만들다 멈춘 것을 커밋해 두고 그사이 바뀐 `main`을 합쳐요. 충돌하면 `false`예요. */
+  private async update(requestId: string, signal: AbortSignal): Promise<boolean> {
+    await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
+    const { ok } = await run(['git', 'merge', '--no-edit', MAIN], this.copy(requestId), signal);
+    return ok;
+  }
+}

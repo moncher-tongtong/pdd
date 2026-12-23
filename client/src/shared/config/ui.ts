@@ -119,7 +119,6 @@ export const UI = {
       writing: '정리하는 중',
       stopped: '정리하지 못함',
       waiting: '확정을 기다려요',
-      settled: '확정함',
     },
     leftCount: (count: number) => `정할 것 ${count}개`,
     left: '더 정할 것',
@@ -130,6 +129,19 @@ export const UI = {
     decided: '정한 것',
     answered: '역할이 정한 것',
     retry: '다시 정리하기',
+  },
+  build: {
+    states: {
+      ready: '구현 전',
+      queued: '구현 차례 기다림',
+      building: '구현하는 중',
+      checking: '검사하는 중',
+      built: '구현함',
+      stopped: '구현 멈춤',
+    },
+    branch: (name: string) => `앱 저장소의 ${name} 브랜치에 있어요.`,
+    start: '만들기',
+    retry: '이어서 만들기',
   },
   queue: {
     waiting: '기다리는 결정',

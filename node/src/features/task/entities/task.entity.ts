@@ -1,8 +1,9 @@
 import type { PrdAsk } from '../../request-prd/entities/request-prd.entity.js';
-import type { TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
+import type { PRD_STAGES, TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
 
 export type TaskKind = (typeof TASK_KINDS)[number];
 export type TaskState = (typeof TASK_STATES)[number];
+export type PrdStage = (typeof PRD_STAGES)[number];
 
 /** 사람이 결정해야 다음으로 가는 일이에요. */
 export interface Task {

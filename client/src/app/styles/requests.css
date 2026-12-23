@@ -99,6 +99,11 @@
   margin-top: 12px;
 }
 
+.req-problem {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .decide,
 .decide > form {
   display: grid;

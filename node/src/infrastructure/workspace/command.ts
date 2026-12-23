@@ -1,0 +1,41 @@
+import { spawnGroup } from '../process/group.process.js';
+
+const TIMEOUT_MS = 60 * 60_000;
+
+/** 까닭으로 보여 줄 만큼만 남기는 출력의 끝부분이에요. */
+const TAIL = 4000;
+
+interface Ran {
+  ok: boolean;
+  stdout: string;
+  /** stdout과 stderr를 나온 순서대로 이은 것의 끝부분이에요. */
+  tail: string;
+}
+
+export async function run([command, ...args]: string[], cwd: string, signal: AbortSignal): Promise<Ran> {
+  const limit = AbortSignal.timeout(TIMEOUT_MS);
+  const child = spawnGroup(command, args, cwd, AbortSignal.any([signal, limit]));
+  const stdout: Buffer[] = [];
+  const all: Buffer[] = [];
+  child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => all.push(chunk));
+  child.stdin.end();
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
+  signal.throwIfAborted();
+  if (limit.aborted) throw new Error(`\`${command} ${args.join(' ')}\`이 1시간이 넘게 걸려서 끊었어요.`);
+  return {
+    ok: code === 0,
+    stdout: Buffer.concat(stdout).toString(),
+    tail: Buffer.concat(all).toString().slice(-TAIL).trim(),
+  };
+}
+
+/** 실패하면 안 되는 명령을 돌려 stdout을 돌려줘요. */
+export async function must(command: string[], cwd: string, signal: AbortSignal): Promise<string> {
+  const { ok, stdout, tail } = await run(command, cwd, signal);
+  if (!ok) throw new Error(`명령이 실패했어요: ${command.join(' ')}\n${tail}`);
+  return stdout;
+}

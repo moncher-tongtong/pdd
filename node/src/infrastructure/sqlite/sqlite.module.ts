@@ -6,6 +6,7 @@ import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.i
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
+import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteTaskRepository } from './sqlite-task.repository.js';
@@ -13,6 +14,7 @@ import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
+import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 /** 앱 폴더를 지워도 남게 홈 폴더에 둬요. 앱은 서버를 띄운 폴더의 이름으로 갈라요. */
@@ -43,6 +45,11 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       useFactory: (database: SqliteDatabase) => new SqliteRequestPrdRepository(database),
     },
     {
+      provide: RequestBuildRepository,
+      inject: [SqliteDatabase],
+      useFactory: (database: SqliteDatabase) => new SqliteRequestBuildRepository(database),
+    },
+    {
       provide: TeamRepository,
       inject: [SqliteDatabase],
       useFactory: (database: SqliteDatabase) => new SqliteTeamRepository(database),
@@ -59,6 +66,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     FeatureRequestRepository,
     RequestChatRepository,
     RequestPrdRepository,
+    RequestBuildRepository,
     TeamRepository,
   ],
 })
