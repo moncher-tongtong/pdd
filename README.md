@@ -59,7 +59,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 도구 | 고정하는 곳 |
 |---|---|
 | `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
-| 스캐너 `codemap`, Tuist, xcsift, Node | 앱의 `mise.toml` |
+| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, Node | 앱의 `mise.toml` |
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
