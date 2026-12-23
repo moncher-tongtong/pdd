@@ -3,7 +3,6 @@ import ProjectDescription
 let bundleId = "io.github.moncher-tongtong.pdd"
 let deployment: DeploymentTargets = .macOS("26.0")
 
-/// 앱 템플릿(`template/swift/Project.swift`)과 같은 엄격함으로 빌드해요.
 let settings: SettingsDictionary = [
   "SWIFT_VERSION": "6.0",
   "SWIFT_STRICT_CONCURRENCY": "complete",
@@ -13,7 +12,6 @@ let settings: SettingsDictionary = [
   "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY": "YES",
   "SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT": "YES",
   "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
-  "OTHER_SWIFT_FLAGS": .array(["$(inherited)", "-warn-soft-deprecated"]),
   "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
   "CODE_SIGN_IDENTITY": "-",

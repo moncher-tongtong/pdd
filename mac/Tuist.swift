@@ -1,3 +1,6 @@
 import ProjectDescription
 
-let tuist: Tuist = .init(project: .tuist(compatibleXcodeVersions: .upToNextMajor("27.2")))
+let tuist: Tuist = .init(project: .tuist(compatibleXcodeVersions: .list([
+  .upToNextMajor("26.6"),
+  .upToNextMajor("27.2"),
+])))
