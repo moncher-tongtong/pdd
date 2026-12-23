@@ -1,11 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { TeamGuard } from '../team/team.guard.js';
 import { MetricsDto } from './dto/event-metric.dto.js';
 import { EventMetricService } from './event-metric.service.js';
 import type { MetricsResponse } from './interfaces/event-metric-response.interface.js';
 
 @ApiTags('event-metric')
 @Controller('api')
+@UseGuards(TeamGuard)
 export class EventMetricController {
   constructor(private readonly eventMetricService: EventMetricService) {}
 

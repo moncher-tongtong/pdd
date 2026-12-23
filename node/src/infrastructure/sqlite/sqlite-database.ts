@@ -100,6 +100,21 @@ const TABLES = `
     author TEXT NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS account (
+    member TEXT PRIMARY KEY,
+    password TEXT NOT NULL,
+    created_at REAL NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS session (
+    hash TEXT PRIMARY KEY,
+    member TEXT NOT NULL,
+    expires_at REAL NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS invite (
+    member TEXT PRIMARY KEY,
+    hash TEXT NOT NULL UNIQUE,
+    expires_at REAL NOT NULL
+  ) STRICT;
 `;
 
 /** 셀 행동을 꼭 정하게 하기 전에 확정했거나 확정을 받던 PRD예요. 사람들이 이미 본 것이라 다시 정하게 하지 않아요. */

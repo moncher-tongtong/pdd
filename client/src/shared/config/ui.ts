@@ -248,6 +248,13 @@ export const UI = {
       'prd-stopped': 'PRD를 정리하지 못했어요. 다시 정리해야 해요.',
     },
   },
+  signIn: {
+    title: (project: string) => `${project}에 로그인`,
+    email: '이메일',
+    password: '비밀번호',
+    submit: '로그인',
+    signOut: '로그아웃',
+  },
   team: {
     members: '사람',
     membersHint: '역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요.',

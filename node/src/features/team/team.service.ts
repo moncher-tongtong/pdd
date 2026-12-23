@@ -1,6 +1,13 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { userInfo } from 'node:os';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { shapeErrors } from '../../utils/shape.util.js';
 import { FIRST_POLICIES, OWNER, TEAM_SPECS } from './constants/team.constant.js';
 import type { Member, Need, Policy, Role, Team } from './entities/team.entity.js';
@@ -9,6 +16,9 @@ import { TeamRepository } from './interfaces/team-repository.interface.js';
 
 const newId = (): string => randomUUID().slice(0, 8);
 
+/** 지금 처리하는 요청을 부른 사람이에요. 요청 없이 서버가 스스로 하는 일이면 비어 있고, 서버를 띄운 사람이 한 것으로 봐요. */
+export const acting = new AsyncLocalStorage<{ member?: string }>();
+
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
 export class TeamService {
@@ -16,7 +26,38 @@ export class TeamService {
 
   find(): TeamResponse {
     const team = { ...alone(), ...this.teamRepository.latest() };
-    return { ...team, policies: handedOver(team), me: OWNER };
+    const me = acting.getStore()?.member ?? OWNER;
+    return {
+      ...team,
+      policies: handedOver(team),
+      me,
+      locked: me === OWNER ? undefined : onlyFor(OWNER, team, '팀을 바꿀'),
+    };
+  }
+
+  member(id: string | undefined): Member | undefined {
+    return this.find().members.find((member) => member.id === id);
+  }
+
+  memberWith(email: string): Member | undefined {
+    return this.find().members.find((member) => member.email?.toLowerCase() === email.toLowerCase());
+  }
+
+  existing(id: string): Member {
+    const member = this.member(id);
+    if (!member) throw new NotFoundException('이미 지워졌어요.');
+    return member;
+  }
+
+  /** 계정을 만든 사람이 스스로 적은 이름과 이메일이에요. */
+  introduce(id: string, told: Required<Pick<Member, 'name' | 'email'>>): void {
+    const { me: _me, locked: _locked, ...team } = this.find();
+    this.keep({ ...team, members: replaced(team.members, { ...this.existing(id), ...told }) }, id);
+  }
+
+  assertOwner(): void {
+    const { locked } = this.find();
+    if (locked) throw new ForbiddenException(locked);
   }
 
   addRole(form: unknown): TeamResponse {
@@ -47,6 +88,8 @@ export class TeamService {
 
   editMember(id: string, form: unknown): TeamResponse {
     const member = { ...shaped<Omit<Member, 'id'>>(form, 'member'), id };
+    if (this.member(id)?.email && !member.email)
+      throw new BadRequestException('이메일로 로그인해서 비울 수 없어요.');
     return this.save((team) => ({ ...team, members: replaced(team.members, member) }));
   }
 
@@ -75,12 +118,16 @@ export class TeamService {
   }
 
   private save(change: (team: Team) => Team): TeamResponse {
-    const { me, ...team } = this.find();
-    const next = change(team);
-    const problem = conflictIn(next);
-    if (problem) throw new ConflictException(problem);
-    this.teamRepository.add(next, me);
+    this.assertOwner();
+    const { me, locked: _locked, ...team } = this.find();
+    this.keep(change(team), me);
     return this.find();
+  }
+
+  private keep(team: Team, author: string): void {
+    const problem = conflictIn(team);
+    if (problem) throw new ConflictException(problem);
+    this.teamRepository.add(team, author);
   }
 }
 

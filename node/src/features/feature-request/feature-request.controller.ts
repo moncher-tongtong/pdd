@@ -1,11 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { TeamGuard } from '../team/team.guard.js';
 import { FeatureRequestDto } from './dto/feature-request.dto.js';
 import type { FeatureRequest } from './entities/feature-request.entity.js';
 import { FeatureRequestService } from './feature-request.service.js';
 
 @ApiTags('feature-request')
 @Controller('api/requests')
+@UseGuards(TeamGuard)
 export class FeatureRequestController {
   constructor(private readonly featureRequestService: FeatureRequestService) {}
 

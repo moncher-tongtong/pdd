@@ -1,0 +1,91 @@
+import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
+import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import { OWNER } from '../team/constants/team.constant.js';
+import { acting, TeamService } from '../team/team.service.js';
+import { AccountService } from './account.service.js';
+
+const owner = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
+const guest = { name: '지민', email: 'jimin@example.com', password: 'battery staple' };
+
+let team: TeamService;
+let accounts: AccountService;
+beforeEach(() => {
+  const database = new SqliteDatabase(':memory:');
+  team = new TeamService(new SqliteTeamRepository(database));
+  accounts = new AccountService(new SqliteAccountRepository(database), team);
+});
+
+const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);
+
+const login = ({ email, password }: typeof owner): Promise<unknown> => accounts.login({ email, password });
+
+/** 주인이 사람을 더하고 초대한 코드로 계정을 만들어요. */
+async function joined(): Promise<{ id: string; code: string; token: string }> {
+  await accounts.open(owner, true);
+  const { id } = team.addMember({ name: '새 사람', roles: [] }).members[1];
+  const { code } = accounts.invite(id);
+  return { id, code, token: (await accounts.open({ ...guest, invite: code }, false)).token };
+}
+
+describe('계정', () => {
+  it('계정이 없으면 서버를 띄운 컴퓨터에서 연 사람만 로그인 없이 써요', async () => {
+    expect(accounts.memberOf(undefined, true)).toBe(OWNER);
+    expect(accounts.memberOf(undefined, false)).toBeUndefined();
+    const { token } = await accounts.open(owner, true);
+    expect(accounts.memberOf(undefined, true)).toBeUndefined();
+    expect(accounts.memberOf(token, false)).toBe(OWNER);
+  });
+
+  it('초대받은 사람은 자기 이름으로 들어오고, 코드는 한 번만 쓸 수 있어요', async () => {
+    const { id, code, token } = await joined();
+    expect(accounts.memberOf(token, false)).toBe(id);
+    expect(team.find().members[1]).toMatchObject({ id, name: '지민', email: 'jimin@example.com' });
+    await expect(accounts.open({ ...guest, invite: code }, false)).rejects.toThrow('쓸 수 없는 초대 코드');
+    await expect(accounts.open(guest, true)).rejects.toThrow('초대 코드가 있어야');
+  });
+
+  it('초대와 팀은 주인만 바꿔요', async () => {
+    const { id } = await joined();
+    expect(() => as(id, () => accounts.invite(OWNER))).toThrow('민지 님만 팀을 바꿀 수 있어요.');
+    expect(() => as(id, () => team.addRole({ label: '개발' }))).toThrow('민지 님만 팀을 바꿀 수 있어요.');
+    expect(as(id, () => team.find().locked)).toBeDefined();
+  });
+
+  it('팀에서 빠진 사람의 로그인은 바로 풀려요', async () => {
+    const { id, token } = await joined();
+    team.removeMember(id);
+    expect(accounts.memberOf(token, false)).toBeUndefined();
+    await expect(login(guest)).rejects.toThrow('이메일이나 비밀번호가 맞지 않아요.');
+  });
+
+  it('비밀번호를 바꾸면 앞의 로그인이 풀리고 새 비밀번호로만 들어와요', async () => {
+    const { token } = await accounts.open(owner, true);
+    await expect(accounts.changePassword({ current: 'wrong', next: 'new password' })).rejects.toThrow(
+      '지금 비밀번호가 맞지 않아요.',
+    );
+    const next = await accounts.changePassword({ current: owner.password, next: ' new password ' });
+    expect(accounts.memberOf(token, true)).toBeUndefined();
+    expect(accounts.memberOf(next.token, true)).toBe(OWNER);
+    await expect(login(owner)).rejects.toThrow('맞지 않아요');
+    await login({ ...owner, email: 'MINJI@example.com', password: ' new password ' });
+  });
+
+  it('다른 사람의 이메일로는 계정을 만들 수 없어요', async () => {
+    await accounts.open(owner, true);
+    const { id } = team.addMember({ name: '새 사람', roles: [] }).members[1];
+    const { code } = accounts.invite(id);
+    const same = { ...guest, email: owner.email, invite: code };
+    await expect(accounts.open(same, false)).rejects.toThrow('이메일이 같은 사람');
+    await login(owner);
+  });
+
+  it('기한이 지난 로그인과 초대는 받지 않아요', async () => {
+    const { id, token } = await joined();
+    const { code } = accounts.invite(id);
+    vi.useFakeTimers({ now: Date.now() + 91 * 24 * 60 * 60 * 1000, toFake: ['Date'] });
+    expect(accounts.memberOf(token, false)).toBeUndefined();
+    await expect(accounts.open({ ...guest, invite: code }, false)).rejects.toThrow('쓸 수 없는 초대 코드');
+    vi.useRealTimers();
+  });
+});

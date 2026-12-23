@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useMap, useRemote } from '@/entities/map';
 import { useFollowMap } from '@/features/follow-map';
 import { useNotify } from '@/features/notify';
+import { SignIn } from '@/features/sign-in';
+import { useGetSession } from '@/shared/api/generated/account/account';
 import { UI } from '@/shared/config/ui';
 import { Loading } from '@/shared/ui/Loading';
 import { Shell } from './Shell';
@@ -21,9 +23,16 @@ export function App() {
   const [client] = useState(newClient);
   return (
     <QueryClientProvider client={client}>
-      <Served />
+      <Entrance />
     </QueryClientProvider>
   );
+}
+
+/** 로그인해야 하는 서버면 먼저 로그인하게 해요. 서버에 닿지 못한 것은 맵이 알려요. */
+function Entrance() {
+  const { data: session, isPending } = useGetSession();
+  if (isPending) return <Loading />;
+  return session?.state === 'signed-out' ? <SignIn project={session.project} /> : <Served />;
 }
 
 /** 서버가 계산한 맵을 받아 보여 줘요. 서버가 새로 받았다고 알리면 다시 받아요. */

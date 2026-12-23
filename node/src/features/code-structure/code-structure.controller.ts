@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, HttpCode, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, Put, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { LocalGuard } from '../team/team.guard.js';
 import { CodeStructureService } from './code-structure.service.js';
 import { CodeStructureDto } from './dto/code-structure.dto.js';
 
 @ApiTags('code-structure')
 @Controller('api')
+@UseGuards(LocalGuard)
 export class CodeStructureController {
   constructor(private readonly codeStructureService: CodeStructureService) {}
 

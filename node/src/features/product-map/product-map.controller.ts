@@ -1,14 +1,16 @@
-import { Controller, Get, Sse } from '@nestjs/common';
+import { Controller, Get, Sse, UseGuards } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { map } from 'rxjs';
 import type { Observable } from 'rxjs';
+import { TeamGuard } from '../team/team.guard.js';
 import { ChartedDto } from './dto/product-map.dto.js';
 import type { ProductMapResponse } from './interfaces/product-map-response.interface.js';
 import { ProductMapService } from './product-map.service.js';
 
 @ApiTags('product-map')
 @Controller('api')
+@UseGuards(TeamGuard)
 export class ProductMapController {
   constructor(private readonly productMapService: ProductMapService) {}
 

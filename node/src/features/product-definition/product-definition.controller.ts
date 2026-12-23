@@ -1,10 +1,12 @@
-import { Body, Controller, HttpCode, Put } from '@nestjs/common';
+import { Body, Controller, HttpCode, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { LocalGuard } from '../team/team.guard.js';
 import { ProductDefinitionDto } from './dto/product-definition.dto.js';
 import { ProductDefinitionService } from './product-definition.service.js';
 
 @ApiTags('product-definition')
 @Controller('api')
+@UseGuards(LocalGuard)
 export class ProductDefinitionController {
   constructor(private readonly productDefinitionService: ProductDefinitionService) {}
 

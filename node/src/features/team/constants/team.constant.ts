@@ -15,7 +15,7 @@ export const FIRST_POLICIES = [
   },
 ] as const;
 
-/** 서버를 띄운 사람이에요. 로그인이 없어서 지금은 이 사람만 서버를 쓸 수 있어요. */
+/** 서버를 띄운 사람이에요. 팀은 이 사람만 바꿔요. */
 export const OWNER = 'owner';
 
 const ids: Field = { type: 'ids', low: 0, required: true };

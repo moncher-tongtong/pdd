@@ -1,11 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { TeamGuard } from '../team/team.guard.js';
 import { FlagsDto } from './dto/remote-flag.dto.js';
 import type { FlagsResponse } from './interfaces/remote-flag-response.interface.js';
 import { RemoteFlagService } from './remote-flag.service.js';
 
 @ApiTags('remote-flag')
 @Controller('api')
+@UseGuards(TeamGuard)
 export class RemoteFlagController {
   constructor(private readonly remoteFlagService: RemoteFlagService) {}
 

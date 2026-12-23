@@ -12,7 +12,7 @@ export class RoleDto extends RoleFormDto implements Pick<Role, keyof RoleDto> {
 
 export class MemberFormDto {
   @ApiProperty() name!: string;
-  @ApiPropertyOptional({ description: '로그인이 생기면 이 주소로 누구인지 알아봐요.' }) email?: string;
+  @ApiPropertyOptional({ description: '이 주소로 로그인해요.' }) email?: string;
   @ApiProperty({ type: [String], description: '맡은 역할의 id예요.' }) roles!: string[];
 }
 
@@ -48,6 +48,7 @@ export class TeamDto implements Pick<TeamResponse, keyof TeamDto> {
   })
   ideaQuorum!: number;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
+  @ApiPropertyOptional({ description: '내가 팀을 바꿀 수 없는 까닭이에요.' }) locked?: string;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
