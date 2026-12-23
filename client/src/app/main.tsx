@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/map.css';
 import './styles/panel.css';
 import './styles/shell.css';
+import './styles/requests.css';
 
 createRoot(document.getElementById('fm')!).render(
   <StrictMode>

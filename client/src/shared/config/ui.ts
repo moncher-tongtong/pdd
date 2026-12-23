@@ -1,6 +1,6 @@
 export const UI = {
   states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과' },
-  pages: { features: '기능', map: '맵' },
+  pages: { features: '기능', map: '맵', requests: '요청' },
   flag: '플래그',
   ruleCount: (count: number) => `규칙 ${count}개`,
   sorts: {
@@ -38,5 +38,23 @@ export const UI = {
   themeDark: '어둡게 보기',
   themeLight: '밝게 보기',
   loadFailed: '서버에서 맵을 받지 못했어요. 서버가 떠 있는지 봐요.',
+  request: {
+    title: '새 기능 요청',
+    fields: { label: '기능 이름', idea: '무엇을 만들고 싶나요', figma: 'Figma 주소', deployNow: '즉시 배포' },
+    optional: '선택',
+    examples: {
+      label: '마감일 정하기',
+      idea: '할 일에 마감일을 정하고 싶어요. 언제까지 해야 하는지 몰라서 자꾸 놓쳐요.',
+      figma: 'https://www.figma.com/design/…',
+    },
+    hints: {
+      idea: '떠오르는 만큼만 적어요. 자세한 것은 나중에 AI와 이야기하며 정해요.',
+      figma: '화면이 있는 기능이면 참고할 디자인을 붙여요.',
+      deployNow: '확인을 통과하면 승인을 기다리지 않고 배포해요.',
+    },
+    submit: '요청 남기기',
+    list: '받은 요청',
+    empty: '아직 받은 요청이 없어요.',
+  },
   problems: (count: number) => `코드와 맵이 맞지 않는 곳 ${count}개`,
 };

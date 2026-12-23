@@ -1,0 +1,98 @@
+.req-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 20px;
+  padding: 20px;
+}
+.req-page :is(h2, p) {
+  margin: 0;
+}
+.req-page h2 {
+  font-size: 15px;
+}
+.req-page > section {
+  display: grid;
+  gap: 16px;
+}
+.req-form,
+.req-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.req-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.req-card time {
+  margin-left: auto;
+}
+.req-page label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.req-page small {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.req-page :is(input, textarea) {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+.req-page .req-check {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+.req-check input {
+  width: auto;
+}
+.req-check small {
+  grid-column: 2;
+}
+.req-page button {
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+.req-page button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fm .req-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.req-page [role='alert'] {
+  color: var(--bad);
+}
+.req-idea {
+  white-space: pre-line;
+}
+.req-card a {
+  justify-self: start;
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .req-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
