@@ -20,6 +20,13 @@ final class RequestDesk {
   var section: Section = .prd
   private(set) var panel: Panel = .properties
   var showsPanel = true
+  /// 요청마다 고치고 있는 PRD예요.
+  var edits: [String: PrdEditing] = [:]
+
+  /// 고치는 양식이 지금 보이는지예요.
+  func isEditing(_ id: String) -> Bool {
+    section == .prd && edits[id] != nil
+  }
 
   func show(_ panel: Panel) {
     self.panel = panel

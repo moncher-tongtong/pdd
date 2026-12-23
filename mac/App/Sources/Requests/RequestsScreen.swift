@@ -17,7 +17,11 @@ struct RequestsScreen: View {
     let requests = groups.flatMap(\.items)
     if let request = requests.first(where: { $0.id == workspace.trail.current.item }) {
       RequestDetail(request: request, workspace: workspace, desk: workspace.requestDesk)
-        .modifier(OpenedItem(ids: requests.map(\.id), workspace: workspace))
+        .modifier(OpenedItem(
+          ids: requests.map(\.id),
+          workspace: workspace,
+          isEditing: workspace.requestDesk.isEditing(request.id),
+        ))
     } else if !requests.isEmpty {
       GroupedList(groups, last: workspace.lastOpened[.requests]) { request in
         workspace.open(request.id, on: .requests)

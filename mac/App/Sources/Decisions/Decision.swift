@@ -14,6 +14,7 @@ struct Decision: Identifiable, Equatable {
   let id: String
   let kind: Kind
   let state: State
+  let requestId: String
   /// 어느 요청의 결정인지예요.
   let label: String
   /// 무엇을 결정하는지예요.
@@ -36,6 +37,7 @@ extension Decision {
     id = task.id
     kind = task.kind.value1
     state = task.state.value1
+    requestId = task.requestId
     label = task.label
     topic = task.topic
     createdAt = Date(timeIntervalSince1970: task.createdAt)

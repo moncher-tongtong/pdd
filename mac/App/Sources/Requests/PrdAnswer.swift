@@ -4,11 +4,17 @@ import SwiftUI
 struct PrdAnswer: View {
   let question: String
   let answer: String
+  let color: Color
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 3) {
       Text(question).foregroundStyle(.secondary)
-      Text(answer)
+      Text(answer).fontWeight(.medium)
     }
+    .padding(.leading, 14)
+    .overlay(alignment: .leading) {
+      Capsule().fill(color).frame(width: 3)
+    }
+    .accessibilityElement(children: .combine)
   }
 }
