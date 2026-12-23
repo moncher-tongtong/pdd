@@ -33,7 +33,9 @@ final class Live {
   func run() async {
     while !Task.isCancelled {
       do {
-        let body = try await server.client.getLive().ok.body.textEventStream
+        let body = try await within(.seconds(10)) { [server] in
+          try await server.client.getLive().ok.body.textEventStream
+        }
         status = .connected
         tell { _ in true }
         for try await event in body.asDecodedServerSentEvents() where event.event == nil {

@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsScreen: View {
   let session: Session
   let workspace: Workspace
+  @Environment(\.nearbyHost) private var nearbyHost
 
   private var section: SettingsSection {
     workspace.trail.current.item.flatMap(SettingsSection.init) ?? .account
@@ -32,6 +33,11 @@ struct SettingsScreen: View {
           case .deciders: TeamSettings(workspace: workspace) { DeciderSettings(team: $0, desk: $1) }
 
           case .agent: AgentSettings(workspace: workspace)
+
+          case .nearby:
+            if let nearbyHost {
+              NearbySettings(host: nearbyHost, session: session, workspace: workspace)
+            }
           }
         }
         .frame(maxWidth: 640, alignment: .leading)
