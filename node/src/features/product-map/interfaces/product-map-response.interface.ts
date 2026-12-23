@@ -2,6 +2,7 @@ import type {
   Decision,
   Feature,
   Line,
+  NamedPlace,
   Product,
 } from '../../product-definition/entities/product-definition.entity.js';
 import type { Basis } from '../entities/feature-map.entity.js';
@@ -62,4 +63,6 @@ export interface ProductMapResponse {
   problems: string[];
   /** 그릴 수 없을 만큼 틀렸으면 없어요. */
   map?: ProductMap;
+  /** 아이디어나 작업을 붙일 수 있는 자리예요. 맵이 없으면 없어요. */
+  places?: NamedPlace[];
 }

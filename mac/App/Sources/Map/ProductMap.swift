@@ -17,6 +17,8 @@ typealias MapShape = Components.Schemas.MapShapeDto
 typealias TreeShape = Components.Schemas.TreeShapeDto
 typealias MapPoint = Components.Schemas.PointDto
 typealias MapRect = Components.Schemas.RectDto
+typealias MapPlaceKind = Components.Schemas.MapPlaceKind
+typealias FlagState = Components.Schemas.FlagState
 
 extension ProductMap {
   func shape(at level: Level) -> MapShape {
@@ -38,20 +40,27 @@ extension ProductMap {
 }
 
 extension MapShape {
-  /// 화면을 읽어 주는 기능에 쓰는 선의 이름이에요.
-  func name(of bond: BondLine) -> String {
-    let cards = boxes.map(\.card) + nodes.map(\.card)
-    let ends = [bond.from, bond.to].compactMap { key in cards.first { $0.key == key }?.label }
-    let kind = LinkSort(bond.kind.value1).label
-    return (["\(kind) \(ends.joined(separator: " → "))"] + [bond.state?.value1.label]
-      .compactMap(\.self))
-      .joined(separator: ", ")
+  /// 노드와 묶음의 key로 찾는 이름이에요.
+  var names: [String: String] {
+    .init(uniqueKeysWithValues: (boxes.map(\.card) + nodes.map(\.card)).map { ($0.key, $0.label) })
   }
 
   func holds(_ target: MapTarget) -> Bool {
     switch target {
-    case .node(let key): (boxes.map(\.card) + nodes.map(\.card)).contains { $0.key == key }
-    case .bond(let indices): bonds.contains { $0.indices == indices }
+    case .node(let key):
+      nodes.contains { $0.card.key == key } || boxes.contains { $0.card.key == key }
+    case .bond(let indices):
+      bonds.contains { $0.indices == indices }
     }
+  }
+}
+
+extension BondLine {
+  /// 화면을 읽어 주는 기능에 쓰는 이름이에요.
+  func spoken(with names: [String: String]) -> String {
+    let ends = [from, to].compactMap { names[$0] }.joined(separator: " → ")
+    return ["\(LinkSort(kind.value1).label) \(ends)", state?.value1.label]
+      .compactMap(\.self)
+      .joined(separator: ", ")
   }
 }

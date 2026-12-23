@@ -34,6 +34,7 @@ struct PartsBoard: View {
           )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(desk.part?.id == card.key ? .isSelected : [])
         .onHover { desk.hoveredPart = $0 ? card.key : nil }
         .placed(at: card.rect)
         .opacity(desk.part == nil || near.contains(card.key) ? 1 : 0.35)

@@ -24,7 +24,7 @@ struct CardFace: View {
       }
       .font(.subheadline)
       .foregroundStyle(.secondary)
-      Text(card.label).fontWeight(.medium)
+      Text(card.label).fontWeight(.medium).accessibilitySortPriority(1)
     }
     .lineLimit(1)
     .padding(.horizontal, 12)

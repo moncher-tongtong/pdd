@@ -1,44 +1,44 @@
 import PDDApi
 import SwiftUI
 
-/// 맵과 맵에서 고른 것의 정의예요.
+/// 맵과 맵에서 고른 것의 정의예요. J와 K로 노드를 차례로 고르고 Esc로 고른 것을 놓아요.
 struct MapScreen: View {
-  @Bindable var desk: MapDesk
+  let workspace: Workspace
 
   var body: some View {
-    if let map = desk.map {
-      HStack(spacing: 0) {
-        VStack(spacing: 0) {
-          HStack(spacing: 14) {
-            LevelPicker(desk: desk)
-            Spacer()
-            LinkLegend(sorts: [.flow, .data])
-          }
-          .padding(.horizontal, 16)
-          .padding(.vertical, 8)
-          ProblemList(problems: desk.feed.value?.problems ?? [])
-          MapBoard(shape: map.shape(at: desk.level), desk: desk).id(desk.level)
-          if let feature = desk.feature {
-            Theme.hairline.frame(height: 1)
-            HStack(spacing: 14) {
-              Text("구성요소").font(.headline)
-              Spacer()
-              LinkLegend(sorts: [.navigate, .trigger, .data])
-              Toggle("연결 모두 보기", isOn: $desk.showsAllLinks).toggleStyle(.checkbox)
+    let desk = workspace.map
+    Group {
+      if let map = desk.map {
+        // `inspector`는 밀려 나오는 동안 판이 좁아져서, 고른 것이 가려지지 않게 옮길 자리를 잴 수 없어요.
+        HStack(spacing: 0) {
+          VStack(spacing: 0) {
+            MapTools(desk: desk)
+            MapBoard(shape: map.shape(at: desk.level), desk: desk).id(desk.level)
+            if let feature = desk.feature {
+              FeatureParts(feature: feature, desk: desk)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            PartsBoard(tree: feature.tree.value1, desk: desk).id(feature.id).frame(height: 250)
+          }
+          if let picked = desk.picked {
+            Theme.hairline.frame(width: 1).ignoresSafeArea()
+            MapDetail(target: picked, map: map, workspace: workspace).id(picked).frame(width: 320)
           }
         }
-        if let picked = desk.picked {
-          Theme.hairline.frame(width: 1).ignoresSafeArea()
-          MapDetail(target: picked, map: map, desk: desk).frame(width: 320)
+        .toolbar { ToolbarItem { TestTime(ranAt: map.ranAt) } }
+        .onKey { key in
+          switch key {
+          case "j": desk.step(by: 1)
+          case "k": desk.step(by: -1)
+          case .escape: desk.pick(nil)
+          default: return false
+          }
+          return true
         }
+        .task { await desk.flags.follow(workspace.live) }
+        .task { await desk.metrics.follow(workspace.live) }
+      } else {
+        MapNotice(feed: desk.feed)
       }
-      .toolbar { ToolbarItem { TestTime(ranAt: map.ranAt) } }
-    } else {
-      MapNotice(feed: desk.feed)
     }
+    .navigationTitle(Page.map.title)
   }
 }

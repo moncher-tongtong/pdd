@@ -6,6 +6,10 @@ import PDDApi
 @Observable
 final class MapDesk {
   let feed: Feed<Charted>
+  /// 코드에 있는 플래그가 원격에서 어떤 값인지예요. 바뀌어도 서버가 알리지 않아서 맵을 여는 때마다 받아요.
+  let flags: Feed<Components.Schemas.FlagsDto>
+  /// 코드에 있는 이벤트를 원격에서 센 값이에요.
+  let metrics: Feed<Components.Schemas.MetricsDto>
   var hovered: MapTarget?
   var hoveredPart: String?
   var showsAllLinks = false
@@ -14,7 +18,10 @@ final class MapDesk {
   private var chosenPart: String?
 
   init(server: Server) {
-    feed = Feed([.map, .prd]) { try await server.client.getMap().ok.body.json }
+    let client = server.client
+    feed = Feed([.map, .prd]) { try await client.getMap().ok.body.json }
+    flags = Feed([.map]) { try await client.getFlags().ok.body.json }
+    metrics = Feed([.map]) { try await client.getMetrics().ok.body.json }
   }
 
   var map: ProductMap? {
@@ -47,6 +54,11 @@ final class MapDesk {
     return map?.parts.first { $0.id == chosenPart && $0.area == feature.id }
   }
 
+  /// 아이디어나 작업을 붙일 자리예요. 이름은 서버가 붙여요.
+  func place(_ kind: MapPlaceKind, _ id: String) -> MapPlace? {
+    feed.value?.places?.first { $0.kind.value1 == kind && $0.id == id }
+  }
+
   func open(_ level: Level) {
     chosenLevel = level
   }
@@ -64,6 +76,15 @@ final class MapDesk {
 
   func toggle(_ target: MapTarget) {
     pick(target == picked ? nil : target)
+  }
+
+  /// 지금 깊이의 노드를 차례로 골라요. 고른 노드가 없으면 처음 것부터예요.
+  func step(by offset: Int) {
+    let keys = map?.shape(at: level).nodes.map(\.card.key) ?? []
+    let next = keys.firstIndex { picked == .node($0) }.map { $0 + offset } ?? 0
+    if keys.indices.contains(next) {
+      pick(.node(keys[next]))
+    }
   }
 
   func togglePart(_ id: String) {

@@ -56,6 +56,18 @@ it('기능 목록은 급한 상태부터 모으고, 실패한 기능에는 깨�
   ]);
 });
 
+it('아이디어를 붙일 자리를 모두, 붙인 뒤와 같은 이름으로 내놓아요', () => {
+  const { maps, definitions } = mapsOf(split());
+  const places = maps.charted().places!;
+  expect(places.map(({ label }) => label)).toEqual([
+    '카메라',
+    '카메라 › 필름',
+    '카메라 › 필름 › 촬영',
+    '카메라 › 필름 › 스타일',
+  ]);
+  for (const place of places) expect(definitions.named(place)).toEqual(place);
+});
+
 describe('화면으로 확인하는 규칙', () => {
   it('테스트가 없는 규칙과 갈라서 보여 주고, 기능의 상태를 끌어내리지 않아요', () => {
     const made = split((model) => {

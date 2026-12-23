@@ -4,7 +4,7 @@ import SwiftUI
 /// 서버가 정한 자리에 노드와 선을 놓는 판이에요.
 struct Board<Content: View>: View {
   let bounds: MapRect
-  /// 고른 노드의 자리예요. 가려져 있으면 보이게 옮겨요.
+  /// 고른 것의 자리예요. 가려져 있으면 보이게 옮겨요.
   let focus: MapRect?
   /// 빈 곳을 눌렀을 때 해요.
   let clear: () -> Void

@@ -7,36 +7,34 @@ struct MapBoard: View {
   let desk: MapDesk
 
   var body: some View {
+    let picked = desk.picked
     let light = desk.lit.map { Spotlight(on: $0, in: shape) }
-    let focus = shape.nodes.first { desk.picked == .node($0.card.key) }?.card.rect
-    let isFading = desk.picked != nil
-    Board(bounds: shape.bounds, focus: focus, clear: { desk.pick(nil) }) {
+    let names = shape.names
+    let isFading = picked != nil
+    Board(bounds: shape.bounds, focus: focus(on: picked), clear: { desk.pick(nil) }) {
       ForEach(shape.boxes, id: \.card.key) { box in
-        target(.node(box.card.key)) {
-          BoxFace(box: box, isPicked: desk.picked == .node(box.card.key))
-        }
-        .placed(at: box.card.rect)
+        let isPicked = picked == .node(box.card.key)
+        target(.node(box.card.key), isPicked: isPicked) { BoxFace(box: box, isPicked: isPicked) }
+          .placed(at: box.card.rect)
       }
       ForEach(shape.bonds, id: \.indices) { bond in
+        let isPicked = picked == .bond(bond.indices)
         let isLit = light?.bonds.contains(bond.indices) == true
-        target(.bond(bond.indices)) {
-          BondFace(bond: bond, isPicked: desk.picked == .bond(bond.indices), isLit: isLit)
+        target(.bond(bond.indices), isPicked: isPicked) {
+          BondFace(bond: bond, isPicked: isPicked, isLit: isLit)
         }
         .onHover { desk.hovered = $0 ? .bond(bond.indices) : nil }
-        .accessibilityLabel(shape.name(of: bond))
+        .accessibilityLabel(bond.spoken(with: names))
         .opacity(!isFading || isLit ? 1 : 0.35)
       }
       ForEach(shape.bonds, id: \.indices) { bond in
         BondTag(bond: bond, isFaded: isFading && light?.bonds.contains(bond.indices) != true)
       }
       ForEach(shape.nodes, id: \.card.key) { node in
+        let isPicked = picked == .node(node.card.key)
         let isLit = light?.nodes.contains(node.card.key) == true
-        target(.node(node.card.key)) {
-          CardFace(
-            card: node.card,
-            isPicked: desk.picked == .node(node.card.key),
-            isLit: isLit,
-          )
+        target(.node(node.card.key), isPicked: isPicked) {
+          CardFace(card: node.card, isPicked: isPicked, isLit: isLit)
         }
         .onHover { desk.hovered = $0 ? .node(node.card.key) : nil }
         .placed(at: node.card.rect)
@@ -46,9 +44,18 @@ struct MapBoard: View {
     .animation(.easeOut(duration: 0.12), value: light)
   }
 
-  private func target(_ target: MapTarget, @ContentBuilder label: () -> some View) -> some View {
+  private func focus(on picked: MapTarget?) -> MapRect? {
+    guard case .node(let key) = picked else { return nil }
+    return (shape.nodes.map(\.card) + shape.boxes.map(\.card)).first { $0.key == key }?.rect
+  }
+
+  private func target(
+    _ target: MapTarget,
+    isPicked: Bool,
+    @ContentBuilder label: () -> some View,
+  ) -> some View {
     Button { desk.toggle(target) } label: { label() }
       .buttonStyle(.plain)
-      .accessibilityAddTraits(desk.picked == target ? .isSelected : [])
+      .accessibilityAddTraits(isPicked ? .isSelected : [])
   }
 }

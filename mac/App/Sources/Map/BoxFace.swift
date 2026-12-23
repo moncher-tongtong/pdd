@@ -14,7 +14,7 @@ struct BoxFace: View {
       .overlay(alignment: .topLeading) {
         HStack(spacing: 6) {
           Text(box.card.sort.value1.label).font(.subheadline).foregroundStyle(.secondary)
-          Text(box.card.label).fontWeight(.medium)
+          Text(box.card.label).fontWeight(.medium).accessibilitySortPriority(1)
         }
         .fixedSize()
         .frame(height: head.height)

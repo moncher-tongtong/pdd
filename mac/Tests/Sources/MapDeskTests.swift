@@ -48,6 +48,29 @@ struct MapDeskTests {
   }
 
   @Test
+  func `차례로 고르면 처음 노드부터 시작하고 끝에서 멈춰요`() async throws {
+    let desk = MapDesk(server: fake.server)
+    try await receive(["a", "b"], in: desk)
+    desk.step(by: 1)
+    #expect(desk.picked == .node("a"))
+    desk.step(by: -1)
+    #expect(desk.picked == .node("a"))
+    desk.step(by: 1)
+    desk.step(by: 1)
+    #expect(desk.picked == .node("b"))
+  }
+
+  @Test
+  func `아이디어를 붙일 자리는 서버가 붙인 이름 그대로이고, 맵에 없는 것은 자리가 없어요`() async throws {
+    let desk = MapDesk(server: fake.server)
+    let place = MapPlace(kind: .init(value1: .feature), id: "a", label: "시작 › 환영 › 인사하기")
+    try fake.answer("getMap", with: Charted(problems: [], places: [place]))
+    await desk.feed.refresh()
+    #expect(desk.place(.feature, "a") == place)
+    #expect(desk.place(.product, "a") == nil)
+  }
+
+  @Test
   func `묶음을 비추면 안에 든 노드와 거기서 이어진 것까지 또렷해요`() {
     let shape = MapShape.fixture(
       boxes: [],

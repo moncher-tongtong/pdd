@@ -26,6 +26,7 @@ import {
   DecisionDto,
   FeatureDto,
   LineDto,
+  NamedMapPlaceDto,
   ProductDto,
 } from '../../product-definition/dto/product-definition.dto.js';
 
@@ -228,6 +229,11 @@ export class ChartedDto implements Pick<ProductMapResponse, keyof ChartedDto> {
   @ApiProperty({ ...strings, description: '코드와 맵이 맞지 않는 곳이에요.' }) problems!: string[];
   @ApiPropertyOptional({ type: MapViewDto, description: '그릴 수 없을 만큼 틀렸으면 없어요.' })
   map?: MapViewDto;
+  @ApiPropertyOptional({
+    type: [NamedMapPlaceDto],
+    description: '아이디어나 작업을 붙일 수 있는 자리예요. 맵이 없으면 없어요.',
+  })
+  places?: NamedMapPlaceDto[];
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
