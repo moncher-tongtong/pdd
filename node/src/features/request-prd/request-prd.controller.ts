@@ -1,6 +1,6 @@
-import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequestPrdDto } from './dto/request-prd.dto.js';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PrdEditDto, RequestPrdDto } from './dto/request-prd.dto.js';
 import { TeamGuard } from '../team/team.guard.js';
 import type { RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
 import { RequestPrdService } from './request-prd.service.js';
@@ -25,5 +25,14 @@ export class RequestPrdController {
   @ApiCreatedResponse({ type: RequestPrdDto })
   postPrd(@Param('id') id: string): RequestPrdResponse {
     return this.requestPrdService.rewrite(id);
+  }
+
+  /** PUT /api/requests/:id/prd 로 PRD를 대화 없이 바로 고쳐요. */
+  @Put()
+  @ApiOperation({ operationId: 'putPrd', summary: 'PRD를 대화 없이 바로 고쳐요.' })
+  @ApiBody({ type: PrdEditDto })
+  @ApiOkResponse({ type: RequestPrdDto })
+  putPrd(@Param('id') id: string, @Body() body: unknown): RequestPrdResponse {
+    return this.requestPrdService.edit(id, body);
   }
 }

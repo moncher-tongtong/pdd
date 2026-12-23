@@ -40,7 +40,7 @@ export function IdeaForm({ idea, place, onDone }: { idea?: Idea; place?: Place; 
       </Field>
       {error instanceof Error && <p role="alert">{error.message}</p>}
       <ActionButton primary busy={isPending} disabled={isPending}>
-        {idea ? UI.idea.save : UI.idea.submit}
+        {idea ? UI.save : UI.idea.submit}
       </ActionButton>
     </form>
   );

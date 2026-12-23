@@ -58,6 +58,16 @@ export interface PrdAsk {
   answer?: string;
 }
 
+/** 사람이 화면에서 바로 고친 것이에요. 여기에 없는 칸은 대화와 결정으로만 바뀌어요. */
+export interface PrdEdit extends Omit<Prd, 'line' | 'product' | 'rules' | 'asks'> {
+  /** 보고 고친 PRD예요. 그사이 바뀌었으면 덮어쓰지 않아요. */
+  version: number;
+  rules: EditedRule[];
+}
+
+/** 새로 더한 규칙이면 `id`가 없고 서버가 지어요. */
+export type EditedRule = Omit<PrdRule, 'id'> & Partial<Pick<PrdRule, 'id'>>;
+
 /** 새로 적은 PRD를 가리켜요. 내용이 그대로면 `version`도 그대로예요. */
 export interface PrdVersion {
   requestId: string;

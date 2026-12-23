@@ -61,8 +61,10 @@ beforeEach(async () => {
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
   team = new TeamService(new SqliteTeamRepository(database));
+  ideas = new SqliteIdeaRepository(database);
   const prds = new RequestPrdService(
     requests,
+    ideas,
     new ProductDefinitionService(new MemoryProductDefinitionRepository()),
     team,
     chats,
@@ -74,7 +76,6 @@ beforeEach(async () => {
       answer = () => resolve({ text: '네', session: 's' });
     });
   chat = new RequestChatService(requests, chats, { reply }, prds, team);
-  ideas = new SqliteIdeaRepository(database);
   repository = new SqliteTaskRepository(database);
   tasks = new TaskService(repository, team, ideas, requests, chat, prds);
   deploys = new RequestDeployService(requests, ideas, team, tasks);

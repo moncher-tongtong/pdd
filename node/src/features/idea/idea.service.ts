@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
+import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -264,16 +264,8 @@ function proposed<Form extends Pick<IdeaProposal, 'figma'>>(form: unknown, name:
   return proposal;
 }
 
-/** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
 function shaped<Form>(form: unknown, name: string): Form {
-  const filled =
-    typeof form === 'object' && form !== null
-      ? Object.fromEntries(
-          Object.entries(form)
-            .map(([key, value]): [string, unknown] => [key, typeof value === 'string' ? value.trim() : value])
-            .filter(([, value]) => value !== ''),
-        )
-      : form;
+  const filled = tidied(form);
   const errors = shapeErrors(filled, IDEA_SPECS, name, '$');
   if (errors.length) throw new BadRequestException(errors);
   return filled as Form;

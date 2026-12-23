@@ -16,23 +16,31 @@ export const PRD_STATES = ['new', 'writing', 'stopped', 'open', 'settled'] as co
 
 const texts: Field = { type: 'texts', low: 0, required: true };
 
+/** 사람이 화면에서 바로 고칠 수 있는 칸이에요. */
+const written: Specs[string] = {
+  can: { type: 'text' },
+  hypothesis: { type: 'text' },
+  screens: list('screen', 0, true),
+  excluded: texts,
+  events: texts,
+  decided: list('decision', 0, true),
+  open: texts,
+};
+const promise: Specs[string] = { text, check: { type: 'choice', choices: RULE_CHECKS, required: true } };
+
 export const PRD_SPECS: Specs = {
   prd: {
     line: { type: 'object', of: 'line' },
     product: { type: 'object', of: 'product' },
-    can: { type: 'text' },
-    hypothesis: { type: 'text' },
+    ...written,
     rules: list('rule', 0, true),
-    screens: list('screen', 0, true),
-    excluded: texts,
-    events: texts,
-    decided: list('decision', 0, true),
     asks: list('ask', 0, true),
-    open: texts,
   },
+  edit: { version: { type: 'number', required: true }, ...written, rules: list('editedRule', 0, true) },
+  editedRule: { id: { type: 'id' }, ...promise },
   line: TREE_SPECS.line,
   product: { id, label: text, problem: text },
-  rule: { id, text, check: { type: 'choice', choices: RULE_CHECKS, required: true } },
+  rule: { id, ...promise },
   screen: { label: text, place: text, states: texts },
   decision: { question: text, answer: text },
   /** 답은 역할이 정하고 서버가 붙여서 에이전트가 적는 모양에는 없어요. */

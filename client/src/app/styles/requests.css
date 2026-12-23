@@ -47,7 +47,7 @@
   font-weight: 400;
   color: var(--ink-2);
 }
-:is(.req-main, .idea-form) :is(input, textarea) {
+:is(.req-main, .idea-form) :is(input, textarea, select) {
   width: 100%;
   padding: 7px 9px;
   border: 1px solid var(--edge);
@@ -97,6 +97,31 @@
   vertical-align: middle;
 }
 .prd > .panel-section {
+  margin-top: 16px;
+}
+.prd > form > .panel-section {
+  margin-top: 16px;
+}
+.prd > form .prd-rows {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.prd > form .prd-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.prd-rows > li > div {
+  display: grid;
+  gap: 6px;
+}
+.prd-rows select {
+  width: auto;
+  justify-self: start;
+}
+.prd > form > .idea-buttons {
   margin-top: 16px;
 }
 .prd-problem {

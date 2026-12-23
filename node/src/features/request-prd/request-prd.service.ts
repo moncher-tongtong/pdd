@@ -1,14 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Subject } from 'rxjs';
-import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
+import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { PRD_SPECS } from './constants/request-prd.constant.js';
-import type { Prd, PrdAsk, PrdVersion } from './entities/request-prd.entity.js';
+import type { Prd, PrdAsk, PrdEdit, PrdVersion } from './entities/request-prd.entity.js';
 import { PrdWriter } from './interfaces/prd-writer.interface.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdRepository } from './interfaces/request-prd-repository.interface.js';
@@ -26,6 +28,7 @@ export class RequestPrdService {
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
+    private readonly ideaRepository: IdeaRepository,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly teamService: TeamService,
     private readonly requestChatRepository: RequestChatRepository,
@@ -35,12 +38,13 @@ export class RequestPrdService {
 
   find(requestId: string): RequestPrdResponse {
     this.featureRequestService.find(requestId);
-    const prd = this.requestPrdRepository.latest(requestId)?.prd;
+    const { prd, version } = this.requestPrdRepository.latest(requestId) ?? {};
     const left = prd ? leftIn(prd) : [];
+    const told = { prd, version, locked: this.locked(requestId), left };
     const writing = this.writings.get(requestId);
-    if (writing?.problem) return { state: 'stopped', problem: writing.problem, prd, left };
-    if (writing) return { state: 'writing', writingSince: writing.startedAt, prd, left };
-    return { state: !prd ? 'new' : left.length ? 'open' : 'settled', prd, left };
+    if (writing?.problem) return { state: 'stopped', problem: writing.problem, ...told };
+    if (writing) return { state: 'writing', writingSince: writing.startedAt, ...told };
+    return { state: !prd ? 'new' : left.length ? 'open' : 'settled', ...told };
   }
 
   /** 사람이 화면을 보고 확인하기로 한 규칙의 id예요. 만든 규칙은 맵에도 같은 id로 적혀요. */
@@ -65,6 +69,23 @@ export class RequestPrdService {
     return this.find(requestId);
   }
 
+  /** 사람이 바로 고친 것을 적어요. 에이전트가 적은 것과 똑같이 확정을 다시 받아요. */
+  edit(requestId: string, form: unknown): RequestPrdResponse {
+    const { locked } = this.find(requestId);
+    if (locked) throw new ConflictException(locked);
+    const filled = tidied(form);
+    const errors = shapeErrors(filled, PRD_SPECS, 'edit', '$');
+    if (errors.length) throw new BadRequestException(errors);
+    const { version, rules, ...edited } = filled as PrdEdit;
+    const last = this.requestPrdRepository.latest(requestId);
+    if (last?.version !== version)
+      throw new ConflictException('고치는 사이에 PRD가 바뀌었어요. 바뀐 PRD를 보고 다시 고쳐요.');
+    const { can: _can, hypothesis: _hypothesis, ...kept } = last.prd;
+    const named = rules.map((rule) => ({ id: `rule-${randomUUID().slice(0, 8)}`, ...rule }));
+    this.keep(requestId, { ...kept, ...edited, rules: named });
+    return this.find(requestId);
+  }
+
   /** 역할이 정한 답을 물음에 붙여요. 답이 없으면 넘기지 않고 대화에서 정할 물음으로 돌려요. */
   settle(requestId: string, askId: string, answer?: string): void {
     const { prd } = this.requestPrdRepository.latest(requestId)!;
@@ -86,14 +107,28 @@ export class RequestPrdService {
     try {
       const prd = handed(checked(await this.prdWriter.write(source, SCHEMA)), source);
       if (this.writings.get(id) !== writing) return;
-      if (!isDeepStrictEqual(prd, source.prd)) this.requestPrdRepository.add(id, prd);
       this.writings.delete(id);
-      const { version } = this.requestPrdRepository.latest(id)!;
-      const asks = waitingIn(prd);
-      this.written.next({ requestId: id, version, settled: !leftIn(prd).length, asks });
+      this.keep(id, prd);
     } catch (error) {
       writing.problem = (error as Error).message;
     }
+  }
+
+  /** 바뀐 것이 있을 때만 새로 쌓고, 확정이나 결정을 받을 수 있게 알려요. */
+  private keep(requestId: string, prd: Prd): void {
+    if (!isDeepStrictEqual(prd, this.requestPrdRepository.latest(requestId)?.prd))
+      this.requestPrdRepository.add(requestId, prd);
+    const { version } = this.requestPrdRepository.latest(requestId)!;
+    this.written.next({ requestId, version, settled: !leftIn(prd).length, asks: waitingIn(prd) });
+  }
+
+  private locked(requestId: string): string | undefined {
+    const { participants } = this.ideaRepository.findAll().find(({ id }) => id === requestId)!;
+    if (!participants.includes(this.teamService.find().me)) return '아이디어의 참여자만 고칠 수 있어요.';
+    const writing = this.writings.get(requestId);
+    return writing && !writing.problem
+      ? 'AI가 이야기를 PRD에 옮겨 적고 있어요. 마치면 고칠 수 있어요.'
+      : undefined;
   }
 }
 

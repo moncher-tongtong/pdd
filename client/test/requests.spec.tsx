@@ -58,6 +58,8 @@ let posted: string[];
 /** 지금 PRD를 지울 수 없는 까닭이에요. */
 let kept: string | undefined;
 let unconfirmed: boolean;
+/** 고쳐서 보낸 PRD예요. */
+let edited: unknown;
 
 function serve(requests: { ok: boolean; status: number; json: () => Promise<unknown> }): void {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -65,6 +67,11 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
     if (init?.method === 'POST') {
       posted.push(url);
       build = { ...WORKING, state: url.endsWith('merge') ? 'merging' : 'building' };
+    }
+    if (init?.method === 'PUT') {
+      edited = JSON.parse(init.body as string);
+      const prd = { ...PRD, excluded: ['영상'] };
+      return { ok: true, status: 200, json: async () => ({ state: 'settled', left: [], prd, version: 4 }) };
     }
     if (url === 'api/ideas/a/confirmation') {
       unconfirmed = true;
@@ -77,7 +84,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/metrics': { events: [], notes: [] },
       'api/ideas': [{ ...IDEA, kept }],
       'api/requests/a/chat': { state: 'new', messages: [] },
-      'api/requests/a/prd': { state: 'settled', left: [], prd: PRD },
+      'api/requests/a/prd': { state: 'settled', left: [], prd: PRD, version: 3 },
       'api/requests/a/build': build,
       'api/requests/a/build/steps': STEPS,
       'api/requests/a/build/changes': CHANGES,
@@ -137,6 +144,30 @@ describe('PRD 화면', () => {
     fireEvent.click(ask.getByRole('button', { name: '삭제' }));
     await vi.waitFor(() => expect(window.location.hash).toBe('#/ideas/a'));
     expect(unconfirmed).toBe(true);
+  });
+
+  it('PRD를 그 자리에서 고치고, 저장하면 고친 PRD를 펼쳐 보여 줘요', async () => {
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const card = within(await screen.findByRole('article', { name: '공유' }));
+    fireEvent.click(await card.findByRole('button', { name: '수정' }));
+    const form = within(card.getByRole('form', { name: 'PRD 수정' }));
+    fireEvent.click(form.getAllByRole('button', { name: '규칙 빼기' })[0]);
+    fireEvent.click(form.getByRole('button', { name: '규칙 더하기' }));
+    fireEvent.change(form.getAllByLabelText('규칙')[1], { target: { value: '하루에 한 번만 보내요.' } });
+    fireEvent.change(form.getByLabelText('이번에 하지 않는 것'), { target: { value: '영상\n' } });
+    fireEvent.click(form.getByRole('button', { name: '저장하기' }));
+    await card.findByText('영상');
+    expect(card.queryByRole('form')).toBeNull();
+    expect(edited).toMatchObject({
+      version: 3,
+      rules: [
+        { id: 'near', text: '버튼이 사진 옆에 보여요.', check: 'screen' },
+        { id: '', text: '하루에 한 번만 보내요.', check: 'test' },
+      ],
+      excluded: ['영상', ''],
+      screens: [],
+    });
   });
 
   it('지울 수 없는 PRD는 누르지 못하고 까닭을 알려요', async () => {
