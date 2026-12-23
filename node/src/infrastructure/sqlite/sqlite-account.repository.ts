@@ -31,6 +31,7 @@ export class SqliteAccountRepository extends AccountRepository {
   }
 
   addSession({ hash, member, expiresAt }: Pass): void {
+    this.database.run('DELETE FROM session WHERE expires_at < ?', Date.now() / 1000);
     this.database.run(
       'INSERT INTO session (hash, member, expires_at) VALUES (?, ?, ?)',
       hash,

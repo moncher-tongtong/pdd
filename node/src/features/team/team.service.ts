@@ -7,6 +7,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { shapeErrors } from '../../utils/shape.util.js';
 import { FIRST_POLICIES, OWNER, TEAM_SPECS } from './constants/team.constant.js';
@@ -24,23 +25,24 @@ export const acting = new AsyncLocalStorage<{ member?: string }>();
 export class TeamService {
   constructor(private readonly teamRepository: TeamRepository) {}
 
+  /** 가드를 빠뜨린 자리가 있어도 로그인하지 않은 사람을 주인으로 보지 않아요. */
   find(): TeamResponse {
-    const team = { ...alone(), ...this.teamRepository.latest() };
-    const me = acting.getStore()?.member ?? OWNER;
+    const { member: me } = acting.getStore() ?? { member: OWNER };
+    if (!me) throw new UnauthorizedException('로그인해야 해요.');
+    const team = this.team();
     return {
       ...team,
-      policies: handedOver(team),
       me,
       locked: me === OWNER ? undefined : onlyFor(OWNER, team, '팀을 바꿀'),
     };
   }
 
   member(id: string | undefined): Member | undefined {
-    return this.find().members.find((member) => member.id === id);
+    return this.team().members.find((member) => member.id === id);
   }
 
   memberWith(email: string): Member | undefined {
-    return this.find().members.find((member) => member.email?.toLowerCase() === email.toLowerCase());
+    return this.team().members.find((member) => member.email?.toLowerCase() === email.toLowerCase());
   }
 
   existing(id: string): Member {
@@ -51,7 +53,7 @@ export class TeamService {
 
   /** 계정을 만든 사람이 스스로 적은 이름과 이메일이에요. */
   introduce(id: string, told: Required<Pick<Member, 'name' | 'email'>>): void {
-    const { me: _me, locked: _locked, ...team } = this.find();
+    const team = this.team();
     this.keep({ ...team, members: replaced(team.members, { ...this.existing(id), ...told }) }, id);
   }
 
@@ -119,9 +121,13 @@ export class TeamService {
 
   private save(change: (team: Team) => Team): TeamResponse {
     this.assertOwner();
-    const { me, locked: _locked, ...team } = this.find();
-    this.keep(change(team), me);
+    this.keep(change(this.team()), this.find().me);
     return this.find();
+  }
+
+  private team(): Team {
+    const team = { ...alone(), ...this.teamRepository.latest() };
+    return { ...team, policies: handedOver(team) };
   }
 
   private keep(team: Team, author: string): void {

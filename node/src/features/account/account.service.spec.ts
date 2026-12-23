@@ -80,6 +80,25 @@ describe('계정', () => {
     await login(owner);
   });
 
+  it('같은 코드로 한꺼번에 만들어도 한 사람만 들어와요', async () => {
+    const both = await Promise.allSettled([accounts.open(owner, true), accounts.open(guest, true)]);
+    expect(both.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('이어서 틀리면 맞는 비밀번호도 잠깐 받지 않아요', async () => {
+    await accounts.open(owner, true);
+    for (let left = 5; left; left--)
+      await expect(login({ ...owner, password: 'wrong' })).rejects.toThrow('맞지 않아요');
+    await expect(login(owner)).rejects.toThrow('여러 번 틀렸어요');
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ['Date'] });
+    await login(owner);
+    vi.useRealTimers();
+  });
+
+  it('로그인하지 않은 요청을 주인이 부른 것으로 보지 않아요', () => {
+    expect(() => acting.run({}, () => team.addRole({ label: '개발' }))).toThrow('로그인해야 해요.');
+  });
+
   it('기한이 지난 로그인과 초대는 받지 않아요', async () => {
     const { id, token } = await joined();
     const { code } = accounts.invite(id);

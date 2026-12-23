@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   base: './',
   build: { outDir: '../node/dist/client', emptyOutDir: true },
-  server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
+  // 서버는 화면과 주소가 같은 것만 받아서 Host를 바꾸지 않고 넘겨요.
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } } },
   test: { globals: true, environment: 'jsdom', include: ['test/**/*.spec.{ts,tsx}'] },
 });

@@ -6,6 +6,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
@@ -14,6 +15,8 @@ import { TeamService } from '../team/team.service.js';
 import {
   ACCOUNT_SPECS,
   INVITE_SECONDS,
+  LOCKED_SECONDS,
+  MISSES,
   PASSWORD_LENGTH,
   SESSION_SECONDS,
 } from './constants/account.constant.js';
@@ -27,6 +30,9 @@ const hashOf = (secret: string): string => createHash('sha256').update(secret).d
 /** 누가 서버를 쓰고 있는지 알아봐요. 첫 계정은 서버를 띄운 사람의 것이고, 나머지는 초대받아 만들어요. */
 @Injectable()
 export class AccountService {
+  /** 이메일마다 이어서 틀린 횟수와, 다시 받을 때예요. */
+  private readonly misses = new Map<string, { count: number; until: number }>();
+
   constructor(
     private readonly accountRepository: AccountRepository,
     private readonly teamService: TeamService,
@@ -52,8 +58,10 @@ export class AccountService {
     const { name, email, password, invite } = shaped<AccountForm>(form, 'account');
     if (!/^\S+@\S+$/.test(email)) throw new BadRequestException('이메일 주소를 적어야 해요.');
     assertLong(password);
-    const member = this.invited(invite, local);
+    this.invited(invite, local);
     const hashed = await hashedPassword(password);
+    // 해시하는 사이에 같은 코드로 먼저 만든 사람이 있을 수 있어서 다시 봐요.
+    const member = this.invited(invite, local);
     this.teamService.introduce(member, { name, email });
     this.accountRepository.setPassword(member, hashed);
     return this.signedIn(member);
@@ -61,10 +69,18 @@ export class AccountService {
 
   async login(form: unknown): Promise<SignedIn> {
     const { email, password } = shaped<Pick<AccountForm, 'email' | 'password'>>(form, 'login');
+    const key = email.toLowerCase();
+    const missed = this.misses.get(key) ?? { count: 0, until: 0 };
+    if (missed.until > now()) throw new HttpException('여러 번 틀렸어요. 1분 뒤에 다시 해요.', 429);
     const member = this.teamService.memberWith(email)?.id;
-    const kept = member && this.accountRepository.password(member);
-    if (!kept || !(await isSame(password, kept)))
+    // 없는 이메일도 똑같이 걸려야 어느 이메일이 있는지 알 수 없어요.
+    const same = await isSame(password, (member && this.accountRepository.password(member)) ?? NOBODY);
+    if (!member || !same) {
+      const count = missed.count + 1;
+      this.misses.set(key, { count, until: count < MISSES ? 0 : now() + LOCKED_SECONDS });
       throw new UnauthorizedException('이메일이나 비밀번호가 맞지 않아요.');
+    }
+    this.misses.delete(key);
     return this.signedIn(member);
   }
 
@@ -138,6 +154,9 @@ async function hashedPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `${salt.toString('base64url')}.${(await derived(password, salt)).toString('base64url')}`;
 }
+
+/** 계정이 없는 사람의 비밀번호 자리에 놓아요. 어떤 비밀번호와도 같지 않아요. */
+const NOBODY = `${Buffer.alloc(16).toString('base64url')}.${Buffer.alloc(32).toString('base64url')}`;
 
 async function isSame(password: string, kept: string): Promise<boolean> {
   const [salt, key] = kept.split('.').map((part) => Buffer.from(part, 'base64url'));

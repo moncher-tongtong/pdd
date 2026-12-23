@@ -19,10 +19,9 @@ export const isLocal = ({ headers, socket }: Request): boolean =>
 const headersOf = (context: ExecutionContext): Request['headers'] =>
   context.switchToHttp().getRequest<Request>().headers;
 
-/** 다른 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 개발할 때는 화면이 이 컴퓨터의 다른 포트에 떠요. */
+/** 다른 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 쿠키는 포트를 가리지 않아서 이 컴퓨터의 다른 포트에 뜬 화면도 막아요. */
 function assertOwnOrigin({ host, origin }: Request['headers']): void {
   if (origin === undefined || URL.parse(origin)?.host === host) return;
-  if (isLoopback(origin) && isLoopback(`http://${host}`)) return;
   throw new ForbiddenException('다른 웹사이트에서는 부를 수 없어요.');
 }
 

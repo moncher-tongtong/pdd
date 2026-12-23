@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
@@ -144,7 +144,7 @@ export class SqliteDatabase {
   private readonly connection: DatabaseSync;
 
   constructor(private readonly path: string) {
-    this.connection = new DatabaseSync(path, { open: false });
+    this.connection = new DatabaseSync(path, { open: false, timeout: 5000 });
   }
 
   run(sql: string, ...values: SQLInputValue[]): void {
@@ -176,6 +176,8 @@ export class SqliteDatabase {
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
+      // 나눈 이야기와 비밀번호의 해시가 있어서 이 컴퓨터의 다른 사용자는 읽지 못하게 해요.
+      if (this.path !== ':memory:') chmodSync(this.path, 0o600);
       this.connection.exec(TABLES + CONFIRMED_WITHOUT_EVENTS);
       for (const [table, column, type] of ADDED) {
         if (!this.has(table, column))

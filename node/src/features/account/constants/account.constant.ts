@@ -13,6 +13,10 @@ export const SESSION_SECONDS = 90 * DAY;
 export const INVITE_SECONDS = 7 * DAY;
 export const PASSWORD_LENGTH = 8;
 
+/** 이만큼 이어서 틀리면 잠깐 받지 않아요. */
+export const MISSES = 5;
+export const LOCKED_SECONDS = 60;
+
 export const ACCOUNT_SPECS: Specs = {
   account: { name: text, email: text, password: text, invite: { type: 'text' } },
   login: { email: text, password: text },
