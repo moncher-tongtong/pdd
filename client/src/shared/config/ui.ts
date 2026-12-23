@@ -159,6 +159,8 @@ export const UI = {
     checks: { test: '테스트로 확인', screen: '화면으로 확인' },
     excluded: '이번에 하지 않는 것',
     events: '셀 행동',
+    uncounted: '셀 것이 없는 까닭',
+    uncountedHint: '셀 행동이 없을 때만 적어요',
     decided: '정한 것',
     answered: '역할이 정한 것',
     retry: '다시 정리하기',

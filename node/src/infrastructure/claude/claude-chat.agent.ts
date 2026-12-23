@@ -11,6 +11,7 @@ const ROLE = `\
 - 어느 제품에 들어가고, 사람이 무엇을 할 수 있게 되는지
 - 왜 만드는지, 만들면 무엇이 달라질 거라고 보는지
 - 꼭 지켜야 하는 규칙. 테스트나 화면으로 확인할 수 있는 문장이어야 해요.
+- 가설이 맞는지 보려고 사용자의 어떤 행동을 셀지. 셀 행동을 추천하고, 사용자가 겪는 것이 그대로인 일이면 셀 것이 없다고 해요.
 - 이번에 하지 않는 것
 - 화면이 있는 기능이면 어디에 나오고 어떤 상태가 있는지
 
@@ -72,14 +73,19 @@ function options({ session }: ChatTurn): string[] {
 
 /** 앞의 대화를 기억하면 새로 한 말만, 아니면 요청과 대화를 처음부터 들려줘요. PRD와 역할에게 넘기는 결정은 그사이 바뀌어서 늘 보여 줘요. */
 function prompt(turn: ChatTurn): string {
-  const { prd, policies } = turn;
+  const { prd, left, policies } = turn;
   return [
     ...(policies.length ? [handing(policies)] : []),
     ...(prd ? [PRD_GUIDE, JSON.stringify(prd, null, 2)] : []),
+    ...(prd && left.length ? [remaining(left)] : []),
     told(turn),
     SHORT,
   ].join('\n\n');
 }
+
+const remaining = (left: string[]): string => `\
+이 PRD를 확정하려면 다음이 더 있어야 해요. 상대가 방금 한 말로 정해지지 않은 것이 있으면 다 정했다고 하지 않고 그것을 물어요. 맡겼으면 하나씩 정해서 말해요.
+${left.map((item) => `- ${item}`).join('\n')}`;
 
 const handing = (policies: Policy[]): string => `\
 다음은 여기서 정하지 않고 맡은 역할에게 '결정할 일'로 넘겨요.

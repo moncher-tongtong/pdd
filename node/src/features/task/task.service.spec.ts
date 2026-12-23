@@ -28,7 +28,7 @@ const PRD: Prd = {
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
   screens: [],
   excluded: [],
-  events: [],
+  events: ['친구에게 보내기'],
   decided: [],
   asks: [],
   open: [],
@@ -116,6 +116,15 @@ function votes(member: string, note: string): void {
 const me = (): string => team.find().members[0].name;
 
 describe('PRD 확정', () => {
+  it('셀 행동을 꼭 정하게 하기 전에 확정한 PRD는 확정한 그대로 둬요', () => {
+    tasks.decide(first().id, { approve: true });
+    const file = new SqliteDatabase(join(root, 'pdd.db'));
+    file.run("UPDATE prd SET body = json_set(body, '$.events', json('[]'))");
+    expect(tasks.prdStage(id)).toBe('drafting');
+    new SqliteDatabase(join(root, 'pdd.db')).all('SELECT 1');
+    expect(tasks.prdStage(id)).toBe('settled');
+  });
+
   it('즉시 배포를 바꾸면 앞의 확정을 거두고 새로 올리고, 모두 확정한 뒤에는 바꾸지 못해요', () => {
     minji();
     tasks.decide(first().id, { approve: true });

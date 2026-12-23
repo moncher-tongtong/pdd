@@ -63,6 +63,7 @@ class PrdWrittenDto implements Pick<Prd, keyof PrdWrittenDto> {
   @ApiProperty({ type: [PrdScreenDto] }) screens!: PrdScreenDto[];
   @ApiProperty({ type: [String], description: '이번에 하지 않는 것이에요.' }) excluded!: string[];
   @ApiProperty({ type: [String], description: '가설이 맞는지 보려고 셀 행동이에요.' }) events!: string[];
+  @ApiPropertyOptional({ description: '셀 행동이 없으면 그 까닭이에요.' }) uncounted?: string;
   @ApiProperty({ type: [PrdDecisionDto] }) decided!: PrdDecisionDto[];
   @ApiProperty({ type: [String], description: '아직 정하지 않은 물음이에요.' }) open!: string[];
 }

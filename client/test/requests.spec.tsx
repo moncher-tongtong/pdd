@@ -47,6 +47,7 @@ const PRD = {
   screens: [],
   excluded: [],
   events: [],
+  uncounted: '겪는 것은 그대로예요.',
   decided: [],
   asks: [],
   open: [],
@@ -158,6 +159,7 @@ describe('PRD 화면', () => {
     fireEvent.change(form.getByLabelText('이번에 하지 않는 것'), { target: { value: '영상\n' } });
     fireEvent.click(form.getByRole('button', { name: '저장하기' }));
     await card.findByText('영상');
+    card.getByText('겪는 것은 그대로예요.');
     expect(card.queryByRole('form')).toBeNull();
     expect(edited).toMatchObject({
       version: 3,
@@ -166,6 +168,7 @@ describe('PRD 화면', () => {
         { id: '', text: '하루에 한 번만 보내요.', check: 'test' },
       ],
       excluded: ['영상', ''],
+      uncounted: '겪는 것은 그대로예요.',
       screens: [],
     });
   });

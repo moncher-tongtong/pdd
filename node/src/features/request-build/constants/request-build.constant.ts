@@ -1,4 +1,4 @@
-import { id, list } from '../../../utils/shape.util.js';
+import { id, list, text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
 /**
@@ -6,7 +6,7 @@ import type { Specs } from '../../../utils/shape.util.js';
  * - `ready`: 확정했지만 아직 만들지 않았어요.
  * - `queued`: 앞의 요청을 만드는 동안 기다려요.
  * - `building`: 에이전트가 코드와 테스트를 쓰고 있어요.
- * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가 있는지 봐요.
+ * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가, 셀 행동마다 이벤트가 있는지 봐요.
  * - `built`: 검사를 모두 통과했지만 아직 `main`에 합치지 않았어요.
  * - `merging`: `main`에 합치고 있어요. 그사이 `main`이 바뀌었으면 합친 것을 다시 검사하느라 오래 걸려요.
  * - `merged`: `main`에 합쳐서 맵에도 나와요.
@@ -38,6 +38,11 @@ export const CHANGE_KINDS = ['added', 'modified', 'renamed', 'deleted'] as const
 export const MAX_REWORKS = 2;
 
 export const BUILD_SPECS: Specs = {
-  outcome: { covered: list('cover', 0, true), question: { type: 'text' } },
+  outcome: {
+    covered: list('cover', 0, true),
+    counted: list('count', 0, true),
+    question: { type: 'text' },
+  },
+  count: { event: text, key: text },
   cover: { rule: id, tests: { type: 'tests', required: true } },
 };

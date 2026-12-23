@@ -27,6 +27,7 @@ const SETTLED: Prd = {
   can: '사용자가 친구에게 사진을 보낼 수 있어요.',
   hypothesis: '그래서 사용자가 친구를 데려올 거예요.',
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+  events: ['친구에게 보내기'],
 };
 
 const ASK = {
@@ -118,9 +119,17 @@ describe('요청의 PRD', () => {
         '무엇을 할 수 있게 되는지',
         '왜 만드는지',
         '꼭 지켜야 하는 규칙',
+        '가설이 맞는지 보려고 셀 행동',
         '누구에게 보내나요?',
       ],
     });
+  });
+
+  it('셀 행동이 없으면 그 까닭을 정해야 만들 수 있어요', async () => {
+    await written({ ...SETTLED, events: [] });
+    expect(prds.find(id)).toMatchObject({ state: 'open', left: ['가설이 맞는지 보려고 셀 행동'] });
+    await written({ ...SETTLED, events: [], uncounted: '사용자가 겪는 것은 그대로예요.' });
+    expect(prds.find(id)).toMatchObject({ state: 'settled', left: [] });
   });
 
   it('규격에 맞지 않으면 받지 않고 앞의 것을 남겨요', async () => {

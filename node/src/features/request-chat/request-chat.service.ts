@@ -86,12 +86,14 @@ export class RequestChatService {
     const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
     this.replies.set(request.id, reply);
     try {
+      const { prd, left } = this.requestPrdService.find(request.id);
       const { text, session } = await this.chatAgent.reply(
         {
           request,
           messages: this.requestChatRepository.messages(request.id),
           session: this.requestChatRepository.session(request.id),
-          prd: this.requestPrdService.find(request.id).prd,
+          prd,
+          left,
           policies: this.teamService.find().policies,
         },
         (written) => (reply.text = written),

@@ -108,6 +108,13 @@ const REQUESTS_TO_IDEAS = `
     WHERE confirmed_by IS NOT NULL AND id NOT IN (SELECT idea_id FROM idea_participant);
 `;
 
+/** 셀 행동을 꼭 정하게 하기 전에 확정했거나 확정을 받던 PRD예요. 사람들이 이미 본 것이라 다시 정하게 하지 않아요. */
+const CONFIRMED_WITHOUT_EVENTS = `
+  UPDATE prd SET body = json_set(body, '$.uncounted', '셀 행동을 꼭 정하기 전에 확정을 올렸어요.')
+    WHERE json_array_length(body, '$.events') = 0 AND json_extract(body, '$.uncounted') IS NULL
+      AND id IN (SELECT prd_id FROM task WHERE kind = 'prd' AND state IN ('waiting', 'approved'));
+`;
+
 /** 표를 만든 뒤에 더한 칸이에요. 앞서 만든 파일에는 없어서 열 때 더해요. */
 const ADDED = [
   ['task', 'ask', 'TEXT'],
@@ -156,7 +163,7 @@ export class SqliteDatabase {
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
-      this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
+      this.connection.exec(TABLES + REQUESTS_TO_IDEAS + CONFIRMED_WITHOUT_EVENTS);
       for (const [table, column, type] of ADDED) {
         if (!this.has(table, column))
           this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

@@ -9,6 +9,8 @@ export interface ChatTurn {
   session?: string;
   /** 지금까지 옮겨 적은 PRD예요. 사람이 옆에서 보고 있어서 에이전트도 같은 것을 봐야 말이 어긋나지 않아요. */
   prd?: Prd;
+  /** 그 PRD를 확정하려면 더 정해야 하는 것이에요. 남아 있는데 다 정했다고 말하지 않게 알려요. */
+  left: string[];
   /** 대화에서 정하지 않고 역할에게 넘기는 결정이에요. */
   policies: Policy[];
 }

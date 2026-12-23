@@ -23,6 +23,7 @@ const written: Specs[string] = {
   screens: list('screen', 0, true),
   excluded: texts,
   events: texts,
+  uncounted: { type: 'text' },
   decided: list('decision', 0, true),
   open: texts,
 };

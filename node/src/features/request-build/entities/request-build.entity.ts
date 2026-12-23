@@ -51,6 +51,8 @@ export interface BuildStep {
 export interface BuildOutcome {
   /** PRD의 규칙마다 그것을 확인하는 테스트예요. 이름은 스캐너가 읽은 그대로예요. */
   covered: { rule: string; tests: string[] }[];
+  /** PRD의 셀 행동마다 그것을 남기는 이벤트예요. 키는 원격에서 쓰는 이름이에요. */
+  counted: { event: string; key: string }[];
   /** 사람이 정해야만 이어 갈 수 있는 물음이에요. */
   question?: string;
 }

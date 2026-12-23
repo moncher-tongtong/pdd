@@ -29,7 +29,8 @@ const TAIL = 1500;
 const task = (requestId: string): string => `\
 \`product/prd/${requestId}.json\`에 사람들이 함께 확정한 PRD가 있어요. 이 앱에 그대로 만들어요.
 
-- 만들 것은 PRD가 정해요. PRD에 없는 것을 더하지 않고 \`excluded\`에 있는 것은 하지 않아요. \`events\`가 비었으면 이벤트를 새로 만들지 않아요.
+- 만들 것은 PRD가 정해요. PRD에 없는 것을 더하지 않고 \`excluded\`에 있는 것은 하지 않아요.
+- \`events\`에 적힌 행동은 하나도 빠짐없이 이벤트로 남겨요. 이미 있는 이벤트가 그 행동을 남기면 그것을 써요. 비었으면 이벤트를 새로 만들지 않아요.
 - 새 기능이면 \`pdd-swift:add-feature\`, 이미 있는 것을 고치면 \`pdd-swift:change-code\` 스킬로 시작해요. 스킬이 사용자에게 받으라는 것은 PRD에서 찾아요.
 - \`check\`가 \`test\`인 규칙은 하나도 빠짐없이 테스트로 확인해요. \`screen\`인 규칙은 만들기만 하고 맵에는 \`tests\` 칸 없이 적어요. 화면은 나중에 따로 봐요.
 - 규칙을 \`product/map.json\`에 적을 때는 PRD의 \`id\`와 문장을 그대로 써요.
@@ -39,6 +40,7 @@ const task = (requestId: string): string => `\
 
 마치면 이렇게 답해요.
 - \`covered\`: \`check\`가 \`test\`인 규칙마다 그것을 확인하는 테스트. \`HelloButtonModelTests/인사하면 인사말이 보여요\`처럼 스위트의 타입 이름과 \`@Test\`에 적은 이름을 \`/\`로 이어요.
+- \`counted\`: \`events\`에 적힌 행동마다 그것을 남기는 이벤트. \`event\`에는 PRD의 문장을 글자 그대로, \`key\`에는 \`Event\` enum에 적은 원격의 키를 적어요.
 - \`question\`: PRD에도 코드에도 답이 없어서 사람이 정해야만 이어 갈 수 있을 때만 적고 멈춰요. 스스로 정해도 되는 것은 묻지 않아요.`;
 
 const reworked = (problem: string): string => `\
