@@ -1,0 +1,80 @@
+import PDDApi
+import Testing
+@testable import PDD
+
+@MainActor
+struct IdeaDeskTests {
+  private let fake: FakeServer = .init()
+
+  private func workspace(_ ideas: [Idea]) async throws -> Workspace {
+    try fake.answer("getIdeas", with: ideas)
+    let workspace = Workspace(server: fake.server)
+    await workspace.ideas.refresh()
+    return workspace
+  }
+
+  private func opinion(_ id: Int, dropped: Bool) -> IdeaDesk.Opinion {
+    .init(text: "달력처럼 보이면 좋겠어요.", id: id, author: "하린", createdAt: 0, dropped: dropped)
+  }
+
+  @Test
+  func `더한 의견은 바로 보이고, 받지 않은 의견은 적던 칸에 남아요`() async throws {
+    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
+    let desk = workspace.ideaDesk
+    desk.write("달력처럼 보이면 좋겠어요.", on: "a")
+    try fake.refuse("postOpinion", status: 409, because: "이미 컨펌했어요.")
+    #expect(await !desk.opine(on: "a"))
+    #expect(desk.opinion(on: "a") == "달력처럼 보이면 좋겠어요.")
+    try fake.answer(
+      "postOpinion",
+      status: 201,
+      with: Idea.fixture(id: "a", opinions: [opinion(1, dropped: false)]),
+    )
+    #expect(await desk.opine(on: "a"))
+    #expect(desk.opinion(on: "a").isEmpty)
+    #expect(workspace.ideas.value?.map(\.opinions.count) == [1, 0])
+  }
+
+  @Test
+  func `받지 않은 까닭은 시킨 아이디어의 그 일 옆에만 보여요`() async throws {
+    let desk = try await workspace([.fixture(id: "a"), .fixture(id: "b")]).ideaDesk
+    try fake.refuse("putParticipant", status: 409, because: "이미 컨펌했어요.")
+    await desk.join("a")
+    #expect(desk.refusal(of: .join, on: "a") == "이미 컨펌했어요.")
+    #expect(desk.refusal(of: .join, on: "b") == nil)
+    #expect(desk.refusal(of: .confirm, on: "a") == nil)
+  }
+
+  @Test
+  func `넣은 의견은 빼고 뺀 의견은 다시 넣어요`() async throws {
+    let desk = try await workspace([.fixture()]).ideaDesk
+    try fake.answer("deleteOpinion", with: Idea.fixture())
+    try fake.answer("putOpinion", with: Idea.fixture())
+    await desk.toggle(opinion(1, dropped: false), on: "a")
+    #expect(fake.receivedCount(of: "deleteOpinion") == 1)
+    #expect(fake.receivedCount(of: "putOpinion") == 0)
+    await desk.toggle(opinion(1, dropped: true), on: "a")
+    #expect(fake.receivedCount(of: "putOpinion") == 1)
+  }
+
+  @Test
+  func `컨펌하면 같은 id의 요청으로 가는 길을 알려요`() async throws {
+    let workspace = try await workspace([.fixture()])
+    try fake.answer("postConfirmation", status: 201, with: Idea.fixture())
+    await workspace.ideaDesk.confirm(.fixture())
+    #expect(workspace.toaster.toast?.spot == Spot(page: .requests, item: "a"))
+  }
+
+  @Test
+  func `명령 메뉴에는 연 아이디어에 지금 할 수 있는 일만 있어요`() async throws {
+    let idea = Idea.fixture(actions: [
+      .init(kind: .init(value1: .confirm), blocked: "참여자가 1명 더 있어야 컨펌할 수 있어요."),
+      .init(kind: .init(value1: .join)),
+    ])
+    let workspace = try await workspace([idea])
+    workspace.go(to: .ideas)
+    #expect(workspace.ideaCommands.map(\.id) == ["idea a"])
+    workspace.open("a", on: .ideas)
+    #expect(workspace.ideaCommands.map(\.id) == ["join", "idea a"])
+  }
+}

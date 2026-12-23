@@ -2,7 +2,8 @@ import PDDApi
 
 extension Workspace {
   var ideaCommands: [PaletteCommand] {
-    (ideas.value ?? []).map { idea in
+    let ideas = ideas.value ?? []
+    let open = ideas.map { idea in
       PaletteCommand(
         id: "idea \(idea.id)",
         section: .ideas,
@@ -11,5 +12,49 @@ extension Workspace {
         glyph: .status(StatusGlyph(idea.stage.value1)),
       ) { self.open(idea.id, on: .ideas) }
     }
+    guard page == .ideas, let idea = ideas.first(where: { $0.id == trail.current.item }) else {
+      return open
+    }
+    return commands(on: idea) + open
+  }
+
+  /// 연 아이디어에 지금 할 수 있는 일이에요.
+  private func commands(on idea: Idea) -> [PaletteCommand] {
+    let desk = ideaDesk
+    let commands: [(action: IdeaDesk.Action, command: PaletteCommand)] = [
+      (.confirm, PaletteCommand(
+        id: "confirm",
+        section: .now,
+        title: "컨펌하기",
+        glyph: .symbol("checkmark"),
+        shortcut: "⇧⌘↩",
+      ) { Task { await desk.confirm(idea) } }),
+      (.join, PaletteCommand(
+        id: "join",
+        section: .now,
+        title: "참여하기",
+        glyph: .symbol("plus"),
+      ) { Task { await desk.join(idea.id) } }),
+      (.leave, PaletteCommand(
+        id: "leave",
+        section: .now,
+        title: "참여 그만하기",
+        glyph: .symbol("minus"),
+      ) { Task { await desk.leave(idea.id) } }),
+      (.edit, PaletteCommand(
+        id: "edit",
+        section: .now,
+        title: "아이디어 고치기",
+        glyph: .symbol("pencil"),
+        shortcut: "E",
+      ) { desk.editing = idea }),
+      (.remove, PaletteCommand(
+        id: "remove",
+        section: .now,
+        title: "아이디어 지우기",
+        glyph: .symbol("trash"),
+      ) { desk.asksRemoval = true }),
+    ]
+    return commands.filter { idea.allows($0.action) }.map(\.command)
   }
 }

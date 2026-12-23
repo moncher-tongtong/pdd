@@ -16,7 +16,9 @@ final class Workspace {
   let live: Live
   let desk: DecisionDesk
   let map: MapDesk
+  let ideaDesk: IdeaDesk
   let requestDesk: RequestDesk = .init()
+  let composer: Composer
   let toaster: Toaster
   let ideas: Feed<[Idea]>
   let requests: Feed<[Request]>
@@ -45,6 +47,8 @@ final class Workspace {
       try await client.getWorks().ok.body.json
     }
     team = Feed([.team]) { try await client.getTeam().ok.body.json }
+    ideaDesk = IdeaDesk(server: server, ideas: ideas, toaster: toaster)
+    composer = Composer(server: server, ideas: ideas, requests: requests, toaster: toaster)
   }
 
   var page: Page {
