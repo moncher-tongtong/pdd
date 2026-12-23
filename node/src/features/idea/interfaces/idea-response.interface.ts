@@ -1,0 +1,27 @@
+import type { IdeaProposal, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
+
+/** 사람은 모두 id가 아니라 이름으로 내놓아요. */
+export interface IdeaResponse extends IdeaProposal {
+  id: string;
+  author: string;
+  createdAt: number;
+  opinions: OpinionResponse[];
+  participants: string[];
+  /** 내가 참여하고 있는지예요. */
+  joined: boolean;
+  summaryState: SummaryState;
+  /** 마지막으로 정리한 것이에요. 다시 정리하는 동안에도 내놓아요. */
+  summary?: IdeaSummary;
+  /** 정리하지 못한 까닭이에요. */
+  problem?: string;
+  /** 지금 내가 컨펌할 수 없는 까닭이에요. */
+  blocked?: string;
+  /** 컨펌한 사람이에요. 있으면 같은 id의 요청에서 PRD를 쓰고 있어요. */
+  confirmedBy?: string;
+}
+
+export interface OpinionResponse {
+  author: string;
+  text: string;
+  createdAt: number;
+}

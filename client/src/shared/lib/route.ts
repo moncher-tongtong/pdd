@@ -4,9 +4,11 @@ import { useSyncExternalStore } from 'react';
 export const ROUTES = {
   features: '#/',
   map: '#/map',
+  ideas: '#/ideas',
   requests: '#/requests',
   settings: '#/settings',
   queue: '#/queue',
+  idea: (id: string): string => `#/ideas/${encodeURIComponent(id)}`,
   /** `page` 옆에 그 요청의 대화를 열어요. */
   chat: (page: string, request: string): string => `${page}/${encodeURIComponent(request)}`,
   product: (id: string): string => `#/products/${encodeURIComponent(id)}`,
@@ -21,6 +23,12 @@ function subscribe(onChange: () => void): () => void {
 export function chatIn(address: string): { page: string; request: string } | undefined {
   const [, page, request] = /^(#\/(?:requests|queue))\/(.+)$/.exec(address) ?? [];
   return page ? { page, request: decodeURIComponent(request) } : undefined;
+}
+
+/** 옆에 아이디어를 연 주소면 어느 것인지 돌려줘요. */
+export function ideaIn(address: string): string | undefined {
+  const [, id] = /^#\/ideas\/(.+)$/.exec(address) ?? [];
+  return id && decodeURIComponent(id);
 }
 
 export const useRoute = (): string => useSyncExternalStore(subscribe, () => window.location.hash);

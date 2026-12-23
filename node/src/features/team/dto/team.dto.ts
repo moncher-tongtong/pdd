@@ -34,10 +34,15 @@ export class PolicyDto extends PolicyFormDto implements Pick<Policy, keyof Polic
   @ApiProperty({ enum: TASK_KINDS, enumName: 'TaskKind' }) kind!: TaskKind;
 }
 
+export class QuorumFormDto {
+  @ApiProperty() count!: number;
+}
+
 export class TeamDto implements Pick<TeamResponse, keyof TeamDto> {
   @ApiProperty({ type: [RoleDto] }) roles!: RoleDto[];
   @ApiProperty({ type: [MemberDto] }) members!: MemberDto[];
   @ApiProperty({ type: [PolicyDto] }) policies!: PolicyDto[];
+  @ApiProperty({ description: '아이디어에 참여자가 이만큼 모여야 컨펌할 수 있어요.' }) ideaQuorum!: number;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
 }
 

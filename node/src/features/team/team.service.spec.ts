@@ -35,6 +35,15 @@ describe('팀', () => {
     expect(started().find()).toEqual(team.find());
   });
 
+  it('아이디어를 컨펌할 참여자 수는 1명에서 시작하고, 팀의 사람 수보다 많게 하지 않아요', () => {
+    const team = started();
+    expect(team.find().ideaQuorum).toBe(1);
+    expect(() => team.editIdeaQuorum({ count: 2 })).toThrow('사람이 1명이에요');
+    const minji = team.addMember({ name: '민지', roles: [] }).members[1].id;
+    expect(team.editIdeaQuorum({ count: 2 }).ideaQuorum).toBe(2);
+    expect(() => team.removeMember(minji)).toThrow('사람이 1명이에요');
+  });
+
   it('결정할 사람이 모자라게 바꾸지 않아요', () => {
     const team = started();
     const { me, roles } = team.find();

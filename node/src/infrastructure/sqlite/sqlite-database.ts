@@ -4,6 +4,36 @@ import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
 
 const TABLES = `
+  CREATE TABLE IF NOT EXISTS idea (
+    id TEXT PRIMARY KEY,
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    label TEXT NOT NULL,
+    body TEXT NOT NULL,
+    figma TEXT,
+    confirmed_by TEXT,
+    confirmed_at REAL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS idea_opinion (
+    id INTEGER PRIMARY KEY,
+    idea_id TEXT NOT NULL REFERENCES idea (id),
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    text TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS idea_participant (
+    idea_id TEXT NOT NULL REFERENCES idea (id),
+    member TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    PRIMARY KEY (idea_id, member)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS idea_summary (
+    id INTEGER PRIMARY KEY,
+    idea_id TEXT NOT NULL REFERENCES idea (id),
+    created_at REAL NOT NULL,
+    opinions INTEGER NOT NULL,
+    body TEXT NOT NULL
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS feature_request (
     id TEXT PRIMARY KEY,
     created_at REAL NOT NULL,
@@ -46,6 +76,16 @@ const TABLES = `
   ) STRICT;
 `;
 
+/** 아이디어를 나누기 전에 받은 요청이에요. 서버를 띄운 사람이 올리고 컨펌한 것으로 옮겨요. */
+const REQUESTS_TO_IDEAS = `
+  INSERT INTO idea (id, created_at, author, label, body, figma, confirmed_by, confirmed_at)
+    SELECT id, created_at, 'owner', label, idea, figma, 'owner', created_at
+    FROM feature_request WHERE id NOT IN (SELECT id FROM idea);
+  INSERT INTO idea_participant (idea_id, member, created_at)
+    SELECT id, author, created_at FROM idea
+    WHERE confirmed_by IS NOT NULL AND id NOT IN (SELECT idea_id FROM idea_participant);
+`;
+
 /** 저장소들이 함께 쓰는 파일이에요. */
 export class SqliteDatabase {
   private readonly connection: DatabaseSync;
@@ -71,7 +111,7 @@ export class SqliteDatabase {
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
-      this.connection.exec(TABLES);
+      this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
     }
     return this.connection;
   }

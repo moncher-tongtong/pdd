@@ -4,7 +4,7 @@ import { UI } from '@/shared/config/ui';
 import type { FeatureRequest } from '../model/types';
 
 export function RequestCard({
-  request: { label, idea, figma, deployNow, createdAt },
+  request: { label, figma, deployNow, createdAt },
   prd,
   children,
 }: {
@@ -17,16 +17,15 @@ export function RequestCard({
     <article className="req-card" aria-label={label}>
       <header>
         <h2>{label}</h2>
-        {deployNow && <span className="chip">{UI.request.fields.deployNow}</span>}
+        {deployNow && <span className="chip">{UI.request.deployNow}</span>}
         <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
       </header>
-      <p className="req-idea">{idea}</p>
       {prd}
       <footer>
         {figma && (
           <a className="fm-button" href={figma} target="_blank" rel="noreferrer">
             <PenTool size={14} />
-            {UI.request.fields.figma}
+            {UI.request.figma}
           </a>
         )}
         {children}

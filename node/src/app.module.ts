@@ -3,6 +3,7 @@ import { CodeStructureModule } from './features/code-structure/code-structure.mo
 import { TaskModule } from './features/task/task.module.js';
 import { EventMetricModule } from './features/event-metric/event-metric.module.js';
 import { FeatureRequestModule } from './features/feature-request/feature-request.module.js';
+import { IdeaModule } from './features/idea/idea.module.js';
 import { NoticeModule } from './features/notice/notice.module.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
@@ -19,6 +20,7 @@ import { TeamModule } from './features/team/team.module.js';
     ProductMapModule,
     RemoteFlagModule,
     EventMetricModule,
+    IdeaModule,
     FeatureRequestModule,
     RequestChatModule,
     RequestPrdModule,

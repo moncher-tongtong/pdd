@@ -1,0 +1,148 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App } from '@/app/App';
+import type { Idea } from '@/entities/idea';
+import { view } from '../../node/test/base.js';
+
+const IDEA: Idea = {
+  id: 'a',
+  label: '공유',
+  body: '사진을 보내고 싶어요.',
+  author: '나',
+  createdAt: 1,
+  opinions: [{ author: '민지', text: '친구에게만요', createdAt: 2 }],
+  participants: ['나', '민지'],
+  joined: true,
+  summaryState: 'ready',
+  summary: { proposal: '사진을 친구에게 보내요.', agreed: ['한 번에 한 명이에요.'], open: ['언제 보내는지'] },
+};
+
+/** 서버 대신 `before`를 내놓고, 무엇이든 보내면 `status`와 함께 `after`로 답해요. */
+function serve(before: Idea[], after?: Idea, status = 200, message = ''): { sent: unknown[] } {
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET') {
+      sent.push([init.method, url, init.body && JSON.parse(init.body as string)]);
+      return { ok: status < 400, status, json: async () => (status < 400 ? after : { message }) };
+    }
+    const bodies: Record<string, unknown> = {
+      'api/map': { problems: [], map: view() },
+      'api/flags': { flags: [], stale: [], notes: [] },
+      'api/metrics': { events: [], notes: [] },
+      'api/ideas': sent.length && after ? [after, ...before.filter(({ id }) => id !== after.id)] : before,
+    };
+    return { ok: true, status: 200, json: async () => bodies[url] ?? [] };
+  });
+  return { sent };
+}
+
+const panel = async () => within(await screen.findByRole('complementary', { name: '아이디어' }));
+
+beforeEach(() => {
+  window.location.hash = '#/ideas';
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      close(): void {}
+    },
+  );
+});
+afterEach(cleanup);
+
+describe('아이디어 화면', () => {
+  const FORM = { '아이디어 이름': '인쇄', 무엇을: '종이로 간직하고 싶어요.' };
+  const ask = async (): Promise<HTMLInputElement> => {
+    const form = within(await screen.findByRole('form', { name: '아이디어 올리기' }));
+    for (const [label, value] of Object.entries(FORM)) {
+      fireEvent.change(form.getByLabelText(new RegExp(`^${label}`)), { target: { value } });
+    }
+    fireEvent.click(form.getByRole('button', { name: '올리기' }));
+    return form.getByLabelText<HTMLInputElement>(/^아이디어 이름/);
+  };
+
+  it('적은 그대로 올리고, 서버가 받으면 양식을 비우고 목록을 다시 받아요', async () => {
+    const { sent } = serve([IDEA], { ...IDEA, id: 'b', label: '인쇄' });
+    render(<App />);
+    const label = await ask();
+    await screen.findByRole('article', { name: '인쇄' });
+    expect(sent).toEqual([
+      ['POST', 'api/ideas', { label: '인쇄', body: '종이로 간직하고 싶어요.', figma: '' }],
+    ]);
+    expect(label.value).toBe('');
+  });
+
+  it('서버가 받지 않으면 까닭을 보여 주고 적은 것을 남겨 둬요', async () => {
+    serve([], undefined, 400, 'Figma 주소가 아니에요.');
+    render(<App />);
+    const label = await ask();
+    expect((await screen.findByRole('alert')).textContent).toBe('Figma 주소가 아니에요.');
+    expect(label.value).toBe('인쇄');
+  });
+
+  it('옆에 열고 닫아도 적던 양식은 그대로 있어요', async () => {
+    serve([IDEA]);
+    render(<App />);
+    const label = await screen.findByLabelText<HTMLInputElement>(/^아이디어 이름/);
+    fireEvent.change(label, { target: { value: '인쇄' } });
+    fireEvent.click(await screen.findByRole('link', { name: '의견 보기' }));
+    fireEvent.click((await panel()).getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(label.isConnected && label.value).toBe('인쇄');
+  });
+
+  it('고르면 옆에 정리한 것과 누가 적은 의견인지가 열리고, 의견을 더할 수 있어요', async () => {
+    const opinions = [...IDEA.opinions, { author: '나', text: '좋아요', createdAt: 3 }];
+    const { sent } = serve([IDEA], {
+      ...IDEA,
+      opinions,
+      summaryState: 'writing',
+      blocked: '정리하고 있어요.',
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: '의견 보기' }));
+    const idea = await panel();
+    for (const told of ['사진을 친구에게 보내요.', '언제 보내는지', '친구에게만요']) idea.getByText(told);
+    fireEvent.change(idea.getByLabelText('의견'), { target: { value: '좋아요' } });
+    fireEvent.click(idea.getByRole('button', { name: '의견 더하기' }));
+    await idea.findByText('좋아요', { selector: '.idea-opinion' });
+    idea.getByText('AI가 의견을 정리하고 있어요…');
+    expect(idea.getByRole<HTMLButtonElement>('button', { name: '컨펌하기' }).disabled).toBe(true);
+    expect(sent).toEqual([['POST', 'api/ideas/a/opinions', { text: '좋아요' }]]);
+  });
+
+  it('컨펌하면 즉시 배포할지도 함께 보내고, PRD로 가는 길을 보여 줘요', async () => {
+    window.location.hash = '#/ideas/a';
+    const { sent } = serve([IDEA], { ...IDEA, confirmedBy: '나' });
+    render(<App />);
+    const idea = await panel();
+    fireEvent.click(idea.getByLabelText(/^즉시 배포/));
+    fireEvent.click(idea.getByRole('button', { name: '컨펌하기' }));
+    const prd = await idea.findByRole('link', { name: 'PRD 보기' });
+    expect(prd.getAttribute('href')).toBe('#/requests/a');
+    expect(idea.queryByRole('form')).toBeNull();
+    expect(sent).toEqual([['POST', 'api/ideas/a/confirmation', { deployNow: true }]]);
+  });
+
+  it('참여자가 아니면 까닭을 보여 주고 참여할 수 있게 해요', async () => {
+    window.location.hash = '#/ideas/a';
+    const blocked = '참여자만 컨펌할 수 있어요.';
+    const { sent } = serve([{ ...IDEA, joined: false, participants: ['민지'], blocked }], IDEA);
+    render(<App />);
+    const idea = await panel();
+    idea.getByText(blocked);
+    fireEvent.click(idea.getByRole('button', { name: '참여하기' }));
+    await idea.findByRole('button', { name: '참여 그만하기' });
+    expect(sent).toEqual([['PUT', 'api/ideas/a/participants/me', undefined]]);
+  });
+
+  it('정리하지 못했으면 까닭을 보여 주고 다시 정리하게 해요', async () => {
+    window.location.hash = '#/ideas/a';
+    const { sent } = serve([{ ...IDEA, summaryState: 'stale', problem: '로그인해요' }], IDEA);
+    render(<App />);
+    const idea = await panel();
+    expect(idea.getByRole('alert').textContent).toBe('로그인해요');
+    fireEvent.click(idea.getByRole('button', { name: '다시 정리하기' }));
+    await waitFor(() => expect(idea.queryByRole('alert')).toBeNull());
+    expect(sent).toEqual([['POST', 'api/ideas/a/summary', undefined]]);
+  });
+});

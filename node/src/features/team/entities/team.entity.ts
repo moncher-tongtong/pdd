@@ -32,4 +32,6 @@ export interface Team {
   roles: Role[];
   members: Member[];
   policies: Policy[];
+  /** 아이디어에 참여자가 이만큼 모여야 컨펌할 수 있어요. */
+  ideaQuorum: number;
 }

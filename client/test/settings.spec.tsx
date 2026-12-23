@@ -14,6 +14,7 @@ const TEAM: Team = {
     { id: 'minji', name: '민지', email: 'minji@example.com', roles: ['dev'] },
   ],
   policies: [{ kind: 'prd', needs: [{ role: 'planner', count: 1 }] }],
+  ideaQuorum: 1,
 };
 
 /** 서버 대신 팀을 내놓고, 바꾸면 `answer`로 답해요. */
@@ -73,6 +74,15 @@ describe('설정 화면', () => {
       { role: 'dev', count: 1 },
     ];
     await waitFor(() => expect(sent).toEqual([['PUT', 'api/team/policies/prd', { needs }]]));
+  });
+
+  it('아이디어를 컨펌할 참여자 수를 사람 수까지 골라요', async () => {
+    const { sent } = serve({ status: 200, body: { ...TEAM, ideaQuorum: 2 } });
+    render(<App />);
+    const count = (await section('아이디어 컨펌')).getByLabelText<HTMLSelectElement>(/필요한 참여자/);
+    expect([...count.options].map(({ text }) => text)).toEqual(['1명', '2명']);
+    fireEvent.change(count, { target: { value: '2' } });
+    await waitFor(() => expect(sent).toEqual([['PUT', 'api/team/idea-quorum', { count: 2 }]]));
   });
 
   it('서버가 받지 않으면 바꾼 자리에 까닭을 보여 줘요', async () => {

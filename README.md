@@ -130,21 +130,32 @@ mise run build
 
 서버는 마지막으로 받은 것을 메모리에만 들고 있어요. 서버를 다시 띄우면 스캐너도 다시 돌려요.
 
-## 새 기능 요청하기
+## 아이디어 모으기
 
-맵 화면의 **요청**에 만들고 싶은 것을 적어 남겨요. 요청의 **AI와 이야기하기**를 누르면 옆에 대화가 열리고, Claude가 앱을 살펴보고 정해야 할 것을 하나씩 물어요.
+맵 화면의 **아이디어**는 의견을 모아 다듬는 자리예요. 여기서 나눈 말은 누구에게도 결정할 일로 넘어가지 않아요.
 
-Claude가 답할 때마다 그때까지 정한 것이 요청의 **PRD**에 옮겨 적혀요. **정할 것**이 남아 있으면 이야기를 이어 가고, **다 정함**이 되면 **결정할 일**에 올라가요.
+1. **아이디어 올리기**: 떠오르는 만큼만 적어요. 올린 사람은 참여자가 돼요.
+2. **의견 더하기**: 의견이나 만나서 정한 것을 적어요. 의견이 올 때마다 Claude가 문제, 제안, 정해진 것, 더 이야기할 것으로 다시 정리해요.
+3. **참여하기**: 함께 다듬고 컨펌할 사람이 각자 등록해요.
+4. **컨펌하기**: 참여자가 정한 수만큼 모이면 참여자가 눌러요. 몇 명이 모여야 하는지는 **설정**의 **아이디어 컨펌**에서 골라요. 처음에는 1명이에요.
 
-이야기하려면 다음이 필요해요.
+컨펌한 아이디어에는 의견을 더하지 못해요. 그 뒤의 이야기는 PRD에서 해요.
+
+## PRD 쓰기
+
+컨펌하면 **PRD**에 같은 이름으로 생기고, Claude가 앱을 살펴본 뒤 아직 정하지 않은 것부터 하나씩 물어요. PRD의 **AI와 이야기하기**를 누르면 옆에 대화가 열려요. **아이디어 보기**를 누르면 어떤 의견에서 나왔는지 볼 수 있어요.
+
+Claude가 답할 때마다 그때까지 정한 것이 PRD에 옮겨 적혀요. **정할 것**이 남아 있으면 이야기를 이어 가고, **다 정함**이 되면 **결정할 일**에 올라가요.
+
+Claude가 정리하고 답하려면 다음이 필요해요.
 
 - 서버를 띄운 컴퓨터에 [Claude Code](https://code.claude.com/docs/en/overview)가 깔려 있고 `claude`로 로그인해 있어야 해요. 대화는 그 계정의 사용량을 써요.
 - 서버를 앱 저장소의 루트에서 띄워야 해요. Claude는 그 폴더 안의 파일을 읽기만 해요.
 - 서버를 띄운 컴퓨터의 브라우저에서 열어야 해요. 다른 컴퓨터에서 부르면 서버가 막아요.
 
-요청과 대화, PRD는 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
+아이디어와 대화, PRD는 앱 저장소 밖의 `~/.pdd/<앱 폴더 이름>/pdd.db`에 SQLite로 저장해요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 다른 Mac으로 옮기거나 백업할 때는 서버를 끄고 이 파일을 복사해요.
 
-앱은 폴더 이름으로 구분해요. 폴더 이름을 바꾸면 `~/.pdd/` 아래의 폴더 이름도 같이 바꿔요. 이름이 같은 앱 폴더가 둘이면 요청이 한 파일에 섞여요.
+앱은 폴더 이름으로 구분해요. 폴더 이름을 바꾸면 `~/.pdd/` 아래의 폴더 이름도 같이 바꿔요. 이름이 같은 앱 폴더가 둘이면 아이디어가 한 파일에 섞여요.
 
 ## 올라온 일 결정하기
 
@@ -263,7 +274,8 @@ node/src/
 │   ├── product-map/                   GET /api/map, /api/events  둘을 합쳐 맵을 계산해요
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
-│   ├── feature-request/               /api/requests       새 기능을 요청받아 쌓아 둬요
+│   ├── idea/                          /api/ideas  의견을 모아 IdeaWriter 포트로 정리하고, 참여자가 컨펌한 것만 요청으로 넘겨요
+│   ├── feature-request/               /api/requests       컨펌한 아이디어를 PRD를 쓸 요청으로 쌓아 둬요
 │   ├── request-chat/                  /api/requests/:id/chat  요청을 ChatAgent 포트로 에이전트와 이야기하며 구체화해요
 │   ├── request-prd/                   /api/requests/:id/prd  대화에서 정한 것을 PrdWriter 포트로 옮겨 적고, 규격에 맞는지와 더 정할 것을 봐요
 │   ├── team/                          /api/team  사람과 역할, 누가 무엇을 결정하는지를 정해 두고, 서버를 띄운 사람만 들여보내요
@@ -273,7 +285,7 @@ node/src/
 ├── infrastructure/
 │   ├── memory/                        저장소 포트를 메모리로 구현해요
 │   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
-│   ├── claude/                        ChatAgent, PrdWriter를 이 컴퓨터의 Claude Code로 구현해요
+│   ├── claude/                        IdeaWriter, ChatAgent, PrdWriter를 이 컴퓨터의 Claude Code로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -297,13 +309,16 @@ node/src/
 | `GET /api/events` | 새로 받을 때마다 열린 화면에 알려요 |
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
-| `GET /api/requests`, `POST /api/requests` | 기능 요청을 내놓고 새로 받아요 |
+| `GET /api/ideas`, `POST /api/ideas` | 아이디어를 내놓고 새로 받아요. `/opinions`, `/participants/me`로 의견과 참여를 바꿔요 |
+| `POST /api/ideas/:id/summary` | 모인 의견을 다시 정리해요 |
+| `POST /api/ideas/:id/confirmation` | 컨펌하고 같은 id의 요청을 열어요 |
+| `GET /api/requests` | PRD를 쓰는 요청을 내놓아요 |
 | `GET /api/requests/:id/chat` | 요청을 두고 나눈 대화를 내놓아요. 쓰고 있는 답도 쓴 만큼 들어 있어요 |
 | `POST /api/requests/:id/chat/messages` | 할 말을 보내고 답을 받기 시작해요 |
 | `POST /api/requests/:id/chat/reply` | 이야기를 시작하거나 마치지 못한 답을 다시 받아요 |
 | `GET /api/requests/:id/prd` | 대화에서 정한 것을 적은 PRD와 더 정할 것을 내놓아요 |
 | `POST /api/requests/:id/prd` | 지금까지의 대화를 PRD로 다시 옮겨 적어요 |
-| `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies/:kind`로 바꿔요 |
+| `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies/:kind`, `/idea-quorum`으로 바꿔요 |
 | `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |
 | `GET /api/notices` | 지금 나를 기다리는 일을 내놓아요. 화면이 새로 생긴 것만 알림으로 띄워요 |
@@ -333,10 +348,10 @@ mise run dev
 | 층 | 담는 것 |
 |---|---|
 | `app` | 시작하는 자리와 전체에 거는 것. 서버에서 맵을 받고, 주소에 맞는 화면을 틀 안에 놓아요 |
-| `pages` | 화면 한 장. 기능 목록, 맵, 요청, 결정할 일, 설정이 있어요 |
+| `pages` | 화면 한 장. 기능 목록, 맵, 아이디어, PRD, 결정할 일, 설정이 있어요 |
 | `widgets` | 사이드바, 맵 한 장, 고른 것의 정의, 기능의 구성요소, 요청의 PRD, 옆에 여는 대화 |
-| `features` | 맵에서 고르기, 색 바꾸기, 기능 요청하기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
-| `entities` | 맵과 기능 요청, 대화, PRD, 팀, 결정할 일, 알릴 일. 맵을 놓는 계산과 그리는 SVG |
+| `features` | 맵에서 고르기, 색 바꾸기, 아이디어 올리기, 아이디어 다듬기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
+| `entities` | 맵과 아이디어, 기능 요청, 대화, PRD, 팀, 결정할 일, 알릴 일. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
 
 ## 내보내기
