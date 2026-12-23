@@ -91,7 +91,7 @@ describe('화면', () => {
         .getAllByRole('link')
         .map((link) => link.querySelector('.side-label')!.textContent!);
     expect(labels('만드는 일')).toEqual(['아이디어', 'PRD', '결정할 일']);
-    expect(labels('제품')).toEqual(['기능', '맵']);
+    expect(labels('제품')).toEqual(['기능', '기능 맵']);
     expect(screen.getByRole('link', { name: '설정' }).closest('[role=group]')).toBeNull();
   });
 
@@ -198,7 +198,7 @@ describe('화면', () => {
 
   it('그릴 수 없으면 문제만 보여요', () => {
     render(<Page charted={{ problems: ['$.nodes[1].kind: 모르는 키예요'] }} />);
-    expect(screen.getByText('코드와 맵이 맞지 않는 곳 1개')).toBeTruthy();
+    expect(screen.getByText('코드와 기능 맵이 맞지 않는 곳 1개')).toBeTruthy();
     expect(screen.getByText('$.nodes[1].kind: 모르는 키예요').tagName).toBe('LI');
     expect(document.getElementById('fm-board')).toBeNull();
   });
@@ -270,7 +270,7 @@ describe('화면', () => {
     serve(() => ({ problems: [] }));
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }));
     render(<App />);
-    expect(await screen.findByText(/서버에서 맵을 받지 못했어요/)).toBeTruthy();
+    expect(await screen.findByText(/서버에서 기능 맵을 받지 못했어요/)).toBeTruthy();
   });
 
   it('밝게와 어둡게를 바꿔 볼 수 있어요', () => {

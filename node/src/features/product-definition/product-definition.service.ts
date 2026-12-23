@@ -37,7 +37,7 @@ export class ProductDefinitionService {
     const product = products.find((item) => item.id === (kind === 'product' ? id : feature?.product));
     const line = lines.find((item) => item.id === (kind === 'line' ? id : product?.line));
     const path = [line, product, feature].filter((item) => item !== undefined);
-    if (path.at(-1)?.id !== id) throw new BadRequestException('맵에서 사라진 자리예요. 다시 골라요.');
+    if (path.at(-1)?.id !== id) throw new BadRequestException('기능 맵에서 사라진 자리예요. 다시 골라요.');
     return { kind, id, label: path.map(({ label }) => label).join(' › ') };
   }
 }

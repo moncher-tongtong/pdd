@@ -30,9 +30,9 @@ final class MapDesk {
     shown(chosen)
   }
 
-  /// 또렷하게 비출 것이에요. 가리킨 것이 고른 것보다 앞서요.
+  /// 이어진 것까지 짚어 줄 것이에요. 고른 것이 있으면 다른 것을 가리켜도 그대로 둬요.
   var lit: MapTarget? {
-    shown(hovered) ?? picked
+    picked ?? shown(hovered)
   }
 
   /// 고른 것이 기능이면 그 기능이에요.

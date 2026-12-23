@@ -7,11 +7,11 @@ struct PartsBoard: View {
   let desk: MapDesk
 
   var body: some View {
-    let lit = desk.hoveredPart ?? desk.part?.id
+    let lit = desk.part?.id ?? desk.hoveredPart
     let touching = tree.links.filter { $0.from == lit || $0.to == lit }
     let near = Set(touching.flatMap { [$0.from, $0.to] } + [lit].compactMap(\.self))
     let focus = tree.nodes.first { $0.key == desk.part?.id }?.rect
-    Board(bounds: tree.bounds, focus: focus) {
+    Board(bounds: tree.bounds, focus: focus, clear: { desk.part.map { desk.togglePart($0.id) } }) {
       ForEach(tree.branches, id: \.key) { branch in
         LinkPath(points: branch.points.map(\.point)).stroke(Theme.edge, lineWidth: 1.5)
       }
@@ -36,7 +36,7 @@ struct PartsBoard: View {
         .buttonStyle(.plain)
         .onHover { desk.hoveredPart = $0 ? card.key : nil }
         .placed(at: card.rect)
-        .opacity(lit == nil || near.contains(card.key) ? 1 : 0.35)
+        .opacity(desk.part == nil || near.contains(card.key) ? 1 : 0.35)
       }
     }
     .animation(.easeOut(duration: 0.12), value: lit)

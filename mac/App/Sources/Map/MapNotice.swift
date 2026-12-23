@@ -9,7 +9,7 @@ struct MapNotice: View {
     Group {
       if let charted = feed.charted {
         VStack(alignment: .leading, spacing: 12) {
-          Text("맵을 그릴 수 없어요").font(.title2.bold())
+          Text("기능 맵을 그릴 수 없어요").font(.title2.bold())
           ProblemLines(problems: charted.problems)
         }
         .frame(maxWidth: 480)

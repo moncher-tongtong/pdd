@@ -43,7 +43,7 @@ struct MapDeskTests {
   }
 
   @Test
-  func `가리키던 것이 지금 깊이에 없으면 비추지 않아요`() async {
+  func `가리킨 것은 지금 깊이에 있고 고른 것이 없을 때만 짚어요`() async {
     let desk = MapDesk(feed: MapFeed(source: source))
     let following = Task { await desk.feed.follow() }
     defer { following.cancel() }
@@ -52,6 +52,9 @@ struct MapDeskTests {
     #expect(desk.lit == .node("b"))
     desk.open(.line)
     #expect(desk.lit == nil)
+    desk.pick(.node("a"))
+    desk.hovered = .node("b")
+    #expect(desk.lit == .node("a"))
   }
 
   @Test
