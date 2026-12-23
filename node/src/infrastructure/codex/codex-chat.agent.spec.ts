@@ -70,10 +70,13 @@ describe('Codex와 나누는 대화', () => {
     ]);
     expect(sent()[3].params).toMatchObject({
       cwd: codex.folder,
-      sandbox: 'read-only',
+      permissions: 'pdd',
       approvalPolicy: 'never',
       developerInstructions: expect.stringContaining('기획자'),
-      config: { mcp_servers: { docs: { enabled: false } } },
+      config: {
+        mcp_servers: { docs: { enabled: false } },
+        permissions: { pdd: { filesystem: { ':minimal': 'read', ':project_roots': 'read' } } },
+      },
     });
     expect(JSON.stringify(sent()[4].params)).toContain('몇 잔이요?');
   });
@@ -82,7 +85,7 @@ describe('Codex와 나누는 대화', () => {
     await reply({ ...TURN, session: 'thread-1' });
     expect(sent()[3]).toMatchObject({
       method: 'thread/resume',
-      params: { threadId: 'thread-1', sandbox: 'read-only', approvalPolicy: 'never' },
+      params: { threadId: 'thread-1', permissions: 'pdd', approvalPolicy: 'never' },
     });
     expect(JSON.stringify(sent()[4].params)).toContain('여덟 잔이요');
     expect(JSON.stringify(sent()[4].params)).not.toContain('몇 잔이요?');
@@ -97,6 +100,14 @@ describe('Codex와 나누는 대화', () => {
     const failed = JSON.stringify({ method: 'turn/completed', params: { turn } });
     codex.say([...lines.slice(0, 4), failed, ''].join('\n'));
     await expect(reply()).rejects.toThrow('한도를 다 썼어요');
+  });
+
+  it('앱 폴더만 읽게 하지 못한 Codex에게는 말하지 않아요', async () => {
+    const lines = recorded('chat').split('\n');
+    const ignored = JSON.stringify({ id: 'thread/start', result: { thread: { id: 'thread-1' } } });
+    codex.say([...lines.slice(0, 2), ignored, ''].join('\n'));
+    await expect(reply()).rejects.toThrow('앱 폴더만 읽게 할 수 없는 Codex예요.');
+    expect(sent().map(({ method }) => method)).not.toContain('turn/start');
   });
 
   it('취소하면 답을 기다리지 않고 꺼요', async () => {

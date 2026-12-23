@@ -4,13 +4,19 @@ import { CHAT_ROLE, chatPrompt } from '../agent/chat.prompt.js';
 import { ANSWER_MS } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
-import { codexCommand, MISSING, OWN_TOOLS_ONLY, UNFINISHED } from './codex.command.js';
+import { codexCommand, confined, MISSING, OWN_TOOLS_ONLY, PROFILE, UNFINISHED } from './codex.command.js';
+
+const OUTDATED = '앱 폴더만 읽게 할 수 없는 Codex예요. ChatGPT 앱이나 codex 명령을 새 버전으로 바꿔요.';
 
 /** 보낸 것에 돌아온 답이에요. */
 interface Answer {
   /** 무엇에 대한 답인지 알아보게 보낼 때 붙인 이름이에요. 보낸 `method`를 그대로 써요. */
   id: string;
-  result?: { config?: { mcp_servers: object }; thread?: { id: string } };
+  result?: {
+    config?: { mcp_servers: object };
+    thread?: { id: string };
+    activePermissionProfile?: { id: string } | null;
+  };
   error?: { message: string };
 }
 
@@ -42,12 +48,13 @@ export class CodexChatAgent extends ChatAgent {
       done: false,
     };
 
+    const stop = (problem: string): void => {
+      heard.problem = problem;
+      child.stdin.end();
+    };
+
     const answered = ({ id, result, error }: Answer): void => {
-      if (error) {
-        heard.problem = error.message;
-        child.stdin.end();
-        return;
-      }
+      if (error) return stop(error.message);
       if (id === 'initialize') {
         send({ method: 'initialized' });
         ask('config/read', { cwd: this.app });
@@ -56,6 +63,8 @@ export class CodexChatAgent extends ChatAgent {
         if (turn.session) ask('thread/resume', { ...thread, threadId: turn.session, excludeTurns: true });
         else ask('thread/start', thread);
       } else if (id === 'thread/start' || id === 'thread/resume') {
+        // 권한을 모르는 옛 Codex는 받은 이름을 무시하고 이 컴퓨터의 기본 샌드박스로 열어요.
+        if (result!.activePermissionProfile?.id !== PROFILE) return stop(OUTDATED);
         heard.session = result!.thread!.id;
         const input = [{ type: 'text', text: chatPrompt(turn), text_elements: [] }];
         // 사람이 기다리고 있어서, 이 컴퓨터의 설정이 더 오래 생각하게 되어 있어도 따르지 않아요.
@@ -96,15 +105,15 @@ export class CodexChatAgent extends ChatAgent {
     return { text: heard.text, session: heard.session };
   }
 
-  /** 앱을 읽기만 하게 해요. 이어 갈 때도 다시 줘야 해요. 이 컴퓨터에 이어 둔 MCP 서버는 이름마다 꺼야 꺼져요. */
+  /** 앱만, 읽기만 하게 해요. 이어 갈 때도 다시 줘야 해요. 이 컴퓨터에 이어 둔 MCP 서버는 이름마다 꺼야 꺼져요. */
   private thread(servers: object): object {
     const off = Object.keys(servers).map((name) => [name, { enabled: false }]);
     return {
       cwd: this.app,
-      sandbox: 'read-only',
+      permissions: PROFILE,
       approvalPolicy: 'never',
       developerInstructions: CHAT_ROLE,
-      config: { mcp_servers: Object.fromEntries(off) },
+      config: { ...confined('read'), mcp_servers: Object.fromEntries(off) },
     };
   }
 }

@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fakeCodex, recorded } from '../../../test/fake-codex.js';
 import type { FakeCodex } from '../../../test/fake-codex.js';
 import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
@@ -11,6 +14,7 @@ describe('Codex가 만드는 앱', () => {
   let steps: Omit<BuildStep, 'at'>[];
   beforeEach(() => {
     codex = fakeCodex();
+    execFileSync('git', ['init', codex.folder]);
     codex.say(recorded('build'));
     steps = [];
   });
@@ -53,10 +57,16 @@ describe('Codex가 만드는 앱', () => {
     ]);
   });
 
-  it('사본만 고칠 수 있게 하고, 막은 것과 스킬이 있는 자리를 알려요', async () => {
+  it('사본만 고치고 스킬과 앱 저장소의 기록만 더 읽을 수 있게 하고, 막은 것과 스킬이 있는 자리를 알려요', async () => {
     await build();
     expect(codex.received('args')).toContain('approval_policy="never"');
-    expect(codex.received('args')).toContain('-s workspace-write');
+    expect(codex.received('args')).toContain('-c default_permissions="pdd"');
+    for (const reach of [
+      '":project_roots"="write"',
+      '/skills"="read"',
+      `${join(codex.folder, '.git')}"="read"`,
+    ])
+      expect(codex.received('args')).toContain(reach);
     expect(codex.received('args')).not.toContain('resume');
     for (const told of ['product/prd/a.json', '`mise.toml`', 'skills/<이름>/SKILL.md'])
       expect(codex.received('stdin')).toContain(told);
@@ -64,7 +74,7 @@ describe('Codex가 만드는 앱', () => {
 
   it('걸린 것을 고칠 때는 하던 자리에서 이어 가고, 샌드박스도 다시 정해 줘요', async () => {
     await build({ session: 'before', problem: '테스트가 실패했어요' });
-    expect(codex.received('args')).toMatch(/-s workspace-write .* resume before -$/m);
+    expect(codex.received('args')).toMatch(/-c default_permissions="pdd" .* resume before -$/m);
     expect(codex.received('stdin')).toContain('테스트가 실패했어요');
   });
 
@@ -83,8 +93,11 @@ describe('Codex가 만드는 앱', () => {
 
   it('멈추라고 하면 답을 기다리지 않고 꺼요', async () => {
     codex.say(recorded('build').split('\n').slice(0, 5).join('\n').concat('\n'));
+    const codexThatHangs = `#!/bin/sh\ncat "${codex.folder}/lines"\nexec sleep 30\n`;
+    writeFileSync(join(codex.folder, 'codex'), codexThatHangs);
     const abort = new AbortController();
     const built = build(undefined, abort);
+    await vi.waitFor(() => expect(steps).not.toEqual([]));
     abort.abort();
     await expect(built).rejects.toThrow('Codex가 답을 마치지 못했어요.');
   });

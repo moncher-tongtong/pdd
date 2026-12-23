@@ -5,6 +5,8 @@ import { buildPrompt, reworkPrompt } from '../agent/build.prompt.js';
 import { failed, inside } from '../agent/build.step.js';
 import type { Step } from '../agent/build.step.js';
 import { BUILD_MS } from '../agent/limits.js';
+import { must } from '../workspace/command.js';
+import { confined, PROFILE } from './codex.command.js';
 import { runCodex } from './codex.process.js';
 import type { CodexItem } from './codex.process.js';
 
@@ -18,7 +20,9 @@ const WAYS = [
   '`mise`와 `git add`, 네트워크는 막혀 있어요. 스킬이 돌리라고 해도 건너뛰어요. 마치면 서버가 `mise run generate`와 `mise run check`를 돌리고 걸린 것을 알려 줘요.',
 ];
 
-/** 사본 안의 파일만 고칠 수 있는 샌드박스에서 돌려요. */
+const COMMON_GIT = ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'];
+
+/** 사본만 고칠 수 있고, 사본과 스킬과 앱 저장소의 기록만 읽을 수 있는 샌드박스에서 돌려요. */
 export class CodexBuildAgent extends BuildAgent {
   async build(
     turn: BuildTurn,
@@ -27,12 +31,13 @@ export class CodexBuildAgent extends BuildAgent {
     signal: AbortSignal,
   ): Promise<{ outcome: unknown; session: string }> {
     const { folder, rework } = turn;
+    const history = (await must(COMMON_GIT, folder, signal)).trim();
     const { answer, session } = await runCodex(
       {
         folder,
         prompt: rework ? reworkPrompt(rework.problem, '고친 뒤') : buildPrompt(turn, WAYS),
         schema,
-        options: ['-s', 'workspace-write'],
+        options: settings({ default_permissions: PROFILE, ...confined('write', [SKILLS, history]) }),
         session: rework?.session,
       },
       AbortSignal.any([signal, AbortSignal.timeout(BUILD_MS)]),
@@ -40,6 +45,16 @@ export class CodexBuildAgent extends BuildAgent {
     );
     return { outcome: answer, session };
   }
+}
+
+/** `codex exec`은 설정을 하나씩 TOML로 받아요. */
+const settings = (config: object): string[] =>
+  Object.entries(config).flatMap(([key, value]) => ['-c', `${key}=${toml(value)}`]);
+
+function toml(value: string | object): string {
+  if (typeof value === 'string') return JSON.stringify(value);
+  const pairs = Object.entries(value) as [string, string | object][];
+  return `{${pairs.map(([key, inner]) => `${JSON.stringify(key)}=${toml(inner)}`).join(',')}}`;
 }
 
 function stepsOf(item: CodexItem, folder: string): Step[] {
