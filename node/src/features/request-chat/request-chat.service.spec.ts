@@ -41,12 +41,15 @@ let chosen: AgentId;
 let rewritten: string[];
 /** 지금 붙어 있는 PRD예요. */
 let prd: Partial<RequestPrdResponse>;
+/** 지금 서버를 부른 사람과 그때의 이름이에요. */
+let caller: { me: string; name: string };
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
   chosen = 'claude';
   rewritten = [];
   prd = { state: 'new' };
+  caller = { me: 'owner', name: '나' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
@@ -65,7 +68,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
         forget: () => {},
       } as unknown as RequestPrdService,
       {
-        find: () => ({ policies: [], me: 'owner', members: [{ id: 'owner', name: '나' }] }),
+        find: () => ({ policies: [], me: caller.me, members: [{ id: caller.me, name: caller.name }] }),
       } as unknown as TeamService,
     ),
   };
@@ -107,6 +110,18 @@ describe('요청을 두고 나누는 대화', () => {
       { author: 'person', text: '친구요' },
     ];
     expect(agent.turns[1]).toMatchObject({ request: { id, label: '공유' }, messages, session: 'first' });
+  });
+
+  it('이름을 바꿔도 내가 한 말을 알아보고, 이름이 같은 다른 사람의 말과 섞지 않아요', async () => {
+    const { id, chat } = requested();
+    chat.say(id, { text: '친구요' });
+    agent.finish('몇 명이요?');
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    const mine = (): boolean[] => chat.find(id).messages.map((message) => message.mine);
+    caller.name = '폴';
+    expect(mine()).toEqual([true, false]);
+    caller = { me: 'harin', name: '나' };
+    expect(mine()).toEqual([false, false]);
   });
 
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {

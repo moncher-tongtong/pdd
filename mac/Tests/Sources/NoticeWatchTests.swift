@@ -44,7 +44,7 @@ struct NoticeWatchTests {
     let here = Notice.fixture(.answered, id: "1", of: "open")
     let elsewhere = Notice.fixture(.answered, id: "2", of: "other")
     #expect(watch.pick(from: [here, elsewhere]) == [elsewhere])
-    workspace.requestDesk.toggle(.chat)
+    workspace.requestDesk.panel.toggle(.chat)
     let folded = Notice.fixture(.answered, id: "3", of: "open")
     #expect(watch.pick(from: [folded]) == [folded])
   }

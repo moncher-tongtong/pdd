@@ -39,6 +39,30 @@ struct DecisionDeskTests {
   }
 
   @Test
+  func `물음을 돌려보내면 넘어가지 않고 그 자리에서 대화를 펼쳐요`() async throws {
+    let desk = try await desk([.fixture(id: "a", ask: ask), .fixture(id: "b")])
+    try fake.answer(
+      "postVote",
+      status: 201,
+      with: Task.fixture(id: "a", state: .returned, ask: ask),
+    )
+    await desk.giveBack("먼저 이야기해요")
+    #expect(desk.current?.id == "a")
+    #expect(desk.panel.isShowing(.chat))
+  }
+
+  @Test
+  func `돌려보낸 PRD가 마지막 결정이면 AI가 고치는 것을 볼 수 있게 남아요`() async throws {
+    let desk = try await desk([.fixture(id: "a"), .fixture(id: "b")])
+    try fake.answer("postVote", status: 201, with: Task.fixture(id: "a", state: .returned))
+    await desk.giveBack("소리도 적어 주세요")
+    #expect(desk.selection == "b")
+    try fake.answer("postVote", status: 201, with: Task.fixture(id: "b", state: .returned))
+    await desk.giveBack("소리도 적어 주세요")
+    #expect(desk.current?.id == "b")
+  }
+
+  @Test
   func `새 결정이 위에 올라와도 읽고 있던 결정과 적던 답을 그대로 둬요`() async throws {
     let desk = try await desk([.fixture(id: "a", ask: ask)])
     desk.write("3번", to: "a")

@@ -1,15 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AUTHORS, CHAT_STATES } from '../constants/request-chat.constant.js';
-import type { ChatMessage, ChatState } from '../entities/request-chat.entity.js';
-import type { RequestChatResponse } from '../interfaces/request-chat-response.interface.js';
+import type { ChatState } from '../entities/request-chat.entity.js';
+import type {
+  ChatMessageResponse,
+  RequestChatResponse,
+} from '../interfaces/request-chat-response.interface.js';
 
 export class ChatTextDto {
   @ApiProperty() text!: string;
 }
 
-export class ChatMessageDto extends ChatTextDto implements Pick<ChatMessage, keyof ChatMessageDto> {
-  @ApiProperty({ enum: AUTHORS, enumName: 'ChatAuthor' }) author!: ChatMessage['author'];
+export class ChatMessageDto extends ChatTextDto implements Pick<ChatMessageResponse, keyof ChatMessageDto> {
+  @ApiProperty({ enum: AUTHORS, enumName: 'ChatAuthor' }) author!: ChatMessageResponse['author'];
   @ApiPropertyOptional({ description: '말한 사람의 이름이에요. 에이전트의 말이면 없어요.' }) name?: string;
+  @ApiProperty({ description: '내가 한 말인지예요.' }) mine!: boolean;
 }
 
 export class RequestChatDto implements Pick<RequestChatResponse, keyof RequestChatDto> {
@@ -30,7 +34,7 @@ export class RequestChatDto implements Pick<RequestChatResponse, keyof RequestCh
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
-export const COVERED: [Covers<ChatMessageDto, ChatMessage>, Covers<RequestChatDto, RequestChatResponse>] = [
-  true,
-  true,
-];
+export const COVERED: [
+  Covers<ChatMessageDto, ChatMessageResponse>,
+  Covers<RequestChatDto, RequestChatResponse>,
+] = [true, true];

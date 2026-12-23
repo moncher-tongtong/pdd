@@ -58,7 +58,7 @@ struct NotifierTests {
     async let _: Void = notifier.follow(NoticeWatch(here), in: shop)
     await wait(untilCount: 2)
     #expect(here.trail.current == Spot(page: .requests, item: "request"))
-    #expect(here.requestDesk.panel == .chat)
+    #expect(here.requestDesk.panel.isShowing(.chat))
     #expect(there.trail.current == Spot(page: .decisions))
   }
 

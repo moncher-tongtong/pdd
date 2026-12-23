@@ -17,11 +17,15 @@ struct DecideBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if let blocked = decision.blocked {
-        Text(blocked).foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          if decision.doing != nil {
+            ProgressView().controlSize(.mini)
+          }
+          Text(blocked).foregroundStyle(.secondary)
+        }
       }
       if let refusal = desk.queue.refusal, refusal.id == decision.id {
-        Label(refusal.reason, systemImage: "exclamationmark.triangle")
-          .foregroundStyle(Theme.returned)
+        RefusalLabel(reason: refusal.reason)
       }
       if decision.ask != nil {
         TextField("정할 답", text: answer, prompt: Text("정할 답을 적어요"), axis: .vertical)

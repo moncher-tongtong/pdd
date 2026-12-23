@@ -30,6 +30,7 @@ final class Workspace {
   /// 새로 올리려고 적고 있는 것이에요.
   var composing: Composing?
   var showsCommands = false
+  @ObservationIgnored private var chats: [String: ChatDesk] = [:]
 
   init(server: Server) {
     let client = server.client
@@ -58,6 +59,10 @@ final class Workspace {
   /// 메뉴와 단축키가 시킬 결정이에요. 결정이 보이지 않는 화면에서는 없어요.
   var visibleDesk: DecisionDesk? {
     page == .decisions ? desk : nil
+  }
+
+  func request(_ id: String) -> Request? {
+    requests.value?.first { $0.id == id }
   }
 
   /// 창이 떠 있는 동안 서버와 이어 두고, 바뀐 것을 다시 받아요.
@@ -114,8 +119,15 @@ final class Workspace {
     open(id, on: .requests)
   }
 
+  /// 요청 하나의 대화예요. 처음 찾을 때 만들어서 창이 떠 있는 동안 남겨요.
+  func chat(of id: String) -> ChatDesk {
+    let chat = chats[id] ?? ChatDesk(requestId: id, server: server)
+    chats[id] = chat
+    return chat
+  }
+
   func openChat(of id: String) {
-    requestDesk.show(.chat)
+    requestDesk.panel.show(.chat)
     open(id, on: .requests)
   }
 

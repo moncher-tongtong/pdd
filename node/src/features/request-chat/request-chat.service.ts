@@ -36,11 +36,17 @@ export class RequestChatService {
 
   find(requestId: string): RequestChatResponse {
     this.featureRequestService.find(requestId);
-    const messages = this.requestChatRepository.messages(requestId);
+    const team = this.teamService.find();
+    const myName = nameOf(team.me, team);
+    const messages = this.requestChatRepository.messages(requestId).map(({ member, ...said }) => ({
+      ...said,
+      // 누가 말했는지 적어 두기 전의 말은 이름으로 알아봐요.
+      mine: member ? member === team.me : said.name === myName,
+    }));
     const writingPrdSince = this.requestPrdService.find(requestId).writingSince;
     const reply = this.replies.get(requestId);
     if (reply && 'text' in reply) {
-      if (reply.text) messages.push({ author: 'agent', text: reply.text });
+      if (reply.text) messages.push({ author: 'agent', text: reply.text, mine: false });
       return { state: 'replying', messages, replyingSince: reply.startedAt, writingPrdSince };
     }
     const last = messages.at(-1);
@@ -59,8 +65,12 @@ export class RequestChatService {
     const request = this.featureRequestService.find(requestId);
     if (this.find(requestId).state === 'replying') throw new ConflictException('답을 다 쓴 뒤에 보내요.');
     const team = this.teamService.find();
-    const said = { author: 'person', name: nameOf(team.me, team), text: text.trim() } as const;
-    this.requestChatRepository.add(requestId, said);
+    this.requestChatRepository.add(requestId, {
+      author: 'person',
+      name: nameOf(team.me, team),
+      member: team.me,
+      text: text.trim(),
+    });
     void this.reply(request);
     return this.find(requestId);
   }

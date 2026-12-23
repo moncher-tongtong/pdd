@@ -161,6 +161,7 @@ const ADDED = [
   ['feature_request', 'place', 'TEXT'],
   ['chat_message', 'name', 'TEXT'],
   ['chat_session', 'agent', "TEXT NOT NULL DEFAULT 'claude'"],
+  ['chat_message', 'member', 'TEXT'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */

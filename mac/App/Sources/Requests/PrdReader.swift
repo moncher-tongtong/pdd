@@ -54,6 +54,6 @@ struct PrdReader: View {
   }
 
   private func chatButton(_ title: String) -> some View {
-    Button(title) { workspace.requestDesk.show(.chat) }
+    Button(title) { workspace.requestDesk.panel.show(.chat) }
   }
 }

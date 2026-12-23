@@ -7,7 +7,7 @@ struct PageView: View {
 
   var body: some View {
     switch workspace.page {
-    case .decisions: DecisionsScreen(desk: workspace.desk)
+    case .decisions: DecisionsScreen(workspace: workspace)
     case .ideas: IdeasScreen(workspace: workspace)
     case .requests: RequestsScreen(workspace: workspace)
     case .features: FeaturesScreen(workspace: workspace)

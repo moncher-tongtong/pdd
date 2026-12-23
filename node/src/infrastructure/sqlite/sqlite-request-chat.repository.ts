@@ -8,23 +8,25 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
     super();
   }
 
-  add(requestId: string, { author, name, text }: ChatMessage): void {
+  add(requestId: string, { author, name, member, text }: ChatMessage): void {
     this.database.run(
-      'INSERT INTO chat_message (request_id, created_at, author, name, text) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO chat_message (request_id, created_at, author, name, member, text) VALUES (?, ?, ?, ?, ?, ?)',
       requestId,
       Date.now() / 1000,
       author,
       name ?? null,
+      member ?? null,
       text,
     );
   }
 
   messages(requestId: string): ChatMessage[] {
     return this.database
-      .all('SELECT author, name, text FROM chat_message WHERE request_id = ? ORDER BY id', requestId)
-      .map(({ author, name, text }) => ({
+      .all('SELECT author, name, member, text FROM chat_message WHERE request_id = ? ORDER BY id', requestId)
+      .map(({ author, name, member, text }) => ({
         author: author as ChatMessage['author'],
         ...(name !== null && { name: name as string }),
+        ...(member !== null && { member: member as string }),
         text: text as string,
       }));
   }

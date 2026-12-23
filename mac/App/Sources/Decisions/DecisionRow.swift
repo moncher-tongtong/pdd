@@ -8,7 +8,7 @@ struct DecisionRow: View {
     HStack(alignment: .top, spacing: 9) {
       StatusGlyph(decision)
         .padding(.top, 1.5)
-      VStack(alignment: .leading, spacing: 3) {
+      VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .firstTextBaseline) {
           Text(decision.label).fontWeight(.medium)
           Spacer(minLength: 8)
@@ -16,13 +16,18 @@ struct DecisionRow: View {
             .font(.subheadline)
             .foregroundStyle(.tertiary)
         }
-        Text(decision.ask?.question ?? decision.topic)
-          .font(.callout)
-          .foregroundStyle(.secondary)
+        Group {
+          if let doing = decision.doing {
+            BusyNote(text: doing)
+          } else {
+            Text(decision.ask?.question ?? decision.topic).foregroundStyle(.secondary)
+          }
+        }
+        .font(.callout)
       }
       .lineLimit(1)
     }
-    .padding(.vertical, 4)
+    .frame(height: 44)
     .accessibilityElement(children: .combine)
   }
 }

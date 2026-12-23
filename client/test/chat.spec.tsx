@@ -14,7 +14,7 @@ const PRD: Prd = {
   asks: [],
   open: ['언제 보내나요?'],
 };
-const QUESTION = { author: 'agent', text: '누구에게 **먼저** 보내요?' } as const;
+const QUESTION = { author: 'agent', mine: false, text: '누구에게 **먼저** 보내요?' } as const;
 
 /** 서버 대신 `chats`를 차례로, `prds`는 무엇을 보낸 뒤부터 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
 function serve(
@@ -92,7 +92,7 @@ describe('AI와 이야기하는 패널', () => {
     const { sent } = serve([
       { state: 'new', messages: [] },
       { state: 'replying', replyingSince: 1, messages: [] },
-      { state: 'replying', replyingSince: 1, messages: [{ author: 'agent', text: '누구에게' }] },
+      { state: 'replying', replyingSince: 1, messages: [{ author: 'agent', mine: false, text: '누구에게' }] },
       { state: 'ready', messages: [QUESTION] },
     ]);
     render(<App />);
@@ -106,7 +106,7 @@ describe('AI와 이야기하는 패널', () => {
   });
 
   it('답을 쓰는 동안에는 보내기 대신 취소할 수 있어요', async () => {
-    const said = { author: 'person', text: '친구요' } as const;
+    const said = { author: 'person', mine: true, text: '친구요' } as const;
     const { sent } = serve([
       { state: 'replying', replyingSince: 1, messages: [said] },
       { state: 'stopped', problem: '답 받기를 취소했어요.', messages: [said] },
@@ -121,7 +121,7 @@ describe('AI와 이야기하는 패널', () => {
   it('할 말을 적은 그대로 보내고 입력 칸을 비워요', async () => {
     const { sent } = serve([
       { state: 'ready', messages: [QUESTION] },
-      { state: 'ready', messages: [QUESTION, { author: 'person', text: '친구요' }, QUESTION] },
+      { state: 'ready', messages: [QUESTION, { author: 'person', mine: true, text: '친구요' }, QUESTION] },
     ]);
     render(<App />);
     const input = await screen.findByLabelText<HTMLTextAreaElement>('할 말');
@@ -137,13 +137,20 @@ describe('AI와 이야기하는 패널', () => {
     serve(
       [
         { state: 'ready', messages: [QUESTION] },
-        { state: 'replying', replyingSince: 1, messages: [QUESTION, { author: 'person', text: '친구요' }] },
+        {
+          state: 'replying',
+          replyingSince: 1,
+          messages: [QUESTION, { author: 'person', mine: true, text: '친구요' }],
+        },
         {
           state: 'ready',
-          messages: [QUESTION, { author: 'person', text: '친구요' }, { ...QUESTION }],
+          messages: [QUESTION, { author: 'person', mine: true, text: '친구요' }, { ...QUESTION }],
           writingPrdSince: 1,
         },
-        { state: 'ready', messages: [QUESTION, { author: 'person', text: '친구요' }, { ...QUESTION }] },
+        {
+          state: 'ready',
+          messages: [QUESTION, { author: 'person', mine: true, text: '친구요' }, { ...QUESTION }],
+        },
       ],
       [
         { state: 'new', left: [] },
@@ -177,8 +184,12 @@ describe('AI와 이야기하는 패널', () => {
 
   it('답을 받다가 멈추면 까닭을 보여 주고 다시 받을 수 있어요', async () => {
     const { sent } = serve([
-      { state: 'stopped', problem: '로그인해요', messages: [{ author: 'person', text: '친구요' }] },
-      { state: 'ready', messages: [{ author: 'person', text: '친구요' }, QUESTION] },
+      {
+        state: 'stopped',
+        problem: '로그인해요',
+        messages: [{ author: 'person', mine: true, text: '친구요' }],
+      },
+      { state: 'ready', messages: [{ author: 'person', mine: true, text: '친구요' }, QUESTION] },
     ]);
     render(<App />);
     expect((await screen.findByRole('alert')).textContent).toBe('로그인해요');
