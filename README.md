@@ -9,6 +9,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
 | `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `client/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 `node/` 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
+| `mac/` | 결정할 일을 보고 결정하는 맥앱이에요. 떠 있는 서버에 붙어요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 결정하는 사람의 Mac |
 | `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code |
@@ -254,7 +255,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 mise run check
 ```
 
-PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를 돌려요.
+PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트를 돌려요.
 
 에이전트가 따를 지침은 `CLAUDE.md`와 `.claude/rules/`에 있어요. `.claude/hooks/`의 훅은 에이전트가 TypeScript 파일을 고칠 때마다 린트 위반과 새로 늘어난 주석을 알려 줘요.
 
@@ -416,6 +417,23 @@ mise run dev
 | `features` | 맵에서 고르기, 색 바꾸기, 아이디어 올리기, 아이디어 다듬기, 작업 바로 시작하기, PRD 고치기, AI와 이야기하기, 결정하기, 알림 띄우기, 팀 고치기, 서버의 알림 따라가기 |
 | `entities` | 맵과 아이디어, 기능 요청, 대화, PRD, 구현, 팀, 결정할 일, 알릴 일. 맵을 놓는 계산과 그리는 SVG |
 | `shared` | 만든 API 코드, 화면의 말, 어디서나 쓰는 조각 |
+
+### 맥앱
+
+맥앱은 `mac/`에 있고 Xcode 27.2가 필요해요. 서버를 먼저 빌드한 뒤 `mac` 폴더에서 돌려요.
+
+```sh
+npm --prefix node run build
+cd mac
+mise trust && mise install
+mise run generate
+mise run build
+open ../.build/mac/Build/Products/Release/PDD.app
+```
+
+- 서버를 부르는 코드는 화면과 마찬가지로 서버의 OpenAPI에서 만들어요. 서버의 API를 바꿨으면 `mise run generate`를 다시 돌려요.
+- 앱은 서버를 띄우지 않아요. 떠 있는 서버의 주소를 앱의 설정(⌘,)에 적어요. 처음 주소는 `pdd serve`가 쓰는 `http://127.0.0.1:3000`이에요.
+- 테스트는 `mise run test`로 돌려요.
 
 ## 내보내기
 
