@@ -83,12 +83,15 @@ export function route(rides: Ride[], walls: Rect[]): Point[][] {
     y: ys[Math.floor(cell / xs.length)],
   });
 
-  // 칸마다 오른쪽으로 가는 길과 아래로 가는 길이 막혔는지예요.
+  // 칸마다 오른쪽으로 가는 길과 아래로 가는 길이 막혔는지와 그 길이예요.
   const blocked = [new Uint8Array(cells), new Uint8Array(cells)];
+  const lengths = [new Int32Array(cells), new Int32Array(cells)];
   for (let cell = 0; cell < cells; cell += 1) {
     const { x, y } = pointOf(cell);
     const right = xs[(cell % xs.length) + 1] ?? Infinity;
     const down = ys[Math.floor(cell / xs.length) + 1] ?? Infinity;
+    lengths[0][cell] = right - x;
+    lengths[1][cell] = down - y;
     for (const wall of walls) {
       const [left, top] = [wall.x - CLEAR, wall.y - CLEAR];
       const [end, bottom] = [wall.x + wall.width + CLEAR, wall.y + wall.height + CLEAR];
@@ -111,12 +114,16 @@ export function route(rides: Ride[], walls: Rect[]): Point[][] {
     return next >= 0 && next < cells && !blocked[side % 2][Math.min(cell, next)];
   };
 
+  // 큰 맵에서는 칸이 수십만 개라 선마다 새로 만들지 않고 비워서 다시 써요.
+  const best = new Float64Array(cells * 4 + STEPS.length);
+  const from = new Int32Array(best.length);
+
   return plans.map(({ ride, starts, ends }) => {
     const stranger = (other: Ride): boolean =>
       other.kind !== ride.kind || (other.from !== ride.from && other.to !== ride.to);
     // 칸과 들어온 방향을 묶어 한 상태로 세고, 도착 자리는 그 뒤에 붙여요.
-    const best = new Float64Array(cells * 4 + ends.length).fill(Infinity);
-    const from = new Int32Array(best.length).fill(-1);
+    best.fill(Infinity);
+    from.fill(-1);
     const buckets: number[][] = [];
     const push = (state: number, cost: number, previous: number): void => {
       if (cost >= best[state]) return;
@@ -147,8 +154,7 @@ export function route(rides: Ride[], walls: Rect[]): Point[][] {
         for (let side = 0; side < 4; side += 1) {
           if (side === back(heading) || !open(cell, side)) continue;
           const [next, road] = hop(cell, side);
-          const [here, there] = [pointOf(cell), pointOf(next)];
-          const length = Math.abs(there.x - here.x) + Math.abs(there.y - here.y);
+          const length = lengths[side % 2][Math.min(cell, next)];
           const shared = taken.get(road)?.some(stranger) ? SHARE : 0;
           push(next * 4 + side, cost + length + shared + (side === heading ? 0 : BEND), state);
         }
