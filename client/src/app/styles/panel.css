@@ -123,6 +123,8 @@
   border: 0;
   padding: 0;
   background: none;
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
   text-align: left;
 }
