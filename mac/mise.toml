@@ -1,0 +1,38 @@
+# 맥앱을 만드는 도구와 태스크예요. macOS에서만 돌아서 저장소 루트의 설정과 나눠요. `mac` 폴더에서 돌려요.
+[settings]
+lockfile = true
+
+[tools]
+tuist = "4.214.0"
+xcsift = "1.7.5"
+
+[tasks.api]
+description = "서버의 OpenAPI에서 앱의 API 코드를 만들어요. 서버를 빌드한 뒤에 돌려요."
+run = """
+set -e
+mkdir -p ../.build
+node ../node/dist/main.js openapi > ../.build/openapi.json
+swift run --package-path generator --scratch-path ../.build/mac-generator -q swift-openapi-generator generate ../.build/openapi.json \
+  --config Api/openapi-generator-config.yaml --output-directory Api/Generated > /dev/null
+"""
+
+[tasks.generate]
+description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift를 바꿨을 때 돌려요."
+depends = ["api"]
+run = ["tuist install", "tuist generate --no-open"]
+
+[tasks.build]
+description = "앱을 빌드해요. 만든 앱은 .build/mac/Build/Products/Release/PDD.app 이에요."
+run = """
+set -o pipefail
+xcodebuild build -workspace PDD.xcworkspace -scheme PDD -configuration Release \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath ../.build/mac 2>&1 | xcsift --warnings --Werror
+"""
+
+[tasks.test]
+description = "앱의 테스트를 돌려요. 경고가 0개여야 해요."
+run = """
+set -o pipefail
+xcodebuild test -workspace PDD.xcworkspace -scheme PDD \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath ../.build/mac-test 2>&1 | xcsift --warnings --Werror
+"""

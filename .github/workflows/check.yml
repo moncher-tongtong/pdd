@@ -1,5 +1,5 @@
 # PR과 main에 올라간 커밋이 `mise run check`를 통과하는지 봐요.
-# macOS 러너는 대기가 길어서 Linux에서 돌려요. 스캐너도 Linux에서 빌드하고 테스트해요.
+# macOS 러너는 대기가 길어서 맥앱만 macOS에서 돌리고 나머지는 Linux에서 돌려요. 스캐너도 Linux에서 빌드하고 테스트해요.
 name: check
 
 on:
@@ -24,3 +24,27 @@ jobs:
 
       - name: 검사해요
         run: mise run check
+
+  mac:
+    name: mac
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: mac
+
+      # 앱의 API 코드는 서버가 적은 OpenAPI에서 만들어요.
+      - name: 서버를 빌드해요
+        run: npm --prefix node ci && npm --prefix node run build
+
+      - name: 워크스페이스를 만들어요
+        working-directory: mac
+        run: mise run generate
+
+      - name: 테스트해요
+        working-directory: mac
+        run: mise run test
