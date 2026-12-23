@@ -1,12 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SUMMARY_STATES } from '../constants/idea.constant.js';
-import type { IdeaProposal, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
+import { PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { IdeaProposal, IdeaSummary, NamedPlace, Place, SummaryState } from '../entities/idea.entity.js';
 import type { IdeaResponse, OpinionResponse } from '../interfaces/idea-response.interface.js';
+
+export class IdeaPlaceDto implements Pick<Place, keyof IdeaPlaceDto> {
+  @ApiProperty({ enum: PLACE_KINDS, enumName: 'IdeaPlaceKind' }) kind!: Place['kind'];
+  @ApiProperty() id!: string;
+}
+
+export class NamedIdeaPlaceDto extends IdeaPlaceDto implements Pick<NamedPlace, keyof NamedIdeaPlaceDto> {
+  @ApiProperty({ description: '제품군부터 이어 적은 이름이에요.' }) label!: string;
+}
 
 export class IdeaProposalDto implements Pick<IdeaProposal, keyof IdeaProposalDto> {
   @ApiProperty() label!: string;
   @ApiProperty({ description: '무엇을 왜 하고 싶은지예요.' }) body!: string;
   @ApiPropertyOptional({ description: '참고할 Figma 화면의 주소예요.' }) figma?: string;
+  @ApiPropertyOptional({ type: IdeaPlaceDto, description: '맵에서 고르고 적었으면 그 자리예요.' })
+  place?: IdeaPlaceDto;
 }
 
 export class OpinionFormDto {
@@ -31,6 +42,7 @@ export class IdeaSummaryDto implements Pick<IdeaSummary, keyof IdeaSummaryDto> {
 }
 
 export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof IdeaDto> {
+  @ApiPropertyOptional({ type: NamedIdeaPlaceDto }) declare place?: NamedIdeaPlaceDto;
   @ApiProperty() id!: string;
   @ApiProperty() author!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
@@ -48,8 +60,10 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
+  Covers<IdeaPlaceDto, Place>,
+  Covers<NamedIdeaPlaceDto, NamedPlace>,
   Covers<IdeaProposalDto, IdeaProposal>,
   Covers<OpinionDto, OpinionResponse>,
   Covers<IdeaSummaryDto, IdeaSummary>,
   Covers<IdeaDto, IdeaResponse>,
-] = [true, true, true, true];
+] = [true, true, true, true, true, true];

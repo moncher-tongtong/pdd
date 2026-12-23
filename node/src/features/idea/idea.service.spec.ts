@@ -7,11 +7,13 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TeamService } from '../team/team.service.js';
 import type { IdeaSummary } from './entities/idea.entity.js';
@@ -54,7 +56,13 @@ function started(): IdeaService {
   const write = (source: IdeaSource): Promise<unknown> =>
     new Promise((finish, fail) => writings.push({ source, finish, fail }));
   const chat = { ask: (id: string) => void asked.push(id) } as unknown as RequestChatService;
-  return new IdeaService(repository, { write }, team, requests, chat);
+  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
+  definitions.receive({
+    lines: [{ id: 'photo', label: '사진' }],
+    products: [{ id: 'share', line: 'photo', label: '나누기' }],
+    features: [{ id: 'send', product: 'share', label: '보내기' }],
+  });
+  return new IdeaService(repository, { write }, team, definitions, requests, chat);
 }
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 async function summarized(summary: unknown = SUMMARY): Promise<IdeaResponse> {
@@ -159,6 +167,23 @@ describe('아이디어', () => {
       () => ideas.confirm(id, { deployNow: true }),
     ]) {
       expect(late).toThrow(ConflictException);
+    }
+  });
+
+  it('맵에서 고르고 적으면 어디에 대한 것인지 남기고 에이전트에게도 알려요', async () => {
+    const place = { kind: 'feature', id: 'send' };
+    const named = { ...place, label: '사진 › 나누기 › 보내기' };
+    const { id } = ideas.propose({ ...PROPOSAL, place });
+    expect(writings[0].source.place).toEqual(named);
+    expect((await summarized()).place).toEqual(named);
+    ideas.confirm(id, { deployNow: false });
+    expect(requests.find(id).idea).toContain('맵에서 고른 기능: 사진 › 나누기 › 보내기');
+    expect(ideas.propose({ ...PROPOSAL, place: { kind: 'line', id: 'photo' } }).place?.label).toBe('사진');
+    for (const wrong of [
+      { kind: 'product', id: 'send' },
+      { kind: 'screen', id: 'send' },
+    ]) {
+      expect(() => ideas.propose({ ...PROPOSAL, place: wrong })).toThrow(BadRequestException);
     }
   });
 

@@ -1,1 +1,1 @@
-export type { IdeaDto as Idea } from '@/shared/api/generated/pdd.schemas';
+export type { IdeaDto as Idea, IdeaPlaceDto as Place } from '@/shared/api/generated/pdd.schemas';

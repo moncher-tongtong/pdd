@@ -8,16 +8,19 @@ import {
 } from '@nestjs/common';
 import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
+import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { IDEA_SPECS } from './constants/idea.constant.js';
-import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
+import type { Idea, IdeaProposal, IdeaSummary, NamedPlace, Opinion, Place } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
 import type { IdeaResponse } from './interfaces/idea-response.interface.js';
 import { IdeaWriter } from './interfaces/idea-writer.interface.js';
 
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
+const PLACES: Record<Place['kind'], string> = { line: '제품군', product: '제품', feature: '기능' };
 const now = (): number => Date.now() / 1000;
 
 /** 의견을 모아 다듬고, 올린 사람이 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
@@ -30,6 +33,7 @@ export class IdeaService {
     private readonly ideaRepository: IdeaRepository,
     private readonly ideaWriter: IdeaWriter,
     private readonly teamService: TeamService,
+    private readonly productDefinitionService: ProductDefinitionService,
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
   ) {}
@@ -49,9 +53,10 @@ export class IdeaService {
     if (proposal.figma && !isFigma(proposal.figma)) {
       throw new BadRequestException('Figma 주소는 https://www.figma.com/ 으로 시작해야 해요.');
     }
+    const place = proposal.place && this.named(proposal.place);
     const { me } = this.teamService.find();
     const id = randomUUID().slice(0, 8);
-    this.ideaRepository.add({ ...proposal, id, author: me, createdAt: now() });
+    this.ideaRepository.add({ ...proposal, place, id, author: me, createdAt: now() });
     this.ideaRepository.join(id, me);
     return this.summarize(id);
   }
@@ -98,13 +103,13 @@ export class IdeaService {
     return this.one(id);
   }
 
-  private async write({ id, label, body, figma, opinions }: Idea): Promise<void> {
+  private async write({ id, label, body, figma, place, opinions }: Idea): Promise<void> {
     const team = this.teamService.find();
     const writing: { problem?: string } = {};
     this.writings.set(id, writing);
     try {
       const said = opinions.map(({ author, text }) => ({ author: nameOf(author, team), text }));
-      const summary = await this.ideaWriter.write({ label, body, figma, opinions: said }, SCHEMA);
+      const summary = await this.ideaWriter.write({ label, body, figma, place, opinions: said }, SCHEMA);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
       if (errors.length) throw new Error(`정리한 모양이 맞지 않아요.\n${errors.join('\n')}`);
@@ -116,11 +121,12 @@ export class IdeaService {
   }
 
   /** PRD를 쓰는 에이전트는 아이디어를 보지 않아서 모인 말과 컨펌한 정리를 모두 옮겨 줘요. */
-  private brief({ id, body, opinions }: Idea, team: TeamResponse): string {
+  private brief({ id, body, place, opinions }: Idea, team: TeamResponse): string {
     const { problem, proposal, effect, agreed, open } = this.ideaRepository.latestSummary(id)!.summary;
     const lines = (title: string, items: string[]): string[] =>
       items.length ? [`${title}\n${items.map((item) => `- ${item}`).join('\n')}`] : [];
     return [
+      ...(place ? [`맵에서 고른 ${PLACES[place.kind]}: ${place.label}`] : []),
       body,
       ...lines(
         '모인 의견',
@@ -134,6 +140,20 @@ export class IdeaService {
       ]),
       ...lines('더 이야기할 것', open),
     ].join('\n\n');
+  }
+
+  private named({ kind, id }: Place): NamedPlace {
+    const {
+      lines = [],
+      products = [],
+      features = [],
+    } = (this.productDefinitionService.find()?.value ?? {}) as Partial<ProductDefinition>;
+    const feature = features.find((item) => kind === 'feature' && item.id === id);
+    const product = products.find((item) => item.id === (kind === 'product' ? id : feature?.product));
+    const line = lines.find((item) => item.id === (kind === 'line' ? id : product?.line));
+    const path = [line, product, feature].filter((item) => item !== undefined);
+    if (path.at(-1)?.id !== id) throw new BadRequestException('맵에서 사라진 자리예요. 다시 골라요.');
+    return { kind, id, label: path.map(({ label }) => label).join(' › ') };
   }
 
   private one(id: string): IdeaResponse {

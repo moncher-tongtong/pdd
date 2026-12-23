@@ -5,10 +5,10 @@
   align-items: start;
   gap: 20px;
 }
-.req-main :is(h2, p) {
+:is(.req-main, .idea-form) :is(h2, p) {
   margin: 0;
 }
-.req-main h2 {
+:is(.req-main, .idea-form) h2 {
   font-size: 15px;
 }
 .req-form {
@@ -121,6 +121,9 @@
   justify-items: start;
   gap: 10px;
   margin-top: 16px;
+}
+.idea-form > label {
+  width: 100%;
 }
 .idea-panel .panel-section > .fm-button {
   margin-top: 8px;
