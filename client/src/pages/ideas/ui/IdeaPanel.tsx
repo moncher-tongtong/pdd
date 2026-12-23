@@ -8,13 +8,13 @@ import { IconButton } from '@/shared/ui/IconButton';
 import { Head, ListSection, Section } from '@/shared/ui/panel';
 
 export function IdeaPanel({ idea }: { idea: Idea }) {
-  const { id, label, body, figma, author, summary, opinions, participants, confirmedBy } = idea;
+  const { id, label, body, figma, place, author, summary, opinions, participants, confirmedBy } = idea;
   return (
     <aside className="panel idea-panel" aria-label={UI.idea.panel}>
       <div className="panel-close">
         <IconButton icon={X} label={UI.close} onClick={() => (window.location.hash = ROUTES.ideas)} />
       </div>
-      <Head kicker={UI.idea.panel}>{label}</Head>
+      <Head kicker={place?.label ?? UI.idea.panel}>{label}</Head>
       {confirmedBy && (
         <div className="idea-form">
           <p>{UI.idea.confirmedBy(confirmedBy)}</p>

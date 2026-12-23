@@ -11,6 +11,7 @@ const TABLES = `
     label TEXT NOT NULL,
     body TEXT NOT NULL,
     figma TEXT,
+    place TEXT,
     confirmed_by TEXT,
     confirmed_at REAL
   ) STRICT;
@@ -87,6 +88,12 @@ const REQUESTS_TO_IDEAS = `
     WHERE confirmed_by IS NOT NULL AND id NOT IN (SELECT idea_id FROM idea_participant);
 `;
 
+/** 표를 만든 뒤에 더한 칸이에요. 앞서 만든 파일에는 없어서 열 때 더해요. */
+const ADDED = [
+  ['task', 'ask'],
+  ['idea', 'place'],
+] as const;
+
 /** 저장소들이 함께 쓰는 파일이에요. */
 export class SqliteDatabase {
   private readonly connection: DatabaseSync;
@@ -113,10 +120,11 @@ export class SqliteDatabase {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
       this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
-      // 물음을 역할에게 넘기기 전에 만든 표에는 ask가 없어요.
-      const columns = this.connection.prepare('PRAGMA table_info(task)').all();
-      if (!columns.some(({ name }) => name === 'ask'))
-        this.connection.exec('ALTER TABLE task ADD COLUMN ask TEXT');
+      for (const [table, column] of ADDED) {
+        const columns = this.connection.prepare(`PRAGMA table_info(${table})`).all();
+        if (columns.some(({ name }) => name === column)) continue;
+        this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+      }
     }
     return this.connection;
   }

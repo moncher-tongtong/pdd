@@ -1,4 +1,4 @@
-import type { SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { PLACE_KINDS, SUMMARY_STATES } from '../constants/idea.constant.js';
 
 /** 사람이 처음 적는 생각이에요. */
 export interface IdeaProposal {
@@ -7,6 +7,18 @@ export interface IdeaProposal {
   body: string;
   /** 참고할 Figma 화면의 주소예요. */
   figma?: string;
+  /** 맵에서 고르고 적었으면 그 자리예요. */
+  place?: Place;
+}
+
+export interface Place {
+  kind: (typeof PLACE_KINDS)[number];
+  id: string;
+}
+
+/** 이름은 맵이 바뀌어도 알 수 있게 올릴 때의 것을 제품군부터 이어 적어요. */
+export interface NamedPlace extends Place {
+  label: string;
 }
 
 export interface Opinion {
@@ -40,6 +52,7 @@ export interface Confirmation {
 /** 의견을 모으는 자리예요. 컨펌하면 같은 id로 PRD를 쓸 요청이 생겨요. */
 export interface Idea extends IdeaProposal {
   id: string;
+  place?: NamedPlace;
   author: string;
   createdAt: number;
   /** 먼저 적은 것부터예요. */

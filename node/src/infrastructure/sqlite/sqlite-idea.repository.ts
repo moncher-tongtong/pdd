@@ -7,15 +7,16 @@ export class SqliteIdeaRepository extends IdeaRepository {
     super();
   }
 
-  add({ id, author, createdAt, label, body, figma }: Omit<Idea, 'opinions' | 'participants'>): void {
+  add({ id, author, createdAt, label, body, figma, place }: Omit<Idea, 'opinions' | 'participants'>): void {
     this.database.run(
-      'INSERT INTO idea (id, created_at, author, label, body, figma) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO idea (id, created_at, author, label, body, figma, place) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id,
       createdAt,
       author,
       label,
       body,
       figma ?? null,
+      place ? JSON.stringify(place) : null,
     );
   }
 
@@ -29,6 +30,7 @@ export class SqliteIdeaRepository extends IdeaRepository {
       label: row.label as string,
       body: row.body as string,
       ...(row.figma !== null && { figma: row.figma as string }),
+      ...(row.place !== null && { place: JSON.parse(row.place as string) as Idea['place'] }),
       opinions: opinions
         .filter(({ idea_id }) => idea_id === row.id)
         .map(({ author, text, created_at }) => ({

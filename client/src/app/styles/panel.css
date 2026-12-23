@@ -136,6 +136,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.panel-add {
+  margin-top: 14px;
+}
 .panel-bond + .panel-bond {
   margin-top: 24px;
   padding-top: 20px;

@@ -72,6 +72,34 @@ describe('아이디어 화면', () => {
     expect(label.value).toBe('');
   });
 
+  it('맵에서 고른 기능에 올리면 그 자리도 함께 보내고, 올린 것을 거기서 보여 줘요', async () => {
+    window.location.hash = '#/map';
+    const place = { kind: 'feature' as const, id: 'style', label: '카메라 › 필름 › 스타일' };
+    const elsewhere = { ...IDEA, place: { ...place, kind: 'product' as const } };
+    const { sent } = serve([elsewhere], { ...IDEA, id: 'b', label: '인쇄', place });
+    render(<App />);
+    await screen.findByRole('img', { name: '맵' });
+    fireEvent.click(document.querySelector('.pm [data-key="style"]')!);
+    fireEvent.click(await screen.findByRole('button', { name: '아이디어 올리기' }));
+    expect(screen.queryByRole('link', { name: IDEA.label })).toBeNull();
+    await ask();
+    const link = await screen.findByRole('link', { name: '인쇄' });
+    expect(link.getAttribute('href')).toBe('#/ideas/b');
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(sent).toEqual([
+      [
+        'POST',
+        'api/ideas',
+        {
+          label: '인쇄',
+          body: '종이로 간직하고 싶어요.',
+          figma: '',
+          place: { kind: 'feature', id: 'style' },
+        },
+      ],
+    ]);
+  });
+
   it('서버가 받지 않으면 까닭을 보여 주고 적은 것을 남겨 둬요', async () => {
     serve([], undefined, 400, 'Figma 주소가 아니에요.');
     render(<App />);

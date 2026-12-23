@@ -1,8 +1,9 @@
-import type { IdeaProposal, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
+import type { IdeaProposal, IdeaSummary, NamedPlace, SummaryState } from '../entities/idea.entity.js';
 
 /** 사람은 모두 id가 아니라 이름으로 내놓아요. */
 export interface IdeaResponse extends IdeaProposal {
   id: string;
+  place?: NamedPlace;
   author: string;
   /** 내가 올렸는지예요. 올린 사람만 컨펌해요. */
   mine: boolean;

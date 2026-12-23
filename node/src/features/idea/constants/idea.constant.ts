@@ -1,4 +1,4 @@
-import { text } from '../../../utils/shape.util.js';
+import { id, text } from '../../../utils/shape.util.js';
 import type { Field, Specs } from '../../../utils/shape.util.js';
 
 /**
@@ -8,10 +8,14 @@ import type { Field, Specs } from '../../../utils/shape.util.js';
  */
 export const SUMMARY_STATES = ['writing', 'stale', 'ready'] as const;
 
+/** 아이디어를 붙일 수 있는 맵의 자리예요. */
+export const PLACE_KINDS = ['line', 'product', 'feature'] as const;
+
 const texts: Field = { type: 'texts', low: 0, required: true };
 
 export const IDEA_SPECS: Specs = {
-  proposal: { label: text, body: text, figma: { type: 'text' } },
+  proposal: { label: text, body: text, figma: { type: 'text' }, place: { type: 'object', of: 'place' } },
+  place: { kind: { type: 'choice', choices: PLACE_KINDS, required: true }, id },
   opinion: { text },
   confirmation: { deployNow: { type: 'boolean', required: true } },
   summary: {
