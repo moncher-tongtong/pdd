@@ -3,6 +3,14 @@ import { App } from '@/app/App';
 import type { Task } from '@/entities/task';
 import { view } from '../../node/test/base.js';
 
+const PRD: Task['prd'] = {
+  rules: [{ id: 'one', text: '한 명에게 보내요.', check: 'test' }],
+  screens: [],
+  excluded: [],
+  events: [],
+  decided: [],
+  open: [],
+};
 const TASK: Task = {
   id: 't',
   kind: 'prd',
@@ -17,14 +25,7 @@ const TASK: Task = {
     { label: '개발', count: 1, done: 1 },
   ],
   mine: true,
-};
-const PRD = {
-  rules: [{ id: 'one', text: '한 명에게 보내요.', check: 'test' }],
-  screens: [],
-  excluded: [],
-  events: [],
-  decided: [],
-  open: [],
+  prd: PRD,
 };
 
 /** 서버 대신 `before`를 내놓고, 결정을 보내면 `after`를 내놓아요. */
@@ -34,7 +35,6 @@ function serve(before: Task[], after: Task[] = before): { sent: unknown[] } {
     if (init?.method === 'POST') sent.push([url, JSON.parse(init.body as string)]);
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
-      'api/requests/a/prd': { state: 'settled', left: [], prd: PRD },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
       'api/tasks': sent.length ? after : before,
@@ -84,6 +84,20 @@ describe('결정할 일 화면', () => {
     await waitFor(() =>
       expect(sent).toEqual([['api/tasks/t/votes', { approve: false, note: '두 명까지요' }]]),
     );
+  });
+
+  it('돌려보낸 것을 AI가 고치는 동안 알리고, 고친 PRD가 올라오면 바꿔 보여 줘요', async () => {
+    const returned: Task = { ...TASK, state: 'returned', needs: [], mine: false, prd: undefined };
+    const fixed: Task = { ...TASK, id: 't2', prd: { ...PRD!, excluded: ['여러 명에게 보내기'] } };
+    const { sent } = serve(
+      [{ ...returned, doing: 'AI가 이야기를 PRD에 반영하고 있어요.' }],
+      [fixed, returned],
+    );
+    render(<App />);
+    expect((await screen.findByRole('status')).textContent).toBe('AI가 이야기를 PRD에 반영하고 있어요.');
+    sent.push('고침');
+    await screen.findByText('여러 명에게 보내기', undefined, { timeout: 4000 });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('내가 결정할 수 없으면 까닭을 보여 주고 누르지 못하게 해요', async () => {

@@ -58,8 +58,26 @@ describe('Claude와 나누는 대화', () => {
     expect(received('args')).not.toContain('--resume');
 
     await new ClaudeChatAgent(root).reply({ ...TURN, session: 'first' }, () => {});
-    expect(received('stdin')).toBe('친구요');
+    expect(received('stdin')).toContain('친구요');
+    expect(received('stdin')).not.toContain('누구에게 보내요?');
     expect(received('args')).toContain('--resume first');
+  });
+
+  it('이어 갈 때도 지금 PRD를 보여 줘서 이미 적힌 것을 알고 말하게 해요', async () => {
+    install([result]);
+    const prd = {
+      can: '친구에게 보내요.',
+      rules: [],
+      screens: [],
+      excluded: [],
+      events: [],
+      decided: [],
+      open: [],
+    };
+    for (const session of [undefined, 'first']) {
+      await new ClaudeChatAgent(root).reply({ ...TURN, session, prd }, () => {});
+      expect(received('stdin')).toContain('친구에게 보내요.');
+    }
   });
 
   it('앱을 읽는 도구만 줘요', async () => {

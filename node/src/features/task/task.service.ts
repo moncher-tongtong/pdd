@@ -93,7 +93,10 @@ export class TaskService {
 
   private told(task: Task): TaskResponse {
     const { label } = this.featureRequestService.find(task.requestId);
-    if (task.state !== 'waiting') return { ...task, label, needs: [], mine: false };
+    if (task.state !== 'waiting') {
+      const doing = task.state === 'returned' && this.isLast(task) ? this.doing(task) : undefined;
+      return { ...task, label, needs: [], mine: false, doing };
+    }
     const team = this.teamService.find();
     const me = team.members.find((member) => member.id === team.me)!;
     return {
@@ -102,7 +105,17 @@ export class TaskService {
       needs: progress(task, team),
       mine: canDecide(task, me, team) && !hasVoted(task, me),
       blocked: this.blocked(task, me, team),
+      prd: this.requestPrdService.find(task.requestId).prd,
     };
+  }
+
+  private isLast({ id, requestId }: Task): boolean {
+    return this.taskRepository.findAll().findLast((item) => item.requestId === requestId)?.id === id;
+  }
+
+  private doing({ requestId }: Votable): string | undefined {
+    const { state, writingPrd } = this.requestChatService.find(requestId);
+    return state === 'replying' || writingPrd ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
   }
 
   private blocked(task: Votable, me: Member, team: Team): string | undefined {
@@ -111,10 +124,11 @@ export class TaskService {
       return `${labels.join(', ')} 역할을 맡은 사람만 결정할 수 있어요.`;
     }
     if (hasVoted(task, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
-    const busy =
-      this.requestChatService.find(task.requestId).state === 'replying' ||
-      this.requestPrdService.find(task.requestId).state === 'writing';
-    return busy ? 'AI가 답하고 있어요. 답을 마치면 결정할 수 있어요.' : undefined;
+    if (this.requestPrdService.find(task.requestId).state === 'stopped') {
+      return '마지막 이야기를 PRD에 옮겨 적지 못했어요. 요청에서 다시 정리하면 결정할 수 있어요.';
+    }
+    const doing = this.doing(task);
+    return doing && `${doing} 마치면 결정할 수 있어요.`;
   }
 }
 

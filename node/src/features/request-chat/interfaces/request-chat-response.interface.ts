@@ -6,4 +6,6 @@ export interface RequestChatResponse {
   problem?: string;
   /** 먼저 적은 것부터예요. 쓰고 있는 답은 쓴 만큼 마지막에 들어 있어요. */
   messages: ChatMessage[];
+  /** 마친 답을 PRD로 옮겨 적고 있는지예요. */
+  writingPrd: boolean;
 }

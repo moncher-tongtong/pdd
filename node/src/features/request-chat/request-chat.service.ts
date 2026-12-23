@@ -21,16 +21,18 @@ export class RequestChatService {
   find(requestId: string): RequestChatResponse {
     this.featureRequestService.find(requestId);
     const messages = this.requestChatRepository.messages(requestId);
+    const writingPrd = this.requestPrdService.find(requestId).state === 'writing';
     const reply = this.replies.get(requestId);
     if (reply && 'text' in reply) {
       if (reply.text) messages.push({ author: 'agent', text: reply.text });
-      return { state: 'replying', messages };
+      return { state: 'replying', messages, writingPrd };
     }
     const last = messages.at(-1);
     return {
       state: !last ? 'new' : last.author === 'agent' ? 'ready' : 'stopped',
       problem: reply?.problem,
       messages,
+      writingPrd,
     };
   }
 
@@ -62,6 +64,7 @@ export class RequestChatService {
           request,
           messages: this.requestChatRepository.messages(request.id),
           session: this.requestChatRepository.session(request.id),
+          prd: this.requestPrdService.find(request.id).prd,
         },
         (written) => this.replies.set(request.id, { text: written }),
       );

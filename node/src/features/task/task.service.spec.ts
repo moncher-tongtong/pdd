@@ -34,7 +34,7 @@ const FASTER: Prd = { ...PRD, excluded: ['여러 명에게 보내기'] };
 
 let root: string;
 /** 에이전트가 다음에 적을 PRD예요. */
-let next: Prd;
+let next: () => Prd | Promise<Prd>;
 /** 에이전트가 답을 마치게 해요. */
 let answer: () => void;
 let team: TeamService;
@@ -52,7 +52,7 @@ beforeEach(async () => {
     new ProductDefinitionService(new MemoryProductDefinitionRepository()),
     chats,
     new SqliteRequestPrdRepository(database),
-    { write: async () => next },
+    { write: async () => next() },
   );
   const reply = () =>
     new Promise<{ text: string; session: string }>((resolve) => {
@@ -62,7 +62,7 @@ beforeEach(async () => {
   team = new TeamService(new SqliteTeamRepository(database));
   tasks = new TaskService(new SqliteTaskRepository(database), team, requests, chat, prds);
   id = requests.propose({ label: '공유', idea: '보내고 싶어요.', deployNow: false }).id;
-  next = PRD;
+  next = () => PRD;
   await talked('친구에게요');
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -111,11 +111,15 @@ describe('사람이 결정할 일', () => {
     const { id: before } = first();
     expect(() => tasks.decide(before, { approve: false, note: ' ' })).toThrow(BadRequestException);
     expect(tasks.decide(before, { approve: false, note: '한 명만요' }).state).toBe('returned');
-    expect(chat.find(id)).toMatchObject({ state: 'replying' });
+    expect(first()).toMatchObject({ state: 'returned', doing: 'AI가 이야기를 PRD에 반영하고 있어요.' });
     expect(chat.find(id).messages.at(-1)).toEqual({ author: 'person', text: '한 명만요' });
-    next = FASTER;
+    next = () => FASTER;
     await answered();
     expect(states()).toEqual(['waiting', 'returned']);
+    expect(tasks.list().map(({ prd, doing }) => [prd, doing])).toEqual([
+      [FASTER, undefined],
+      [undefined, undefined],
+    ]);
     expect(first().id).not.toBe(before);
   });
 
@@ -124,10 +128,10 @@ describe('사람이 결정할 일', () => {
     tasks.decide(first().id, { approve: true });
     await talked('한 명은 왜예요?');
     expect(first()).toMatchObject({ state: 'waiting', votes: [{ approve: true }] });
-    next = FASTER;
+    next = () => FASTER;
     await talked('여러 명에게 보내기는 빼요');
     expect(tasks.list()).toMatchObject([{ state: 'waiting', votes: [] }]);
-    next = { ...PRD, open: ['언제요?'] };
+    next = () => ({ ...PRD, open: ['언제요?'] });
     await talked('다시 생각해요');
     expect(tasks.list()).toEqual([]);
   });
@@ -162,9 +166,22 @@ describe('사람이 결정할 일', () => {
     expect(states()).toEqual(['approved']);
   });
 
+  it('PRD를 고치는 동안에는 알리고, 고치지 못하면 옛 내용으로 결정하지 못하게 해요', async () => {
+    let fail!: (reason: Error) => void;
+    next = () => new Promise((_, reject) => (fail = reject));
+    await talked('여러 명에게 보내기는 빼요');
+    expect(first().blocked).toBe('AI가 이야기를 PRD에 반영하고 있어요. 마치면 결정할 수 있어요.');
+    fail(new Error('로그인해요'));
+    await vi.waitFor(() => expect(first().blocked).toContain('옮겨 적지 못했어요'));
+    expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
+  });
+
   it('에이전트가 답하는 동안에는 결정하지 못해요', async () => {
     chat.say(id, { text: '잠깐요' });
-    expect(first()).toMatchObject({ mine: true, blocked: expect.stringContaining('AI가 답하고 있어요') });
+    expect(first()).toMatchObject({
+      mine: true,
+      blocked: expect.stringContaining('AI가 이야기를 PRD에 반영하고 있어요'),
+    });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
     await answered();
     expect(first().blocked).toBeUndefined();

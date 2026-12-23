@@ -19,6 +19,7 @@ export class RequestChatDto implements Pick<RequestChatResponse, keyof RequestCh
     description: '먼저 적은 것부터예요. 쓰고 있는 답은 쓴 만큼 마지막에 들어 있어요.',
   })
   messages!: ChatMessageDto[];
+  @ApiProperty({ description: '마친 답을 PRD로 옮겨 적고 있는지예요.' }) writingPrd!: boolean;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */

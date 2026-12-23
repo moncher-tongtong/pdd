@@ -73,6 +73,11 @@ export function Chat({ requestId, chat }: { requestId: string; chat: RequestChat
           <ThreadPrimitive.Messages>
             {({ message }) => (message.role === 'user' ? <PersonMessage /> : <AgentMessage />)}
           </ThreadPrimitive.Messages>
+          {chat.writingPrd && (
+            <p role="status" className="fm-muted">
+              {UI.chat.writingPrd}
+            </p>
+          )}
           {chat.state === 'stopped' && (
             <div className="chat-notice">
               <p role="alert">{chat.problem ?? UI.chat.stopped}</p>

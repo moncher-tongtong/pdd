@@ -1,3 +1,4 @@
+import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
 import type { Task } from '../entities/task.entity.js';
 
 export interface TaskResponse extends Task {
@@ -9,6 +10,10 @@ export interface TaskResponse extends Task {
   mine: boolean;
   /** 지금 내가 결정할 수 없는 까닭이에요. */
   blocked?: string;
+  /** 기다리는 동안 보고 결정할 PRD예요. */
+  prd?: Prd;
+  /** 돌려보낸 것을 에이전트가 고치는 동안 무엇을 하고 있는지예요. */
+  doing?: string;
 }
 
 export interface NeedProgress {

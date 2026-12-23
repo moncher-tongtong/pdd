@@ -6,6 +6,7 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import type { ChatTurn } from './interfaces/chat-agent.interface.js';
@@ -32,10 +33,13 @@ let root: string;
 let agent: FakeAgent;
 /** PRD를 다시 적으라고 한 요청이에요. */
 let rewritten: string[];
+/** 지금 붙어 있는 PRD예요. */
+let prd: Partial<RequestPrdResponse>;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
   rewritten = [];
+  prd = { state: 'new' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
@@ -46,6 +50,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
     requests,
     chat: new RequestChatService(requests, new SqliteRequestChatRepository(database), agent, {
       rewrite: (id: string) => void rewritten.push(id),
+      find: () => prd,
     } as unknown as RequestPrdService),
   };
 }
@@ -71,11 +76,11 @@ describe('요청을 두고 나누는 대화', () => {
 
   it('에이전트가 먼저 묻고, 쓰는 만큼 보여 주고, 서버를 다시 띄워도 이어 가요', async () => {
     const { id, chat } = requested();
-    expect(chat.find(id)).toEqual({ state: 'new', messages: [] });
+    expect(chat.find(id)).toEqual({ state: 'new', messages: [], writingPrd: false });
 
-    expect(chat.ask(id)).toEqual({ state: 'replying', messages: [] });
+    expect(chat.ask(id)).toMatchObject({ state: 'replying', messages: [] });
     agent.write('누구');
-    expect(chat.find(id)).toEqual({ state: 'replying', messages: [{ author: 'agent', text: '누구' }] });
+    expect(chat.find(id)).toMatchObject({ state: 'replying', messages: [{ author: 'agent', text: '누구' }] });
     agent.finish('누구에게 보내요?');
     await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
 
@@ -86,6 +91,14 @@ describe('요청을 두고 나누는 대화', () => {
       { author: 'person', text: '친구요' },
     ];
     expect(agent.turns[1]).toMatchObject({ request: { id, label: '공유' }, messages, session: 'first' });
+  });
+
+  it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
+    const { id, chat } = requested();
+    const now = { rules: [], screens: [], excluded: [], events: [], decided: [], open: [] };
+    prd = { state: 'writing', prd: now };
+    expect(chat.say(id, { text: '친구요' }).writingPrd).toBe(true);
+    expect(agent.turns[0].prd).toEqual(now);
   });
 
   it('답을 마치지 못하면 까닭을 알리고, 다시 받을 때는 대화를 처음부터 들려줘요', async () => {
