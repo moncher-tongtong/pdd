@@ -420,7 +420,7 @@ mise run dev
 
 ### 맥앱
 
-맥앱은 `mac/`에 있고 Xcode 26.6이나 27.2가 필요해요. 서버를 먼저 빌드한 뒤 `mac` 폴더에서 돌려요.
+맥앱은 `mac/`에 있고 Xcode 27.2가 필요해요. 서버를 먼저 빌드한 뒤 `mac` 폴더에서 돌려요.
 
 ```sh
 npm --prefix node run build

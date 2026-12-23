@@ -27,8 +27,9 @@ jobs:
 
   mac:
     name: mac
-    # `xcode-27` 러너는 배정되지 않아 작업이 취소돼서 Xcode 26.6이 있는 러너에서 돌려요.
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
     steps:
       - uses: actions/checkout@v4
 
