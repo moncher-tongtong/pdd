@@ -82,9 +82,9 @@ describe('아이디어 화면', () => {
     await screen.findByRole('img', { name: '맵' });
     fireEvent.click(document.querySelector('.pm [data-key="style"]')!);
     fireEvent.click(await screen.findByRole('button', { name: '아이디어 올리기' }));
-    expect(screen.queryByRole('link', { name: IDEA.label })).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(`^${IDEA.label}`) })).toBeNull();
     await ask();
-    const link = await screen.findByRole('link', { name: '인쇄' });
+    const link = await screen.findByRole('link', { name: /^인쇄/ });
     expect(link.getAttribute('href')).toBe('#/ideas/b');
     expect(link.closest('li')!.textContent).toBe('인쇄PRD 확정 기다림');
     expect(screen.queryByRole('form')).toBeNull();
