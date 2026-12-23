@@ -53,7 +53,11 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
       requests,
       new SqliteRequestChatRepository(database),
       agent,
-      { rewrite: (id: string) => void rewritten.push(id), find: () => prd } as unknown as RequestPrdService,
+      {
+        rewrite: (id: string) => void rewritten.push(id),
+        find: () => prd,
+        forget: () => {},
+      } as unknown as RequestPrdService,
       { find: () => ({ policies: [] }) } as unknown as TeamService,
     ),
   };
@@ -119,6 +123,18 @@ describe('요청을 두고 나누는 대화', () => {
     expect(chat.ask(id)).toMatchObject({ state: 'replying' });
     expect(agent.turns[2].session).toBeUndefined();
     expect(agent.turns[2].messages).toHaveLength(2);
+  });
+
+  it('요청을 지우면 쓰던 답을 멈추고, 늦게 와도 적지 않아요', async () => {
+    const { requests, chat } = started();
+    const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.' });
+    chat.ask(id);
+    chat.forget(id);
+    requests.remove(id);
+    agent.finish('늦은 답');
+    await new Promise((resolve) => setImmediate(resolve));
+    requests.open({ id, label: '공유', idea: '보내고 싶어요.' });
+    expect(chat.find(id)).toMatchObject({ state: 'new', messages: [], problem: undefined });
   });
 
   it('답을 취소하면 하던 말은 남고, 늦게 온 답은 버려요', async () => {

@@ -137,7 +137,10 @@
 .idea-form > label {
   width: 100%;
 }
-.idea-panel .panel-section > .fm-button {
+.idea-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 8px;
 }
 .opinion-dropped :is(strong, .idea-opinion) {

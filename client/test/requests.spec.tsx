@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '@/app/App';
 import type { FeatureRequest } from '@/entities/feature-request';
+import type { Idea } from '@/entities/idea';
 import { view } from '../../node/test/base.js';
 
 const REQUEST: FeatureRequest = {
@@ -10,6 +11,20 @@ const REQUEST: FeatureRequest = {
   figma: 'https://www.figma.com/design/abc',
   deployNow: true,
   createdAt: 1,
+};
+
+const IDEA: Idea = {
+  id: 'a',
+  label: '공유',
+  body: '친구에게 보내고 싶어요.',
+  author: '나',
+  createdAt: 1,
+  stage: 'drafting',
+  opinions: [],
+  participants: ['나'],
+  mine: true,
+  joined: true,
+  summaryState: 'ready',
 };
 
 const STEPS = [
@@ -40,6 +55,9 @@ const PRD = {
 /** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
 let build: object;
 let posted: string[];
+/** 지금 PRD를 지울 수 없는 까닭이에요. */
+let kept: string | undefined;
+let unconfirmed: boolean;
 
 function serve(requests: { ok: boolean; status: number; json: () => Promise<unknown> }): void {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -48,11 +66,16 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       posted.push(url);
       build = { ...WORKING, state: url.endsWith('merge') ? 'merging' : 'building' };
     }
+    if (url === 'api/ideas/a/confirmation') {
+      unconfirmed = true;
+      return { ok: true, status: 200, json: async () => IDEA };
+    }
     if (init?.method === 'DELETE') build = { ...WORKING, state: 'merging', cancelable: false };
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
+      'api/ideas': [{ ...IDEA, kept }],
       'api/requests/a/chat': { state: 'new', messages: [] },
       'api/requests/a/prd': { state: 'settled', left: [], prd: PRD },
       'api/requests/a/build': build,
@@ -67,6 +90,8 @@ beforeEach(() => {
   window.location.hash = '#/requests';
   build = { state: 'none' };
   posted = [];
+  kept = undefined;
+  unconfirmed = false;
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     'EventSource',
@@ -100,6 +125,26 @@ describe('PRD 화면', () => {
     expect(link('Figma 주소')).toBe(REQUEST.figma);
     expect(link('아이디어 보기')).toBe('#/ideas/a');
     expect(card.queryByRole('button', { name: '만들기' })).toBeNull();
+  });
+
+  it('PRD를 지우기 전에 무엇이 사라지는지 묻고, 지우면 아이디어로 돌아가요', async () => {
+    serve({ ok: true, status: 200, json: async () => (unconfirmed ? [] : [REQUEST]) });
+    render(<App />);
+    const card = within(await screen.findByRole('article', { name: '공유' }));
+    fireEvent.click(await card.findByRole('button', { name: '삭제' }));
+    const ask = within(screen.getByRole('dialog', { name: '삭제할까요?' }));
+    ask.getByText(/아이디어와 의견은 남아서/);
+    fireEvent.click(ask.getByRole('button', { name: '삭제' }));
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/ideas/a'));
+    expect(unconfirmed).toBe(true);
+  });
+
+  it('지울 수 없는 PRD는 누르지 못하고 까닭을 알려요', async () => {
+    kept = '이미 main에 합친 기능이라 지울 수 없어요.';
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: '삭제' });
+    expect([button.disabled, button.title]).toEqual([true, kept]);
   });
 
   it('구현이 멈추면 까닭을 보여 주고, 이어서 만들게 해요', async () => {

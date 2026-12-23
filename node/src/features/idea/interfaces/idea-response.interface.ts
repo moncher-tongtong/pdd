@@ -30,6 +30,8 @@ export interface IdeaResponse extends IdeaProposal {
   blocked?: string;
   /** 컨펌한 사람이에요. 있으면 같은 id의 요청에서 PRD를 쓰고 있어요. */
   confirmedBy?: string;
+  /** 컨펌한 뒤에, 지금 내가 PRD를 지울 수 없는 까닭이에요. */
+  kept?: string;
 }
 
 export interface OpinionResponse {

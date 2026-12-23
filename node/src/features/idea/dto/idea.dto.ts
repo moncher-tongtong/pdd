@@ -19,10 +19,13 @@ export class NamedIdeaPlaceDto extends IdeaPlaceDto implements Pick<NamedPlace, 
   @ApiProperty({ description: '제품군부터 이어 적은 이름이에요.' }) label!: string;
 }
 
-export class IdeaProposalDto implements Pick<IdeaProposal, keyof IdeaProposalDto> {
+export class IdeaEditDto implements Pick<IdeaProposal, keyof IdeaEditDto> {
   @ApiProperty() label!: string;
   @ApiProperty({ description: '무엇을 왜 하고 싶은지예요.' }) body!: string;
   @ApiPropertyOptional({ description: '참고할 Figma 화면의 주소예요.' }) figma?: string;
+}
+
+export class IdeaProposalDto extends IdeaEditDto implements Pick<IdeaProposal, keyof IdeaProposalDto> {
   @ApiPropertyOptional({ type: IdeaPlaceDto, description: '맵에서 고르고 적었으면 그 자리예요.' })
   place?: IdeaPlaceDto;
 }
@@ -61,6 +64,7 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiPropertyOptional({ description: '정리하지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '지금 내가 컨펌할 수 없는 까닭이에요.' }) blocked?: string;
   @ApiPropertyOptional({ description: '있으면 같은 id의 요청에서 PRD를 쓰고 있어요.' }) confirmedBy?: string;
+  @ApiPropertyOptional({ description: '지금 내가 PRD를 지울 수 없는 까닭이에요.' }) kept?: string;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */

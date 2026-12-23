@@ -1,5 +1,6 @@
 import { Lightbulb, MessageCircle } from 'lucide-react';
 import { RequestCard, useRequests } from '@/entities/feature-request';
+import { DeletePrd } from '@/features/shape-idea';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import type { BuildAddress } from '@/shared/lib/route';
@@ -47,6 +48,7 @@ export function RequestsPage({ talking, building }: { talking?: string; building
                 <Lightbulb size={14} />
                 {UI.request.idea}
               </a>
+              <DeletePrd requestId={request.id} />
             </RequestCard>
           ))}
         </section>

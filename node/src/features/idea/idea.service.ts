@@ -10,6 +10,7 @@ import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
+import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
@@ -36,6 +37,7 @@ export class IdeaService {
     private readonly teamService: TeamService,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly featureRequestService: FeatureRequestService,
+    private readonly requestBuildService: RequestBuildService,
     private readonly requestChatService: RequestChatService,
     private readonly taskService: TaskService,
   ) {}
@@ -51,16 +53,26 @@ export class IdeaService {
 
   /** 올린 사람은 참여자가 돼요. */
   propose(form: unknown): IdeaResponse {
-    const proposal = shaped<IdeaProposal>(form, 'proposal');
-    if (proposal.figma && !isFigma(proposal.figma)) {
-      throw new BadRequestException('Figma 주소는 https://www.figma.com/ 으로 시작해야 해요.');
-    }
+    const proposal = proposed<IdeaProposal>(form, 'proposal');
     const place = proposal.place && this.named(proposal.place);
     const { me } = this.teamService.find();
     const id = randomUUID().slice(0, 8);
     this.ideaRepository.add({ ...proposal, place, id, author: me, createdAt: now() });
     this.ideaRepository.join(id, me);
     return this.summarize(id);
+  }
+
+  /** 정리도 처음부터 다시 해요. 더한 의견과 참여자, 맵에서 고른 자리는 그대로예요. */
+  edit(id: string, form: unknown): IdeaResponse {
+    this.own(this.unconfirmed(id), '고칠');
+    this.ideaRepository.edit(id, proposed(form, 'edit'));
+    return this.summarize(id);
+  }
+
+  remove(id: string): void {
+    this.own(this.unconfirmed(id), '지울');
+    this.ideaRepository.remove(id);
+    this.writings.delete(id);
   }
 
   addOpinion(id: string, form: unknown): IdeaResponse {
@@ -72,10 +84,9 @@ export class IdeaService {
 
   /** PRD로 넘길 의견은 올린 사람이 골라요. 뺀 것도 지우지 않아서 다시 넣을 수 있어요. */
   dropOpinion(id: string, opinion: number, dropped: boolean): IdeaResponse {
-    const { author, opinions } = this.unconfirmed(id);
-    const team = this.teamService.find();
-    if (author !== team.me) throw new ForbiddenException(`${nameOf(author, team)} 님만 의견을 뺄 수 있어요.`);
-    if (!opinions.some((item) => item.id === opinion)) throw new NotFoundException('없는 의견이에요.');
+    const idea = this.unconfirmed(id);
+    this.own(idea, '의견을 뺄');
+    if (!idea.opinions.some((item) => item.id === opinion)) throw new NotFoundException('없는 의견이에요.');
     this.ideaRepository.dropOpinion(opinion, dropped);
     return this.one(id);
   }
@@ -111,6 +122,18 @@ export class IdeaService {
     this.featureRequestService.open({ id, label, figma, idea: this.brief(idea, team) });
     this.ideaRepository.confirm(id, { member: team.me, createdAt: now() });
     this.requestChatService.ask(id);
+    return this.one(id);
+  }
+
+  /** PRD와 나눈 대화, 만들던 것을 지우고 아이디어로 돌아가요. 다듬어서 다시 컨펌할 수 있어요. */
+  async unconfirm(id: string): Promise<IdeaResponse> {
+    const idea = this.find(id);
+    if (!idea.confirmation) throw new ConflictException('아직 컨펌하지 않아서 지울 PRD가 없어요.');
+    this.own(idea, 'PRD를 지울');
+    await this.requestBuildService.discard(id);
+    this.requestChatService.forget(id);
+    this.featureRequestService.remove(id);
+    this.ideaRepository.unconfirm(id);
     return this.one(id);
   }
 
@@ -180,6 +203,11 @@ export class IdeaService {
     return idea;
   }
 
+  private own({ author }: Idea, what: string): void {
+    const team = this.teamService.find();
+    if (author !== team.me) throw new ForbiddenException(onlyAuthor(author, team, what));
+  }
+
   private told(idea: Idea, team: TeamResponse): IdeaResponse {
     const { confirmation, author, opinions, participants, ...rest } = idea;
     const summaryState = this.summaryState(idea);
@@ -197,7 +225,12 @@ export class IdeaService {
       problem: this.writings.get(idea.id)?.problem,
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
+      kept: confirmation && this.kept(idea, team),
     };
+  }
+
+  private kept({ id, author }: Idea, team: TeamResponse): string | undefined {
+    return author === team.me ? this.requestBuildService.kept(id) : onlyAuthor(author, team, 'PRD를 지울');
   }
 
   private summaryState({ id }: Idea): IdeaResponse['summaryState'] {
@@ -208,7 +241,7 @@ export class IdeaService {
 
   private blocked(idea: Idea, team: TeamResponse): string | undefined {
     const { me, members, ideaQuorum } = team;
-    if (idea.author !== me) return `${nameOf(idea.author, team)} 님만 컨펌할 수 있어요.`;
+    if (idea.author !== me) return onlyAuthor(idea.author, team, '컨펌할');
     const short = ideaQuorum - members.filter(({ id }) => idea.participants.includes(id)).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);
@@ -219,6 +252,17 @@ export class IdeaService {
 
 const nameOf = (id: string, { members }: TeamResponse): string =>
   members.find((member) => member.id === id)?.name ?? '나간 사람';
+
+const onlyAuthor = (author: string, team: TeamResponse, what: string): string =>
+  `${nameOf(author, team)} 님만 ${what} 수 있어요.`;
+
+function proposed<Form extends Pick<IdeaProposal, 'figma'>>(form: unknown, name: string): Form {
+  const proposal = shaped<Form>(form, name);
+  if (proposal.figma && !isFigma(proposal.figma)) {
+    throw new BadRequestException('Figma 주소는 https://www.figma.com/ 으로 시작해야 해요.');
+  }
+  return proposal;
+}
 
 /** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
 function shaped<Form>(form: unknown, name: string): Form {

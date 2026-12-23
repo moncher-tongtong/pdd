@@ -112,6 +112,21 @@ export class RequestBuildService implements OnModuleDestroy {
     return this.find(requestId);
   }
 
+  /** 만들던 것을 지울 수 없는 까닭이에요. */
+  kept(requestId: string): string | undefined {
+    if (this.running?.requestId === requestId || this.queue.has(requestId))
+      return '만들고 있어서 지울 수 없어요. 취소한 뒤에 지워요.';
+    return this.requestBuildRepository.merged(requestId)
+      ? '이미 main에 합친 기능이라 지울 수 없어요.'
+      : undefined;
+  }
+
+  async discard(requestId: string): Promise<void> {
+    const kept = this.kept(requestId);
+    if (kept) throw new ConflictException(kept);
+    await this.appWorkspace.discard(requestId);
+  }
+
   onModuleDestroy(): void {
     this.running?.abort.abort();
   }

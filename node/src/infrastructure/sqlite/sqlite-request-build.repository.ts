@@ -60,6 +60,11 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       }));
   }
 
+  merged(requestId: string): boolean {
+    const merges = 'SELECT 1 FROM build WHERE request_id = ? AND merged_at IS NOT NULL LIMIT 1';
+    return this.database.all(merges, requestId).length > 0;
+  }
+
   latest(requestId: string): Build | undefined {
     const [row] = this.database.all(
       'SELECT * FROM build WHERE request_id = ? ORDER BY id DESC LIMIT 1',

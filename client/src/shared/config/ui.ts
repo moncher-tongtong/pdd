@@ -45,6 +45,8 @@ export const UI = {
   events: '이벤트',
   close: '닫기',
   cancel: '취소',
+  edit: '수정',
+  delete: '삭제',
   elapsed: (seconds: number) =>
     seconds < 60 ? `${seconds}초` : `${Math.floor(seconds / 60)}분 ${seconds % 60}초`,
   depth: '깊이',
@@ -74,6 +76,9 @@ export const UI = {
       figma: '화면이 있으면 참고할 디자인을 붙여요.',
     },
     submit: '올리기',
+    editTitle: '아이디어 수정',
+    save: '저장하기',
+    deleteWarning: '의견과 정리한 내용까지 모두 사라지고 되살릴 수 없어요.',
     empty: '아직 올라온 아이디어가 없어요.',
     show: '의견 보기',
     panel: '아이디어',
@@ -112,6 +117,8 @@ export const UI = {
     figma: 'Figma 주소',
     idea: '아이디어 보기',
     list: 'PRD',
+    deleteWarning:
+      'PRD와 AI와 나눈 이야기, 만들던 코드가 사라지고 되살릴 수 없어요. 아이디어와 의견은 남아서 다듬은 뒤 다시 컨펌할 수 있어요.',
     empty: '아직 컨펌한 아이디어가 없어요.',
   },
   chat: {

@@ -1,4 +1,10 @@
-import type { Confirmation, Idea, IdeaSummary, Opinion } from '../../features/idea/entities/idea.entity.js';
+import type {
+  Confirmation,
+  Idea,
+  IdeaProposal,
+  IdeaSummary,
+  Opinion,
+} from '../../features/idea/entities/idea.entity.js';
 import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 
@@ -18,6 +24,24 @@ export class SqliteIdeaRepository extends IdeaRepository {
       figma ?? null,
       place ? JSON.stringify(place) : null,
     );
+  }
+
+  edit(id: string, { label, body, figma }: Omit<IdeaProposal, 'place'>): void {
+    this.database.run(
+      'UPDATE idea SET label = ?, body = ?, figma = ? WHERE id = ?',
+      label,
+      body,
+      figma ?? null,
+      id,
+    );
+  }
+
+  remove(id: string): void {
+    this.database.atomically(() => {
+      for (const table of ['idea_opinion', 'idea_participant', 'idea_summary'])
+        this.database.run(`DELETE FROM ${table} WHERE idea_id = ?`, id);
+      this.database.run('DELETE FROM idea WHERE id = ?', id);
+    });
   }
 
   findAll(): Idea[] {
@@ -83,6 +107,10 @@ export class SqliteIdeaRepository extends IdeaRepository {
       createdAt,
       id,
     );
+  }
+
+  unconfirm(id: string): void {
+    this.database.run('UPDATE idea SET confirmed_by = NULL, confirmed_at = NULL WHERE id = ?', id);
   }
 
   addSummary(id: string, summary: IdeaSummary): void {

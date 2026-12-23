@@ -53,6 +53,8 @@ let checks: ({ problem: string } | CodeStructure)[];
 
 /** `main`에 합칠 때마다 차례로 일어날 일이에요. 다 쓰면 합쳐져요. */
 let merges: (() => boolean)[];
+/** 사본을 지운 요청이에요. */
+let discarded: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-build-'));
@@ -62,6 +64,7 @@ beforeEach(() => {
   turns = [];
   checks = [];
   merges = [];
+  discarded = [];
   mapped = [];
   builds = started();
   for (const id of ['a', 'b']) {
@@ -91,6 +94,7 @@ function started(): RequestBuildService {
       changes: async ({ base, head }) => [
         { path: `${base}..${head}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
       ],
+      discard: async (id) => void discarded.push(id),
       branch: (id) => `request/${id}`,
     },
     {
@@ -107,6 +111,21 @@ const state = (id = 'a'): string => builds.find(id).state;
 const asked = (count: number): Promise<void> => vi.waitFor(() => expect(turns).toHaveLength(count));
 
 describe('확정한 PRD 만들기', () => {
+  it('만들거나 기다리는 동안과 한 번이라도 합친 뒤에는 만들던 것을 지우지 못해요', async () => {
+    builds.start('a');
+    builds.start('b');
+    for (const id of ['a', 'b']) await expect(builds.discard(id)).rejects.toThrow('취소한 뒤에 지워요.');
+    builds.cancel('b');
+    await builds.discard('b');
+    await asked(1);
+    turns[0].finish(COVERED);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    prds.add('a', SEEN);
+    expect(state()).toBe('ready');
+    await expect(builds.discard('a')).rejects.toThrow('이미 main에 합친');
+    expect(discarded).toEqual(['b']);
+  });
+
   it('PRD를 확정하면 바로 만들고, 검사를 통과하면 main에 합쳐 맵에 반영해요', async () => {
     expect(state()).toBe('ready');
     settled.next('a');

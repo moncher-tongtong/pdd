@@ -75,6 +75,10 @@ export class RequestPrdService {
     this.requestPrdRepository.add(requestId, next);
   }
 
+  forget(requestId: string): void {
+    this.writings.delete(requestId);
+  }
+
   private async write(source: PrdSource): Promise<void> {
     const { id } = source.request;
     const writing: { startedAt: number; problem?: string } = { startedAt: Date.now() / 1000 };

@@ -74,6 +74,14 @@ export class RequestChatService {
     return this.find(requestId);
   }
 
+  /** 지울 요청의 쓰던 답과 옮겨 적던 PRD를 버려요. */
+  forget(requestId: string): void {
+    const reply = this.replies.get(requestId);
+    if (reply && 'abort' in reply) reply.abort.abort();
+    this.replies.delete(requestId);
+    this.requestPrdService.forget(requestId);
+  }
+
   private async reply(request: FeatureRequest): Promise<void> {
     const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
     this.replies.set(request.id, reply);

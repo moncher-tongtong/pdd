@@ -26,5 +26,7 @@ export abstract class AppWorkspace {
   /** 아직 `main`에 없는 것의 범위예요. */
   abstract range(requestId: string, signal: AbortSignal): Promise<ChangeRange>;
   abstract changes(range: ChangeRange): Promise<FileChange[]>;
+  /** 사본과 거기서 만들던 것을 지워요. 사본을 만든 적이 없으면 아무 일도 하지 않아요. */
+  abstract discard(requestId: string): Promise<void>;
   abstract branch(requestId: string): string;
 }

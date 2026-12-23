@@ -114,6 +114,7 @@ describe('서버', () => {
         '/api/flags',
         '/api/metrics',
         '/api/ideas',
+        '/api/ideas/{id}',
         '/api/ideas/{id}/opinions',
         '/api/ideas/{id}/opinions/{opinion}',
         '/api/ideas/{id}/participants/me',

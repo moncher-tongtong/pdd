@@ -139,6 +139,18 @@ export class SqliteDatabase {
       .all(...values);
   }
 
+  /** 하나라도 실패하면 모두 없던 일로 해요. */
+  atomically(work: () => void): void {
+    this.run('BEGIN');
+    try {
+      work();
+      this.run('COMMIT');
+    } catch (error) {
+      this.run('ROLLBACK');
+      throw error;
+    }
+  }
+
   /** `pdd check`처럼 저장하지 않는 명령은 파일을 만들지 않게 처음 쓸 때 열어요. */
   private opened(): DatabaseSync {
     if (!this.connection.isOpen) {
