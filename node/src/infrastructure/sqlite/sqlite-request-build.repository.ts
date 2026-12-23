@@ -17,11 +17,14 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     return row.id as number;
   }
 
-  finish(id: number, problem?: string): void {
+  finish(id: number, { problem, held, merged }: Pick<Build, 'problem' | 'held' | 'merged'>): void {
+    const now = Date.now() / 1000;
     this.database.run(
-      'UPDATE build SET finished_at = ?, problem = ? WHERE id = ?',
-      Date.now() / 1000,
+      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ? WHERE id = ?',
+      now,
       problem ?? null,
+      held ?? null,
+      merged ? now : null,
       id,
     );
   }
@@ -63,6 +66,8 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
         prdVersion: row.prd_id as number,
         finishedAt: (row.finished_at as number | null) ?? undefined,
         problem: (row.problem as string | null) ?? undefined,
+        held: (row.held as string | null) ?? undefined,
+        merged: row.merged_at !== null,
       }
     );
   }

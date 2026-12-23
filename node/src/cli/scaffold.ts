@@ -64,13 +64,13 @@ export async function init(template: string, into: string, names: Names): Promis
 }
 
 /**
- * 적은 뒤에 차례로 돌릴 명령이에요. git 저장소가 아니면 `git init`부터 해요. 마지막에 이 버전의 Claude 플러그인을
- * 프로젝트 설정에 깔아요.
+ * 적은 뒤에 차례로 돌릴 명령이에요. git 저장소가 아니면 `git init`부터 하고, 이 버전의 Claude 플러그인을 프로젝트 설정에
+ * 깔아요. 아직 커밋이 없는 저장소면 마지막에 첫 커밋을 해요. PRD로 앱을 만들 때 이 커밋에서 갈라져 나와요.
  */
 export function steps(into: string, version: string): string[][] {
-  const inRepository = spawnSync('git', ['rev-parse', '--git-dir'], { cwd: into }).status === 0;
+  const git = (...args: string[]): boolean => spawnSync('git', args, { cwd: into }).status === 0;
   return [
-    ...(inRepository ? [] : [['git', 'init']]),
+    ...(git('rev-parse', '--git-dir') ? [] : [['git', 'init', '-b', 'main']]),
     ['mise', 'trust'],
     ['mise', 'install'],
     ['mise', 'exec', '--', 'npm', 'install'],
@@ -87,6 +87,12 @@ export function steps(into: string, version: string): string[][] {
       'plugins',
     ],
     ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'],
+    ...(git('rev-parse', '--quiet', '--verify', 'HEAD')
+      ? []
+      : [
+          ['git', 'add', '--all'],
+          ['git', 'commit', '--quiet', '-m', 'PDD로 앱의 뼈대를 깔았어요'],
+        ]),
   ];
 }
 

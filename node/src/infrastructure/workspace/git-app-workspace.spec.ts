@@ -12,6 +12,7 @@ const STRUCTURE = { nodes: [], links: [], tests: [] };
 const TOOL = `#!/bin/sh
 echo "$(basename "$0") $*" >> "$CALLS"
 case "$*" in
+  "exec -- sh -c"*) shift 4; TEST_DERIVED_DATA=dd sh -c "$@" ;;
   'run check') if [ -f Broken.swift ]; then echo '테스트가 실패했어요' >&2; exit 1; fi ;;
   'run --quiet structure') echo '${JSON.stringify(STRUCTURE)}' ;;
 esac
@@ -107,6 +108,47 @@ describe('앱 저장소의 사본', () => {
     expect(await workspace.check('a', signal)).toEqual({
       problem: '`mise run check`가 실패했어요.\n테스트가 실패했어요',
     });
+  });
+
+  describe('main에 합치기', () => {
+    beforeEach(async () => {
+      await workspace.open('a', PRD, signal);
+      writeFileSync(join(copy, 'Feature.swift'), 'made');
+      await workspace.commit('a', '공유 만듦', signal);
+      mkdirSync(join(copy, 'dd/Logs/Test/1.xcresult'), { recursive: true });
+    });
+
+    it('앱 폴더에 만든 것과 테스트 결과를 옮기고, 겹치지 않는 변경은 그대로 둬요', async () => {
+      writeFileSync(join(app, 'note.txt'), '적던 것');
+      expect(await workspace.merge('a', signal)).toBe(true);
+      expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('made');
+      expect(existsSync(join(app, 'dd/Logs/Test/1.xcresult'))).toBe(true);
+      expect(readFileSync(join(app, 'note.txt'), 'utf8')).toBe('적던 것');
+    });
+
+    it('만드는 사이에 main이 바뀌었으면 합치지 않아요', async () => {
+      commit('Other.swift', 'other');
+      expect(await workspace.merge('a', signal)).toBe(false);
+      expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+    });
+
+    it('커밋하지 않은 변경과 겹치면 그 변경을 지키고 까닭을 말해요', async () => {
+      writeFileSync(join(app, 'Feature.swift'), '적던 것');
+      await expect(workspace.merge('a', signal)).rejects.toThrow('앱 폴더의 변경과 겹쳐서');
+      expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('적던 것');
+    });
+
+    it('앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요', async () => {
+      git('switch', '--quiet', '-c', 'mine');
+      expect(await workspace.merge('a', signal)).toBe(true);
+      expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+      expect(git('rev-parse', 'main')).toBe(git('rev-parse', workspace.branch('a')));
+    });
+  });
+
+  it('앱 폴더의 main에 커밋이 없으면 만들지 않고 알려요', async () => {
+    rmSync(join(app, '.git'), { recursive: true });
+    await expect(workspace.open('a', PRD, signal)).rejects.toThrow('브랜치에 커밋이 있어야');
   });
 
   it('도구를 갖추지 못하면 무엇이 실패했는지 말해요', async () => {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,6 +61,20 @@ describe('init', () => {
     expect(commands).toContain(
       'claude plugin marketplace add moncher-tongtong/pdd#v1.2.3 --scope project --sparse .claude-plugin plugins',
     );
-    expect(commands.at(-1)).toBe('claude plugin install pdd-swift@pdd --scope project');
+    expect(commands).toContain('claude plugin install pdd-swift@pdd --scope project');
+  });
+
+  it('커밋이 없으면 main에 첫 커밋까지 하고, 이미 쓰던 저장소에는 커밋하지 않아요', () => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    const git = (): string[] =>
+      steps(into, '1.2.3')
+        .filter(([command]) => command === 'git')
+        .map(([, name]) => name);
+    expect(git()).toEqual(['init', 'add', 'commit']);
+    execFileSync('git', ['init', '--quiet'], { cwd: into });
+    expect(git()).toEqual(['add', 'commit']);
+    const who = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+    execFileSync('git', [...who, 'commit', '--quiet', '--allow-empty', '-m', '처음'], { cwd: into });
+    expect(git()).toEqual([]);
   });
 });

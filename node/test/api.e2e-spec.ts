@@ -134,6 +134,7 @@ describe('서버', () => {
       '/api/tasks/{id}/votes',
       '/api/requests/{id}/build',
       '/api/requests/{id}/build/steps',
+      '/api/requests/{id}/build/merge',
       '/api/notices',
     ]);
     expect(paths['/api/map'].get!.operationId).toBe('getMap');

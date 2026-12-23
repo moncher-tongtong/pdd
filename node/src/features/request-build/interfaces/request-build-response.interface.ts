@@ -6,6 +6,8 @@ export interface RequestBuildResponse {
   doing?: string;
   /** 만들지 못한 까닭이에요. */
   problem?: string;
+  /** 만들었지만 아직 `main`에 합치지 않은 까닭이에요. */
+  held?: string;
   /** 만든 것이 있는 앱 저장소의 브랜치예요. */
   branch?: string;
 }

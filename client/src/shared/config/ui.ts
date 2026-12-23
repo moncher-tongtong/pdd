@@ -136,7 +136,8 @@ export const UI = {
       queued: '구현 차례 기다림',
       building: '구현하는 중',
       checking: '검사하는 중',
-      built: '구현함',
+      built: '합치기 기다림',
+      merged: 'main에 합침',
       stopped: '구현 멈춤',
     },
     branch: (name: string) => `앱 저장소의 ${name} 브랜치에 있어요.`,
@@ -145,6 +146,7 @@ export const UI = {
     kinds: { skill: '스킬', read: '읽음', edit: '고침', run: '실행', failed: '막힘' },
     start: '만들기',
     retry: '이어서 만들기',
+    merge: 'main에 합치기',
   },
   queue: {
     waiting: '기다리는 결정',

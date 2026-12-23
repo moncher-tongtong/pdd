@@ -7,10 +7,20 @@ import type { Specs } from '../../../utils/shape.util.js';
  * - `queued`: 앞의 요청을 만드는 동안 기다려요.
  * - `building`: 에이전트가 코드와 테스트를 쓰고 있어요.
  * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가 있는지 봐요.
- * - `built`: 검사를 모두 통과했어요.
+ * - `built`: 검사를 모두 통과했지만 아직 `main`에 합치지 않았어요.
+ * - `merged`: `main`에 합쳐서 맵에도 나와요.
  * - `stopped`: 만들지 못하고 멈췄어요.
  */
-export const BUILD_STATES = ['none', 'ready', 'queued', 'building', 'checking', 'built', 'stopped'] as const;
+export const BUILD_STATES = [
+  'none',
+  'ready',
+  'queued',
+  'building',
+  'checking',
+  'built',
+  'merged',
+  'stopped',
+] as const;
 
 /**
  * - `stage`: 서버가 다음 단계로 넘어갔어요.

@@ -35,4 +35,12 @@ export class RequestBuildController {
   postBuild(@Param('id') id: string): RequestBuildResponse {
     return this.requestBuildService.start(id);
   }
+
+  /** POST /api/requests/:id/build/merge 로 사람이 보고 난 것을 `main`에 합쳐요. */
+  @Post('merge')
+  @ApiOperation({ operationId: 'postBuildMerge', summary: '만든 것을 사람이 보고 `main`에 합쳐요.' })
+  @ApiCreatedResponse({ type: RequestBuildDto })
+  postBuildMerge(@Param('id') id: string): RequestBuildResponse {
+    return this.requestBuildService.merge(id);
+  }
 }
