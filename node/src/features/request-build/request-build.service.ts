@@ -27,7 +27,8 @@ interface Running {
 /** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 한 번에 하나만 만들어요. */
 @Injectable()
 export class RequestBuildService implements OnModuleDestroy {
-  private readonly queue: string[] = [];
+  /** 값은 사람이 만든 것을 보고 합치라고 했는지예요. */
+  private readonly queue = new Map<string, boolean>();
   private running?: Running;
 
   constructor(
@@ -38,7 +39,7 @@ export class RequestBuildService implements OnModuleDestroy {
     private readonly appWorkspace: AppWorkspace,
     private readonly buildAgent: BuildAgent,
   ) {
-    taskService.settled.subscribe((requestId) => this.enqueue(requestId));
+    taskService.settled.subscribe((requestId) => this.enqueue(requestId, false));
   }
 
   find(requestId: string): RequestBuildResponse {
@@ -47,13 +48,14 @@ export class RequestBuildService implements OnModuleDestroy {
       const { state, doing } = this.running;
       return { state, doing };
     }
-    if (this.queue.includes(requestId)) return { state: 'queued' };
+    if (this.queue.has(requestId)) return { state: 'queued' };
     if (this.taskService.prdStage(requestId) !== 'settled') return { state: 'none' };
     const build = this.requestBuildRepository.latest(requestId);
     if (build?.prdVersion !== this.requestPrdRepository.latest(requestId)!.version) return { state: 'ready' };
     if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
-    return { state: 'built', branch: this.appWorkspace.branch(requestId) };
+    if (build.merged) return { state: 'merged' };
+    return { state: 'built', held: build.held, branch: this.appWorkspace.branch(requestId) };
   }
 
   steps(requestId: string): BuildStep[] {
@@ -67,7 +69,14 @@ export class RequestBuildService implements OnModuleDestroy {
     if (state === 'none') throw new ConflictException('참여자가 PRD를 모두 확정해야 만들 수 있어요.');
     if (state !== 'ready' && state !== 'stopped')
       throw new ConflictException('이미 만들었거나 만들고 있어요.');
-    this.enqueue(requestId);
+    this.enqueue(requestId, false);
+    return this.find(requestId);
+  }
+
+  /** 화면으로 확인할 규칙까지 사람이 본 것을 `main`에 합쳐요. */
+  merge(requestId: string): RequestBuildResponse {
+    if (this.find(requestId).state !== 'built') throw new ConflictException('만든 것만 합칠 수 있어요.');
+    this.enqueue(requestId, true);
     return this.find(requestId);
   }
 
@@ -75,39 +84,44 @@ export class RequestBuildService implements OnModuleDestroy {
     this.running?.abort.abort();
   }
 
-  private enqueue(requestId: string): void {
-    if (this.queue.includes(requestId)) return;
-    this.queue.push(requestId);
+  private enqueue(requestId: string, looked: boolean): void {
+    this.queue.set(requestId, looked);
     if (!this.running) void this.work();
   }
 
   private async work(): Promise<void> {
-    for (let requestId = this.queue.shift(); requestId; requestId = this.queue.shift()) {
+    for (const [requestId, looked] of this.queue) {
+      this.queue.delete(requestId);
       // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면 다시 들어와요.
       if (this.taskService.prdStage(requestId) !== 'settled') continue;
       const { version, prd } = this.requestPrdRepository.latest(requestId)!;
       const id = this.requestBuildRepository.start(requestId, version);
       this.running = { id, requestId, state: 'building', abort: new AbortController() };
       try {
-        await this.build(this.running, prd);
-        this.note(id, 'stage', '검사를 모두 통과했어요.');
-        this.requestBuildRepository.finish(id);
+        await this.build(this.running, prd, looked);
+        const held = await this.land(this.running, prd, looked);
+        this.requestBuildRepository.finish(id, { held, merged: !held });
       } catch (error) {
         if (this.running.abort.signal.aborted) return;
         const { message } = error as Error;
         this.note(id, 'failed', message);
-        this.requestBuildRepository.finish(id, message);
+        this.requestBuildRepository.finish(id, { problem: message, merged: false });
       }
       this.running = undefined;
     }
   }
 
-  /** 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요. */
-  private async build(running: Running, prd: Prd): Promise<void> {
+  /**
+   * 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
+   *
+   * `made`면 이미 만든 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요.
+   */
+  private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
     const { id, requestId, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(id, 'stage', '앱 저장소의 사본을 준비해요.');
     const folder = await this.appWorkspace.open(requestId, prd, abort.signal);
+    if (made && !(await this.check(running))) return;
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
@@ -124,16 +138,47 @@ export class RequestBuildService implements OnModuleDestroy {
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
       const { covered, question } = checked(outcome);
       if (question) throw new Error(question);
-      running.state = 'checking';
-      running.doing = undefined;
-      this.note(id, 'stage', '서버가 앱의 검사를 다시 돌려요.');
-      const result = await this.appWorkspace.check(requestId, abort.signal);
-      const problem = 'problem' in result ? result.problem : uncovered(prd, covered, result);
+      const problem = await this.check(running, (structure) => uncovered(prd, covered, structure));
       if (!problem) return;
       if (!left) throw new Error(problem);
-      this.note(id, 'failed', problem);
       rework = { session, problem };
     }
+  }
+
+  /** 앱의 검사를 돌리고 걸린 까닭을 돌려줘요. 통과하면 `more`로 더 볼 것을 봐요. */
+  private async check(
+    running: Running,
+    more: (structure: CodeStructure) => string = () => '',
+  ): Promise<string> {
+    const { id, requestId, abort } = running;
+    running.state = 'checking';
+    running.doing = undefined;
+    this.note(id, 'stage', '서버가 앱의 검사를 다시 돌려요.');
+    const result = await this.appWorkspace.check(requestId, abort.signal);
+    const problem = 'problem' in result ? result.problem : more(result);
+    if (problem) this.note(id, 'failed', problem);
+    else this.note(id, 'stage', '검사를 모두 통과했어요.');
+    return problem;
+  }
+
+  /** 확인을 모두 마친 것을 `main`에 합쳐요. 합치지 않았으면 까닭을 돌려줘요. */
+  private async land(running: Running, prd: Prd, looked: boolean): Promise<string | undefined> {
+    const { id, requestId, abort } = running;
+    if (!looked && prd.rules.some(({ check }) => check === 'screen'))
+      return '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.';
+    try {
+      while (!(await this.appWorkspace.merge(requestId, abort.signal))) {
+        this.note(id, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
+        await this.build(running, prd, true);
+      }
+    } catch (error) {
+      abort.signal.throwIfAborted();
+      const { message } = error as Error;
+      this.note(id, 'failed', message);
+      return message;
+    }
+    this.note(id, 'stage', '`main`에 합쳤어요.');
+    return undefined;
   }
 
   private note(id: number, kind: 'stage' | 'failed', text: string): void {

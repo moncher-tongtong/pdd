@@ -6,6 +6,6 @@ export function BuildChip({ requestId }: { requestId: string }) {
   const { data } = useBuild(requestId);
   if (!data || data.state === 'none') return null;
   return (
-    <span className={`chip ${data.state === 'built' ? 's-pass' : ''}`}>{UI.build.states[data.state]}</span>
+    <span className={`chip ${data.state === 'merged' ? 's-pass' : ''}`}>{UI.build.states[data.state]}</span>
   );
 }

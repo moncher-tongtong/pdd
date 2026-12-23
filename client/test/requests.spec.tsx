@@ -20,11 +20,15 @@ const STEPS = [
 
 /** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
 let build: object;
+let posted: string[];
 
 function serve(requests: { ok: boolean; status: number; json: () => Promise<unknown> }): void {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === 'api/requests') return requests;
-    if (init?.method === 'POST') build = { state: 'building', doing: '테스트를 써요.' };
+    if (init?.method === 'POST') {
+      posted.push(url);
+      build = { state: 'building', doing: '테스트를 써요.' };
+    }
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
@@ -41,6 +45,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
 beforeEach(() => {
   window.location.hash = '#/requests';
   build = { state: 'none' };
+  posted = [];
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     'EventSource',
@@ -97,12 +102,15 @@ describe('PRD 화면', () => {
     expect(window.location.hash).toBe('#/requests');
   });
 
-  it('만들었으면 앱 저장소의 어느 브랜치에 있는지 알려요', async () => {
-    build = { state: 'built', branch: 'request/a' };
+  it('저절로 합치지 못했으면 까닭과 브랜치를 알리고, 보고 나서 합치게 해요', async () => {
+    build = { state: 'built', held: '화면으로 확인할 규칙이 남아 있어요.', branch: 'request/a' };
     serve({ ok: true, status: 200, json: async () => [REQUEST] });
     render(<App />);
     const made = within(await screen.findByRole('article', { name: '공유' }));
-    expect(await made.findByText('앱 저장소의 request/a 브랜치에 있어요.')).toBeTruthy();
-    expect(made.getByText('구현함')).toBeTruthy();
+    const told = await made.findByText(/화면으로 확인할 규칙이 남아 있어요/);
+    expect(told.textContent).toContain('request/a');
+    fireEvent.click(made.getByRole('button', { name: 'main에 합치기' }));
+    await screen.findByText('구현하는 중');
+    expect(posted).toEqual(['api/requests/a/build/merge']);
   });
 });

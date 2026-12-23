@@ -9,5 +9,11 @@ export abstract class AppWorkspace {
   abstract commit(requestId: string, message: string, signal: AbortSignal): Promise<void>;
   /** 앱의 검사를 돌려요. 걸리면 고칠 것을 `problem`으로, 통과하면 읽은 구조를 돌려줘요. */
   abstract check(requestId: string, signal: AbortSignal): Promise<{ problem: string } | CodeStructure>;
+  /**
+   * 만든 것을 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면 까닭을 던져요.
+   *
+   * 만드는 사이에 `main`이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요.
+   */
+  abstract merge(requestId: string, signal: AbortSignal): Promise<boolean>;
   abstract branch(requestId: string): string;
 }

@@ -16,5 +16,11 @@ export function BuildProgress({ requestId }: { requestId: string }) {
         {data.problem}
       </p>
     );
-  return data?.branch && <p className="fm-muted">{UI.build.branch(data.branch)}</p>;
+  if (!data?.branch) return null;
+  return (
+    <p className="fm-muted req-problem">
+      {data.held && `${data.held}\n`}
+      {UI.build.branch(data.branch)}
+    </p>
+  );
 }

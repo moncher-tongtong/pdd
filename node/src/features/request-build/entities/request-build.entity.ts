@@ -11,6 +11,10 @@ export interface Build {
   finishedAt?: number;
   /** 만들지 못한 까닭이에요. */
   problem?: string;
+  /** 만들었지만 `main`에 합치지 않은 까닭이에요. */
+  held?: string;
+  /** `main`에 합쳤는지예요. */
+  merged: boolean;
 }
 
 /** 만들면서 한 일 하나예요. */

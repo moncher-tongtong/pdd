@@ -76,7 +76,9 @@ const TABLES = `
     prd_id INTEGER NOT NULL REFERENCES prd (id),
     created_at REAL NOT NULL,
     finished_at REAL,
-    problem TEXT
+    problem TEXT,
+    held TEXT,
+    merged_at REAL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS build_step (
     id INTEGER PRIMARY KEY,
@@ -106,8 +108,10 @@ const REQUESTS_TO_IDEAS = `
 
 /** 표를 만든 뒤에 더한 칸이에요. 앞서 만든 파일에는 없어서 열 때 더해요. */
 const ADDED = [
-  ['task', 'ask'],
-  ['idea', 'place'],
+  ['task', 'ask', 'TEXT'],
+  ['idea', 'place', 'TEXT'],
+  ['build', 'held', 'TEXT'],
+  ['build', 'merged_at', 'REAL'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
@@ -136,10 +140,10 @@ export class SqliteDatabase {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
       this.connection.exec(TABLES + REQUESTS_TO_IDEAS);
-      for (const [table, column] of ADDED) {
+      for (const [table, column, type] of ADDED) {
         const columns = this.connection.prepare(`PRAGMA table_info(${table})`).all();
         if (columns.some(({ name }) => name === column)) continue;
-        this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+        this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
       }
     }
     return this.connection;

@@ -7,6 +7,7 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiProperty({ enum: BUILD_STATES, enumName: 'BuildState' }) state!: BuildState;
   @ApiPropertyOptional({ description: '만드는 동안 에이전트가 마지막으로 한 말이에요.' }) doing?: string;
   @ApiPropertyOptional({ description: '만들지 못한 까닭이에요.' }) problem?: string;
+  @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;
 }
 

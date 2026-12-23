@@ -14,6 +14,17 @@ const LOCAL_SETTINGS = 'mise.local.toml';
 /** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
 const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
+/**
+ * 맵의 스캐너는 앱 폴더의 마지막 테스트 결과를 읽어요. 사본에서 통과한 결과를 옮겨야 합친 규칙이 확인된 것으로 나와요.
+ * 어디에 쌓이는지는 앱의 `mise.toml`이 정해요. `$0`은 앱 저장소예요.
+ */
+const SHARE_RESULTS = `set -e
+to="$0/$TEST_DERIVED_DATA/Logs/Test"
+mkdir -p "$to"
+cp -R "$(ls -td "$TEST_DERIVED_DATA"/Logs/Test/*.xcresult | head -n 1)" "$to"`;
+
+const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 만들 수 있어요. \`${MAIN}\`에 커밋한 뒤 이어서 만들어요.`;
+
 /** 요청마다 앱 저장소의 git 워크트리를 하나씩 둬요. */
 export class GitAppWorkspace extends AppWorkspace {
   /** `app`은 앱 저장소이고 `root`는 사본을 모아 두는 폴더예요. */
@@ -66,6 +77,23 @@ export class GitAppWorkspace extends AppWorkspace {
     return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
   }
 
+  async merge(requestId: string, signal: AbortSignal): Promise<boolean> {
+    const branch = this.branch(requestId);
+    const { ok: current } = await run(['git', 'merge-base', '--is-ancestor', MAIN, branch], this.app, signal);
+    if (!current) return false;
+    const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
+    // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
+    const move =
+      opened === MAIN
+        ? ['git', 'merge', '--quiet', '--ff-only', branch]
+        : ['git', 'fetch', '--quiet', '.', `${branch}:${MAIN}`];
+    await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], this.copy(requestId), signal);
+    const { ok, tail } = await run(move, this.app, signal);
+    if (!ok)
+      throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
+    return true;
+  }
+
   branch(requestId: string): string {
     return `request/${requestId}`;
   }
@@ -75,6 +103,8 @@ export class GitAppWorkspace extends AppWorkspace {
   }
 
   private async create(requestId: string, signal: AbortSignal): Promise<true> {
+    const { ok } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], this.app, signal);
+    if (!ok) throw new Error(NO_MAIN);
     const add = ['git', 'worktree', 'add', '-b', this.branch(requestId), this.copy(requestId), MAIN];
     await must(add, this.app, signal);
     return true;
