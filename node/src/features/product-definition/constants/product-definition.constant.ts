@@ -38,3 +38,10 @@ export const PRODUCT_DEFINITION_SPECS: Specs = {
   },
   wording: { from: id, to: id, label: { type: 'text' }, when: { type: 'text' } },
 };
+
+export const PLACE_KINDS = ['line', 'product', 'feature'] as const;
+
+export const PLACE_SPEC: Specs[string] = {
+  kind: { type: 'choice', choices: PLACE_KINDS, required: true },
+  id,
+};

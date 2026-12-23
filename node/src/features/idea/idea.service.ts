@@ -8,21 +8,18 @@ import {
 } from '@nestjs/common';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
-import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import { RequestBuildService } from '../request-build/request-build.service.js';
+import { ProductDefinitionService, toldPlace } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
-import { TeamService } from '../team/team.service.js';
+import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
 import { IDEA_SPECS } from './constants/idea.constant.js';
-import type { Idea, IdeaProposal, IdeaSummary, NamedPlace, Opinion, Place } from './entities/idea.entity.js';
+import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
 import type { IdeaResponse } from './interfaces/idea-response.interface.js';
 import { IdeaWriter } from './interfaces/idea-writer.interface.js';
 
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
-const PLACES: Record<Place['kind'], string> = { line: '제품군', product: '제품', feature: '기능' };
 const now = (): number => Date.now() / 1000;
 
 /** 의견을 모아 다듬고, 올린 사람이 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
@@ -37,7 +34,6 @@ export class IdeaService {
     private readonly teamService: TeamService,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly featureRequestService: FeatureRequestService,
-    private readonly requestBuildService: RequestBuildService,
     private readonly requestChatService: RequestChatService,
     private readonly taskService: TaskService,
   ) {}
@@ -53,8 +49,8 @@ export class IdeaService {
 
   /** 올린 사람은 참여자가 돼요. */
   propose(form: unknown): IdeaResponse {
-    const proposal = proposed<IdeaProposal>(form, 'proposal');
-    const place = proposal.place && this.named(proposal.place);
+    const proposal = shaped<IdeaProposal>(form, 'proposal');
+    const place = proposal.place && this.productDefinitionService.named(proposal.place);
     const { me } = this.teamService.find();
     const id = randomUUID().slice(0, 8);
     this.ideaRepository.add({ ...proposal, place, id, author: me, createdAt: now() });
@@ -65,7 +61,7 @@ export class IdeaService {
   /** 정리도 처음부터 다시 해요. 더한 의견과 참여자, 맵에서 고른 자리는 그대로예요. */
   edit(id: string, form: unknown): IdeaResponse {
     this.own(this.unconfirmed(id), '고칠');
-    this.ideaRepository.edit(id, proposed(form, 'edit'));
+    this.ideaRepository.edit(id, shaped(form, 'edit'));
     return this.summarize(id);
   }
 
@@ -118,22 +114,11 @@ export class IdeaService {
     if (idea.author !== team.me) throw new ForbiddenException(this.blocked(idea, team));
     const blocked = this.blocked(idea, team);
     if (blocked) throw new ConflictException(blocked);
-    const { label, figma } = idea;
-    this.featureRequestService.open({ id, label, figma, idea: this.brief(idea, team) });
+    const { label, figma, author, participants } = idea;
+    const brief = this.brief(idea, team);
+    this.featureRequestService.open({ id, label, figma, idea: brief, author, participants, direct: false });
     this.ideaRepository.confirm(id, { member: team.me, createdAt: now() });
     this.requestChatService.ask(id);
-    return this.one(id);
-  }
-
-  /** PRD와 나눈 대화, 만들던 것을 지우고 아이디어로 돌아가요. 다듬어서 다시 컨펌할 수 있어요. */
-  async unconfirm(id: string): Promise<IdeaResponse> {
-    const idea = this.find(id);
-    if (!idea.confirmation) throw new ConflictException('아직 컨펌하지 않아서 지울 PRD가 없어요.');
-    this.own(idea, 'PRD를 지울');
-    await this.requestBuildService.discard(id);
-    this.requestChatService.forget(id);
-    this.featureRequestService.remove(id);
-    this.ideaRepository.unconfirm(id);
     return this.one(id);
   }
 
@@ -159,7 +144,7 @@ export class IdeaService {
     const lines = (title: string, items: string[]): string[] =>
       items.length ? [`${title}\n${items.map((item) => `- ${item}`).join('\n')}`] : [];
     return [
-      ...(place ? [`맵에서 고른 ${PLACES[place.kind]}: ${place.label}`] : []),
+      ...(place ? [toldPlace(place)] : []),
       body,
       ...lines('컨펌한 정리', [
         ...(problem ? [`문제: ${problem}`] : []),
@@ -171,20 +156,6 @@ export class IdeaService {
         kept.map(({ author, text }) => `${nameOf(author, team)}: ${text}`),
       ),
     ].join('\n\n');
-  }
-
-  private named({ kind, id }: Place): NamedPlace {
-    const {
-      lines = [],
-      products = [],
-      features = [],
-    } = (this.productDefinitionService.find()?.value ?? {}) as Partial<ProductDefinition>;
-    const feature = features.find((item) => kind === 'feature' && item.id === id);
-    const product = products.find((item) => item.id === (kind === 'product' ? id : feature?.product));
-    const line = lines.find((item) => item.id === (kind === 'line' ? id : product?.line));
-    const path = [line, product, feature].filter((item) => item !== undefined);
-    if (path.at(-1)?.id !== id) throw new BadRequestException('맵에서 사라진 자리예요. 다시 골라요.');
-    return { kind, id, label: path.map(({ label }) => label).join(' › ') };
   }
 
   private one(id: string): IdeaResponse {
@@ -205,7 +176,7 @@ export class IdeaService {
 
   private own({ author }: Idea, what: string): void {
     const team = this.teamService.find();
-    if (author !== team.me) throw new ForbiddenException(onlyAuthor(author, team, what));
+    if (author !== team.me) throw new ForbiddenException(onlyFor(author, team, what));
   }
 
   private told(idea: Idea, team: TeamResponse): IdeaResponse {
@@ -225,12 +196,7 @@ export class IdeaService {
       problem: this.writings.get(idea.id)?.problem,
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
-      kept: confirmation && this.kept(idea, team),
     };
-  }
-
-  private kept({ id, author }: Idea, team: TeamResponse): string | undefined {
-    return author === team.me ? this.requestBuildService.kept(id) : onlyAuthor(author, team, 'PRD를 지울');
   }
 
   private summaryState({ id }: Idea): IdeaResponse['summaryState'] {
@@ -241,7 +207,7 @@ export class IdeaService {
 
   private blocked(idea: Idea, team: TeamResponse): string | undefined {
     const { me, members, ideaQuorum } = team;
-    if (idea.author !== me) return onlyAuthor(idea.author, team, '컨펌할');
+    if (idea.author !== me) return onlyFor(idea.author, team, '컨펌할');
     const short = ideaQuorum - members.filter(({ id }) => idea.participants.includes(id)).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);
@@ -250,29 +216,9 @@ export class IdeaService {
   }
 }
 
-const nameOf = (id: string, { members }: TeamResponse): string =>
-  members.find((member) => member.id === id)?.name ?? '나간 사람';
-
-const onlyAuthor = (author: string, team: TeamResponse, what: string): string =>
-  `${nameOf(author, team)} 님만 ${what} 수 있어요.`;
-
-function proposed<Form extends Pick<IdeaProposal, 'figma'>>(form: unknown, name: string): Form {
-  const proposal = shaped<Form>(form, name);
-  if (proposal.figma && !isFigma(proposal.figma)) {
-    throw new BadRequestException('Figma 주소는 https://www.figma.com/ 으로 시작해야 해요.');
-  }
-  return proposal;
-}
-
 function shaped<Form>(form: unknown, name: string): Form {
   const filled = tidied(form);
   const errors = shapeErrors(filled, IDEA_SPECS, name, '$');
   if (errors.length) throw new BadRequestException(errors);
   return filled as Form;
-}
-
-/** 화면이 링크로 걸고 나중에 AI가 여는 주소라서 다른 곳은 받지 않아요. */
-function isFigma(address: string): boolean {
-  const url = URL.parse(address);
-  return url?.protocol === 'https:' && /^(www\.)?figma\.com$/.test(url.hostname);
 }

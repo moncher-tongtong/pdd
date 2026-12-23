@@ -12,6 +12,8 @@ export interface RequestBuildResponse {
   problem?: string;
   /** 만들었지만 아직 `main`에 합치지 않은 까닭이에요. */
   held?: string;
+  /** 지금 PRD를 지울 수 없는 까닭이에요. */
+  kept?: string;
   /** 만든 것이 있는 앱 저장소의 브랜치예요. */
   branch?: string;
 }

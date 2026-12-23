@@ -66,6 +66,10 @@ export class RequestBuildService implements OnModuleDestroy {
 
   find(requestId: string): RequestBuildResponse {
     this.featureRequestService.find(requestId);
+    return { ...this.now(requestId), kept: this.kept(requestId) };
+  }
+
+  private now(requestId: string): RequestBuildResponse {
     if (this.running?.requestId === requestId) {
       const { state, merging, doing, startedAt, abort } = this.running;
       return { state: merging ? 'merging' : state, doing, startedAt, cancelable: !abort.signal.aborted };

@@ -41,7 +41,11 @@ const TABLES = `
     label TEXT NOT NULL,
     idea TEXT NOT NULL,
     figma TEXT,
-    deploy_now INTEGER NOT NULL
+    deploy_now INTEGER NOT NULL,
+    direct INTEGER NOT NULL DEFAULT 0,
+    author TEXT NOT NULL DEFAULT 'owner',
+    participants TEXT NOT NULL DEFAULT '["owner"]',
+    place TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS chat_message (
     id INTEGER PRIMARY KEY,
@@ -98,16 +102,6 @@ const TABLES = `
   ) STRICT;
 `;
 
-/** 아이디어를 나누기 전에 받은 요청이에요. 서버를 띄운 사람이 올리고 컨펌한 것으로 옮겨요. */
-const REQUESTS_TO_IDEAS = `
-  INSERT INTO idea (id, created_at, author, label, body, figma, confirmed_by, confirmed_at)
-    SELECT id, created_at, 'owner', label, idea, figma, 'owner', created_at
-    FROM feature_request WHERE id NOT IN (SELECT id FROM idea);
-  INSERT INTO idea_participant (idea_id, member, created_at)
-    SELECT id, author, created_at FROM idea
-    WHERE confirmed_by IS NOT NULL AND id NOT IN (SELECT idea_id FROM idea_participant);
-`;
-
 /** 셀 행동을 꼭 정하게 하기 전에 확정했거나 확정을 받던 PRD예요. 사람들이 이미 본 것이라 다시 정하게 하지 않아요. */
 const CONFIRMED_WITHOUT_EVENTS = `
   UPDATE prd SET body = json_set(body, '$.uncounted', '셀 행동을 꼭 정하기 전에 확정을 올렸어요.')
@@ -124,6 +118,10 @@ const ADDED = [
   ['build', 'base', 'TEXT'],
   ['build', 'head', 'TEXT'],
   ['idea_opinion', 'dropped', 'INTEGER NOT NULL DEFAULT 0'],
+  ['feature_request', 'direct', 'INTEGER NOT NULL DEFAULT 0'],
+  ['feature_request', 'author', "TEXT NOT NULL DEFAULT 'owner'"],
+  ['feature_request', 'participants', `TEXT NOT NULL DEFAULT '["owner"]'`],
+  ['feature_request', 'place', 'TEXT'],
 ] as const;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
@@ -163,7 +161,7 @@ export class SqliteDatabase {
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
-      this.connection.exec(TABLES + REQUESTS_TO_IDEAS + CONFIRMED_WITHOUT_EVENTS);
+      this.connection.exec(TABLES + CONFIRMED_WITHOUT_EVENTS);
       for (const [table, column, type] of ADDED) {
         if (!this.has(table, column))
           this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

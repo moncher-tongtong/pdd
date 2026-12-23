@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import { IdeaRepository } from '../idea/interfaces/idea-repository.interface.js';
 import { TaskService } from '../task/task.service.js';
 import { TeamService } from '../team/team.service.js';
 import type { RequestDeployResponse } from './interfaces/request-deploy-response.interface.js';
@@ -10,7 +9,6 @@ import type { RequestDeployResponse } from './interfaces/request-deploy-response
 export class RequestDeployService {
   constructor(
     private readonly featureRequestService: FeatureRequestService,
-    private readonly ideaRepository: IdeaRepository,
     private readonly teamService: TeamService,
     private readonly taskService: TaskService,
   ) {}
@@ -34,9 +32,7 @@ export class RequestDeployService {
 
   private blocked(requestId: string): string | undefined {
     if (this.taskService.prdStage(requestId) === 'settled') return 'PRD를 확정한 뒤에는 바꿀 수 없어요.';
-    const { participants } = this.ideaRepository.findAll().find(({ id }) => id === requestId)!;
-    return participants.includes(this.teamService.find().me)
-      ? undefined
-      : '아이디어의 참여자만 바꿀 수 있어요.';
+    const { participants } = this.featureRequestService.find(requestId);
+    return participants.includes(this.teamService.find().me) ? undefined : '참여자만 바꿀 수 있어요.';
   }
 }

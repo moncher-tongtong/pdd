@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '@/app/App';
-import type { FeatureRequest } from '@/entities/feature-request';
+import type { DirectWork, FeatureRequest } from '@/entities/feature-request';
 import type { Idea } from '@/entities/idea';
 import { view } from '../../node/test/base.js';
 
@@ -10,6 +10,9 @@ const REQUEST: FeatureRequest = {
   idea: '친구에게 보내요.',
   figma: 'https://www.figma.com/design/abc',
   deployNow: true,
+  direct: false,
+  author: 'owner',
+  participants: ['owner'],
   createdAt: 1,
 };
 
@@ -25,6 +28,15 @@ const IDEA: Idea = {
   mine: true,
   joined: true,
   summaryState: 'ready',
+};
+
+const WORK: DirectWork = {
+  id: 'a',
+  label: '공유',
+  mine: true,
+  joined: true,
+  stage: 'drafting',
+  participants: ['나'],
 };
 
 const STEPS = [
@@ -58,12 +70,24 @@ let build: object;
 let posted: string[];
 /** 지금 PRD를 지울 수 없는 까닭이에요. */
 let kept: string | undefined;
-let unconfirmed: boolean;
+let removed: boolean;
+/** 바로 시작한 작업의 참여자예요. */
+let works: DirectWork[];
+/** 바로 시작하려고 보낸 작업이에요. */
+let started: unknown;
 /** 고쳐서 보낸 PRD예요. */
 let edited: unknown;
 
 function serve(requests: { ok: boolean; status: number; json: () => Promise<unknown> }): void {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === 'api/requests/direct' && init?.method === 'POST') {
+      started = JSON.parse(init.body as string);
+      return { ok: true, status: 201, json: async () => works[0] };
+    }
+    if (url === 'api/requests/direct/a/participants/me') {
+      works = [{ ...works[0], joined: init?.method === 'PUT' }];
+      return { ok: true, status: 200, json: async () => works[0] };
+    }
     if (url === 'api/requests') return requests;
     if (init?.method === 'POST') {
       posted.push(url);
@@ -74,19 +98,20 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       const prd = { ...PRD, excluded: ['영상'] };
       return { ok: true, status: 200, json: async () => ({ state: 'settled', left: [], prd, version: 4 }) };
     }
-    if (url === 'api/ideas/a/confirmation') {
-      unconfirmed = true;
-      return { ok: true, status: 200, json: async () => IDEA };
+    if (url === 'api/requests/a') {
+      removed = true;
+      return { ok: true, status: 204 };
     }
     if (init?.method === 'DELETE') build = { ...WORKING, state: 'merging', cancelable: false };
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
-      'api/ideas': [{ ...IDEA, kept }],
+      'api/ideas': [IDEA],
+      'api/requests/direct': works,
       'api/requests/a/chat': { state: 'new', messages: [] },
       'api/requests/a/prd': { state: 'settled', left: [], prd: PRD, version: 3 },
-      'api/requests/a/build': build,
+      'api/requests/a/build': { ...build, kept },
       'api/requests/a/build/steps': STEPS,
       'api/requests/a/build/changes': CHANGES,
     };
@@ -98,8 +123,9 @@ beforeEach(() => {
   window.location.hash = '#/requests';
   build = { state: 'none' };
   posted = [];
+  works = [];
   kept = undefined;
-  unconfirmed = false;
+  removed = false;
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     'EventSource',
@@ -107,6 +133,15 @@ beforeEach(() => {
       close(): void {}
     },
   );
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  Element.prototype.scrollTo = () => {};
 });
 beforeAll(() => {
   // jsdom에는 아직 없어요.
@@ -121,7 +156,7 @@ describe('PRD 화면', () => {
     serve({ ok: false, status: 500, json: async () => ({ message: '파일을 열지 못했어요.' }) });
     render(<App />);
     expect((await screen.findByRole('alert')).textContent).toBe('파일을 열지 못했어요.');
-    expect(screen.queryByText('아직 컨펌한 아이디어가 없어요.')).toBeNull();
+    expect(screen.queryByText('아직 PRD가 없어요.')).toBeNull();
   });
 
   it('Figma와 즉시 배포를 보여 주고, 나온 아이디어로 갈 수 있어요', async () => {
@@ -135,8 +170,65 @@ describe('PRD 화면', () => {
     expect(card.queryByRole('button', { name: '만들기' })).toBeNull();
   });
 
+  it('아이디어 없이 작업을 바로 시작하면 옆에 대화가 열리고, 돌아갈 아이디어는 없어요', async () => {
+    started = undefined;
+    works = [WORK];
+    const list = async () => (removed || !started ? [] : [{ ...REQUEST, direct: true }]);
+    serve({ ok: true, status: 200, json: list });
+    render(<App />);
+    window.location.hash = (await screen.findByRole('link', { name: '작업 바로 시작' })).getAttribute(
+      'href',
+    )!;
+    const form = within(await screen.findByRole('form', { name: '작업 바로 시작' }));
+    fireEvent.change(form.getByLabelText('작업 이름'), { target: { value: '공유' } });
+    fireEvent.change(form.getByLabelText(/^무엇을 할까요/), { target: { value: '보내요.' } });
+    fireEvent.click(form.getByRole('button', { name: '시작하기' }));
+    await screen.findByRole('complementary', { name: 'AI와 이야기' });
+    expect(started).toEqual({ label: '공유', body: '보내요.', figma: '' });
+    const card = within(await screen.findByRole('article', { name: '공유' }));
+    expect(card.queryByRole('link', { name: '아이디어 보기' })).toBeNull();
+    fireEvent.click(await card.findByRole('button', { name: '삭제' }));
+    const ask = within(screen.getByRole('dialog', { name: '삭제할까요?' }));
+    expect(ask.queryByText(/아이디어와 의견은 남아서/)).toBeNull();
+    fireEvent.click(ask.getByRole('button', { name: '삭제' }));
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/requests'));
+  });
+
+  it('맵에서 고른 기능에도 작업을 시작하고, 시작한 것을 거기서 보여 줘요', async () => {
+    window.location.hash = '#/map';
+    const place = { kind: 'feature' as const, id: 'style', label: '카메라 › 필름 › 스타일' };
+    works = [
+      { ...WORK, place, stage: 'deciding' },
+      { ...WORK, id: 'b', label: '인쇄' },
+    ];
+    serve({ ok: true, status: 200, json: async () => [] });
+    render(<App />);
+    await screen.findByRole('img', { name: '맵' });
+    fireEvent.click(document.querySelector('.pm [data-key="style"]')!);
+    const link = await screen.findByRole('link', { name: /^공유/ });
+    expect([link.getAttribute('href'), link.textContent]).toEqual(['#/requests/a', '공유확정 대기']);
+    expect(screen.queryByRole('link', { name: /^인쇄/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '작업 바로 시작' }));
+    const form = within(screen.getByRole('form', { name: '작업 바로 시작' }));
+    fireEvent.change(form.getByLabelText('작업 이름'), { target: { value: '색' } });
+    fireEvent.change(form.getByLabelText(/^무엇을 할까요/), { target: { value: '바꿔요.' } });
+    fireEvent.click(form.getByRole('button', { name: '시작하기' }));
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/requests/a'));
+    expect(started).toMatchObject({ label: '색', place: { kind: 'feature', id: 'style' } });
+  });
+
+  it('다른 사람이 바로 시작한 작업은 확정하기 전까지 참여하거나 그만둬요', async () => {
+    works = [{ ...WORK, mine: false, joined: false, participants: ['민지'] }];
+    serve({ ok: true, status: 200, json: async () => [{ ...REQUEST, direct: true }] });
+    render(<App />);
+    const card = within(await screen.findByRole('article', { name: '공유' }));
+    fireEvent.click(await card.findByRole('button', { name: '참여하기' }));
+    await card.findByRole('button', { name: '참여 그만하기' });
+    expect(card.getByText('참여 1명').title).toBe('민지');
+  });
+
   it('PRD를 지우기 전에 무엇이 사라지는지 묻고, 지우면 아이디어로 돌아가요', async () => {
-    serve({ ok: true, status: 200, json: async () => (unconfirmed ? [] : [REQUEST]) });
+    serve({ ok: true, status: 200, json: async () => (removed ? [] : [REQUEST]) });
     render(<App />);
     const card = within(await screen.findByRole('article', { name: '공유' }));
     fireEvent.click(await card.findByRole('button', { name: '삭제' }));
@@ -144,7 +236,7 @@ describe('PRD 화면', () => {
     ask.getByText(/아이디어와 의견은 남아서/);
     fireEvent.click(ask.getByRole('button', { name: '삭제' }));
     await vi.waitFor(() => expect(window.location.hash).toBe('#/ideas/a'));
-    expect(unconfirmed).toBe(true);
+    expect(removed).toBe(true);
   });
 
   it('PRD를 그 자리에서 고치고, 저장하면 고친 PRD를 펼쳐 보여 줘요', async () => {

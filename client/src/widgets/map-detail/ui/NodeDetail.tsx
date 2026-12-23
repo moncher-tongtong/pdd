@@ -4,7 +4,7 @@ import type { MapView, Remote } from '@/entities/map';
 import { UI } from '@/shared/config/ui';
 import { Head, ListSection } from '@/shared/ui/panel';
 import { FeatureSignals } from './FeatureSignals';
-import { PlaceIdeas } from './PlaceIdeas';
+import { PlacePlans } from './PlacePlans';
 import { Jump } from './Jump';
 
 export function FeatureDetail({
@@ -33,7 +33,7 @@ export function FeatureDetail({
           {feature.hypothesis}
         </div>
       </div>
-      <PlaceIdeas key={feature.id} kind="feature" id={feature.id} />
+      <PlacePlans key={feature.id} kind="feature" id={feature.id} />
       <RuleList rules={feature.rules.map((id) => rules.get(id)!)} />
       <Ends id={feature.id} view={view} />
       <FeatureSignals feature={feature.id} view={view} remote={remote} />

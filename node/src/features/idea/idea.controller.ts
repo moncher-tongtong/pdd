@@ -111,14 +111,4 @@ export class IdeaController {
   postConfirmation(@Param('id') id: string): IdeaResponse {
     return this.ideaService.confirm(id);
   }
-
-  @Delete(':id/confirmation')
-  @ApiOperation({
-    operationId: 'deleteConfirmation',
-    summary: 'PRD와 대화, 만들던 것을 지우고 컨펌하기 전으로 돌아가요.',
-  })
-  @ApiOkResponse({ type: IdeaDto })
-  deleteConfirmation(@Param('id') id: string): Promise<IdeaResponse> {
-    return this.ideaService.unconfirm(id);
-  }
 }

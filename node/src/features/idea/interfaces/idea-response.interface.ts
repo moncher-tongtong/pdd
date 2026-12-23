@@ -1,10 +1,5 @@
-import type {
-  IdeaProposal,
-  IdeaStage,
-  IdeaSummary,
-  NamedPlace,
-  SummaryState,
-} from '../entities/idea.entity.js';
+import type { NamedPlace } from '../../product-definition/entities/product-definition.entity.js';
+import type { IdeaProposal, IdeaStage, IdeaSummary, SummaryState } from '../entities/idea.entity.js';
 
 /** 사람은 모두 id가 아니라 이름으로 내놓아요. */
 export interface IdeaResponse extends IdeaProposal {
@@ -30,8 +25,6 @@ export interface IdeaResponse extends IdeaProposal {
   blocked?: string;
   /** 컨펌한 사람이에요. 있으면 같은 id의 요청에서 PRD를 쓰고 있어요. */
   confirmedBy?: string;
-  /** 컨펌한 뒤에, 지금 내가 PRD를 지울 수 없는 까닭이에요. */
-  kept?: string;
 }
 
 export interface OpinionResponse {

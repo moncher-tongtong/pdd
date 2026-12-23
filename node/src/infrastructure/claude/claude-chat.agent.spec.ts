@@ -2,12 +2,20 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { ClaudeChatAgent } from './claude-chat.agent.js';
 
 const TURN: ChatTurn = {
   left: [],
   policies: [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }],
-  request: { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: true, createdAt: 1 },
+  request: {
+    id: 'a',
+    label: '공유',
+    idea: '사진을 보내고 싶어요.',
+    deployNow: true,
+    ...FROM_IDEA,
+    createdAt: 1,
+  },
   messages: [
     { author: 'agent', text: '누구에게 보내요?' },
     { author: 'person', text: '친구요' },

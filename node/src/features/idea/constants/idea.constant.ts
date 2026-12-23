@@ -1,5 +1,6 @@
-import { id, text } from '../../../utils/shape.util.js';
+import { text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
+import { PLACE_SPEC } from '../../product-definition/constants/product-definition.constant.js';
 import { PRD_STAGES } from '../../task/constants/task.constant.js';
 
 /**
@@ -12,15 +13,12 @@ export const SUMMARY_STATES = ['writing', 'stale', 'ready'] as const;
 /** `gathering`은 컨펌하기 전에 의견을 모으는 때예요. 컨펌하면 PRD의 단계를 따라가요. */
 export const IDEA_STAGES = ['gathering', ...PRD_STAGES] as const;
 
-/** 아이디어를 붙일 수 있는 맵의 자리예요. */
-export const PLACE_KINDS = ['line', 'product', 'feature'] as const;
-
-const edit: Specs[string] = { label: text, body: text, figma: { type: 'text' } };
+const edit: Specs[string] = { label: text, body: text, figma: { type: 'figma' } };
 
 export const IDEA_SPECS: Specs = {
   edit,
   proposal: { ...edit, place: { type: 'object', of: 'place' } },
-  place: { kind: { type: 'choice', choices: PLACE_KINDS, required: true }, id },
+  place: PLACE_SPEC,
   opinion: { text },
   summary: {
     problem: { type: 'text' },

@@ -6,7 +6,7 @@ import { UI } from '@/shared/config/ui';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Head, Section } from '@/shared/ui/panel';
 import { BondDetail } from './BondDetail';
-import { PlaceIdeas } from './PlaceIdeas';
+import { PlacePlans } from './PlacePlans';
 import { FeatureDetail, OutsideDetail } from './NodeDetail';
 
 /** 맵에서 고른 것의 정의를 맵 옆에 보여 주는 자리예요. 고른 것이 없으면 숨어요. */
@@ -34,7 +34,7 @@ function Detail({ token, view, remote }: { token: string; view: MapView; remote?
         <>
           <Head kicker={UI.sorts.line}>{target.line.label}</Head>
           <Section title={UI.goal}>{target.line.goal}</Section>
-          <PlaceIdeas key={token} kind="line" id={target.line.id} />
+          <PlacePlans key={token} kind="line" id={target.line.id} />
         </>
       );
     case 'product':
@@ -45,7 +45,7 @@ function Detail({ token, view, remote }: { token: string; view: MapView; remote?
             <Flags flags={target.product.flags} />
           </div>
           <Section title={UI.problem}>{target.product.problem}</Section>
-          <PlaceIdeas key={token} kind="product" id={target.product.id} />
+          <PlacePlans key={token} kind="product" id={target.product.id} />
         </>
       );
     case 'feature':

@@ -5,10 +5,10 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
-import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { TeamService } from '../team/team.service.js';
@@ -54,29 +54,25 @@ let root: string;
 let writer: FakeWriter;
 let prds: RequestPrdService;
 let requests: FeatureRequestService;
-let ideas: SqliteIdeaRepository;
+let database: SqliteDatabase;
 let id: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-prd-'));
   writer = new FakeWriter();
-  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new SqliteDatabase(join(root, 'pdd.db'));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
   const chats = new SqliteRequestChatRepository(database);
-  ideas = new SqliteIdeaRepository(database);
-  ideas.add({ id: 'a', label: '공유', body: '보내고 싶어요.', author: 'owner', createdAt: 1 });
-  ideas.join('a', 'owner');
   prds = new RequestPrdService(
     requests,
-    ideas,
     definitions,
     new TeamService(new SqliteTeamRepository(database)),
     chats,
     new SqliteRequestPrdRepository(database),
     writer,
   );
-  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.' }).id;
+  id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   chats.add(id, { author: 'person', text: '친구에게요' });
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -203,8 +199,8 @@ describe('요청의 PRD', () => {
     expect(() => prds.edit(id, {})).toThrow(ConflictException);
     writer.calls.at(-1)!.finish(SETTLED);
     await vi.waitFor(() => expect(prds.find(id).locked).toBeUndefined());
-    ideas.leave('a', 'owner');
-    expect(() => prds.edit(id, {})).toThrow('아이디어의 참여자만 고칠 수 있어요.');
+    database.run("UPDATE feature_request SET participants = '[]'");
+    expect(() => prds.edit(id, {})).toThrow('참여자만 고칠 수 있어요.');
   });
 
   it('적는 동안 이야기가 더 오가면 나중 대화로 적은 것만 남겨요', async () => {
@@ -227,8 +223,7 @@ describe('요청의 PRD', () => {
 
   it('없는 요청이나 나눈 이야기가 없는 요청은 적지 않아요', () => {
     expect(() => prds.rewrite('none')).toThrow(NotFoundException);
-    ideas.add({ id: 'b', label: '인쇄', body: '뽑고 싶어요.', author: 'owner', createdAt: 1 });
-    const silent = requests.open({ id: 'b', label: '인쇄', idea: '뽑고 싶어요.' });
+    const silent = requests.open({ id: 'b', label: '인쇄', idea: '뽑고 싶어요.', ...FROM_IDEA });
     expect(() => prds.rewrite(silent.id)).toThrow(BadRequestException);
   });
 });

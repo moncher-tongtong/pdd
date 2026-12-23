@@ -141,7 +141,7 @@ function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | un
   const known = (id: string): boolean => roles.some((item) => item.id === id);
   if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
   if (members.length < ideaQuorum) {
-    return `아이디어는 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`;
+    return `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`;
   }
   for (const { needs } of policies) {
     if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
@@ -155,3 +155,10 @@ function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | un
   }
   return undefined;
 }
+
+export const nameOf = (id: string, { members }: Team): string =>
+  members.find((member) => member.id === id)?.name ?? '나간 사람';
+
+/** 이 사람이 아니면 할 수 없는 까닭이에요. */
+export const onlyFor = (id: string, team: Team, what: string): string =>
+  `${nameOf(id, team)} 님만 ${what} 수 있어요.`;

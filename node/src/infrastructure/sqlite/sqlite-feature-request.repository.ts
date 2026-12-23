@@ -7,20 +7,35 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
     super();
   }
 
-  save({ id, createdAt, label, idea, figma, deployNow }: FeatureRequest): void {
+  save(request: FeatureRequest): void {
+    const { id, createdAt, label, idea, figma, deployNow, direct, author, participants, place } = request;
     this.database.run(
-      'INSERT INTO feature_request (id, created_at, label, idea, figma, deploy_now) VALUES (?, ?, ?, ?, ?, ?)',
+      `INSERT INTO feature_request
+        (id, created_at, label, idea, figma, deploy_now, direct, author, participants, place)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       createdAt,
       label,
       idea,
       figma ?? null,
       Number(deployNow),
+      Number(direct),
+      author,
+      JSON.stringify(participants),
+      place ? JSON.stringify(place) : null,
     );
   }
 
   chooseDeploy(id: string, deployNow: boolean): void {
     this.database.run('UPDATE feature_request SET deploy_now = ? WHERE id = ?', Number(deployNow), id);
+  }
+
+  changeParticipants(id: string, participants: string[]): void {
+    this.database.run(
+      'UPDATE feature_request SET participants = ? WHERE id = ?',
+      JSON.stringify(participants),
+      id,
+    );
   }
 
   remove(id: string): void {
@@ -42,7 +57,11 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
       label: row.label as string,
       idea: row.idea as string,
       ...(row.figma !== null && { figma: row.figma as string }),
+      ...(row.place !== null && { place: JSON.parse(row.place as string) as FeatureRequest['place'] }),
       deployNow: row.deploy_now === 1,
+      direct: row.direct === 1,
+      author: row.author as string,
+      participants: JSON.parse(row.participants as string) as string[],
     }));
   }
 }

@@ -4,6 +4,7 @@ import type { FeatureRequest } from '../entities/feature-request.entity.js';
 export abstract class FeatureRequestRepository {
   abstract save(request: FeatureRequest): void;
   abstract chooseDeploy(id: string, deployNow: boolean): void;
+  abstract changeParticipants(id: string, participants: string[]): void;
   /** 요청을 두고 나눈 대화와 PRD, 결정, 만든 기록까지 함께 지워요. */
   abstract remove(id: string): void;
   /** 먼저 받은 것부터 돌려줘요. */

@@ -30,4 +30,8 @@ export class FeatureRequestService {
   chooseDeploy(id: string, deployNow: boolean): void {
     this.featureRequestRepository.chooseDeploy(id, deployNow);
   }
+
+  changeParticipants(id: string, participants: string[]): void {
+    this.featureRequestRepository.changeParticipants(id, participants);
+  }
 }

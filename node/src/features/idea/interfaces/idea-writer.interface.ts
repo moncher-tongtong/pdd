@@ -1,4 +1,5 @@
-import type { IdeaProposal, NamedPlace } from '../entities/idea.entity.js';
+import type { NamedPlace } from '../../product-definition/entities/product-definition.entity.js';
+import type { IdeaProposal } from '../entities/idea.entity.js';
 
 export interface IdeaSource extends IdeaProposal {
   place?: NamedPlace;

@@ -105,7 +105,7 @@ describe('설정 화면', () => {
   it('아이디어를 컨펌할 참여자 수를 사람 수까지 골라요', async () => {
     const { sent } = serve({ status: 200, body: { ...TEAM, ideaQuorum: 2 } });
     render(<App />);
-    const count = (await section('아이디어 컨펌')).getByLabelText<HTMLSelectElement>(/필요한 참여자/);
+    const count = (await section('컨펌')).getByLabelText<HTMLSelectElement>(/필요한 참여자/);
     expect([...count.options].map(({ text }) => text)).toEqual(['1명', '2명']);
     fireEvent.change(count, { target: { value: '2' } });
     await waitFor(() => expect(sent).toEqual([['PUT', 'api/team/idea-quorum', { count: 2 }]]));

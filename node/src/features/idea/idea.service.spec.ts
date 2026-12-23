@@ -11,11 +11,10 @@ import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/m
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
-import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import type { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { TaskService } from '../task/task.service.js';
 import { TeamService } from '../team/team.service.js';
@@ -28,6 +27,9 @@ const SUMMARY: IdeaSummary = {
   problem: '혼자만 봐요.',
   proposal: '사진을 친구에게 보내요.',
 };
+const NOT_FIGMA = expect.objectContaining({
+  response: expect.objectContaining({ message: [expect.stringContaining('Figma 주소')] }),
+});
 const PROPOSAL = { label: '공유', body: '사진을 보내고 싶어요.' };
 
 let root: string;
@@ -40,10 +42,6 @@ let ideas: IdeaService;
 let writings: { source: IdeaSource; finish: (summary: unknown) => void; fail: (reason: Error) => void }[];
 /** 에이전트가 먼저 묻기 시작한 요청이에요. */
 let asked: string[];
-/** 만들던 것을 지울 수 없는 까닭이에요. */
-let kept: string | undefined;
-/** 답을 버리게 한 요청이에요. */
-let forgotten: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-idea-'));
@@ -53,8 +51,6 @@ beforeEach(() => {
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   writings = [];
   asked = [];
-  kept = undefined;
-  forgotten = [];
   ideas = started();
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -64,14 +60,7 @@ function started(): IdeaService {
     new Promise((finish, fail) => writings.push({ source, finish, fail }));
   const chat = {
     ask: (id: string) => void asked.push(id),
-    forget: (id: string) => void forgotten.push(id),
   } as unknown as RequestChatService;
-  const builds = {
-    kept: () => kept,
-    discard: async () => {
-      if (kept) throw new ConflictException(kept);
-    },
-  } as unknown as RequestBuildService;
   const tasks = { prdStage: () => 'deciding' } as unknown as TaskService;
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({
@@ -79,7 +68,7 @@ function started(): IdeaService {
     products: [{ id: 'share', line: 'photo', label: '나누기' }],
     features: [{ id: 'send', product: 'share', label: '보내기' }],
   });
-  return new IdeaService(repository, { write }, team, definitions, requests, builds, chat, tasks);
+  return new IdeaService(repository, { write }, team, definitions, requests, chat, tasks);
 }
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 async function summarized(summary: unknown = SUMMARY): Promise<IdeaResponse> {
@@ -135,9 +124,6 @@ describe('아이디어', () => {
     expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 뺄 수 있어요.');
     expect(() => ideas.edit('a', PROPOSAL)).toThrow('민지 님만 고칠 수 있어요.');
     expect(() => ideas.remove('a')).toThrow('민지 님만 지울 수 있어요.');
-    repository.confirm('a', { member: author, createdAt: 1 });
-    expect(ideas.list().find((item) => item.id === 'a')!.kept).toBe('민지 님만 PRD를 지울 수 있어요.');
-    await expect(ideas.unconfirm('a')).rejects.toThrow(ForbiddenException);
   });
 
   it('컨펌하기 전에는 올린 사람이 고치고, 의견과 고른 자리는 그대로 두고 다시 정리해요', async () => {
@@ -155,7 +141,7 @@ describe('아이디어', () => {
     });
     expect(writings[1].source).toMatchObject({ label: '인쇄', body: '뽑고 싶어요.' });
     expect(() => ideas.edit(id, { ...PROPOSAL, body: ' ' })).toThrow(BadRequestException);
-    expect(() => ideas.edit(id, { ...PROPOSAL, figma: 'javascript:alert(1)' })).toThrow('Figma 주소');
+    expect(() => ideas.edit(id, { ...PROPOSAL, figma: 'javascript:alert(1)' })).toThrow(NOT_FIGMA);
     await summarized();
     ideas.confirm(id);
     expect(() => ideas.edit(id, PROPOSAL)).toThrow(ConflictException);
@@ -171,32 +157,6 @@ describe('아이디어', () => {
     expect(started().list()).toEqual([]);
     expect(database.all('SELECT * FROM idea_opinion')).toEqual([]);
     expect(database.all('SELECT * FROM idea_summary')).toEqual([]);
-  });
-
-  it('PRD를 지우면 컨펌하기 전으로 돌아가고 다시 컨펌하면 처음부터 물어요', async () => {
-    const { id } = ideas.propose(PROPOSAL);
-    ideas.addOpinion(id, { text: '친구에게만요' });
-    await summarized();
-    await expect(ideas.unconfirm(id)).rejects.toThrow('아직 컨펌하지 않아서');
-    ideas.confirm(id);
-    new SqliteRequestChatRepository(database).add(id, { author: 'person', text: '네' });
-    kept = '만들고 있어서 지울 수 없어요.';
-    expect(ideas.list()[0].kept).toBe(kept);
-    await expect(ideas.unconfirm(id)).rejects.toThrow(kept);
-    expect(requests.list()).toHaveLength(1);
-    kept = undefined;
-    expect(await ideas.unconfirm(id)).toMatchObject({
-      stage: 'gathering',
-      confirmedBy: undefined,
-      blocked: undefined,
-      opinions: [{ text: '친구에게만요' }],
-      summary: SUMMARY,
-    });
-    expect(forgotten).toEqual([id]);
-    expect(requests.list()).toEqual([]);
-    ideas.confirm(id);
-    expect(asked).toEqual([id, id]);
-    expect(new SqliteRequestChatRepository(database).messages(id)).toEqual([]);
   });
 
   it('정리하지 못하면 까닭을 알리고, 다시 정리할 때까지 컨펌하지 못해요', async () => {
@@ -251,7 +211,7 @@ describe('아이디어', () => {
     expect(requests.list()).toEqual([]);
     ideas.confirm(id);
     const request = requests.find(id);
-    expect(request).toMatchObject({ label: '공유', figma, deployNow: false });
+    expect(request).toMatchObject({ label: '공유', figma, deployNow: false, ...FROM_IDEA });
     for (const told of [PROPOSAL.body, '친구에게만요', '문제: 혼자만 봐요.']) {
       expect(request.idea).toContain(told);
     }
@@ -289,22 +249,13 @@ describe('아이디어', () => {
     }
   });
 
-  it('아이디어를 나누기 전에 받은 요청은 이미 컨펌한 아이디어로 보여요', () => {
-    requests.open({ id: 'old', label: '인쇄', idea: '뽑고 싶어요.' });
-    repository = new SqliteIdeaRepository(new SqliteDatabase(join(root, 'pdd.db')));
-    const [name] = team.find().members.map((member) => member.name);
-    expect(started().list()).toMatchObject([
-      { id: 'old', label: '인쇄', body: '뽑고 싶어요.', participants: [name], confirmedBy: name },
-    ]);
-  });
-
   it('빠진 칸이 있거나 Figma가 아닌 주소, 없는 아이디어면 받지 않아요', () => {
     const figma = (address: string) => () => ideas.propose({ ...PROPOSAL, figma: address });
     for (const form of [undefined, { ...PROPOSAL, body: ' ' }]) {
       expect(() => ideas.propose(form)).toThrow(BadRequestException);
     }
     for (const address of ['javascript:alert(1)', 'https://figma.com.evil.example/a', '첫 화면']) {
-      expect(figma(address)).toThrow('Figma 주소');
+      expect(figma(address)).toThrow(NOT_FIGMA);
     }
     expect(ideas.list()).toEqual([]);
     expect(() => ideas.addOpinion('none', { text: '네' })).toThrow(NotFoundException);

@@ -5,6 +5,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
+import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -65,7 +66,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
 
 function requested(): { id: string; chat: RequestChatService } {
   const { requests, chat } = started();
-  const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.' });
+  const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', ...FROM_IDEA });
   return { id, chat };
 }
 
@@ -127,13 +128,13 @@ describe('요청을 두고 나누는 대화', () => {
 
   it('요청을 지우면 쓰던 답을 멈추고, 늦게 와도 적지 않아요', async () => {
     const { requests, chat } = started();
-    const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.' });
+    const { id } = requests.open({ id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', ...FROM_IDEA });
     chat.ask(id);
     chat.forget(id);
     requests.remove(id);
     agent.finish('늦은 답');
     await new Promise((resolve) => setImmediate(resolve));
-    requests.open({ id, label: '공유', idea: '보내고 싶어요.' });
+    requests.open({ id, label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA });
     expect(chat.find(id)).toMatchObject({ state: 'new', messages: [], problem: undefined });
   });
 
