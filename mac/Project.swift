@@ -15,6 +15,8 @@ let settings: SettingsDictionary = [
   "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
   "OTHER_SWIFT_FLAGS": .array(["$(inherited)", "-warn-soft-deprecated"]),
   "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+  // 앱에 든 Node가 Apple silicon용이에요.
+  "ARCHS": "arm64",
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
   "CODE_SIGN_IDENTITY": "-",
 ]
@@ -32,6 +34,9 @@ let project: Project = .init(
       deploymentTargets: deployment,
       infoPlist: .extendingDefault(with: [
         "CFBundleDevelopmentRegion": "ko",
+        // `mise run build`가 `node/package.json`의 버전을 넘겨요.
+        "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+        "NSHumanReadableCopyright": "Copyright © 2026 박형석",
         "LSApplicationCategoryType": "public.app-category.developer-tools",
         // 이 컴퓨터에 뜬 서버는 http로 불러요.
         "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],

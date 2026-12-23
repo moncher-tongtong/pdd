@@ -80,7 +80,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 
 `pdd init`이 만든 앱에는 이미 들어 있어요. 이미 있는 앱 저장소에 넣을 때 써요.
 
-서버와 화면은 npm 패키지 하나로, 스캐너는 GitHub Release의 바이너리로 받아요. 둘 다 같은 버전으로 나가요.
+서버와 화면은 npm 패키지 하나로, 스캐너와 맥앱은 GitHub Release에서 받아요. 모두 같은 버전으로 나가요.
 
 ### 서버와 화면
 
@@ -97,6 +97,12 @@ npx pdd serve
 [tools]
 "http:codemap" = { version = "0.0.4", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
 ```
+
+### 맥앱
+
+[GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 `PDD-<버전>-macos-arm64.dmg`를 받아 `PDD.app`을 응용 프로그램 폴더로 옮겨요. macOS 26과 Apple silicon이 필요해요. 서버와 Node가 앱에 들어 있어서 따로 깔지 않아요.
+
+아직 Apple의 공증을 받지 않아서 처음 열 때 macOS가 막아요. 시스템 설정의 **개인정보 보호 및 보안** 아래쪽에서 **그래도 열기**를 한 번 눌러요.
 
 ## 빌드하기
 
@@ -452,6 +458,7 @@ open ../.build/mac/Build/Products/Release/PDD.app
 - 앱의 저장소 폴더를 열면 앱에 든 서버가 그 폴더에서 떠요. 로그인 셸에서 띄워서 에이전트와 도구를 터미널에서처럼 찾아요. 창을 닫아도 서버는 돌고, 앱을 끄면 함께 꺼져요.
 - 터미널에서 `pdd serve`로 먼저 띄웠으면 그 서버에 붙어요. 다른 컴퓨터에 띄운 서버에는 주소로 붙어요.
 - 테스트는 `mise run test`로 돌려요.
+- `mise run dmg`는 앱을 빌드해서 `.build/dmg`에 dmg로 묶어요.
 
 ## 내보내기
 
@@ -463,4 +470,4 @@ open ../.build/mac/Build/Products/Release/PDD.app
    git push origin v0.1.0
    ```
 
-태그가 올라오면 `.github/workflows/release.yml`이 npm 패키지와 스캐너를 만들고, 둘 다 되면 서버와 화면을 npm에, 스캐너를 GitHub Release에 올려요. 태그와 `version`이 다르면 올리지 않아요.
+태그가 올라오면 `.github/workflows/release.yml`이 npm 패키지, 스캐너, 맥앱을 만들고, 모두 되면 서버와 화면을 npm에, 스캐너와 맥앱을 GitHub Release에 올려요. 태그와 `version`이 다르면 올리지 않아요.
