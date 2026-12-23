@@ -13,7 +13,9 @@ const TEAM: Team = {
     { id: 'owner', name: '나', roles: ['planner'] },
     { id: 'minji', name: '민지', email: 'minji@example.com', roles: ['dev'] },
   ],
-  policies: [{ kind: 'prd', needs: [{ role: 'planner', count: 1 }] }],
+  policies: [
+    { id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [{ role: 'planner', count: 1 }] },
+  ],
   ideaQuorum: 1,
 };
 
@@ -73,7 +75,31 @@ describe('설정 화면', () => {
       { role: 'planner', count: 1 },
       { role: 'dev', count: 1 },
     ];
-    await waitFor(() => expect(sent).toEqual([['PUT', 'api/team/policies/prd', { needs }]]));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['PUT', 'api/team/policies/business', { label: '비즈니스', when: '돈을 받는 것', needs }],
+      ]),
+    );
+  });
+
+  it('언제 넘기는지 고치고, 새 결정을 더해요', async () => {
+    const { sent } = serve({ status: 200, body: TEAM });
+    render(<App />);
+    const policies = await section('누가 결정하나요');
+    const when = policies.getByDisplayValue('돈을 받는 것');
+    fireEvent.change(when, { target: { value: '값을 바꾸는 것' } });
+    fireEvent.blur(when);
+    const form = within(policies.getByRole('form', { name: '결정 더하기' }));
+    fireEvent.change(form.getByLabelText('결정 이름'), { target: { value: '디자인' } });
+    fireEvent.change(form.getByLabelText('언제 넘기나요'), { target: { value: '색' } });
+    fireEvent.change(form.getByLabelText('결정할 역할'), { target: { value: 'dev' } });
+    fireEvent.click(form.getByRole('button', { name: '결정 더하기' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['PUT', 'api/team/policies/business', { ...TEAM.policies[0], id: undefined, when: '값을 바꾸는 것' }],
+        ['POST', 'api/team/policies', { label: '디자인', when: '색', needs: [{ role: 'dev', count: 1 }] }],
+      ]),
+    );
   });
 
   it('아이디어를 컨펌할 참여자 수를 사람 수까지 골라요', async () => {

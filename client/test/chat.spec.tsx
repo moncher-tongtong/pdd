@@ -11,6 +11,7 @@ const PRD: Prd = {
   excluded: [],
   events: [],
   decided: [],
+  asks: [],
   open: ['언제 보내나요?'],
 };
 const QUESTION = { author: 'agent', text: '누구에게 **먼저** 보내요?' } as const;

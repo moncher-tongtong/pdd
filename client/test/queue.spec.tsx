@@ -9,11 +9,13 @@ const PRD: Task['prd'] = {
   excluded: [],
   events: [],
   decided: [],
+  asks: [],
   open: [],
 };
 const TASK: Task = {
   id: 't',
   kind: 'prd',
+  topic: 'PRD 확정',
   requestId: 'a',
   prdVersion: 1,
   label: '공유',
@@ -98,6 +100,33 @@ describe('결정할 일 화면', () => {
     sent.push('고침');
     await screen.findByText('여러 명에게 보내기', undefined, { timeout: 4000 });
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('역할에게 넘어온 물음은 추천하는 답을 고쳐서 정하거나, 까닭을 적어 돌려보내요', async () => {
+    const ask = {
+      id: 'price',
+      topic: 'business',
+      question: '돈을 받나요?',
+      why: '되돌리기 어려워요.',
+      suggestion: '무료요',
+    };
+    const { sent } = serve([{ ...TASK, kind: 'ask', topic: '비즈니스 결정', ask, votes: [] }]);
+    render(<App />);
+    const waiting = await card();
+    for (const told of ['비즈니스 결정', '돈을 받나요?', '되돌리기 어려워요.']) waiting.getByText(told);
+    const answer = waiting.getByLabelText<HTMLTextAreaElement>('정할 답');
+    expect(answer.value).toBe('무료요');
+    fireEvent.change(answer, { target: { value: '한 달만 무료요' } });
+    fireEvent.click(waiting.getByRole('button', { name: '이대로 정하기' }));
+    await waitFor(() =>
+      expect(sent).toEqual([['api/tasks/t/votes', { approve: true, note: '한 달만 무료요' }]]),
+    );
+    fireEvent.click(waiting.getByRole('button', { name: '돌려보내기' }));
+    fireEvent.change(waiting.getByLabelText('돌려보내는 까닭'), { target: { value: '작은 일이에요' } });
+    fireEvent.click(waiting.getByRole('button', { name: '대화로 돌려보내기' }));
+    await waitFor(() =>
+      expect(sent.at(-1)).toEqual(['api/tasks/t/votes', { approve: false, note: '작은 일이에요' }]),
+    );
   });
 
   it('내가 결정할 수 없으면 까닭을 보여 주고 누르지 못하게 해요', async () => {

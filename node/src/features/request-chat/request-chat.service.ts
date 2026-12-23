@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
+import { TeamService } from '../team/team.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
@@ -16,6 +17,7 @@ export class RequestChatService {
     private readonly requestChatRepository: RequestChatRepository,
     private readonly chatAgent: ChatAgent,
     private readonly requestPrdService: RequestPrdService,
+    private readonly teamService: TeamService,
   ) {}
 
   find(requestId: string): RequestChatResponse {
@@ -65,6 +67,7 @@ export class RequestChatService {
           messages: this.requestChatRepository.messages(request.id),
           session: this.requestChatRepository.session(request.id),
           prd: this.requestPrdService.find(request.id).prd,
+          policies: this.teamService.find().policies,
         },
         (written) => this.replies.set(request.id, { text: written }),
       );

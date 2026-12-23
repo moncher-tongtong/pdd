@@ -3,14 +3,16 @@ export function NameInput({
   label,
   value,
   onSave,
+  className = 'team-name',
 }: {
   label: string;
   value: string;
   onSave: (value: string) => void;
+  className?: string;
 }) {
   return (
     <input
-      className="team-name"
+      className={className}
       aria-label={label}
       defaultValue={value}
       onKeyDown={({ key, currentTarget }) => key === 'Enter' && currentTarget.blur()}

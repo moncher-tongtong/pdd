@@ -21,6 +21,7 @@ export class SqliteRequestPrdRepository extends RequestPrdRepository {
       'SELECT id, body FROM prd WHERE request_id = ? ORDER BY id DESC LIMIT 1',
       requestId,
     );
-    return row && { version: row.id as number, prd: JSON.parse(row.body as string) as Prd };
+    // 물음을 역할에게 넘기기 전에 적은 PRD에는 asks가 없어요.
+    return row && { version: row.id as number, prd: { asks: [], ...JSON.parse(row.body as string) } as Prd };
   }
 }

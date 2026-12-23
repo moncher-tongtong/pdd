@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { userInfo } from 'node:os';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Subject } from 'rxjs';
 import { shapeErrors } from '../../utils/shape.util.js';
-import { TASK_KINDS, OWNER, TEAM_SPECS } from './constants/team.constant.js';
-import type { Member, Policy, Role, Team } from './entities/team.entity.js';
+import { FIRST_POLICIES, OWNER, TEAM_SPECS } from './constants/team.constant.js';
+import type { Member, Need, Policy, Role, Team } from './entities/team.entity.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
 
@@ -13,13 +12,11 @@ const newId = (): string => randomUUID().slice(0, 8);
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
 export class TeamService {
-  /** 사람이나 역할, 결정 표가 바뀌면 알려요. */
-  readonly changes = new Subject<void>();
-
   constructor(private readonly teamRepository: TeamRepository) {}
 
   find(): TeamResponse {
-    return { ...alone(), ...this.teamRepository.latest(), me: OWNER };
+    const team = { ...alone(), ...this.teamRepository.latest() };
+    return { ...team, policies: handedOver(team), me: OWNER };
   }
 
   addRole(form: unknown): TeamResponse {
@@ -58,14 +55,18 @@ export class TeamService {
     return this.save((team) => ({ ...team, members: without(team.members, id) }));
   }
 
-  editPolicy(kind: string, form: unknown): TeamResponse {
-    const known = TASK_KINDS.find((item) => item === kind);
-    if (!known) throw new NotFoundException('없는 결정이에요.');
-    const { needs } = shaped<Omit<Policy, 'kind'>>(form, 'policy');
-    return this.save((team) => ({
-      ...team,
-      policies: team.policies.map((policy) => (policy.kind === known ? { kind: known, needs } : policy)),
-    }));
+  addPolicy(form: unknown): TeamResponse {
+    const policy = { ...shaped<Omit<Policy, 'id'>>(form, 'policy'), id: newId() };
+    return this.save((team) => ({ ...team, policies: [...team.policies, policy] }));
+  }
+
+  editPolicy(id: string, form: unknown): TeamResponse {
+    const policy = { ...shaped<Omit<Policy, 'id'>>(form, 'policy'), id };
+    return this.save((team) => ({ ...team, policies: replaced(team.policies, policy) }));
+  }
+
+  removePolicy(id: string): TeamResponse {
+    return this.save((team) => ({ ...team, policies: without(team.policies, id) }));
   }
 
   editIdeaQuorum(form: unknown): TeamResponse {
@@ -79,7 +80,6 @@ export class TeamService {
     const problem = conflictIn(next);
     if (problem) throw new ConflictException(problem);
     this.teamRepository.add(next, me);
-    this.changes.next();
     return this.find();
   }
 }
@@ -90,9 +90,15 @@ function alone(): Team {
   return {
     roles: [role],
     members: [{ id: OWNER, name: userInfo().username, roles: [role.id] }],
-    policies: TASK_KINDS.map((kind) => ({ kind, needs: [{ role: role.id, count: 1 }] })),
+    policies: FIRST_POLICIES.map((policy) => ({ ...policy, needs: [{ role: role.id, count: 1 }] })),
     ideaQuorum: 1,
   };
+}
+
+/** 역할이 PRD를 확정하던 때의 팀이면 그 역할에게 처음 정해 둔 결정을 모두 맡겨요. */
+function handedOver({ policies }: Team): Policy[] {
+  const old = (policies as { kind?: string; needs: Need[] }[]).find(({ kind }) => kind === 'prd');
+  return old ? FIRST_POLICIES.map((policy) => ({ ...policy, needs: old.needs })) : policies;
 }
 
 /** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
@@ -128,6 +134,8 @@ function twice(values: string[]): string | undefined {
 function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | undefined {
   const role = twice(roles.map(({ label }) => label));
   if (role) return `이름이 같은 역할이 있어요: ${role}`;
+  const policy = twice(policies.map(({ label }) => label));
+  if (policy) return `이름이 같은 결정이 있어요: ${policy}`;
   const email = twice(members.flatMap((member) => (member.email ? [member.email.toLowerCase()] : [])));
   if (email) return `이메일이 같은 사람이 있어요: ${email}`;
   const known = (id: string): boolean => roles.some((item) => item.id === id);

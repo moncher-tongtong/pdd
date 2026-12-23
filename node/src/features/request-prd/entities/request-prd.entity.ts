@@ -20,6 +20,8 @@ export interface Prd {
   events: string[];
   /** 다른 칸에 적을 수 없는 결정이에요. */
   decided: PrdDecision[];
+  /** 대화에서 정하지 않고 역할에게 넘긴 물음이에요. */
+  asks: PrdAsk[];
   /** 아직 정하지 않은 물음이에요. */
   open: string[];
 }
@@ -43,12 +45,27 @@ export interface PrdDecision {
   answer: string;
 }
 
+export interface PrdAsk {
+  id: string;
+  /** 팀이 정한 결정 가운데 어디에 들어가는지예요. */
+  topic: string;
+  question: string;
+  /** 왜 역할이 정해야 하는지예요. */
+  why: string;
+  /** 에이전트가 추천하는 답이에요. */
+  suggestion: string;
+  /** 역할이 정한 답이에요. 아직 기다리면 없어요. */
+  answer?: string;
+}
+
 /** 새로 적은 PRD를 가리켜요. 내용이 그대로면 `version`도 그대로예요. */
 export interface PrdVersion {
   requestId: string;
   version: number;
   /** 더 정할 것이 없는지예요. */
   settled: boolean;
+  /** 역할의 답을 기다리는 물음이에요. */
+  asks: PrdAsk[];
 }
 
 export type PrdState = (typeof PRD_STATES)[number];

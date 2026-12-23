@@ -8,6 +8,7 @@ import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
+import type { TeamService } from '../team/team.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import type { ChatTurn } from './interfaces/chat-agent.interface.js';
 import { RequestChatService } from './request-chat.service.js';
@@ -48,10 +49,13 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   return {
     requests,
-    chat: new RequestChatService(requests, new SqliteRequestChatRepository(database), agent, {
-      rewrite: (id: string) => void rewritten.push(id),
-      find: () => prd,
-    } as unknown as RequestPrdService),
+    chat: new RequestChatService(
+      requests,
+      new SqliteRequestChatRepository(database),
+      agent,
+      { rewrite: (id: string) => void rewritten.push(id), find: () => prd } as unknown as RequestPrdService,
+      { find: () => ({ policies: [] }) } as unknown as TeamService,
+    ),
   };
 }
 
@@ -95,7 +99,7 @@ describe('요청을 두고 나누는 대화', () => {
 
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
     const { id, chat } = requested();
-    const now = { rules: [], screens: [], excluded: [], events: [], decided: [], open: [] };
+    const now = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
     prd = { state: 'writing', prd: now };
     expect(chat.say(id, { text: '친구요' }).writingPrd).toBe(true);
     expect(agent.turns[0].prd).toEqual(now);

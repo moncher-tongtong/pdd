@@ -5,6 +5,7 @@ import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent
 import { ClaudeChatAgent } from './claude-chat.agent.js';
 
 const TURN: ChatTurn = {
+  policies: [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }],
   request: { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', deployNow: true, createdAt: 1 },
   messages: [
     { author: 'agent', text: '누구에게 보내요?' },
@@ -72,12 +73,23 @@ describe('Claude와 나누는 대화', () => {
       excluded: [],
       events: [],
       decided: [],
+      asks: [],
       open: [],
     };
     for (const session of [undefined, 'first']) {
       await new ClaudeChatAgent(root).reply({ ...TURN, session, prd }, () => {});
       expect(received('stdin')).toContain('친구에게 보내요.');
     }
+  });
+
+  it('역할에게 넘기는 결정을 처음에도 이어 갈 때도 알려 줘요', async () => {
+    install([result]);
+    for (const session of [undefined, 'first']) {
+      await new ClaudeChatAgent(root).reply({ ...TURN, session }, () => {});
+      expect(received('stdin')).toContain('비즈니스: 돈을 받는 것');
+    }
+    await new ClaudeChatAgent(root).reply({ ...TURN, policies: [] }, () => {});
+    expect(received('stdin')).not.toContain('결정할 일');
   });
 
   it('앱을 읽는 도구만 줘요', async () => {

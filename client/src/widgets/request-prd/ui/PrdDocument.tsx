@@ -4,9 +4,18 @@ import { ListSection, Section } from '@/shared/ui/panel';
 
 const item = (text: string) => <li key={text}>{text}</li>;
 
+const answered = ({ question, answer }: { question: string; answer?: string }) => (
+  <li key={question}>
+    <div className="panel-grow">
+      <p className="panel-muted">{question}</p>
+      {answer}
+    </div>
+  </li>
+);
+
 /** PRD의 칸을 차례로 보여 줘요. 비어 있는 칸은 보이지 않아요. */
 export function PrdDocument({ prd }: { prd: Prd }) {
-  const { line, product, can, hypothesis, rules, screens, excluded, events, decided } = prd;
+  const { line, product, can, hypothesis, rules, screens, excluded, events, decided, asks } = prd;
   return (
     <>
       {product && (
@@ -43,17 +52,8 @@ export function PrdDocument({ prd }: { prd: Prd }) {
       />
       <ListSection title={UI.prd.excluded} items={excluded.map(item)} />
       <ListSection title={UI.prd.events} items={events.map(item)} />
-      <ListSection
-        title={UI.prd.decided}
-        items={decided.map(({ question, answer }) => (
-          <li key={question}>
-            <div className="panel-grow">
-              <p className="panel-muted">{question}</p>
-              {answer}
-            </div>
-          </li>
-        ))}
-      />
+      <ListSection title={UI.prd.decided} items={decided.map(answered)} />
+      <ListSection title={UI.prd.answered} items={asks.filter(({ answer }) => answer).map(answered)} />
     </>
   );
 }

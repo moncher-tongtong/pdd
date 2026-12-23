@@ -7,16 +7,18 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import type { Prd } from './entities/request-prd.entity.js';
+import { TeamService } from '../team/team.service.js';
+import type { Prd, PrdVersion } from './entities/request-prd.entity.js';
 import { PrdWriter } from './interfaces/prd-writer.interface.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdService } from './request-prd.service.js';
 
 const LINE = { id: 'photo', label: '사진', goal: '사진을 남기고 싶어요.' };
 const PRODUCT = { id: 'share', label: '공유', problem: '찍은 사진을 혼자만 봐요.' };
-const EMPTY: Prd = { rules: [], screens: [], excluded: [], events: [], decided: [], open: [] };
+const EMPTY: Prd = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
 const SETTLED: Prd = {
   ...EMPTY,
   line: LINE,
@@ -24,6 +26,14 @@ const SETTLED: Prd = {
   can: '사용자가 친구에게 사진을 보낼 수 있어요.',
   hypothesis: '그래서 사용자가 친구를 데려올 거예요.',
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+};
+
+const ASK = {
+  id: 'price',
+  topic: 'business',
+  question: '돈을 받나요?',
+  why: '값을 정하면 되돌리기 어려워요.',
+  suggestion: '무료로 시작해요.',
 };
 
 /** 테스트가 정한 때에 적어요. 부를 때마다 하나씩 쌓여요. */
@@ -54,6 +64,7 @@ beforeEach(() => {
   prds = new RequestPrdService(
     requests,
     definitions,
+    new TeamService(new SqliteTeamRepository(database)),
     chats,
     new SqliteRequestPrdRepository(database),
     writer,
@@ -106,6 +117,31 @@ describe('요청의 PRD', () => {
     expect(prds.find(id).problem).toContain('$.rules[0].check: 꼭 적어야 해요');
     await written({ ...SETTLED, rules: [SETTLED.rules[0], SETTLED.rules[0]] });
     expect(prds.find(id).problem).toContain('one-friend');
+  });
+
+  it('역할에게 넘긴 물음은 답을 받기 전까지 남고, 에이전트가 고치거나 빼지 못해요', async () => {
+    const heard: PrdVersion[] = [];
+    prds.written.subscribe((version) => heard.push(version));
+    await written({ ...SETTLED, asks: [ASK] });
+    expect(prds.find(id)).toMatchObject({ state: 'open', left: ['결정을 기다려요: 돈을 받나요?'] });
+    expect(heard).toMatchObject([{ settled: false, asks: [ASK] }]);
+    await written({ ...SETTLED, asks: [{ ...ASK, question: '무료인가요?' }] });
+    await written(SETTLED);
+    expect(prds.find(id).prd?.asks).toEqual([ASK]);
+    prds.settle(id, 'price', '무료로 시작해요.');
+    await written(SETTLED);
+    expect(prds.find(id)).toMatchObject({ state: 'settled', left: [] });
+    expect(prds.find(id).prd?.asks).toEqual([{ ...ASK, answer: '무료로 시작해요.' }]);
+  });
+
+  it('역할이 돌려보낸 물음과 맡을 역할이 없는 물음은 대화에서 정해요', async () => {
+    await written({
+      ...SETTLED,
+      asks: [ASK, { ...ASK, id: 'font', topic: 'design', question: '글꼴은요?' }],
+    });
+    expect(prds.find(id).prd).toMatchObject({ asks: [ASK], open: ['글꼴은요?'] });
+    prds.settle(id, 'price');
+    expect(prds.find(id).prd).toMatchObject({ asks: [], open: ['글꼴은요?', '돈을 받나요?'] });
   });
 
   it('적는 동안 이야기가 더 오가면 나중 대화로 적은 것만 남겨요', async () => {
