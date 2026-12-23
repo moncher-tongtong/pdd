@@ -1,4 +1,4 @@
-import type { Point, Rect } from './route';
+import type { Point, Rect } from './interfaces/product-map-shape.interface.js';
 
 export function textWidth(text: string, size: number): number {
   let width = 0;

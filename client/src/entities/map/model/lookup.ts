@@ -1,8 +1,10 @@
-import { keyOf, mapShape } from './map';
-import type { MapShape } from './map';
-import { LEVELS } from './spec';
-import type { Level } from './spec';
-import type { MapView } from './types';
+import type { BondLine, MapShape, MapView } from './types';
+
+/** 맵에서 고른 것을 가리키는 이름이에요. 노드와 상자는 key로, 결합은 모인 결합의 번호로 불러요. */
+export const nodeToken = (key: string): string => `node:${key}`;
+export const keyOf = (token: string | null): string | null =>
+  token?.startsWith('node:') ? token.slice(5) : null;
+export const bondToken = (bond: BondLine): string => `bond:${bond.indices.join(',')}`;
 
 const byId = <Item extends { id: string }>(items: Item[]): Map<string, Item> =>
   new Map(items.map((item) => [item.id, item]));
@@ -16,11 +18,6 @@ function read(view: MapView) {
     outside: byId(view.outside),
     parts: byId(view.parts),
     rules: byId(view.rules),
-    /** 깊이마다 맵을 놓은 자리예요. */
-    shapes: Object.fromEntries(LEVELS.map((level) => [level, mapShape(view, level)])) as Record<
-      Level,
-      MapShape
-    >,
   };
 }
 type Lookup = ReturnType<typeof read>;
@@ -65,11 +62,5 @@ export function targetOf(token: string, view: MapView): Target {
 
 /** 그 깊이의 맵에 보이는 것인지 봐요. */
 export const shows = (shape: MapShape, token: string): boolean =>
-  shape.bonds.some((bond) => bond.token === token) ||
-  [...shape.boxes, ...shape.nodes.map((node) => node.card)].some((card) => card.key === keyOf(token));
-
-/** 처음 펼쳐 보일 깊이예요. 둘 이상으로 갈리는 가장 얕은 깊이를 골라요. */
-export function opened(view: MapView): Level {
-  const counts = { line: view.lines.length, product: view.products.length, feature: view.features.length };
-  return LEVELS.find((level) => counts[level] > 1) ?? 'feature';
-}
+  shape.bonds.some((bond) => bondToken(bond) === token) ||
+  [...shape.boxes, ...shape.nodes].some(({ card }) => card.key === keyOf(token));

@@ -1,12 +1,4 @@
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface Rect extends Point {
-  width: number;
-  height: number;
-}
+import type { Point, Rect } from './interfaces/product-map-shape.interface.js';
 
 /** 이을 두 노드와, 선이 드나드는 자리예요. kind가 같고 한쪽 노드가 같은 선끼리는 한 줄로 모여도 돼요. */
 interface Ride {
@@ -180,23 +172,4 @@ export function route(rides: Ride[], walls: Rect[]): Point[][] {
     }
     return corners([out.edge, ...points]);
   });
-}
-
-const CORNER = 8;
-
-/** 꺾이는 곳을 둥글린 SVG 경로예요. */
-export function pathOf(points: Point[]): string {
-  const toward = (from: Point, to: Point, distance: number): string => {
-    const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
-    const part = Math.min(distance, length / 2) / length;
-    return `${from.x + (to.x - from.x) * part},${from.y + (to.y - from.y) * part}`;
-  };
-  return points
-    .map((point, index) => {
-      const [before, after] = [points[index - 1], points[index + 1]];
-      if (!before) return `M${point.x},${point.y}`;
-      if (!after) return `L${point.x},${point.y}`;
-      return `L${toward(point, before, CORNER)} Q${point.x},${point.y} ${toward(point, after, CORNER)}`;
-    })
-    .join(' ');
 }

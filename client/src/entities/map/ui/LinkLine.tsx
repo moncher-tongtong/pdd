@@ -1,7 +1,7 @@
-import { pathOf } from '../model/route';
-import type { Point } from '../model/route';
 import { LINKS } from '../model/spec';
 import type { LinkSort } from '../model/spec';
+import type { Point } from '../model/types';
+import { pathOf } from './path';
 
 const HEADS = { filled: 'M0,0 L-8,-4 L-8,4 z', open: 'M-7,-4 L0,0 L-7,4' };
 

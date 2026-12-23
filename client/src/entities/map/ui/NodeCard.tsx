@@ -1,9 +1,8 @@
 import { UI } from '@/shared/config/ui';
-import { textWidth } from '../model/measure';
 import { NODE, NODES } from '../model/spec';
-import type { NodeSort } from '../model/spec';
-import type { State } from '../model/types';
+import type { Card } from '../model/types';
 import { StateIcon } from './StateIcon';
+import { textWidth } from './text';
 
 /** 상태의 아이콘과 그 뒤의 틈이에요. */
 const STATE_ICON = 15;
@@ -27,30 +26,14 @@ function fitted(label: string, room: number): string {
 }
 
 /** 맵의 모든 노드예요. 머리에 종류와 상태를, 몸에 이름을 적어요. */
-export function NodeCard({
-  x,
-  y,
-  sort,
-  label,
-  note,
-  state,
-  switched = false,
-}: {
-  x: number;
-  y: number;
-  sort: NodeSort;
-  label: string;
-  note?: string;
-  state?: State;
-  switched?: boolean;
-}) {
-  const [left, right] = [NODE.pad, NODE.width - NODE.pad];
-  const [head, body] = [NODE.head / 2 + 0.5, (NODE.head + NODE.height) / 2];
+export function NodeCard({ x, y, width, height, sort, label, note, state, switch: switched }: Card) {
+  const [left, right] = [NODE.pad, width - NODE.pad];
+  const [head, body] = [NODE.head / 2 + 0.5, (NODE.head + height) / 2];
   return (
     <g className={`node f-${NODES[sort].frame}`} transform={`translate(${x},${y})`}>
       <title>{label}</title>
-      <rect className="node-frame" width={NODE.width} height={NODE.height} rx={6} />
-      <line className="node-rule" x2={NODE.width} y1={NODE.head} y2={NODE.head} />
+      <rect className="node-frame" width={width} height={height} rx={6} />
+      <line className="node-rule" x2={width} y1={NODE.head} y2={NODE.head} />
       <text className="node-sort" x={left} y={head}>
         {sort}
         {note && <tspan dx={8}>{note}</tspan>}

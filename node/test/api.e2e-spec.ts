@@ -164,6 +164,8 @@ describe('서버', () => {
       'decisions',
       'flags',
       'events',
+      'opened',
+      'shapes',
     ]);
     expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass', 'screen'] });
   });

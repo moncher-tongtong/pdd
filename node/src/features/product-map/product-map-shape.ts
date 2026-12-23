@@ -1,44 +1,16 @@
-import { GROUP_PAD, headWidth, lay, mapTree, settle } from './cards';
-import type { Card } from './cards';
-import { boundsOf, textWidth } from './measure';
-import { route } from './route';
-import type { Point, Rect } from './route';
-import { LEVELS, LINKS } from './spec';
-import type { Level } from './spec';
-import { worst } from './state';
-import type { BondKind, MapView, State } from './types';
-
-/** 맵에서 고른 것을 가리키는 이름이에요. 노드와 상자는 key로, 결합은 모인 결합의 번호로 불러요. */
-export const nodeToken = (key: string): string => `node:${key}`;
-export const keyOf = (token: string | null): string | null =>
-  token?.startsWith('node:') ? token.slice(5) : null;
-
-export interface BondLine {
-  token: string;
-  /** 이 선으로 모인 `view.bonds`의 번호예요. */
-  indices: number[];
-  from: string;
-  to: string;
-  kind: BondKind;
-  points: Point[];
-  /** 결합에 규칙이 걸려 있으면 그 규칙의 상태예요. */
-  state?: State;
-  /** 선의 이름을 적을 자리의 가운데예요. 적을 틈이 없으면 비워요. */
-  tag?: Point;
-}
-
-/** 한 깊이의 맵을 그릴 자리예요. 화면은 이것을 받아 그리기만 해요. */
-export interface MapShape {
-  bounds: Rect;
-  boxes: Card[];
-  bonds: BondLine[];
-  /** above는 노드를 감싼 상자를 바깥 것부터 적은 거예요. */
-  nodes: { card: Card; above: string[] }[];
-}
+import { LEVELS, PORTS } from './constants/product-map.constant.js';
+import type { BondKind, State } from './entities/product-map-model.entity.js';
+import type { ProductMapContent } from './interfaces/product-map-response.interface.js';
+import type { BondLine, Level, MapShape, Point, Rect } from './interfaces/product-map-shape.interface.js';
+import { worst } from './product-map-abstract.js';
+import { GROUP_PAD, headWidth, lay, mapTree, settle } from './product-map-cards.js';
+import { boundsOf, textWidth } from './product-map-measure.js';
+import { route } from './product-map-route.js';
 
 const TAG_HEIGHT = 18;
-export const tagWidth = (kind: BondKind, state?: State): number =>
-  Math.ceil(textWidth(LINKS[kind].label, 11.5)) + (state ? 14 : 0) + 8;
+const TAG_LABELS: Record<BondKind, string> = { flow: '흐름', data: '데이터' };
+const tagWidth = (kind: BondKind, state?: State): number =>
+  Math.ceil(textWidth(TAG_LABELS[kind], 11.5)) + (state ? 14 : 0) + 8;
 
 const meet = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -63,7 +35,7 @@ function tagSpot(points: Point[], width: number, taken: Rect[]): Rect | undefine
 }
 
 /** 서비스 전체를 한 장으로 놓아요. 묶음 사이의 결합은 그 안에 든 기능 사이의 결합을 모은 거예요. */
-export function mapShape(view: MapView, level: Level): MapShape {
+export function mapShape(view: ProductMapContent, level: Level): MapShape {
   const { cards, seen } = mapTree(view, LEVELS.indexOf(level));
   const states = new Map(view.rules.map((rule) => [rule.id, rule.state]));
   const drawn: { start: string; end: string; kind: BondKind; indices: number[] }[] = [];
@@ -85,24 +57,24 @@ export function mapShape(view: MapView, level: Level): MapShape {
   const placed = settle(cards);
   const at = new Map(placed.map(([card]) => [card.key, card]));
 
-  const boxes = placed.filter(([card]) => card.children.length).map(([card]) => card);
-  const nodes = placed.filter(([card]) => !card.children.length).map(([card, above]) => ({ card, above }));
+  const boxes: MapShape['boxes'] = [];
+  const nodes: MapShape['nodes'] = [];
+  for (const [{ children, ...card }, above] of placed) {
+    if (children.length) {
+      const head = { x: card.x + GROUP_PAD, y: card.y + 12, width: headWidth(card), height: 16 };
+      boxes.push({ card, head });
+    } else {
+      nodes.push({ card, above });
+    }
+  }
   // 선은 묶음의 테두리는 지나도 되지만 노드와 묶음의 이름은 피해요.
-  const walls: Rect[] = [
-    ...nodes.map(({ card }) => card),
-    ...boxes.map((box) => ({
-      x: box.x + GROUP_PAD,
-      y: box.y + 12,
-      width: headWidth(box),
-      height: 16,
-    })),
-  ];
+  const walls: Rect[] = [...nodes.map(({ card }) => card), ...boxes.map(({ head }) => head)];
   const lines = route(
     drawn.map(({ start, end, kind }) => ({
       from: at.get(start)!,
       to: at.get(end)!,
       kind,
-      port: LINKS[kind].port,
+      port: PORTS[kind],
     })),
     walls,
   );
@@ -110,18 +82,23 @@ export function mapShape(view: MapView, level: Level): MapShape {
   const bonds = drawn.map((line, index): BondLine => {
     const ruleIds = line.indices.flatMap((bond) => view.bonds[bond].rules);
     const state = worst(ruleIds.map((id) => states.get(id)!));
-    const spot = tagSpot(lines[index], tagWidth(line.kind, state), taken);
-    if (spot) taken.push(spot);
+    const tag = tagSpot(lines[index], tagWidth(line.kind, state), taken);
+    if (tag) taken.push(tag);
     return {
-      token: `bond:${line.indices.join(',')}`,
       indices: line.indices,
       from: line.start,
       to: line.end,
       kind: line.kind,
       points: lines[index],
       state,
-      ...(spot && { tag: { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 } }),
+      tag,
     };
   });
-  return { bounds: boundsOf([...boxes, ...walls], lines), boxes, bonds, nodes };
+  return { bounds: boundsOf([...boxes.map(({ card }) => card), ...walls], lines), boxes, bonds, nodes };
+}
+
+/** 처음 펼쳐 보일 깊이예요. 둘 이상으로 갈리는 가장 얕은 깊이를 골라요. */
+export function opened(view: ProductMapContent): Level {
+  const counts = { line: view.lines.length, product: view.products.length, feature: view.features.length };
+  return LEVELS.find((level) => counts[level] > 1) ?? 'feature';
 }

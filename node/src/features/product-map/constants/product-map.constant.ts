@@ -13,6 +13,17 @@ export const BOND_KINDS = ['flow', 'data'] as const;
  */
 export const STATES = ['fail', 'unknown', 'none', 'pass', 'screen'] as const;
 
+/** 맵을 펼치는 깊이예요. 얕은 것부터 적어요. */
+export const LEVELS = ['line', 'product', 'feature'] as const;
+
+export const NODE_SORTS = [...LEVELS, ...NODE_KINDS] as const;
+
+/** 모든 노드가 같은 크기를 써요. */
+export const NODE_SIZE = { width: 200, height: 64 };
+
+/** 노드의 윗변에서 선이 드나드는 자리까지의 거리예요. 종류가 다르면 같은 자리에서 겹치지 않아요. */
+export const PORTS = { flow: 22, navigate: 22, trigger: 32, data: 42 };
+
 /** 구조에 제품 정의를 입힌 모델의 모양이에요. */
 export const PRODUCT_MAP_MODEL_SPECS: Specs = {
   ...TREE_SPECS,

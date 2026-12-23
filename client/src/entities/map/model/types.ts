@@ -5,13 +5,20 @@ export type {
   BondKind,
   ChartedDto as Charted,
   FlagState,
-  LinkDto as Link,
   LinkKind,
+  MapShapeDto as MapShape,
   MapViewDto as MapView,
-  NodeKind,
+  NodeSort,
+  PointDto as Point,
+  RectDto as Rect,
   MapPlaceDto as Place,
-  State,
+  TreeShapeDto as TreeShape,
+  BondLineDto as BondLine,
+  CardDto as Card,
 } from '@/shared/api/generated/pdd.schemas';
+
+/** 깊이는 얕은 것부터, 상태는 급한 것부터 적혀 있어요. */
+export { Level, State } from '@/shared/api/generated/pdd.schemas';
 
 /** 원격에서 받은 플래그 값과 이벤트 지표예요. 받기 전이거나 받지 못했으면 비어 있어요. */
 export interface Remote {

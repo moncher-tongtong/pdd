@@ -6,15 +6,16 @@ import type {
 } from '../../product-definition/entities/product-definition.entity.js';
 import type { Basis } from '../entities/feature-map.entity.js';
 import type { BondKind, Link, Node, State } from '../entities/product-map-model.entity.js';
+import type { Level, MapShape, TreeShape } from './product-map-shape.interface.js';
 import type { Signal } from '../../code-structure/entities/code-structure.entity.js';
 
-/** 클라이언트가 그리는 맵이에요. 서버가 계산을 끝낸 것이라 클라이언트는 그리기만 해요. */
-export interface ProductMap {
+/** 맵에 든 것이에요. 어디에 그릴지는 아직 정하지 않았어요. */
+export interface ProductMapContent {
   title: string;
   /** 테스트를 돌린 때예요. 1970년부터 센 초예요. */
   ranAt?: number;
   lines: Line[];
-  products: (Product & { flags: string[] })[];
+  products: (Product & { state: State; flags: string[] })[];
   features: (Feature & { state: State; flags: string[]; events: string[]; rules: string[] })[];
   outside: { id: string; label: string; summary: string; rules: string[] }[];
   parts: (Node & { area: string })[];
@@ -24,6 +25,14 @@ export interface ProductMap {
   decisions: Decision[];
   flags: SignalView[];
   events: SignalView[];
+}
+
+/** 클라이언트가 그리는 맵이에요. 그릴 자리까지 서버가 정해서 클라이언트는 그리기만 해요. */
+export interface ProductMap extends Omit<ProductMapContent, 'features'> {
+  features: (ProductMapContent['features'][number] & { tree: TreeShape })[];
+  /** 처음 펼쳐 보일 깊이예요. */
+  opened: Level;
+  shapes: Record<Level, MapShape>;
 }
 
 /** 원격 플래그나 이벤트를 코드에서 쓴 곳과 그 곳이 놓인 기능이에요. 원격의 값은 싣지 않아요. */
