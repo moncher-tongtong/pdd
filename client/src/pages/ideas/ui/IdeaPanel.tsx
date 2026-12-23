@@ -1,7 +1,9 @@
-import { FileText, PenTool, X } from 'lucide-react';
+import { FileText, Pencil, PenTool, X } from 'lucide-react';
+import { useState } from 'react';
 import { IdeaSummary } from '@/entities/idea';
 import type { Idea } from '@/entities/idea';
-import { Confirm, Opinion, OpinionForm, Summarize } from '@/features/shape-idea';
+import { IdeaForm } from '@/features/propose-idea';
+import { Confirm, DeleteIdea, Opinion, OpinionForm, Summarize } from '@/features/shape-idea';
 import { UI } from '@/shared/config/ui';
 import { ROUTES } from '@/shared/lib/route';
 import { IconButton } from '@/shared/ui/IconButton';
@@ -9,6 +11,8 @@ import { Head, ListSection, Section } from '@/shared/ui/panel';
 
 export function IdeaPanel({ idea }: { idea: Idea }) {
   const { id, label, body, figma, place, author, summary, opinions, participants, confirmedBy } = idea;
+  const [editing, setEditing] = useState(false);
+  const mine = idea.mine && !confirmedBy;
   return (
     <aside className="panel idea-panel" aria-label={UI.idea.panel}>
       <div className="panel-close">
@@ -34,14 +38,29 @@ export function IdeaPanel({ idea }: { idea: Idea }) {
       />
       {!confirmedBy && <Confirm idea={idea} />}
       <Section title={UI.idea.origin}>
-        <p className="req-idea">{body}</p>
-        <p className="panel-muted">{author}</p>
-        {figma && (
-          <a className="fm-button" href={figma} target="_blank" rel="noreferrer">
-            <PenTool size={14} />
-            {UI.idea.fields.figma}
-          </a>
+        {editing ? (
+          <IdeaForm idea={idea} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            <p className="req-idea">{body}</p>
+            <p className="panel-muted">{author}</p>
+          </>
         )}
+        <div className="idea-buttons">
+          {figma && !editing && (
+            <a className="fm-button" href={figma} target="_blank" rel="noreferrer">
+              <PenTool size={14} />
+              {UI.idea.fields.figma}
+            </a>
+          )}
+          {mine && (
+            <button className="fm-button" onClick={() => setEditing(!editing)}>
+              {!editing && <Pencil size={14} />}
+              {editing ? UI.cancel : UI.edit}
+            </button>
+          )}
+          {mine && !editing && <DeleteIdea id={id} />}
+        </div>
       </Section>
       <ListSection
         title={UI.idea.opinions}

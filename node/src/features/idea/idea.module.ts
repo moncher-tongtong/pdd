@@ -3,6 +3,7 @@ import { ClaudeModule } from '../../infrastructure/claude/claude.module.js';
 import { SqliteModule } from '../../infrastructure/sqlite/sqlite.module.js';
 import { FeatureRequestModule } from '../feature-request/feature-request.module.js';
 import { ProductDefinitionModule } from '../product-definition/product-definition.module.js';
+import { RequestBuildModule } from '../request-build/request-build.module.js';
 import { RequestChatModule } from '../request-chat/request-chat.module.js';
 import { TaskModule } from '../task/task.module.js';
 import { TeamModule } from '../team/team.module.js';
@@ -14,6 +15,7 @@ import { IdeaService } from './idea.service.js';
   imports: [
     FeatureRequestModule,
     ProductDefinitionModule,
+    RequestBuildModule,
     RequestChatModule,
     TaskModule,
     TeamModule,

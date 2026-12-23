@@ -125,6 +125,14 @@ export class GitAppWorkspace extends AppWorkspace {
     return fileChanges(counts, patches);
   }
 
+  async discard(requestId: string): Promise<void> {
+    const copy = this.copy(requestId);
+    if (!existsSync(copy)) return;
+    const { signal } = new AbortController();
+    await must(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
+    await must(['git', 'branch', '--quiet', '-D', this.branch(requestId)], this.app, signal);
+  }
+
   branch(requestId: string): string {
     return `request/${requestId}`;
   }

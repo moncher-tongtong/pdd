@@ -10,9 +10,16 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { IdeaDto, IdeaProposalDto, OpinionFormDto } from './dto/idea.dto.js';
+import { IdeaDto, IdeaEditDto, IdeaProposalDto, OpinionFormDto } from './dto/idea.dto.js';
 import { IdeaService } from './idea.service.js';
 import type { IdeaResponse } from './interfaces/idea-response.interface.js';
 
@@ -36,6 +43,22 @@ export class IdeaController {
   @ApiCreatedResponse({ type: IdeaDto })
   postIdea(@Body() body: unknown): IdeaResponse {
     return this.ideaService.propose(body);
+  }
+
+  @Put(':id')
+  @ApiOperation({ operationId: 'putIdea', summary: '컨펌하기 전에 적은 것을 고치고 다시 정리해요.' })
+  @ApiBody({ type: IdeaEditDto })
+  @ApiOkResponse({ type: IdeaDto })
+  putIdea(@Param('id') id: string, @Body() body: unknown): IdeaResponse {
+    return this.ideaService.edit(id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'deleteIdea', summary: '컨펌하기 전에 아이디어를 의견까지 지워요.' })
+  @ApiNoContentResponse()
+  deleteIdea(@Param('id') id: string): void {
+    this.ideaService.remove(id);
   }
 
   @Post(':id/opinions')
@@ -87,5 +110,15 @@ export class IdeaController {
   @ApiCreatedResponse({ type: IdeaDto })
   postConfirmation(@Param('id') id: string): IdeaResponse {
     return this.ideaService.confirm(id);
+  }
+
+  @Delete(':id/confirmation')
+  @ApiOperation({
+    operationId: 'deleteConfirmation',
+    summary: 'PRD와 대화, 만들던 것을 지우고 컨펌하기 전으로 돌아가요.',
+  })
+  @ApiOkResponse({ type: IdeaDto })
+  deleteConfirmation(@Param('id') id: string): Promise<IdeaResponse> {
+    return this.ideaService.unconfirm(id);
   }
 }

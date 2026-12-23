@@ -23,6 +23,18 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
     this.database.run('UPDATE feature_request SET deploy_now = ? WHERE id = ?', Number(deployNow), id);
   }
 
+  remove(id: string): void {
+    this.database.atomically(() => {
+      this.database.run(
+        'DELETE FROM build_step WHERE build_id IN (SELECT id FROM build WHERE request_id = ?)',
+        id,
+      );
+      for (const table of ['build', 'task', 'prd', 'chat_message', 'chat_session'])
+        this.database.run(`DELETE FROM ${table} WHERE request_id = ?`, id);
+      this.database.run('DELETE FROM feature_request WHERE id = ?', id);
+    });
+  }
+
   findAll(): FeatureRequest[] {
     return this.database.all('SELECT * FROM feature_request ORDER BY created_at').map((row) => ({
       id: row.id as string,

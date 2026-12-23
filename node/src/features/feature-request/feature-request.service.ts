@@ -23,6 +23,10 @@ export class FeatureRequestService {
     return opened;
   }
 
+  remove(id: string): void {
+    this.featureRequestRepository.remove(id);
+  }
+
   chooseDeploy(id: string, deployNow: boolean): void {
     this.featureRequestRepository.chooseDeploy(id, deployNow);
   }

@@ -15,8 +15,11 @@ export const IDEA_STAGES = ['gathering', ...PRD_STAGES] as const;
 /** 아이디어를 붙일 수 있는 맵의 자리예요. */
 export const PLACE_KINDS = ['line', 'product', 'feature'] as const;
 
+const edit: Specs[string] = { label: text, body: text, figma: { type: 'text' } };
+
 export const IDEA_SPECS: Specs = {
-  proposal: { label: text, body: text, figma: { type: 'text' }, place: { type: 'object', of: 'place' } },
+  edit,
+  proposal: { ...edit, place: { type: 'object', of: 'place' } },
   place: { kind: { type: 'choice', choices: PLACE_KINDS, required: true }, id },
   opinion: { text },
   summary: {

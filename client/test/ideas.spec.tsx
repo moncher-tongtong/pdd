@@ -49,6 +49,12 @@ beforeEach(() => {
     },
   );
 });
+beforeAll(() => {
+  // jsdom에는 아직 없어요.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+});
 afterEach(cleanup);
 
 describe('아이디어 화면', () => {
@@ -174,6 +180,39 @@ describe('아이디어 화면', () => {
     ]);
   });
 
+  it('올린 사람은 적은 것을 그 자리에서 고쳐요', async () => {
+    window.location.hash = '#/ideas/a';
+    const { sent } = serve([IDEA], { ...IDEA, body: '영상을 보내고 싶어요.' });
+    render(<App />);
+    const idea = await panel();
+    fireEvent.click(idea.getByRole('button', { name: '수정' }));
+    const form = within(idea.getByRole('form', { name: '아이디어 수정' }));
+    const body = form.getByLabelText<HTMLTextAreaElement>(/^무엇을/);
+    expect(body.value).toBe(IDEA.body);
+    fireEvent.change(body, { target: { value: '영상을 보내고 싶어요.' } });
+    fireEvent.click(form.getByRole('button', { name: '저장하기' }));
+    await idea.findByText('영상을 보내고 싶어요.', { selector: '.req-idea' });
+    expect(sent).toEqual([
+      ['PUT', 'api/ideas/a', { label: '공유', body: '영상을 보내고 싶어요.', figma: '' }],
+    ]);
+  });
+
+  it('지우기 전에 한 번 더 묻고, 지우면 목록으로 돌아가요', async () => {
+    window.location.hash = '#/ideas/a';
+    const { sent } = serve([IDEA], IDEA);
+    render(<App />);
+    const idea = await panel();
+    fireEvent.click(idea.getByRole('button', { name: '삭제' }));
+    const ask = within(screen.getByRole('dialog', { name: '삭제할까요?' }));
+    fireEvent.click(ask.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent).toEqual([]);
+    fireEvent.click(idea.getByRole('button', { name: '삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/ideas'));
+    expect(sent).toEqual([['DELETE', 'api/ideas/a', undefined]]);
+  });
+
   it('다른 사람이 올린 아이디어에는 컨펌하는 버튼 없이 참여만 하게 해요', async () => {
     window.location.hash = '#/ideas/a';
     const blocked = '민지 님만 컨펌할 수 있어요.';
@@ -182,7 +221,9 @@ describe('아이디어 화면', () => {
     render(<App />);
     const idea = await panel();
     idea.getByText(blocked);
-    expect(idea.queryByRole('button', { name: '컨펌하기' })).toBeNull();
+    for (const name of ['컨펌하기', '수정', '삭제']) {
+      expect(idea.queryByRole('button', { name })).toBeNull();
+    }
     fireEvent.click(idea.getByRole('button', { name: '참여하기' }));
     await idea.findByRole('button', { name: '참여 그만하기' });
     expect(sent).toEqual([['PUT', 'api/ideas/a/participants/me', undefined]]);

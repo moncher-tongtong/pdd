@@ -91,6 +91,18 @@ describe('앱 저장소의 사본', () => {
     },
   );
 
+  it('지우면 커밋하지 않은 것까지 사라지고 다음에는 main에서 새로 시작해요', async () => {
+    await workspace.discard('a');
+    await workspace.open('a', PRD, signal);
+    await workspace.commit('a', '공유 만듦', signal);
+    writeFileSync(join(copy, 'Feature.swift'), 'half');
+    await workspace.discard('a');
+    expect(existsSync(copy)).toBe(false);
+    await workspace.open('a', PRD, signal);
+    expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
+    expect(git('log', '--format=%s', workspace.branch('a'))).toBe('.gitignore\n');
+  });
+
   it('만들다 멈춘 것은 남겨 두고 그사이 바뀐 main을 합쳐 이어 가요', async () => {
     await workspace.open('a', PRD, signal);
     writeFileSync(join(copy, 'Feature.swift'), 'half');
