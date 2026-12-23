@@ -82,6 +82,19 @@ describe('기능 요청 화면', () => {
     expect(label()).toBe('인쇄');
   });
 
+  it('목록을 받지 못하면 요청이 없다고 하지 않고 까닭을 보여 줘요', async () => {
+    serve({ status: 201, body: {} });
+    const answer = fetch;
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === 'api/requests'
+        ? { ok: false, status: 500, json: async () => ({ message: '파일을 열지 못했어요.' }) }
+        : answer(url),
+    );
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toBe('파일을 열지 못했어요.');
+    expect(screen.queryByText('아직 받은 요청이 없어요.')).toBeNull();
+  });
+
   it('받은 요청의 Figma와 즉시 배포를 보여 줘요', async () => {
     serve({ status: 201, body: {} });
     render(<App />);

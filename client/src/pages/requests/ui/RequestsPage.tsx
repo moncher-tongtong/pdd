@@ -8,13 +8,14 @@ import { ChatPanel } from './ChatPanel';
 
 /** 새 기능을 요청하고 받은 요청을 봐요. 이야기할 요청을 고르면 옆에 대화가 열려요. */
 export function RequestsPage({ talking }: { talking?: string }) {
-  const { data: requests = [] } = useRequests();
+  const { data: requests, error } = useRequests();
   return (
     <div className="req-page">
       <div className="req-main">
         <section aria-label={UI.request.list}>
-          {requests.length === 0 && <p className="fm-muted">{UI.request.empty}</p>}
-          {requests.map((request) => (
+          {error instanceof Error && <p role="alert">{error.message}</p>}
+          {requests?.length === 0 && <p className="fm-muted">{UI.request.empty}</p>}
+          {requests?.map((request) => (
             <RequestCard
               key={request.id}
               request={request}
@@ -37,7 +38,7 @@ export function RequestsPage({ talking }: { talking?: string }) {
         <ChatPanel
           key={talking}
           requestId={talking}
-          label={requests.find(({ id }) => id === talking)?.label}
+          label={requests?.find(({ id }) => id === talking)?.label}
         />
       )}
     </div>
