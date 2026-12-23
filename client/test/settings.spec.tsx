@@ -29,6 +29,7 @@ function serve(answer: { status: number; body: unknown }): { sent: unknown[] } {
       'api/team': TEAM,
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
+      'api/tasks': [],
     };
     return { ok: true, status: 200, json: async () => bodies[url] };
   });

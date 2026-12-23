@@ -1,0 +1,97 @@
+import { MessageCircle } from 'lucide-react';
+import { useTasks } from '@/entities/task';
+import type { Task } from '@/entities/task';
+import { usePrd } from '@/entities/request-prd';
+import { Decide } from '@/features/decide';
+import { UI } from '@/shared/config/ui';
+import { ROUTES } from '@/shared/lib/route';
+import { ChatPanel } from '@/widgets/chat-panel';
+import { PrdDocument } from '@/widgets/request-prd';
+
+/** 사람이 결정해야 에이전트가 다음으로 가는 일을 모아 봐요. */
+export function QueuePage({ talking }: { talking?: string }) {
+  const { data: tasks, error } = useTasks();
+  const waiting = tasks?.filter(({ state }) => state === 'waiting');
+  const closed = tasks?.filter(({ state }) => state !== 'waiting') ?? [];
+  return (
+    <div className="req-page">
+      <div className="req-main">
+        <section aria-label={UI.queue.waiting}>
+          {error instanceof Error && <p role="alert">{error.message}</p>}
+          {waiting?.length === 0 && <p className="fm-muted">{UI.queue.empty}</p>}
+          {waiting?.map((task) => (
+            <Waiting key={task.id} task={task} talking={task.requestId === talking} />
+          ))}
+          {closed.length > 0 && (
+            <>
+              <h2>{UI.queue.closed}</h2>
+              {closed.map((task) => (
+                <article key={task.id} className="req-card" aria-label={task.label}>
+                  <Title task={task} />
+                  <Votes task={task} />
+                </article>
+              ))}
+            </>
+          )}
+        </section>
+      </div>
+      {talking && (
+        <ChatPanel
+          key={talking}
+          requestId={talking}
+          label={tasks?.find(({ requestId }) => requestId === talking)?.label}
+          back={ROUTES.queue}
+        />
+      )}
+    </div>
+  );
+}
+
+function Title({ task: { kind, label, state, createdAt, needs } }: { task: Task }) {
+  return (
+    <header>
+      <h2>{label}</h2>
+      <span className="chip">{UI.team.kinds[kind]}</span>
+      {state === 'waiting' ? (
+        needs.map((need) => (
+          <span key={need.label} className={`chip ${need.done >= need.count ? 's-pass' : ''}`}>
+            {UI.queue.need(need.label, need.done, need.count)}
+          </span>
+        ))
+      ) : (
+        <span className={`chip ${state === 'approved' ? 's-pass' : ''}`}>{UI.queue.states[state]}</span>
+      )}
+      <time className="fm-muted">{new Date(createdAt * 1000).toLocaleString('ko-KR')}</time>
+    </header>
+  );
+}
+
+function Votes({ task: { votes } }: { task: Task }) {
+  return votes.map(({ member, name, roles, approve, note }) => (
+    <p key={member}>
+      <strong>{name}</strong> <span className="fm-muted">{roles.join(', ')}</span>{' '}
+      {approve ? UI.queue.states.approved : note}
+    </p>
+  ));
+}
+
+function Waiting({ task, talking }: { task: Task; talking: boolean }) {
+  const { data } = usePrd(task.requestId);
+  return (
+    <article className="req-card" aria-label={task.label}>
+      <Title task={task} />
+      <Votes task={task} />
+      <div className="prd">{data?.prd && <PrdDocument prd={data.prd} />}</div>
+      <Decide task={task}>
+        <a
+          className="fm-button"
+          href={ROUTES.chat(ROUTES.queue, task.requestId)}
+          aria-current={talking || undefined}
+        >
+          <MessageCircle size={14} />
+          {UI.queue.ask}
+        </a>
+      </Decide>
+    </article>
+  );
+}

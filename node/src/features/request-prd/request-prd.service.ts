@@ -1,12 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import { PRD_SPECS } from './constants/request-prd.constant.js';
-import type { Prd } from './entities/request-prd.entity.js';
+import type { Prd, PrdVersion } from './entities/request-prd.entity.js';
 import { PrdWriter } from './interfaces/prd-writer.interface.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdRepository } from './interfaces/request-prd-repository.interface.js';
@@ -16,6 +17,9 @@ const SCHEMA = jsonSchema(PRD_SPECS, 'prd');
 
 @Injectable()
 export class RequestPrdService {
+  /** 대화를 옮겨 적을 때마다 알려요. 바뀐 것이 없어도 알려요. */
+  readonly written = new Subject<PrdVersion>();
+
   /** 요청마다 마지막으로 시작한 옮겨 적기예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
   private readonly writings = new Map<string, { problem?: string }>();
 
@@ -29,7 +33,7 @@ export class RequestPrdService {
 
   find(requestId: string): RequestPrdResponse {
     this.featureRequestService.find(requestId);
-    const prd = this.requestPrdRepository.latest(requestId);
+    const prd = this.requestPrdRepository.latest(requestId)?.prd;
     const left = prd ? leftIn(prd) : [];
     const writing = this.writings.get(requestId);
     if (writing) {
@@ -45,7 +49,7 @@ export class RequestPrdService {
     if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
     const { lines = [], products = [] } = (this.productDefinitionService.find()?.value ??
       {}) as Partial<ProductDefinition>;
-    const prd = this.requestPrdRepository.latest(requestId);
+    const prd = this.requestPrdRepository.latest(requestId)?.prd;
     void this.write({ request, messages, prd, lines, products });
     return this.find(requestId);
   }
@@ -59,6 +63,8 @@ export class RequestPrdService {
       if (this.writings.get(id) !== writing) return;
       if (!isDeepStrictEqual(prd, source.prd)) this.requestPrdRepository.add(id, prd);
       this.writings.delete(id);
+      const { version } = this.requestPrdRepository.latest(id)!;
+      this.written.next({ requestId: id, version, settled: !leftIn(prd).length });
     } catch (error) {
       writing.problem = (error as Error).message;
     }

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { DECISION_KINDS } from './constants/team.constant.js';
+import { TASK_KINDS } from './constants/team.constant.js';
 import { MemberFormDto, PolicyFormDto, RoleFormDto, TeamDto } from './dto/team.dto.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
@@ -68,7 +68,7 @@ export class TeamController {
 
   @Put('policies/:kind')
   @ApiOperation({ operationId: 'putPolicy', summary: '그 결정을 어느 역할이 몇 명 하는지 정해요.' })
-  @ApiParam({ name: 'kind', enum: DECISION_KINDS, enumName: 'DecisionKind' })
+  @ApiParam({ name: 'kind', enum: TASK_KINDS, enumName: 'TaskKind' })
   @ApiBody({ type: PolicyFormDto })
   @ApiOkResponse({ type: TeamDto })
   putPolicy(@Param('kind') kind: string, @Body() body: unknown): TeamResponse {

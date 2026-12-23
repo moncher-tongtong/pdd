@@ -1,10 +1,19 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { App } from '@/app/App';
-import { Shell as Page } from '@/app/Shell';
+import { Shell } from '@/app/Shell';
 import type { Charted } from '@/entities/map';
 import { useSelectionStore } from '@/features/select-on-map';
 import { chart } from '../../node/src/features/product-map/product-map-view.js';
 import { node, split, view } from '../../node/test/base.js';
+
+/** 서버 없이 받은 맵만 그려요. */
+const Page = (props: ComponentProps<typeof Shell>) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
+    <Shell {...props} />
+  </QueryClientProvider>
+);
 
 const text = (id: string): string => document.getElementById(id)!.textContent;
 const click = (selector: string): void => {
@@ -14,6 +23,7 @@ const pressed = (): string =>
   document.querySelector<HTMLElement>('#fm-depth [aria-pressed="true"]')!.dataset.depth!;
 
 const remote: Record<string, unknown> = {
+  tasks: [],
   flags: { flags: [], stale: [], notes: [] },
   metrics: { events: [], notes: [] },
 };

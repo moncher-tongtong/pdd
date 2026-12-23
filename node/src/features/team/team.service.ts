@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { userInfo } from 'node:os';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Subject } from 'rxjs';
 import { shapeErrors } from '../../utils/shape.util.js';
-import { DECISION_KINDS, OWNER, TEAM_SPECS } from './constants/team.constant.js';
+import { TASK_KINDS, OWNER, TEAM_SPECS } from './constants/team.constant.js';
 import type { Member, Policy, Role, Team } from './entities/team.entity.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
@@ -12,6 +13,9 @@ const newId = (): string => randomUUID().slice(0, 8);
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
 export class TeamService {
+  /** 사람이나 역할, 결정 표가 바뀌면 알려요. */
+  readonly changes = new Subject<void>();
+
   constructor(private readonly teamRepository: TeamRepository) {}
 
   find(): TeamResponse {
@@ -55,7 +59,7 @@ export class TeamService {
   }
 
   editPolicy(kind: string, form: unknown): TeamResponse {
-    const known = DECISION_KINDS.find((item) => item === kind);
+    const known = TASK_KINDS.find((item) => item === kind);
     if (!known) throw new NotFoundException('없는 결정이에요.');
     const { needs } = shaped<Omit<Policy, 'kind'>>(form, 'policy');
     return this.save((team) => ({
@@ -70,6 +74,7 @@ export class TeamService {
     const problem = conflictIn(next);
     if (problem) throw new ConflictException(problem);
     this.teamRepository.add(next, me);
+    this.changes.next();
     return this.find();
   }
 }
@@ -80,7 +85,7 @@ function alone(): Team {
   return {
     roles: [role],
     members: [{ id: OWNER, name: userInfo().username, roles: [role.id] }],
-    policies: DECISION_KINDS.map((kind) => ({ kind, needs: [{ role: role.id, count: 1 }] })),
+    policies: TASK_KINDS.map((kind) => ({ kind, needs: [{ role: role.id, count: 1 }] })),
   };
 }
 

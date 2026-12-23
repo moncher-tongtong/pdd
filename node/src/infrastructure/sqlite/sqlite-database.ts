@@ -29,6 +29,15 @@ const TABLES = `
     created_at REAL NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS task (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    request_id TEXT NOT NULL REFERENCES feature_request (id),
+    prd_id INTEGER NOT NULL REFERENCES prd (id),
+    created_at REAL NOT NULL,
+    state TEXT NOT NULL,
+    votes TEXT NOT NULL
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS team (
     id INTEGER PRIMARY KEY,
     created_at REAL NOT NULL,

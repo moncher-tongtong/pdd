@@ -1,6 +1,6 @@
 export const UI = {
   states: { fail: '실패', unknown: '결과 없음', none: '테스트 없음', pass: '통과' },
-  pages: { features: '기능', map: '맵', requests: '요청', settings: '설정' },
+  pages: { features: '기능', map: '맵', requests: '요청', queue: '결정할 일', settings: '설정' },
   flag: '플래그',
   ruleCount: (count: number) => `규칙 ${count}개`,
   sorts: {
@@ -71,7 +71,12 @@ export const UI = {
   },
   prd: {
     title: 'PRD',
-    states: { writing: '정리하는 중', stopped: '정리하지 못함', settled: '다 정함' },
+    states: {
+      writing: '정리하는 중',
+      stopped: '정리하지 못함',
+      waiting: '확정을 기다려요',
+      settled: '확정함',
+    },
     leftCount: (count: number) => `정할 것 ${count}개`,
     left: '더 정할 것',
     can: '할 수 있게 되는 일',
@@ -80,6 +85,19 @@ export const UI = {
     events: '셀 행동',
     decided: '정한 것',
     retry: '다시 정리하기',
+  },
+  queue: {
+    waiting: '기다리는 결정',
+    empty: '지금 결정할 일이 없어요.',
+    closed: '끝난 결정',
+    states: { approved: '확정함', returned: '돌려보냄', withdrawn: '거둠' },
+    need: (role: string, done: number, count: number) => `${role} ${done}/${count}`,
+    approve: '확정하기',
+    giveBack: '돌려보내기',
+    note: '고칠 것',
+    notePlaceholder: '무엇을 고쳐야 하는지 적으면 AI가 이어서 고쳐요',
+    send: '고칠 것 보내기',
+    ask: 'AI에게 물어보기',
   },
   team: {
     members: '사람',

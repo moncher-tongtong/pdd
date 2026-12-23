@@ -43,4 +43,12 @@ export interface PrdDecision {
   answer: string;
 }
 
+/** 새로 적은 PRD를 가리켜요. 내용이 그대로면 `version`도 그대로예요. */
+export interface PrdVersion {
+  requestId: string;
+  version: number;
+  /** 더 정할 것이 없는지예요. */
+  settled: boolean;
+}
+
 export type PrdState = (typeof PRD_STATES)[number];
