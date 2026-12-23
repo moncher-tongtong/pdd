@@ -11,6 +11,7 @@ const IDEA: Idea = {
   createdAt: 1,
   opinions: [{ author: '민지', text: '친구에게만요', createdAt: 2 }],
   participants: ['나', '민지'],
+  mine: true,
   joined: true,
   summaryState: 'ready',
   summary: { proposal: '사진을 친구에게 보내요.', agreed: ['한 번에 한 명이에요.'], open: ['언제 보내는지'] },
@@ -123,13 +124,15 @@ describe('아이디어 화면', () => {
     expect(sent).toEqual([['POST', 'api/ideas/a/confirmation', { deployNow: true }]]);
   });
 
-  it('참여자가 아니면 까닭을 보여 주고 참여할 수 있게 해요', async () => {
+  it('다른 사람이 올린 아이디어에는 컨펌하는 버튼 없이 참여만 하게 해요', async () => {
     window.location.hash = '#/ideas/a';
-    const blocked = '참여자만 컨펌할 수 있어요.';
-    const { sent } = serve([{ ...IDEA, joined: false, participants: ['민지'], blocked }], IDEA);
+    const blocked = '민지 님만 컨펌할 수 있어요.';
+    const others = { ...IDEA, mine: false, joined: false, participants: ['민지'], blocked };
+    const { sent } = serve([others], { ...others, joined: true });
     render(<App />);
     const idea = await panel();
     idea.getByText(blocked);
+    expect(idea.queryByRole('button', { name: '컨펌하기' })).toBeNull();
     fireEvent.click(idea.getByRole('button', { name: '참여하기' }));
     await idea.findByRole('button', { name: '참여 그만하기' });
     expect(sent).toEqual([['PUT', 'api/ideas/a/participants/me', undefined]]);

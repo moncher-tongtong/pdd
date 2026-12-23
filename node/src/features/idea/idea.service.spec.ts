@@ -108,7 +108,19 @@ describe('아이디어', () => {
     });
   });
 
-  it('참여자가 정한 수만큼 모여야 참여자가 컨펌할 수 있어요', async () => {
+  it('다른 사람이 올린 아이디어에는 참여만 하고 컨펌하지 못해요', async () => {
+    const author = team.addMember({ name: '민지', roles: [] }).members[1].id;
+    repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
+    repository.join('a', author);
+    ideas.summarize('a');
+    const blocked = '민지 님만 컨펌할 수 있어요.';
+    expect(await summarized()).toMatchObject({ mine: false, joined: false, blocked });
+    expect(ideas.join('a')).toMatchObject({ joined: true, blocked });
+    expect(() => ideas.confirm('a', { deployNow: false })).toThrow(new ForbiddenException(blocked));
+    expect(ideas.leave('a').joined).toBe(false);
+  });
+
+  it('참여자가 정한 수만큼 모여야 컨펌할 수 있고, 올린 사람은 늘 참여자예요', async () => {
     const { id } = ideas.propose(PROPOSAL);
     await summarized();
     const minji = team.addMember({ name: '민지', roles: [] }).members[1].id;
@@ -117,9 +129,7 @@ describe('아이디어', () => {
     expect(() => ideas.confirm(id, { deployNow: false })).toThrow(ConflictException);
     repository.join(id, minji);
     expect(ideas.list()[0]).toMatchObject({ participants: [expect.any(String), '민지'], blocked: undefined });
-    expect(ideas.leave(id).joined).toBe(false);
-    expect(() => ideas.confirm(id, { deployNow: false })).toThrow(ForbiddenException);
-    ideas.join(id);
+    expect(() => ideas.leave(id)).toThrow('올린 사람은 참여를 그만둘 수 없어요.');
     expect(ideas.join(id).participants).toHaveLength(2);
     expect(ideas.confirm(id, { deployNow: false }).confirmedBy).toBeDefined();
   });

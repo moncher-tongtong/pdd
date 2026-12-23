@@ -4,6 +4,8 @@ import type { IdeaProposal, IdeaSummary, SummaryState } from '../entities/idea.e
 export interface IdeaResponse extends IdeaProposal {
   id: string;
   author: string;
+  /** 내가 올렸는지예요. 올린 사람만 컨펌해요. */
+  mine: boolean;
   createdAt: number;
   opinions: OpinionResponse[];
   participants: string[];
