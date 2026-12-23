@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BUILD_STATES } from '../constants/request-build.constant.js';
-import type { BuildState } from '../entities/request-build.entity.js';
+import { BUILD_STATES, STEP_KINDS } from '../constants/request-build.constant.js';
+import type { BuildState, BuildStep } from '../entities/request-build.entity.js';
 import type { RequestBuildResponse } from '../interfaces/request-build-response.interface.js';
 
 export class RequestBuildDto implements Pick<RequestBuildResponse, keyof RequestBuildDto> {
@@ -10,6 +10,16 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;
 }
 
+export class BuildStepDto implements Pick<BuildStep, keyof BuildStepDto> {
+  @ApiProperty({ description: '1970년부터 센 초예요.' }) at!: number;
+  @ApiProperty({ enum: STEP_KINDS, enumName: 'BuildStepKind' }) kind!: BuildStep['kind'];
+  @ApiProperty() text!: string;
+  @ApiPropertyOptional({ description: '고친 파일에 적은 내용이에요.' }) detail?: string;
+}
+
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
-export const COVERED: Covers<RequestBuildDto, RequestBuildResponse> = true;
+export const COVERED: [Covers<RequestBuildDto, RequestBuildResponse>, Covers<BuildStepDto, BuildStep>] = [
+  true,
+  true,
+];

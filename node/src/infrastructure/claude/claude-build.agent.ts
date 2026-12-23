@@ -1,7 +1,10 @@
+import { isAbsolute, relative } from 'node:path';
+import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
 import { BuildAgent } from '../../features/request-build/interfaces/build-agent.interface.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 import { spawnGroup } from '../process/group.process.js';
 import { COMMON, talkTo } from './claude.process.js';
+import type { ClaudeBlock, ClaudeEvent } from './claude.process.js';
 
 const TIMEOUT_MS = 90 * 60_000;
 
@@ -19,6 +22,9 @@ const DENIED = [
   'Bash(mise run start *)',
   'Bash(mise run map:live *)',
 ];
+
+/** 실패한 까닭으로 보여 줄 만큼만 남기는 출력의 끝부분이에요. */
+const TAIL = 1500;
 
 const task = (requestId: string): string => `\
 \`product/prd/${requestId}.json\`에 사람들이 함께 확정한 PRD가 있어요. 이 앱에 그대로 만들어요.
@@ -45,7 +51,7 @@ export class ClaudeBuildAgent extends BuildAgent {
   async build(
     { folder, requestId, rework }: BuildTurn,
     schema: object,
-    onText: (text: string) => void,
+    onStep: (step: Omit<BuildStep, 'at'>) => void,
     signal: AbortSignal,
   ): Promise<{ outcome: unknown; session: string }> {
     const options = [
@@ -64,17 +70,59 @@ export class ClaudeBuildAgent extends BuildAgent {
     ];
     const ended = AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]);
     const child = spawnGroup('claude', options, folder, ended);
-    let text = '';
     const { structured_output, session_id } = await talkTo(
       child,
       rework ? reworked(rework.problem) : task(requestId),
-      (event) => {
-        if (event.type === 'message_start') text = '';
-        if (event.delta?.type !== 'text_delta') return;
-        text += event.delta.text;
-        onText(text);
-      },
+      (said) => stepsOf(said, folder).forEach(onStep),
     );
     return { outcome: structured_output, session: session_id };
   }
 }
+
+function stepsOf(said: ClaudeEvent, folder: string): Omit<BuildStep, 'at'>[] {
+  if (said.type !== 'assistant' && said.type !== 'user') return [];
+  const { content } = said.message;
+  // 글로만 온 것은 스킬의 본문처럼 Claude Code가 에이전트에게 넣어 준 것이에요.
+  if (typeof content === 'string') return [];
+  return content.flatMap((block) => {
+    if (block.type === 'tool_use') return used(block, folder);
+    if (block.type === 'text' && said.type === 'assistant') return { kind: 'say', text: block.text };
+    if (block.type !== 'tool_result' || !block.is_error) return [];
+    const output =
+      typeof block.content === 'string' ? block.content : block.content.map(({ text }) => text).join('\n');
+    return { kind: 'failed', text: output.slice(-TAIL).trim() };
+  });
+}
+
+function used(
+  { name, input }: Extract<ClaudeBlock, { type: 'tool_use' }>,
+  folder: string,
+): Omit<BuildStep, 'at'>[] {
+  const inside = (path: string): string => (isAbsolute(path) ? relative(folder, path) : path);
+  switch (name) {
+    case 'Skill':
+      return [{ kind: 'skill', text: input.skill }];
+    case 'Read':
+      return [{ kind: 'read', text: inside(input.file_path) }];
+    case 'Grep':
+    case 'Glob':
+      return [{ kind: 'read', text: input.pattern }];
+    case 'Write':
+      return [{ kind: 'edit', text: inside(input.file_path), detail: input.content }];
+    case 'Edit':
+      return [{ kind: 'edit', text: inside(input.file_path), detail: changed(input) }];
+    case 'Bash':
+      return [{ kind: 'run', text: input.command }];
+    // 답을 규격에 맞춰 내놓는 도구예요. 답은 서버가 따로 받아요.
+    case 'StructuredOutput':
+      return [];
+    default:
+      return [{ kind: 'run', text: name }];
+  }
+}
+
+const changed = ({ old_string, new_string }: Record<string, string>): string =>
+  [...marked('-', old_string), ...marked('+', new_string)].join('\n');
+
+const marked = (mark: string, text: string): string[] =>
+  text ? text.split('\n').map((line) => `${mark} ${line}`) : [];

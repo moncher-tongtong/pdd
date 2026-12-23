@@ -1,3 +1,5 @@
+import type { BuildStep } from '../entities/request-build.entity.js';
+
 export interface BuildTurn {
   /** 앱 저장소의 사본이 있는 폴더예요. 확정한 PRD도 여기에 있어요. */
   folder: string;
@@ -8,11 +10,11 @@ export interface BuildTurn {
 
 /** PRD를 보고 코드와 테스트를 쓰는 에이전트예요. */
 export abstract class BuildAgent {
-  /** `schema`에 맞춰 답해요. 맞는지는 받는 쪽이 다시 봐요. 말을 할 때마다 `onText`로 알려요. */
+  /** `schema`에 맞춰 답해요. 맞는지는 받는 쪽이 다시 봐요. 말하거나 도구를 쓸 때마다 `onStep`으로 알려요. */
   abstract build(
     turn: BuildTurn,
     schema: object,
-    onText: (text: string) => void,
+    onStep: (step: Omit<BuildStep, 'at'>) => void,
     signal: AbortSignal,
   ): Promise<{ outcome: unknown; session: string }>;
 }

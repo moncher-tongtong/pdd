@@ -7,7 +7,7 @@ import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
-import type { BuildOutcome } from './entities/request-build.entity.js';
+import type { BuildOutcome, BuildStep } from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
 import { BuildAgent } from './interfaces/build-agent.interface.js';
 import type { BuildTurn } from './interfaces/build-agent.interface.js';
@@ -17,6 +17,7 @@ import type { RequestBuildResponse } from './interfaces/request-build-response.i
 const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
 interface Running {
+  id: number;
   requestId: string;
   state: 'building' | 'checking';
   doing?: string;
@@ -55,6 +56,11 @@ export class RequestBuildService implements OnModuleDestroy {
     return { state: 'built', branch: this.appWorkspace.branch(requestId) };
   }
 
+  steps(requestId: string): BuildStep[] {
+    this.featureRequestService.find(requestId);
+    return this.requestBuildRepository.steps(requestId);
+  }
+
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */
   start(requestId: string): RequestBuildResponse {
     const { state } = this.find(requestId);
@@ -81,13 +87,16 @@ export class RequestBuildService implements OnModuleDestroy {
       if (this.taskService.prdStage(requestId) !== 'settled') continue;
       const { version, prd } = this.requestPrdRepository.latest(requestId)!;
       const id = this.requestBuildRepository.start(requestId, version);
-      this.running = { requestId, state: 'building', abort: new AbortController() };
+      this.running = { id, requestId, state: 'building', abort: new AbortController() };
       try {
         await this.build(this.running, prd);
+        this.note(id, 'stage', '검사를 모두 통과했어요.');
         this.requestBuildRepository.finish(id);
       } catch (error) {
         if (this.running.abort.signal.aborted) return;
-        this.requestBuildRepository.finish(id, (error as Error).message);
+        const { message } = error as Error;
+        this.note(id, 'failed', message);
+        this.requestBuildRepository.finish(id, message);
       }
       this.running = undefined;
     }
@@ -95,16 +104,21 @@ export class RequestBuildService implements OnModuleDestroy {
 
   /** 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요. */
   private async build(running: Running, prd: Prd): Promise<void> {
-    const { requestId, abort } = running;
+    const { id, requestId, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
+    this.note(id, 'stage', '앱 저장소의 사본을 준비해요.');
     const folder = await this.appWorkspace.open(requestId, prd, abort.signal);
     let rework: BuildTurn['rework'];
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
+      this.note(id, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
       const { outcome, session } = await this.buildAgent.build(
         { folder, requestId, rework },
         SCHEMA,
-        (text) => (running.doing = text),
+        (step) => {
+          this.requestBuildRepository.addStep(id, step);
+          if (step.kind === 'say') running.doing = step.text;
+        },
         abort.signal,
       );
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
@@ -112,12 +126,18 @@ export class RequestBuildService implements OnModuleDestroy {
       if (question) throw new Error(question);
       running.state = 'checking';
       running.doing = undefined;
+      this.note(id, 'stage', '서버가 앱의 검사를 다시 돌려요.');
       const result = await this.appWorkspace.check(requestId, abort.signal);
       const problem = 'problem' in result ? result.problem : uncovered(prd, covered, result);
       if (!problem) return;
       if (!left) throw new Error(problem);
+      this.note(id, 'failed', problem);
       rework = { session, problem };
     }
+  }
+
+  private note(id: number, kind: 'stage' | 'failed', text: string): void {
+    this.requestBuildRepository.addStep(id, { kind, text });
   }
 }
 

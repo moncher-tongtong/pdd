@@ -12,6 +12,12 @@ const REQUEST: FeatureRequest = {
   createdAt: 1,
 };
 
+const STEPS = [
+  { at: 1, kind: 'stage', text: 'PRD를 보고 만들게 해요.' },
+  { at: 2, kind: 'edit', text: 'App/Home.swift', detail: '+ 새 줄' },
+  { at: 3, kind: 'failed', text: '테스트가 실패했어요' },
+];
+
 /** 서버에 들어 있는 구현이에요. 보내면 만드는 중이 돼요. */
 let build: object;
 
@@ -26,6 +32,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/requests/a/chat': { state: 'new', messages: [], writingPrd: false },
       'api/requests/a/prd': { state: 'new', left: [] },
       'api/requests/a/build': build,
+      'api/requests/a/build/steps': STEPS,
     };
     return { ok: true, status: 200, json: async () => bodies[url] ?? [] };
   });
@@ -73,6 +80,21 @@ describe('PRD 화면', () => {
     expect((await made.findByRole('status')).textContent).toBe('테스트를 써요.');
     expect(made.getByText('구현하는 중')).toBeTruthy();
     expect(made.queryByRole('button', { name: '이어서 만들기' })).toBeNull();
+  });
+
+  it('과정을 열면 한 일과 막힌 것을 차례로 보여 주고, 고친 내용도 펼쳐 봐요', async () => {
+    build = { state: 'building' };
+    serve({ ok: true, status: 200, json: async () => [REQUEST] });
+    render(<App />);
+    const link = await screen.findByRole('link', { name: '과정 보기' });
+    window.location.hash = link.getAttribute('href')!;
+    const panel = within(await screen.findByRole('complementary', { name: '구현 과정' }));
+    await panel.findByText('PRD를 보고 만들게 해요.');
+    expect(panel.getByLabelText('막힘').nextSibling?.textContent).toBe('테스트가 실패했어요');
+    expect(panel.getByText('+ 새 줄').closest('details')?.textContent).toContain('App/Home.swift');
+    expect(screen.queryByRole('complementary', { name: 'AI와 이야기' })).toBeNull();
+    fireEvent.click(panel.getByRole('button', { name: '닫기' }));
+    expect(window.location.hash).toBe('#/requests');
   });
 
   it('만들었으면 앱 저장소의 어느 브랜치에 있는지 알려요', async () => {

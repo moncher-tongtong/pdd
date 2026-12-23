@@ -1,7 +1,8 @@
 import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { RequestBuildDto } from './dto/request-build.dto.js';
+import { BuildStepDto, RequestBuildDto } from './dto/request-build.dto.js';
+import type { BuildStep } from './entities/request-build.entity.js';
 import type { RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 import { RequestBuildService } from './request-build.service.js';
 
@@ -17,6 +18,14 @@ export class RequestBuildController {
   @ApiOkResponse({ type: RequestBuildDto })
   getBuild(@Param('id') id: string): RequestBuildResponse {
     return this.requestBuildService.find(id);
+  }
+
+  /** GET /api/requests/:id/build/steps 로 만들면서 한 일을 내줘요. */
+  @Get('steps')
+  @ApiOperation({ operationId: 'getBuildSteps', summary: '만들면서 한 일을 먼저 한 것부터 내놓아요.' })
+  @ApiOkResponse({ type: [BuildStepDto] })
+  getBuildSteps(@Param('id') id: string): BuildStep[] {
+    return this.requestBuildService.steps(id);
   }
 
   /** POST /api/requests/:id/build 로 만들기 시작하거나 멈춘 것을 이어서 만들어요. */
