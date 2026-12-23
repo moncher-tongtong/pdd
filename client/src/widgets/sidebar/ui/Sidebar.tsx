@@ -1,7 +1,7 @@
 import { FileText, Inbox, LayoutList, Lightbulb, Network, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTasks } from '@/entities/task';
-import { StateIcon, worst } from '@/entities/map';
+import { StateIcon } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { useWorks } from '@/entities/work';
 import type { Work } from '@/entities/work';
@@ -122,13 +122,7 @@ export function Sidebar({ view, route, product }: { view: MapView; route: string
                   key={item.id}
                   href={ROUTES.product(item.id)}
                   current={item.id === product}
-                  icon={
-                    <StateIcon
-                      state={worst(features.map((feature) => feature.state)) ?? 'none'}
-                      size={16}
-                      strokeWidth={2}
-                    />
-                  }
+                  icon={<StateIcon state={item.state} size={16} strokeWidth={2} />}
                   label={item.label}
                   count={features.length}
                 />

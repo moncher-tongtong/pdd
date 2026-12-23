@@ -1,4 +1,4 @@
-import { LEVELS, LinkLegend, MapSvg } from '@/entities/map';
+import { Level, LinkLegend, MapSvg } from '@/entities/map';
 import type { MapView } from '@/entities/map';
 import { useSelection } from '@/features/select-on-map';
 import { UI } from '@/shared/config/ui';
@@ -12,7 +12,7 @@ export function MapBoard({ view }: { view: MapView }) {
     <>
       <div className="fm-head">
         <div className="fm-depth" id="fm-depth" role="group" aria-label={UI.depth}>
-          {LEVELS.map((level) => (
+          {Object.values(Level).map((level) => (
             <button
               key={level}
               type="button"

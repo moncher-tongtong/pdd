@@ -1,9 +1,8 @@
-import { UI } from '@/shared/config/ui';
-import { textWidth } from './measure';
-import { LEVELS, NODE } from './spec';
-import type { NodeSort } from './spec';
-import { worst } from './state';
-import type { MapView, State } from './types';
+import { LEVELS, NODE_SIZE } from './constants/product-map.constant.js';
+import type { ProductMapContent } from './interfaces/product-map-response.interface.js';
+import type { CardView } from './interfaces/product-map-shape.interface.js';
+import { worst } from './product-map-abstract.js';
+import { textWidth } from './product-map-measure.js';
 
 const CARD_GAP_X = 72;
 const CARD_GAP_Y = 36;
@@ -12,19 +11,9 @@ export const GROUP_HEAD = 26;
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
-/** 맵에 놓이는 것 하나예요. 기능, 바깥, 접힌 묶음은 노드이고 펼친 묶음은 children을 감싸는 상자예요. */
-export interface Card {
-  key: string;
-  label: string;
-  sort: NodeSort;
-  width: number;
-  height: number;
-  note: string;
-  state?: State;
-  switch: boolean;
+/** 놓는 중인 것이에요. 기능, 바깥, 접힌 묶음은 노드이고 펼친 묶음은 children을 감싸는 상자예요. */
+export interface Card extends CardView {
   children: Card[];
-  x: number;
-  y: number;
 }
 
 type Edge = [source: string, target: string, lift: number];
@@ -80,7 +69,7 @@ function placeCards(cards: Card[], edges: Edge[], starts: Set<string>): [number,
 }
 
 /** 펼친 묶음의 머리에 적는 종류와 이름의 너비예요. */
-export const headWidth = (card: Card): number =>
+export const headWidth = (card: CardView): number =>
   Math.ceil(textWidth(card.sort, 11.5) + 8 + textWidth(card.label, 14)) + (card.switch ? 25 : 0);
 
 /**
@@ -122,18 +111,20 @@ export function settle(cards: Card[], left = 0, top = 0, above: string[] = []): 
   });
 }
 
-type FeatureView = MapView['features'][number];
+type FeatureView = ProductMapContent['features'][number];
 
 /**
  * 서비스 전체를 LEVELS[depth]까지 펼친 카드와, 기능과 바깥이 그 깊이에서 어느 노드로 보이는지를 돌려줘요.
  *
  * 제품군은 제품을, 제품은 기능을 감싸요. 펼치지 않은 묶음은 안에 든 기능을 대신하는 노드 하나예요.
  */
-export function mapTree(view: MapView, depth: number): { cards: Card[]; seen: Map<string, string> } {
+export function mapTree(
+  view: ProductMapContent,
+  depth: number,
+): { cards: Card[]; seen: Map<string, string> } {
   const seen = new Map(view.outside.map((node) => [node.id, node.id]));
   const card = (fields: Pick<Card, 'key' | 'label' | 'sort'> & Partial<Card>): Card => ({
-    width: NODE.width,
-    height: NODE.height,
+    ...NODE_SIZE,
     note: '',
     switch: false,
     children: [],
@@ -170,10 +161,10 @@ export function mapTree(view: MapView, depth: number): { cards: Card[]; seen: Ma
       everything.push(...members);
       if (depth < LEVELS.indexOf('product')) continue;
       const children = depth >= LEVELS.indexOf('feature') ? members.map(featureCard) : [];
-      const note = UI.featureCount(members.length);
+      const note = `기능 ${members.length}개`;
       inside.push(group('product', product, members, note, product.flags.length > 0, children));
     }
-    return group('line', line, everything, UI.productCount(products.length), false, inside);
+    return group('line', line, everything, `제품 ${products.length}개`, false, inside);
   });
   for (const node of view.outside) {
     cards.push(card({ key: node.id, label: node.label, sort: 'external' }));

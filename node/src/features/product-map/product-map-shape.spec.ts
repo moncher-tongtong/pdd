@@ -1,41 +1,31 @@
-import type { MapView } from '@/entities/map';
-import { lay, mapTree, settle } from '@/entities/map/model/cards';
-import type { Card } from '@/entities/map/model/cards';
-import { mapShape } from '@/entities/map/model/map';
-import { STATE_ORDER } from '@/entities/map/model/state';
-import { KIND_ORDER, layOut, partTree, treeShape } from '@/entities/map/model/tree';
-import { STATES } from '../../node/src/features/product-map/constants/product-map.constant.js';
-import { NODE_KINDS } from '../../node/src/features/code-structure/constants/code-structure.constant.js';
-import { link, view } from '../../node/test/base.js';
+import { link, view } from '../../../test/base.js';
+import type { Mutate } from '../../../test/base.js';
+import type { Level, Rect } from './interfaces/product-map-shape.interface.js';
 
-function placed(map: MapView, depth = 2): Map<string, Card> {
-  const { cards, seen } = mapTree(map, depth);
-  const bonds = map.bonds
-    .map((bond): [string, string] => [seen.get(bond.from)!, seen.get(bond.to)!])
-    .filter(([source, target]) => source !== target);
-  lay(cards, bonds, new Set([seen.get('shoot')!]));
-  return new Map(settle(cards).map(([card]) => [card.key, card]));
+/** 그 깊이의 맵에 놓인 것을 key로 찾아요. */
+function placed(mutate?: Mutate, level: Level = 'feature') {
+  const { boxes, nodes } = view(mutate).shapes[level];
+  return new Map([...boxes, ...nodes].map(({ card }) => [card.key, card]));
 }
 
-const holds = (outer: Card, inner: Card): boolean =>
+const holds = (outer: Rect, inner: Rect): boolean =>
   outer.x < inner.x &&
   outer.y < inner.y &&
   inner.x + inner.width < outer.x + outer.width &&
   inner.y + inner.height < outer.y + outer.height;
 
 describe('맵 놓기', () => {
-  it('상태와 종류의 순서는 서버와 같아요', () => {
-    expect(STATE_ORDER).toEqual(STATES);
-    expect(KIND_ORDER).toEqual(NODE_KINDS);
-  });
-
-  it('기능을 열면 구성요소가 가지로 보이고 화면 아래에 그 요소가 달려요', () => {
-    const map = view();
-    const root = partTree(map.features[0], map);
-    expect(root.children.map((branch) => branch.key)).toEqual(['icon', 'camera', 'develop']);
-    expect(root.children[1].children.map((branch) => branch.key)).toEqual(['camera.shutter']);
-    const style = partTree(map.features[1], map);
-    expect(style.children.map((branch) => [branch.key, branch.state])).toEqual([
+  it('기능을 열면 구성요소가 종류대로 가지로 보이고 화면 아래에 그 요소가 달려요', () => {
+    const [shoot, style] = view().features.map(({ tree }) => tree);
+    expect(shoot.nodes.map(({ key }) => key)).toEqual([
+      'shoot',
+      'icon',
+      'camera',
+      'camera.shutter',
+      'develop',
+    ]);
+    expect(style.nodes.map(({ key, state }) => [key, state])).toEqual([
+      ['style', undefined],
       ['styles', undefined],
       ['camera.dial', undefined],
       ['store', 'unknown'],
@@ -43,57 +33,55 @@ describe('맵 놓기', () => {
   });
 
   it('부모는 자식들의 가운데에 놓여요', () => {
-    const map = view();
-    const root = partTree(map.features[0], map);
-    layOut(root);
-    const camera = root.children[1];
-    expect(root.y).toBe((root.children[0].y + root.children.at(-1)!.y) / 2);
+    const [root, icon, camera, shutter, develop] = view().features[0].tree.nodes;
+    expect(root.y).toBe((icon.y + develop.y) / 2);
     expect(root.x).toBeLessThan(camera.x);
-    expect(camera.x).toBeLessThan(camera.children[0].x);
+    expect(camera.x).toBeLessThan(shutter.x);
   });
 
   it('결합을 따라 왼쪽에서 오른쪽으로 놓아요', () => {
-    const at = placed(view());
+    const at = placed();
     expect(at.get('shoot')!.x).toBeLessThan(at.get('style')!.x);
     expect(at.get('style')!.x).toBeLessThan(at.get('web')!.x);
     expect(at.get('style')!.state).toBe('unknown');
   });
 
   it('묶음은 안에 든 것을 감싸고 바깥은 묶음 오른쪽에 놓여요', () => {
-    const at = placed(view((m) => m.links.push(link('camera', 'web', 'navigate'))));
+    const at = placed((m) => m.links.push(link('camera', 'web', 'navigate')));
     expect(holds(at.get('line:cam')!, at.get('product:film')!)).toBe(true);
     expect(['shoot', 'style'].every((key) => holds(at.get('product:film')!, at.get(key)!))).toBe(true);
     expect(at.get('line:cam')!.x + at.get('line:cam')!.width).toBeLessThan(at.get('web')!.x);
   });
 
   it('접은 묶음은 노드 하나가 되고 안의 결합이 묶음의 결합으로 모여요', () => {
-    const map = view();
-    const { cards, seen } = mapTree(map, 0);
-    expect(cards.map((card) => [card.key, card.note])).toEqual([
+    const { boxes, nodes, bonds } = view().shapes.line;
+    expect(boxes).toEqual([]);
+    expect(nodes.map(({ card }) => [card.key, card.note])).toEqual([
       ['line:cam', '제품 1개'],
       ['web', ''],
     ]);
-    expect(['shoot', 'style', 'web'].map((key) => seen.get(key))).toEqual(['line:cam', 'line:cam', 'web']);
-    expect(mapShape(map, 'line').bonds.map((bond) => [bond.token, bond.from, bond.to])).toEqual([
-      ['bond:2', 'line:cam', 'web'],
-    ]);
+    expect(bonds.map((bond) => [bond.indices, bond.from, bond.to])).toEqual([[[2], 'line:cam', 'web']]);
   });
 
   it('제품끼리의 결합도 한 맵에 그려지고 제품 상자는 겹치지 않아요', () => {
-    const map = view((m) => {
+    const split: Mutate = (m) => {
       m.products.push({ id: 'album', line: 'cam', label: '앨범', problem: 'p' });
       m.features[1].product = 'album';
-    });
-    const at = placed(map);
+    };
+    const at = placed(split);
     const [film, album] = [at.get('product:film')!, at.get('product:album')!];
     expect(film.x + film.width).toBeLessThanOrEqual(album.x);
-    const bonds = mapShape(map, 'product').bonds.map((bond) => [bond.from, bond.to]);
-    expect(bonds).toContainEqual(['product:film', 'product:album']);
+    const { opened, shapes } = view(split);
+    expect(shapes.product.bonds.map((bond) => [bond.from, bond.to])).toContainEqual([
+      'product:film',
+      'product:album',
+    ]);
+    expect(opened).toBe('product');
   });
 
   it('맵에는 묶음과 기능과 바깥만 놓여요', () => {
-    const shape = mapShape(view(), 'feature');
-    expect(shape.boxes.map((card) => card.key)).toEqual(['line:cam', 'product:film']);
+    const shape = view().shapes.feature;
+    expect(shape.boxes.map(({ card }) => card.key)).toEqual(['line:cam', 'product:film']);
     expect(shape.nodes.map((node) => [node.card.key, node.above])).toEqual([
       ['shoot', ['line:cam', 'product:film']],
       ['style', ['line:cam', 'product:film']],
@@ -103,23 +91,16 @@ describe('맵 놓기', () => {
 
   it('규칙이 걸린 결합에는 규칙의 상태를 적어요', () => {
     const map = view((m) => m.rules!.push({ id: 'opens', text: '열려요', targets: ['styles', 'web'] }));
-    const states = mapShape(map, 'feature').bonds.map((bond) => [bond.from, bond.to, bond.state]);
+    const states = map.shapes.feature.bonds.map((bond) => [bond.from, bond.to, bond.state]);
     expect(states).toContainEqual(['style', 'web', 'none']);
     expect(states).toContainEqual(['shoot', 'style', undefined]);
   });
 
-  it('기능 안의 연결은 구성요소 사이에 그려요', () => {
-    const map = view();
-    const links = map.links.filter((found) => found.from === 'styles' && found.to === 'store');
-    const shape = treeShape(partTree(map.features[1], map), links);
-    expect(shape.nodes.map((branch) => branch.key)).toEqual([
-      '$feature:style',
-      'styles',
-      'camera.dial',
-      'store',
-    ]);
-    expect(shape.branches).toHaveLength(3);
-    expect(shape.links.map((found) => [found.from, found.to, found.kind])).toEqual([
+  it('기능 안의 연결은 구성요소 사이에 그리고 밖으로 나가는 것은 빼요', () => {
+    const { branches, links } = view().features[1].tree;
+    expect(branches).toHaveLength(3);
+    expect(links.map((found) => [found.from, found.to, found.kind])).toEqual([
+      ['camera.dial', 'styles', 'navigate'],
       ['styles', 'store', 'data'],
     ]);
   });
@@ -135,7 +116,7 @@ describe('맵 놓기', () => {
         m.links.push(link(`${id}-view`, 'camera', 'navigate'));
       }
     });
-    const { bonds, nodes } = mapShape(map, 'feature');
+    const { bonds, nodes } = map.shapes.feature;
     expect(bonds.length).toBeGreaterThan(30);
     for (const { points } of bonds) {
       points.slice(1).forEach((end, index) => {
@@ -155,7 +136,7 @@ describe('맵 놓기', () => {
 
   it('두 노드가 서로 이어져도 두 선이 같은 길로 겹치지 않아요', () => {
     const map = view((m) => m.links.push(link('styles', 'camera', 'navigate')));
-    const between = mapShape(map, 'feature').bonds.filter(
+    const between = map.shapes.feature.bonds.filter(
       (bond) => bond.kind === 'flow' && bond.from !== 'web' && bond.to !== 'web',
     );
     expect(between.map((bond) => [bond.from, bond.to])).toEqual([

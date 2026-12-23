@@ -1,9 +1,8 @@
 import { UI } from '@/shared/config/ui';
 import { pressable } from '@/shared/lib/pressable';
-import { GROUP_PAD, headWidth } from '../model/cards';
-import { keyOf, nodeToken, tagWidth } from '../model/map';
-import type { BondLine, MapShape } from '../model/map';
+import { bondToken, keyOf, nodeToken } from '../model/lookup';
 import { LINKS } from '../model/spec';
+import type { BondLine, MapShape } from '../model/types';
 import { Canvas } from './Canvas';
 import { LinkLine } from './LinkLine';
 import { NodeCard, Switch } from './NodeCard';
@@ -21,14 +20,14 @@ interface Props {
 
 function Tag({ kind, state, tag }: BondLine) {
   if (!tag) return null;
-  const width = tagWidth(kind, state);
+  const [center, middle] = [tag.x + tag.width / 2, tag.y + tag.height / 2];
   return (
     <g className="link-tag">
-      <rect x={tag.x - width / 2} y={tag.y - 9} width={width} height={18} />
-      <text x={tag.x - (state ? 7 : 0)} y={tag.y}>
+      <rect {...tag} />
+      <text x={center - (state ? 7 : 0)} y={middle}>
         {LINKS[kind].label}
       </text>
-      {state && <StateIcon state={state} x={tag.x + width / 2 - 15} y={tag.y - 6} />}
+      {state && <StateIcon state={state} x={tag.x + tag.width - 15} y={middle - 6} />}
     </g>
   );
 }
@@ -38,7 +37,8 @@ export function MapSvg({ shape, title, lit, picked, onLight, onPick }: Props) {
   const key = keyOf(lit);
   const above = new Map(shape.nodes.map((node) => [node.card.key, node.above]));
   const touches = (node: string): boolean => node === key || (key !== null && above.get(node)!.includes(key));
-  const bondOn = (bond: BondLine): boolean => bond.token === lit || touches(bond.from) || touches(bond.to);
+  const bondOn = (bond: BondLine): boolean =>
+    bondToken(bond) === lit || touches(bond.from) || touches(bond.to);
   const near = new Set(shape.bonds.filter(bondOn).flatMap((bond) => [bond.from, bond.to]));
   const marks = (token: string, on: boolean): string =>
     `${on ? ' on' : ''}${token === picked ? ' picked' : ''}`;
@@ -50,30 +50,30 @@ export function MapSvg({ shape, title, lit, picked, onLight, onPick }: Props) {
 
   return (
     <Canvas bounds={shape.bounds} className={`pm${lit ? ' pm-focus' : ''}`} role="img" aria-label={title}>
-      {shape.boxes.map((card) => {
+      {shape.boxes.map(({ card, head }) => {
         const token = nodeToken(card.key);
-        const [left, head] = [card.x + GROUP_PAD, card.y + 20];
+        const middle = head.y + head.height / 2;
         return (
           <g key={card.key} className={`pm-box${marks(token, false)}`} data-key={card.key} {...press(token)}>
             <rect x={card.x} y={card.y} width={card.width} height={card.height} rx={8} />
-            <text x={left} y={head}>
+            <text x={head.x} y={middle}>
               <tspan className="node-sort">{card.sort}</tspan>
               <tspan className="node-label" dx={8}>
                 {card.label}
               </tspan>
             </text>
-            {card.switch && <Switch left={left + headWidth(card) - 17} middle={head} />}
+            {card.switch && <Switch left={head.x + head.width - 17} middle={middle} />}
           </g>
         );
       })}
       {shape.bonds.map((bond) => (
         <g
-          key={bond.token}
-          className={`pm-bond${marks(bond.token, bondOn(bond))}`}
+          key={bondToken(bond)}
+          className={`pm-bond${marks(bondToken(bond), bondOn(bond))}`}
           data-bonds={bond.indices.join(',')}
           data-from={bond.from}
           data-to={bond.to}
-          {...press(bond.token)}
+          {...press(bondToken(bond))}
         >
           <title>
             {LINKS[bond.kind].label}
@@ -84,12 +84,12 @@ export function MapSvg({ shape, title, lit, picked, onLight, onPick }: Props) {
           <Tag {...bond} />
         </g>
       ))}
-      {shape.nodes.map(({ card: { key: id, switch: switched, ...card } }) => {
-        const token = nodeToken(id);
-        const on = touches(id) || near.has(id);
+      {shape.nodes.map(({ card }) => {
+        const token = nodeToken(card.key);
+        const on = touches(card.key) || near.has(card.key);
         return (
-          <g key={id} className={`pm-node${marks(token, on)}`} data-key={id} {...press(token)}>
-            <NodeCard {...card} switched={switched} />
+          <g key={card.key} className={`pm-node${marks(token, on)}`} data-key={card.key} {...press(token)}>
+            <NodeCard {...card} />
           </g>
         );
       })}
