@@ -8,21 +8,21 @@ import { UI } from '@/shared/config/ui';
 
 const { fields, examples, hints } = UI.request;
 
-/** 만들고 싶은 것을 짧게 적어 보내요. 보내고 나면 양식을 비워요. */
+/** 적은 그대로 서버에 보내요. 서버가 받으면 양식을 비워요. */
 export function RequestForm() {
   const client = useQueryClient();
-  const { mutate, isPending, isError } = usePostRequest();
+  const { mutate, isPending, error } = usePostRequest();
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const value = (name: keyof typeof fields): string => (values.get(name) as string).trim();
+    const value = (name: keyof typeof fields): string => values.get(name) as string;
     mutate(
       {
         data: {
           label: value('label'),
           idea: value('idea'),
-          figma: value('figma') || undefined,
+          figma: value('figma'),
           deployNow: values.has('deployNow'),
         },
       },
@@ -38,26 +38,20 @@ export function RequestForm() {
     <form className="req-form" aria-label={UI.request.title} onSubmit={submit}>
       <h2>{UI.request.title}</h2>
       <Field name="label">
-        <input name="label" required pattern=".*\S.*" placeholder={examples.label} />
+        <input name="label" required placeholder={examples.label} />
       </Field>
       <Field name="idea" hint={hints.idea}>
         <textarea name="idea" required rows={6} placeholder={examples.idea} />
       </Field>
       <Field name="figma" optional hint={hints.figma}>
-        <input
-          name="figma"
-          type="url"
-          pattern="https://(www\.)?figma\.com/.*"
-          title={examples.figma}
-          placeholder={examples.figma}
-        />
+        <input name="figma" placeholder={examples.figma} />
       </Field>
       <label className="req-check">
         <input name="deployNow" type="checkbox" />
         <span>{fields.deployNow}</span>
         <small>{hints.deployNow}</small>
       </label>
-      {isError && <p role="alert">{UI.request.failed}</p>}
+      {error instanceof Error && <p role="alert">{error.message}</p>}
       <button className="req-primary" disabled={isPending}>
         {UI.request.submit}
       </button>

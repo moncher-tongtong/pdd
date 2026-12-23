@@ -55,7 +55,6 @@ export const UI = {
     submit: '요청 남기기',
     list: '받은 요청',
     empty: '아직 받은 요청이 없어요.',
-    failed: '서버가 요청을 받지 않았어요.',
   },
   problems: (count: number) => `코드와 맵이 맞지 않는 곳 ${count}개`,
 };

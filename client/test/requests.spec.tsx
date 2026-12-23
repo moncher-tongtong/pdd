@@ -3,19 +3,29 @@ import { App } from '@/app/App';
 import type { FeatureRequest } from '@/entities/feature-request';
 import { view } from '../../node/test/base.js';
 
-/** 받은 요청을 쌓아 두고 다시 내놓는 서버를 흉내 내요. */
-function serve(): { sent: unknown[] } {
+const REQUEST: FeatureRequest = {
+  id: 'a',
+  label: '공유',
+  idea: '친구에게 보내요.',
+  figma: 'https://www.figma.com/design/abc',
+  deployNow: true,
+  createdAt: 1,
+};
+
+/** 서버 대신 요청 목록을 내놓고, 양식을 보내면 `post`로 답해요. */
+function serve(post: { status: number; body: unknown }): { sent: unknown[] } {
   const sent: unknown[] = [];
-  const requests: FeatureRequest[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      const body = JSON.parse(init.body as string);
-      sent.push(body);
-      requests.push({ ...body, id: `r${sent.length}`, createdAt: sent.length });
+      sent.push(JSON.parse(init.body as string));
+      return { ok: post.status < 400, status: post.status, json: async () => post.body };
     }
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
-      'api/requests': [...requests],
+      'api/requests': [
+        { ...REQUEST, id: 'b', label: '인쇄', figma: undefined, deployNow: false },
+        REQUEST,
+      ].slice(sent.length ? 0 : 1),
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
     };
@@ -45,31 +55,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('기능 요청 화면', () => {
-  it('비워 둔 Figma 주소는 빼고 보내고 양식을 비워요', async () => {
-    const { sent } = serve();
+  const FORM = { '기능 이름': '인쇄', 무엇을: '사진을 종이로 간직하고 싶어요.' };
+  const label = (): string => screen.getByLabelText<HTMLInputElement>(/^기능 이름/).value;
+
+  it('적은 그대로 보내고, 서버가 받으면 양식을 비우고 목록을 다시 받아요', async () => {
+    const { sent } = serve({ status: 201, body: {} });
     render(<App />);
-    await ask({ '기능 이름': ' 인쇄 ', 무엇을: '사진을 종이로 간직하고 싶어요.' });
+    fireEvent.click(await screen.findByLabelText(/^즉시 배포/));
+    await ask(FORM);
     await screen.findByRole('article', { name: '인쇄' });
-    expect(sent).toEqual([{ label: '인쇄', idea: '사진을 종이로 간직하고 싶어요.', deployNow: false }]);
-    expect(screen.getByLabelText<HTMLInputElement>(/^기능 이름/).value).toBe('');
+    expect(sent).toEqual([
+      { label: '인쇄', idea: '사진을 종이로 간직하고 싶어요.', figma: '', deployNow: true },
+    ]);
+    expect(label()).toBe('');
   });
 
-  it('남긴 요청이 적은 내용 그대로 새것부터 쌓여요', async () => {
-    serve();
+  it('서버가 받지 않으면 서버가 알려 준 까닭을 보여 주고 적은 것을 남겨 둬요', async () => {
+    serve({ status: 400, body: { message: 'Figma 주소가 아니에요.' } });
     render(<App />);
-    await ask({ '기능 이름': '인쇄', 무엇을: '하나' });
-    await screen.findByRole('article', { name: '인쇄' });
-    expect(screen.queryByText('즉시 배포', { selector: '.chip' })).toBeNull();
-    const figma = 'https://www.figma.com/design/abc';
-    fireEvent.click(screen.getByLabelText(/^즉시 배포/));
-    await ask({ '기능 이름': '공유', 무엇을: '친구에게 보내요.', Figma: figma });
+    await ask(FORM);
+    expect((await screen.findByRole('alert')).textContent).toBe('Figma 주소가 아니에요.');
+    expect(label()).toBe('인쇄');
+  });
+
+  it('받은 요청의 Figma와 즉시 배포를 보여 줘요', async () => {
+    serve({ status: 201, body: {} });
+    render(<App />);
     const card = within(await screen.findByRole('article', { name: '공유' }));
     expect(card.getByText('친구에게 보내요.')).toBeTruthy();
     expect(card.getByText('즉시 배포')).toBeTruthy();
-    expect(card.getByRole<HTMLAnchorElement>('link').href).toBe(figma);
-    expect(screen.getAllByRole('article').map((item) => item.getAttribute('aria-label'))).toEqual([
-      '공유',
-      '인쇄',
-    ]);
+    expect(card.getByRole<HTMLAnchorElement>('link').href).toBe(REQUEST.figma);
   });
 });

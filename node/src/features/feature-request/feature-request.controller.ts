@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FeatureProposalDto, FeatureRequestDto } from './dto/feature-request.dto.js';
-import type { FeatureProposal, FeatureRequest } from './entities/feature-request.entity.js';
+import type { FeatureRequest } from './entities/feature-request.entity.js';
 import { FeatureRequestService } from './feature-request.service.js';
 
 @ApiTags('feature-request')
@@ -9,9 +9,9 @@ import { FeatureRequestService } from './feature-request.service.js';
 export class FeatureRequestController {
   constructor(private readonly featureRequestService: FeatureRequestService) {}
 
-  /** GET /api/requests 로 기능 요청을 받은 순서대로 내줘요. */
+  /** GET /api/requests 로 기능 요청을 나중에 받은 것부터 내줘요. */
   @Get()
-  @ApiOperation({ operationId: 'getRequests', summary: '기능 요청을 받은 순서대로 내놓아요.' })
+  @ApiOperation({ operationId: 'getRequests', summary: '기능 요청을 나중에 받은 것부터 내놓아요.' })
   @ApiOkResponse({ type: [FeatureRequestDto] })
   getRequests(): FeatureRequest[] {
     return this.featureRequestService.list();
@@ -23,8 +23,6 @@ export class FeatureRequestController {
   @ApiBody({ type: FeatureProposalDto })
   @ApiCreatedResponse({ type: FeatureRequestDto })
   postRequest(@Body() body: unknown): FeatureRequest {
-    const errors = this.featureRequestService.errors(body);
-    if (errors.length) throw new BadRequestException(errors);
-    return this.featureRequestService.propose(body as FeatureProposal);
+    return this.featureRequestService.propose(body);
   }
 }
