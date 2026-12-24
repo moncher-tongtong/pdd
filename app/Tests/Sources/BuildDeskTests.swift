@@ -1,3 +1,5 @@
+import CoreGraphics
+import Foundation
 import PDDApi
 import Testing
 @testable import PDD
@@ -46,6 +48,35 @@ struct BuildDeskTests {
     await desk.merge()
     #expect(!desk.isConfirming)
     #expect(desk.errand.refusal == nil)
+  }
+
+  @Test
+  func `화면으로 확인할 규칙마다 찍은 화면을 받고, 받지 못하면 까닭을 남겨요`() async throws {
+    let desk = ProjectDesk(fake).requestDesk.build(of: "a")
+    try fake.answer("getBuild", with: RequestBuild(
+      state: .init(value1: .built),
+      cancelable: false,
+      toSee: [.init(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")],
+    ))
+    await desk.build.refresh()
+    try fake.refuse("getBuildShot", status: 404, because: "이미지가 없어요.")
+    await desk.loadShots()
+    guard case .missing("이미지가 없어요.") = desk.shots["near-photo"] else {
+      Issue.record("까닭이 남지 않았어요.")
+      return
+    }
+    let png = """
+      iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEE\
+      lEQVR42mMw7vgPQQxwFgBi5Apd4m+UtQAAAABJRU5ErkJggg==
+      """
+    try fake.answer("getBuildShot", withPNG: #require(Data(base64Encoded: png)))
+    await desk.loadShots()
+    guard case .taken(let image) = desk.shots["near-photo"] else {
+      Issue.record("찍은 화면을 받지 못했어요.")
+      return
+    }
+    #expect(image.width == 3)
+    #expect(image.height == 2)
   }
 
   @Test

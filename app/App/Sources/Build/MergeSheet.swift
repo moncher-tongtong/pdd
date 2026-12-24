@@ -9,7 +9,7 @@ struct MergeSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    SheetForm(width: 460) {
+    SheetForm(width: 560) {
       VStack(alignment: .leading, spacing: 6) {
         Text("main에 합칠까요?").font(.title3).fontWeight(.semibold)
         Text("앱의 main이 바뀌고 기능 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요.")
@@ -25,21 +25,15 @@ struct MergeSheet: View {
           }
           .font(.callout)
           .foregroundStyle(.secondary)
-          ForEach(rules, id: \.self) { rule in
-            Toggle(isOn: Binding { seen.contains(rule) } set: { isSeen in
-              if isSeen {
-                seen.insert(rule)
-              } else {
-                seen.remove(rule)
-              }
-            }) {
-              Text(rule).fixedSize(horizontal: false, vertical: true)
-            }
-            .toggleStyle(.checkbox)
+          ViewThatFits(in: .vertical) {
+            rows(of: rules)
+            ScrollView { rows(of: rules) }
           }
+          .frame(maxHeight: 560)
         }
         .padding(14)
         .raisedBox()
+        .task { await desk.loadShots() }
       }
       RefusalLabel(reason: desk.errand.refusal)
     } actions: {
@@ -58,6 +52,22 @@ struct MergeSheet: View {
         .buttonStyle(.prominent)
         .keyboardShortcut(.defaultAction)
         .disabled(desk.build.value == nil || desk.errand.running != nil)
+      }
+    }
+  }
+
+  private func rows(of rules: [Components.Schemas.ScreenRuleDto]) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      ForEach(rules, id: \.id) { rule in
+        ScreenRuleRow(rule: rule, shot: desk.shots[rule.id], isSeen: Binding {
+          seen.contains(rule.id)
+        } set: { isSeen in
+          if isSeen {
+            seen.insert(rule.id)
+          } else {
+            seen.remove(rule.id)
+          }
+        })
       }
     }
   }

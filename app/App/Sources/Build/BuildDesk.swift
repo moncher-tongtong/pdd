@@ -1,4 +1,7 @@
+import Foundation
+import ImageIO
 import Observation
+import OpenAPIRuntime
 import PDDApi
 
 typealias RequestBuild = Components.Schemas.RequestBuildDto
@@ -13,6 +16,8 @@ final class BuildDesk {
   let errand: Errand<Action> = .init()
   /// 합치기 전에 한 번 묻고 있는지예요.
   var isConfirming = false
+  /// 규칙마다 찍은 화면이에요. 아직 받는 중이면 없어요.
+  private(set) var shots: [String: Shot] = [:]
 
   @ObservationIgnored private let id: Request.ID
   @ObservationIgnored private let client: Client
@@ -30,6 +35,28 @@ final class BuildDesk {
   /// 만들고 합치는 일 가운데 서버가 지금 내놓은 것이에요.
   func action(on request: Request) -> Components.Schemas.StatusActionDto? {
     request.actions.first { [.build, .merge, .cancel].contains($0.kind.value1) }
+  }
+
+  /// 화면으로 확인할 규칙마다 찍은 화면을 새로 받아요.
+  func loadShots() async {
+    shots = [:]
+    for rule in build.value?.toSee ?? [] {
+      shots[rule.id] = await shot(of: rule.id)
+    }
+  }
+
+  private func shot(of rule: String) async -> Shot {
+    do {
+      let body = try await client.getBuildShot(path: .init(id: id, rule: rule)).ok.body.png
+      let data = try await Data(collecting: body, upTo: 32 << 20)
+      guard
+        let source = CGImageSourceCreateWithData(data as CFData, nil),
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+      else { return .missing("찍은 화면을 열지 못했어요.") }
+      return .taken(image)
+    } catch {
+      return .missing(error.reason)
+    }
   }
 
   func start() async {

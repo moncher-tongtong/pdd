@@ -9,6 +9,7 @@ import Synchronization
 final class FakeServer: ClientTransport {
   private enum Answer {
     case success(status: Int, body: Data)
+    case image(Data)
     case refusal(status: Int, body: Data)
     case failure(any Error)
   }
@@ -51,6 +52,10 @@ final class FakeServer: ClientTransport {
     let data = try JSONEncoder().encode(body)
     let key = [operation, project, id].compactMap(\.self).joined(separator: " ")
     state.withLock { $0.answers[key] = .success(status: status, body: data) }
+  }
+
+  func answer(_ operation: String, withPNG image: Data) {
+    state.withLock { $0.answers[operation] = .image(image) }
   }
 
   func refuse(_ operation: String, status: Int = 400, because message: some Encodable) throws {
@@ -130,6 +135,9 @@ final class FakeServer: ClientTransport {
         HTTPResponse(status: .init(code: status), headerFields: [.contentType: "application/json"]),
         HTTPBody(body),
       )
+
+    case .image(let body):
+      return (HTTPResponse(status: .ok, headerFields: [.contentType: "image/png"]), HTTPBody(body))
 
     case .failure(let error):
       throw error
