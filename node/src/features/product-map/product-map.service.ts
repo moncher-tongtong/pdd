@@ -34,8 +34,8 @@ export class ProductMapService {
       return {
         problems: [
           ...stopped,
-          ...(definition ? [] : ['제품 정의를 아직 받지 못했어요. PUT /api/definition으로 보내요']),
-          ...(structure ? [] : ['구조를 아직 받지 못했어요. 스캐너가 PUT /api/structure로 보내요']),
+          ...(definition ? [] : ['제품 정의를 아직 받지 못했어요.']),
+          ...(structure ? [] : ['코드의 구조를 아직 받지 못했어요.']),
         ],
       };
     }
