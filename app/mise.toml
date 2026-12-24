@@ -27,7 +27,7 @@ depends = ["api"]
 run = ["tuist install", "tuist generate --no-open"]
 
 [tasks.build]
-description = "앱을 빌드해요. 앱이 붙을 서버의 주소는 PDD_SERVER_URL로 줘요. 만든 앱은 .build/mac/Build/Products/Release/PDD.app 이에요."
+description = "앱을 빌드해요. 앱이 붙을 서버의 주소는 PDD_SERVER_URL로 줘요. 만든 앱은 .build/mac/Build/Products/Release/Nod.app 이에요."
 run = """
 set -o pipefail
 xcodebuild build -workspace PDD.xcworkspace -scheme PDD -configuration Release \
@@ -37,16 +37,16 @@ xcodebuild build -workspace PDD.xcworkspace -scheme PDD -configuration Release \
 """
 
 [tasks.dmg]
-description = "앱을 빌드해서 dmg로 묶어요. 만든 것은 .build/dmg/PDD-<버전>-macos-arm64.dmg 이에요."
+description = "앱을 빌드해서 dmg로 묶어요. 만든 것은 .build/dmg/Nod-<버전>-macos-arm64.dmg 이에요."
 depends = ["build"]
 run = """
 set -e
 rm -rf ../.build/dmg
-mkdir -p ../.build/dmg/PDD
-cp -R ../.build/mac/Build/Products/Release/PDD.app ../.build/dmg/PDD/
-ln -s /Applications ../.build/dmg/PDD/Applications
-hdiutil create -quiet -fs APFS -format ULMO -volname PDD -srcfolder ../.build/dmg/PDD \
-  "../.build/dmg/PDD-$(node -p 'require("../node/package.json").version')-macos-arm64.dmg"
+mkdir -p ../.build/dmg/Nod
+cp -R ../.build/mac/Build/Products/Release/Nod.app ../.build/dmg/Nod/
+ln -s /Applications ../.build/dmg/Nod/Applications
+hdiutil create -quiet -fs APFS -format ULMO -volname Nod -srcfolder ../.build/dmg/Nod \
+  "../.build/dmg/Nod-$(node -p 'require("../node/package.json").version')-macos-arm64.dmg"
 """
 
 [tasks.test]
@@ -58,7 +58,7 @@ xcodebuild test -workspace PDD.xcworkspace -scheme PDD \
 """
 
 [tasks.ios]
-description = "iPhone과 iPad용으로 빌드해요. 테스트는 맥에서만 돌려요. 만든 앱은 .build/ios/Build/Products/Debug-iphonesimulator/PDD.app 이에요."
+description = "iPhone과 iPad용으로 빌드해요. 테스트는 맥에서만 돌려요. 만든 앱은 .build/ios/Build/Products/Debug-iphonesimulator/Nod.app 이에요."
 run = """
 set -o pipefail
 xcodebuild build -workspace PDD.xcworkspace -scheme PDD \

@@ -31,7 +31,7 @@ struct NoticeSettings: View {
       }
       if notifier.isWanted, notifier.permission == .blocked {
         SettingsRow(
-          title: "시스템이 PDD의 알림을 막고 있어요",
+          title: "시스템이 Nod의 알림을 막고 있어요",
           guide: SystemNotices.blockedGuide,
         ) {
           Button("시스템 설정 열기", action: openSystemSettings)

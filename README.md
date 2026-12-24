@@ -105,7 +105,7 @@ node = "24.24.0"
 
 ### 맥앱
 
-[GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 `PDD-<버전>-macos-arm64.dmg`를 받아 `PDD.app`을 응용 프로그램 폴더로 옮겨요. macOS 26과 Apple silicon이 필요해요.
+[GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 `Nod-<버전>-macos-arm64.dmg`를 받아 `Nod.app`을 응용 프로그램 폴더로 옮겨요. macOS 26과 Apple silicon이 필요해요.
 
 아직 Apple의 공증을 받지 않아서 처음 열 때 macOS가 막아요. 시스템 설정의 **개인정보 보호 및 보안** 아래쪽에서 **그래도 열기**를 한 번 눌러요.
 
@@ -562,7 +562,7 @@ cd app
 mise trust && mise install
 mise run generate
 mise run build
-open ../.build/mac/Build/Products/Release/PDD.app
+open ../.build/mac/Build/Products/Release/Nod.app
 ```
 
 - 서버를 부르는 코드는 손으로 쓰지 않고 서버의 OpenAPI에서 만들어요. 계정과 프로젝트 목록, 여러 프로젝트에서 모은 것은 `PDDServerApi`, 프로젝트 안의 것은 `PDDApi`예요. 서버의 API를 바꿨으면 `mise run generate`를 다시 돌려요.
@@ -576,7 +576,7 @@ open ../.build/mac/Build/Products/Release/PDD.app
 - 이미 빌드한 앱을 다른 서버에 붙이려면 앱을 끄고 실행 인자로 주소를 줘요.
 
   ```sh
-  open ../.build/mac/Build/Products/Release/PDD.app --args -server http://127.0.0.1:4000
+  open ../.build/mac/Build/Products/Release/Nod.app --args -server http://127.0.0.1:4000
   ```
 
 - 테스트는 `mise run test`로 돌려요.

@@ -56,6 +56,7 @@ let project: Project = .init(
       name: "PDD",
       destinations: destinations,
       product: .app,
+      productName: "Nod",
       bundleId: bundleId,
       deploymentTargets: deployment,
       // 모든 OS에 들어가는 것만 적어요. 한 OS에만 들어가는 것은 아래에 `INFOPLIST_KEY_…[sdk=…]`로 적어요.
@@ -72,6 +73,8 @@ let project: Project = .init(
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
         "ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME": "",
         "GENERATE_INFOPLIST_FILE": "YES",
+        // 앱의 이름은 Nod지만 코드에서는 PDD라고 불러요.
+        "PRODUCT_MODULE_NAME": "PDD",
         // `mise run build`가 `node/package.json`의 버전을 넘겨요.
         "MARKETING_VERSION": "1.0",
         "CURRENT_PROJECT_VERSION": "1",

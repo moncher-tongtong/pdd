@@ -11,7 +11,7 @@ struct EntranceForm<Content: View>: View {
     CenteredForm(width: width, spacing: 28) {
       VStack(spacing: 6) {
         icon
-        Text("PDD").font(.headline).foregroundStyle(.secondary).padding(.bottom, 12)
+        Text("Nod").font(.headline).foregroundStyle(.secondary).padding(.bottom, 12)
         Text(title).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
         if let guide {
           Text(guide).foregroundStyle(.secondary)

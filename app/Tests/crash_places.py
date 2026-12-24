@@ -19,7 +19,7 @@ def places(report: Path) -> list[str]:
 
 # 기록은 앱이 꺼지고 조금 뒤에 생겨요.
 for _ in range(20):
-    reports = sorted(REPORTS.glob("PDD-*.ips"))
+    reports = sorted(REPORTS.glob("Nod-*.ips"))
     if reports:
         break
     time.sleep(1)
