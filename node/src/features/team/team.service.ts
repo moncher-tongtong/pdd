@@ -49,6 +49,11 @@ export class TeamService {
     };
   }
 
+  /** 누가 보든 같은 팀이에요. 서버가 스스로 하는 일은 보는 사람이 없어서 이것을 읽어요. */
+  team(): Team {
+    return this.teamRepository.latest(this.place.id);
+  }
+
   member(id: string | undefined): Member | undefined {
     return this.team().members.find((member) => member.id === id);
   }
@@ -191,10 +196,6 @@ export class TeamService {
       .projects()
       .filter((project) => project.workspace === id && project.id !== this.place.id && !project.archivedAt);
     return others.some((project) => !project.private) ? 'choice' : 'member';
-  }
-
-  private team(): Team {
-    return this.teamRepository.latest(this.place.id);
   }
 
   private keep(next: Team, before: Team): void {

@@ -404,7 +404,7 @@ describe('여러 프로젝트에서 모은 것', () => {
       await ask(`/api/notices?after=${wrong}`, Cookie).expect(400);
   });
 
-  it('서버가 꺼진 사이에 멈춰 있던 구현은 아무도 열지 않아도 결정할 일과 알림으로 와요', async () => {
+  it('확정했지만 만들지 않고 쉬던 요청은 서버를 다시 띄우면 아무도 열지 않아도 결정할 일과 알림으로 와요', async () => {
     const Cookie = await opened(owner);
     await raised(on.at, ['owner']);
     const tasks = (await projectAt(on, on.at)).get<TaskRepository>(TaskRepository);

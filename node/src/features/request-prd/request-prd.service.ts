@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type {
@@ -53,17 +54,16 @@ export class RequestPrdService {
   ) {}
 
   find(requestId: string): RequestPrdResponse {
+    return { ...this.standing(requestId), locked: this.locked(requestId) };
+  }
+
+  /** 누가 보든 같은 것이에요. 서버가 스스로 하는 일은 보는 사람이 없어서 이것을 읽어요. */
+  standing(requestId: string): Omit<RequestPrdResponse, 'locked'> {
     this.featureRequestService.find(requestId);
     const { prd, version } = this.requestPrdRepository.latest(requestId) ?? {};
     const left = prd ? leftIn(prd) : [];
     const waiting = prd ? handedIn(prd) : [];
-    const told = {
-      prd: prd && shown(prd),
-      version,
-      locked: this.locked(requestId),
-      left,
-      waiting,
-    };
+    const told = { prd: prd && shown(prd), version, left, waiting };
     const writing = this.writings.get(requestId);
     if (writing?.problem) return { state: 'stopped', problem: writing.problem, ...told };
     if (writing) return { state: 'writing', writingSince: writing.startedAt, ...told };
@@ -93,6 +93,12 @@ export class RequestPrdService {
 
   /** 지금까지의 대화를 PRD로 옮겨 적기 시작해요. 앞서 적던 것이 있으면 버려요. */
   rewrite(requestId: string): RequestPrdResponse {
+    this.begin(requestId);
+    return this.find(requestId);
+  }
+
+  /** `rewrite`와 같지만 누가 보는지 묻지 않아요. 서버가 대화의 답을 마치고 스스로 불러요. */
+  begin(requestId: string): void {
     const request = this.featureRequestService.find(requestId);
     const messages = this.requestChatRepository.messages(requestId);
     if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
@@ -103,9 +109,8 @@ export class RequestPrdService {
     } = (this.productDefinitionService.find()?.value ?? {}) as Partial<ProductDefinition>;
     const kept = rules.map(({ id, text }) => ({ id, text }));
     const prd = this.requestPrdRepository.latest(requestId)?.prd;
-    const { policies } = this.teamService.find();
-    void this.write({ request, messages, prd, lines, products, rules: kept, policies });
-    return this.find(requestId);
+    const { policies } = this.teamService.team();
+    acting.exit(() => void this.write({ request, messages, prd, lines, products, rules: kept, policies }));
   }
 
   /** 사람이 바로 고친 것을 적어요. 에이전트가 적은 것과 똑같이 확정을 다시 받아요. */

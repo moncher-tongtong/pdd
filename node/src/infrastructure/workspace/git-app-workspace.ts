@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
@@ -131,15 +131,19 @@ export class GitAppWorkspace extends AppWorkspace {
 
   async map(requestId: string, signal: AbortSignal): Promise<MappedCopy> {
     const copy = this.copy(requestId);
-    const definition: unknown = JSON.parse(readFileSync(join(copy, DEFINITION), 'utf8'));
-    return { definition, structure: await this.structure(copy, signal) };
+    // `main`과 합치다 멈춘 사본의 파일에는 충돌 표시가 있어서, 합칠 커밋에 든 것을 읽어요.
+    const definition = await must(['git', 'show', `HEAD:${DEFINITION}`], copy, signal);
+    return { definition: JSON.parse(definition), structure: await this.structure(copy, signal) };
   }
 
   async merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean> {
     const branch = this.branch(requestId);
     const made = (await must(['git', 'rev-parse', branch], this.app, signal)).trim();
-    const { ok: current } = await run(['git', 'merge-base', '--is-ancestor', MAIN, branch], this.app, signal);
-    if (made !== checked || !current) return false;
+    if (made !== checked) return false;
+    const follows = ['git', 'merge-base', '--is-ancestor'];
+    const { ok: current } = await run([...follows, MAIN, branch], this.app, signal);
+    // 합치고 나서 그것을 적기 전에 서버가 꺼졌으면, 그 뒤에 `main`이 더 나아갔어도 이미 합친 것이에요.
+    if (!current) return (await run([...follows, branch, MAIN], this.app, signal)).ok;
     const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
     // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
     const move =

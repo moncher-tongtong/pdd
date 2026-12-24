@@ -61,7 +61,7 @@ export abstract class SqliteDatabase {
     return kept;
   }
 
-  /** `pdd check`처럼 저장하지 않는 명령은 파일을 만들지 않게 처음 쓸 때 열어요. */
+  /** 파일이 깨진 프로젝트도 띄워서 보관할 수 있게 처음 쓸 때 열어요. */
   private opened(): DatabaseSync {
     if (this.isClosed) throw new Error(`닫은 데이터베이스예요: ${this.path}`);
     if (!this.connection.isOpen) {

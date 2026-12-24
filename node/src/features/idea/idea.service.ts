@@ -9,6 +9,7 @@ import {
 import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { WatchedMap } from '../../utils/watched-map.util.js';
+import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService, toldPlace } from '../product-definition/product-definition.service.js';
@@ -119,7 +120,8 @@ export class IdeaService {
 
   /** 아이디어를 정리하기 시작해요. 앞서 정리하던 것이 있으면 버려요. */
   summarize(id: string): IdeaResponse {
-    void this.write(this.unconfirmed(id));
+    const idea = this.unconfirmed(id);
+    acting.exit(() => void this.write(idea));
     return this.one(id);
   }
 

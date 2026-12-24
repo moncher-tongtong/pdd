@@ -34,13 +34,14 @@ export abstract class AppWorkspace {
   abstract unseen(requestId: string, rules: string[]): Promise<string[]>;
   /** 규칙 `rule`이 보이는 화면을 찍은 PNG예요. */
   abstract shot(requestId: string, rule: string): Promise<Buffer | undefined>;
+  /** 제품 정의는 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요. */
   abstract map(requestId: string, signal: AbortSignal): Promise<MappedCopy>;
   /**
    * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면
    * 까닭을 던져요.
    *
-   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요. 옮기기 시작한 뒤에는
-   * 멈추라고 해도 끝까지 옮겨요.
+   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요. 이미 `main`에
+   * 들어가 있으면 `true`예요. 옮기기 시작한 뒤에는 멈추라고 해도 끝까지 옮겨요.
    */
   abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean>;
   /** 아직 `main`에 없는 것의 범위예요. */

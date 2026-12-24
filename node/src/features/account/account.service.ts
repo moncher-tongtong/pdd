@@ -42,16 +42,15 @@ const hashOf = (secret: string): string => createHash('sha256').update(secret).d
 /** 지금 처리하는 요청을 부른 사람과, 그 사람이 이 프로젝트의 것을 볼 수 없는 까닭이에요. */
 export const acting = new AsyncLocalStorage<{ member?: string; refused?: HttpException }>();
 
-/**
- * 지금 하는 일을 시킨 사람이에요. 요청 없이 서버가 스스로 하는 일이면 서버를 띄운 사람이 한 것으로 봐요.
- *
- * 가드를 빠뜨린 자리가 있어도 로그인하지 않은 사람을 주인으로 보지 않아요.
- */
+/** 지금 하는 일을 시킨 사람이에요. 서버가 스스로 하는 일과 로그인하지 않은 요청에는 없어서 던져요. */
 export function actor(): string {
-  const { member } = acting.getStore() ?? { member: OWNER };
+  const member = acting.getStore()?.member;
   if (!member) throw new UnauthorizedException('로그인해야 해요.');
   return member;
 }
+
+/** 요청 없이 하는 일을 서버를 띄운 사람이 시킨 것으로 해요. */
+export const asOwner = <Result>(work: () => Result): Result => acting.run({ member: OWNER }, work);
 
 /** 누가 서버를 쓰고 있는지 알아봐요. 첫 계정은 서버를 띄운 사람의 것이고, 나머지는 초대받아 만들어요. */
 @Injectable()

@@ -207,6 +207,16 @@ describe('앱 저장소의 사본', () => {
     expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
   });
 
+  it('맵이 main과 부딪힌 채로 멈춰 있어도 합칠 커밋에 적은 맵을 읽어요', async () => {
+    commit('product/map.json', '{"title":"맵"}');
+    await open();
+    put('product/map.json', '{"title":"만든 맵"}');
+    await workspace.commit('a', '공유 만듦', signal);
+    commit('product/map.json', '{"title":"그사이 바뀐 맵"}');
+    expect((await open()).clashed).toEqual(['product/map.json']);
+    expect((await workspace.map('a', signal)).definition).toEqual({ title: '만든 맵' });
+  });
+
   it('막은 자리에서만 부딪혔으면 main의 것으로 풀어서 합친 것까지 커밋해요', async () => {
     await open();
     put('mise.toml', '[tasks.check]');
@@ -313,6 +323,14 @@ describe('앱 저장소의 사본', () => {
       commit('Other.swift', 'other');
       expect(await merge()).toBe(false);
       expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+    });
+
+    it('이미 main에 들어간 것을 다시 합치라고 하면 합쳤다고 답해요', async () => {
+      const { head } = await workspace.range('a', signal);
+      expect(await workspace.merge('a', head, signal)).toBe(true);
+      commit('Other.swift', 'other');
+      expect(await workspace.merge('a', head, signal)).toBe(true);
+      expect(git('log', '-1', '--format=%s', 'main')).toBe('Other.swift\n');
     });
 
     it('검사한 뒤에 사본이 바뀌었으면 합치지 않아요', async () => {

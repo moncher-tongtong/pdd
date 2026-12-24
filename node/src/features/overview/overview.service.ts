@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
 import { filter, map, merge, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
-import { acting } from '../account/account.service.js';
+import { asOwner } from '../account/account.service.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import { TOPIC_MILLISECONDS } from '../live/constants/live.constant.js';
@@ -100,10 +100,10 @@ export class OverviewService {
     };
   }
 
-  /** 누가 묻든 답이 같아서 서버가 스스로 묻는 것으로 봐요. 끄려는 사람은 로그인하지 않았을 수 있어요. */
+  /** 누가 묻든 답이 같아서 서버를 띄운 사람으로 물어요. 끄려는 사람은 로그인하지 않았을 수 있어요. */
   async workCount(): Promise<number> {
     const { answers } = await this.gathered(this.directoryService.projects(), (app) =>
-      acting.exit(() => app.get(WorkService).list()),
+      asOwner(() => app.get(WorkService).list()),
     );
     return answers.flatMap(({ answer }) => answer).length;
   }

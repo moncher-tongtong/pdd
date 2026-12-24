@@ -3,13 +3,16 @@ import type { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/reques
 
 export type BuildState = (typeof BUILD_STATES)[number];
 
-/** PRD 하나를 앱으로 만든 일이에요. */
+/** PRD 하나를 앱으로 만들거나, 만든 것을 합친 일이에요. */
 export interface Build {
   id: number;
+  requestId: string;
   /** 만든 PRD의 판이에요. */
   prdVersion: number;
-  /** 끝난 때예요. 1970년부터 센 초예요. 없으면 만들고 있거나 만들다 서버가 꺼졌어요. */
-  finishedAt?: number;
+  /** 사람이 만든 것을 보고 합치라고 했는지예요. */
+  merges: boolean;
+  /** 시작한 때예요. 1970년부터 센 초예요. */
+  startedAt: number;
   /** 만들지 못한 까닭이에요. */
   problem?: string;
   /** 만들었지만 `main`에 합치지 않은 까닭이에요. */
@@ -24,7 +27,7 @@ export interface Build {
   range?: ChangeRange;
 }
 
-/** 앱 저장소의 두 커밋이에요. `main`에 합친 뒤에도 만든 것만 볼 수 있게 적어 둬요. */
+/** 앱 저장소의 두 커밋이에요. `head`가 검사를 통과한 커밋이라, 합칠 때는 그 커밋만 합쳐요. */
 export interface ChangeRange {
   base: string;
   head: string;
@@ -40,6 +43,14 @@ export interface FileChange {
   removed: number;
   /** 바뀐 줄과 그 둘레예요. 줄마다 첫 글자가 `+`, `-`, 빈칸이고 자리를 적은 줄은 `@@`로 시작해요. */
   patch: string;
+}
+
+/** 검사를 통과한 것이에요. 사본을 지워도 볼 수 있게 적어 둬요. */
+export interface Made {
+  range: ChangeRange;
+  files: FileChange[];
+  /** 화면으로 확인할 규칙마다 그 규칙이 보이는 PNG예요. 키는 규칙의 id예요. */
+  shots: Record<string, Uint8Array>;
 }
 
 /** 만들면서 한 일 하나예요. */

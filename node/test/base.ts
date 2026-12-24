@@ -1,4 +1,4 @@
-import { AccountService } from '../src/features/account/account.service.js';
+import { AccountService, acting } from '../src/features/account/account.service.js';
 import type { AgentService } from '../src/features/agent/agent.service.js';
 import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
 import type { Agent } from '../src/features/agent/interfaces/agents.interface.js';
@@ -77,9 +77,18 @@ export const QUIET_SCANNER: CodeScanner = { watch: () => new Promise(() => {}) }
 /** 서버를 띄운 사람이 올린 아이디어에서 나온 요청이에요. */
 export const FROM_IDEA = { author: 'owner', participants: ['owner'], direct: false };
 
-/** 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요. */
+/**
+ * 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요.
+ *
+ * 서버를 다시 띄우면 시작한 사람 없이 이어 가는 일이에요. 그때만 깨지는 코드를 잡게, 시작한 사람이 남아 있으면 실패해요.
+ */
 export const choosing = (chosen: () => { id: AgentId } & Partial<Agent>): AgentService =>
-  ({ chosen }) as unknown as AgentService;
+  ({
+    chosen: () => {
+      if (acting.getStore()) throw new Error('에이전트에게 시키는 일에 시작한 사람이 남아 있어요.');
+      return chosen();
+    },
+  }) as unknown as AgentService;
 
 export type Mutate = (model: Model) => void;
 

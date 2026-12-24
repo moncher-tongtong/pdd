@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
@@ -66,7 +66,7 @@ beforeEach(() => {
   writer = new FakeWriter();
   database = new ProjectDatabase(join(root, 'pdd.db'));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
-  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
+  const definitions = new ProductDefinitionService(new SqliteProductDefinitionRepository(database));
   definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }], rules: [RULE] });
   const chats = new SqliteRequestChatRepository(database);
   started = () =>

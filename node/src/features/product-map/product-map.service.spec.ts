@@ -1,6 +1,7 @@
 import { node, QUIET_SCANNER, split } from '../../../test/base.js';
-import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
-import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
+import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -9,8 +10,9 @@ import { ProductMapService } from './product-map.service.js';
 
 /** 사람이 화면으로 확인하기로 한 규칙이 `screenRules`예요. */
 function mapsOf({ definition, structure }: ReturnType<typeof split>, screenRules: string[] = []) {
-  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
-  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
+  const database = new ProjectDatabase(':memory:');
+  const definitions = new ProductDefinitionService(new SqliteProductDefinitionRepository(database));
+  const structures = new CodeStructureService(new SqliteCodeStructureRepository(database), QUIET_SCANNER);
   definitions.receive(definition);
   expect(structures.receive(structure)).toEqual([]);
   const prds = { screenRules: () => screenRules } as RequestPrdService;

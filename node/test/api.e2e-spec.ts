@@ -9,9 +9,11 @@ import { ProductMapService } from '../src/features/product-map/product-map.servi
 import { CodeStructureRepository } from '../src/features/code-structure/interfaces/code-structure-repository.interface.js';
 import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
+import { prepared } from '../src/commands/serve.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
 import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
+import { Root } from '../src/place.js';
 import { projectAt, served } from './server.js';
 import type { Served } from './server.js';
 
@@ -42,12 +44,25 @@ describe('서버', () => {
     ]);
   });
 
+  it('서버를 다시 띄워도 맵이 바로 나와요', async () => {
+    await ask('put', '/api/definition').send(split().definition).expect(204);
+    await ask('put', '/api/structure').send(split().structure).expect(204);
+    const { body: before } = await ask('get', '/api/map').expect(200);
+    const again = await prepared(on.app.get(Root));
+    const { body } = await request(again.getHttpServer()).get(`${on.at}/api/map`).expect(200);
+    await again.close();
+    expect(body.map).toBeDefined();
+    expect(body).toEqual(before);
+  });
+
   it('깨진 정의는 받아 두고 문제로 보여 줘요', async () => {
     await ask('put', '/api/definition').send({ title: '맵' }).expect(204);
     await ask('put', '/api/structure').send(split().structure).expect(204);
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map).toBeUndefined();
     expect(body.problems).toContain('$.lines: 꼭 적어야 해요');
+    await ask('put', '/api/definition').expect(204);
+    expect((await ask('get', '/api/map').expect(200)).body).toEqual({ problems: ['$: 객체여야 해요'] });
   });
 
   it('약속한 모양이 아닌 구조는 받지 않아요', async () => {
@@ -174,7 +189,7 @@ describe('서버', () => {
     expect(schemas.State).toEqual({ type: 'string', enum: ['fail', 'unknown', 'none', 'pass', 'screen'] });
   });
 
-  it('맵은 메모리에 둔 정의와 구조를 읽어 계산해요', async () => {
+  it('맵은 저장소에 둔 정의와 구조를 읽어 계산해요', async () => {
     const { definition, structure } = split();
     const map = await answered('/api/map', (module) =>
       module

@@ -7,10 +7,10 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
@@ -62,7 +62,7 @@ function started(): IdeaService {
     ask: (id: string) => void asked.push(id),
   } as unknown as RequestChatService;
   const tasks = { prdStage: () => 'deciding' } as unknown as TaskService;
-  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
+  const definitions = new ProductDefinitionService(new SqliteProductDefinitionRepository(database));
   definitions.receive({
     lines: [{ id: 'photo', label: '사진' }],
     products: [{ id: 'share', line: 'photo', label: '나누기' }],

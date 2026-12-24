@@ -67,13 +67,15 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
       new SqliteRequestChatRepository(database),
       choosing(() => ({ id: chosen, chat: agent })),
       {
-        rewrite: (id: string) => void rewritten.push(id),
+        begin: (id: string) => void rewritten.push(id),
         find: () => prd,
+        standing: () => prd,
         latest: () => latest,
         forget: () => {},
       } as unknown as RequestPrdService,
       {
-        find: () => ({ policies: [], me: caller.me, members: [{ id: caller.me, name: caller.name }] }),
+        find: () => ({ me: caller.me, members: [{ id: caller.me, name: caller.name }] }),
+        team: () => ({ policies: [] }),
       } as unknown as TeamService,
     ),
   };

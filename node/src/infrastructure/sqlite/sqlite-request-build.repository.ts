@@ -1,4 +1,9 @@
-import type { Build, BuildStep } from '../../features/request-build/entities/request-build.entity.js';
+import type {
+  Build,
+  BuildStep,
+  FileChange,
+  Made,
+} from '../../features/request-build/entities/request-build.entity.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
 import type { ProjectDatabase } from './project-database.js';
 
@@ -7,43 +12,107 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     super();
   }
 
-  start(
-    requestId: string,
-    prdVersion: number,
-    { range, unfixed, wanted }: Pick<Build, 'range' | 'unfixed' | 'wanted'>,
-  ): number {
-    const [row] = this.database.all(
-      `INSERT INTO build (request_id, prd_id, created_at, base, head, unfixed, wanted)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       RETURNING id`,
+  wait(requestId: string, prdVersion: number, merges: boolean): void {
+    this.database.run(
+      `INSERT INTO build (request_id, prd_id, created_at, merges) VALUES (?, ?, ?, ?)
+       ON CONFLICT (request_id) WHERE started_at IS NULL
+       DO UPDATE SET prd_id = excluded.prd_id, merges = excluded.merges`,
       requestId,
       prdVersion,
       Date.now() / 1000,
+      Number(merges),
+    );
+  }
+
+  waiting(): Pick<Build, 'id' | 'requestId' | 'merges'>[] {
+    return this.database
+      .all('SELECT id, request_id, merges FROM build WHERE started_at IS NULL ORDER BY id')
+      .map((row) => ({
+        id: row.id as number,
+        requestId: row.request_id as string,
+        merges: row.merges === 1,
+      }));
+  }
+
+  drop(id: number): void {
+    this.database.run('DELETE FROM build WHERE id = ?', id);
+  }
+
+  start(
+    id: number,
+    prdVersion: number,
+    { range, unfixed, wanted }: Pick<Build, 'range' | 'unfixed' | 'wanted'>,
+  ): void {
+    this.database.run(
+      'UPDATE build SET started_at = ?, prd_id = ?, base = ?, head = ?, unfixed = ?, wanted = ? WHERE id = ?',
+      Date.now() / 1000,
+      prdVersion,
       range?.base ?? null,
       range?.head ?? null,
       unfixed ?? null,
       wanted ?? null,
+      id,
     );
-    return row.id as number;
+  }
+
+  unfinished(): Build | undefined {
+    const [row] = this.database.all(
+      'SELECT * FROM build WHERE started_at IS NOT NULL AND finished_at IS NULL',
+    );
+    return row && buildIn(row);
+  }
+
+  sendBack(
+    requestId: string,
+    prdVersion: number,
+    { problem, unfixed, wanted }: Pick<Build, 'problem' | 'unfixed' | 'wanted'>,
+  ): void {
+    const now = Date.now() / 1000;
+    this.database.run(
+      `INSERT INTO build (request_id, prd_id, created_at, started_at, finished_at, problem, unfixed, wanted)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      requestId,
+      prdVersion,
+      now,
+      now,
+      now,
+      problem ?? null,
+      unfixed ?? null,
+      wanted ?? null,
+    );
   }
 
   leave(id: number, unfixed: string): void {
     this.database.run('UPDATE build SET unfixed = ? WHERE id = ?', unfixed, id);
   }
 
-  finish(
-    id: number,
-    { problem, held, merged, range }: Pick<Build, 'problem' | 'held' | 'merged' | 'range'>,
-  ): void {
+  pass({ id, requestId }: Pick<Build, 'id' | 'requestId'>, { range, files, shots }: Made): void {
+    this.database.atomically(() => {
+      this.database.run('UPDATE build SET base = ?, head = ? WHERE id = ?', range.base, range.head, id);
+      this.database.run(
+        'INSERT OR REPLACE INTO build_change (request_id, body) VALUES (?, ?)',
+        requestId,
+        JSON.stringify(files),
+      );
+      this.database.run('DELETE FROM build_shot WHERE request_id = ?', requestId);
+      for (const [rule, image] of Object.entries(shots))
+        this.database.run(
+          'INSERT INTO build_shot (request_id, rule, image) VALUES (?, ?, ?)',
+          requestId,
+          rule,
+          image,
+        );
+    });
+  }
+
+  finish(id: number, { problem, held, merged }: Pick<Build, 'problem' | 'held' | 'merged'>): void {
     const now = Date.now() / 1000;
     this.database.run(
-      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, base = ?, head = ? WHERE id = ?',
+      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ? WHERE id = ?',
       now,
       problem ?? null,
       held ?? null,
       merged ? now : null,
-      range?.base ?? null,
-      range?.head ?? null,
       id,
     );
   }
@@ -81,21 +150,37 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
 
   latest(requestId: string): Build | undefined {
     const [row] = this.database.all(
-      'SELECT * FROM build WHERE request_id = ? ORDER BY id DESC LIMIT 1',
+      'SELECT * FROM build WHERE request_id = ? AND started_at IS NOT NULL ORDER BY id DESC LIMIT 1',
       requestId,
     );
-    return (
-      row && {
-        id: row.id as number,
-        prdVersion: row.prd_id as number,
-        finishedAt: (row.finished_at as number | null) ?? undefined,
-        problem: (row.problem as string | null) ?? undefined,
-        held: (row.held as string | null) ?? undefined,
-        merged: row.merged_at !== null,
-        unfixed: (row.unfixed as string | null) ?? undefined,
-        wanted: (row.wanted as string | null) ?? undefined,
-        range: row.base === null ? undefined : { base: row.base as string, head: row.head as string },
-      }
+    return row && buildIn(row);
+  }
+
+  changes(requestId: string): FileChange[] {
+    const [row] = this.database.all('SELECT body FROM build_change WHERE request_id = ?', requestId);
+    return row ? (JSON.parse(row.body as string) as FileChange[]) : [];
+  }
+
+  shot(requestId: string, rule: string): Uint8Array | undefined {
+    const [row] = this.database.all(
+      'SELECT image FROM build_shot WHERE request_id = ? AND rule = ?',
+      requestId,
+      rule,
     );
+    return row?.image as Uint8Array | undefined;
   }
 }
+
+const buildIn = (row: ReturnType<ProjectDatabase['all']>[number]): Build => ({
+  id: row.id as number,
+  requestId: row.request_id as string,
+  prdVersion: row.prd_id as number,
+  merges: row.merges === 1,
+  startedAt: row.started_at as number,
+  problem: (row.problem as string | null) ?? undefined,
+  held: (row.held as string | null) ?? undefined,
+  merged: row.merged_at !== null,
+  unfixed: (row.unfixed as string | null) ?? undefined,
+  wanted: (row.wanted as string | null) ?? undefined,
+  range: row.base === null ? undefined : { base: row.base as string, head: row.head as string },
+});

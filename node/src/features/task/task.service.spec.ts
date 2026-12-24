@@ -7,15 +7,16 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
+import { acting } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -75,7 +76,7 @@ beforeEach(async () => {
   const agents = choosing(() => ({ id: 'claude', chat: { reply }, prd: { write: async () => next() } }));
   const prds = new RequestPrdService(
     requests,
-    new ProductDefinitionService(new MemoryProductDefinitionRepository()),
+    new ProductDefinitionService(new SqliteProductDefinitionRepository(database)),
     team,
     chats,
     new SqliteRequestPrdRepository(database),
@@ -423,7 +424,8 @@ describe('구현하다 막힌 물음', () => {
     tasks.decide(first().id, { approve: true });
     settled = [];
     tasks.settled.subscribe((requestId) => settled.push(requestId));
-    tasks.askFromBuild(id, STUCK);
+    // 만드는 일은 서버가 스스로 해서 시킨 사람이 없어요.
+    acting.exit(() => tasks.askFromBuild(id, STUCK));
   });
 
   it('참여자에게 올라오고, 답하면 PRD 확정을 다시 받지 않고 이어서 만들게 해요', async () => {

@@ -6,7 +6,7 @@ import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.re
 import { Root } from '../../place.js';
 import { OWNER } from './constants/account.constant.js';
 import type { TeamService } from '../team/team.service.js';
-import { AccountService } from './account.service.js';
+import { AccountService, acting, actor } from './account.service.js';
 
 const owner = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
 const guest = { name: '지민', email: 'jimin@example.com', password: 'battery staple' };
@@ -42,6 +42,12 @@ async function joined(): Promise<{ id: string; code: string; token: string }> {
 }
 
 describe('계정', () => {
+  it('누가 시켰는지 모르는 일에서 사람을 찾으면 실패해요', () => {
+    expect(actor()).toBe(OWNER);
+    expect(() => acting.exit(actor)).toThrow('로그인해야 해요.');
+    expect(() => acting.run({}, actor)).toThrow('로그인해야 해요.');
+  });
+
   it('계정이 없으면 서버를 띄운 컴퓨터에서 연 사람만 로그인 없이 써요', async () => {
     expect(accounts.personOf(undefined, true)).toBe(OWNER);
     expect(accounts.personOf(undefined, false)).toBeUndefined();

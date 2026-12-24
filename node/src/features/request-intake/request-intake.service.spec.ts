@@ -5,9 +5,9 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
+import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -51,7 +51,7 @@ beforeEach(() => {
     forget: (id: string) => void forgotten.push(id),
   } as unknown as RequestChatService;
   const tasks = { prdStage: () => stage } as unknown as TaskService;
-  const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
+  const definitions = new ProductDefinitionService(new SqliteProductDefinitionRepository(database));
   definitions.receive({ lines: [{ id: 'photo', label: '사진' }] });
   team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   intake = new RequestIntakeService(requests, ideas, definitions, builds, chat, tasks, team);

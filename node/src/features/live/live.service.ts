@@ -3,7 +3,6 @@ import { groupBy, map, merge, mergeMap, share, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { IdeaService } from '../idea/idea.service.js';
 import { ProductMapService } from '../product-map/product-map.service.js';
-import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TOPIC_MILLISECONDS } from './constants/live.constant.js';
@@ -21,7 +20,6 @@ export class LiveService {
     ideaService: IdeaService,
     requestChatService: RequestChatService,
     requestPrdService: RequestPrdService,
-    requestBuildService: RequestBuildService,
   ) {
     const as = (changes: Observable<void>, topic: Topic): Observable<Topic> => changes.pipe(map(() => topic));
     this.topics = merge(
@@ -31,7 +29,6 @@ export class LiveService {
       as(requestChatService.changes, 'chat'),
       as(requestChatService.written, 'reply'),
       as(requestPrdService.changes, 'prd'),
-      as(requestBuildService.progress, 'build'),
     ).pipe(
       groupBy((topic) => topic),
       mergeMap((same) =>

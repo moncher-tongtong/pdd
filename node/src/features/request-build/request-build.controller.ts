@@ -39,7 +39,7 @@ export class RequestBuildController {
   @Get('changes')
   @ApiOperation({ operationId: 'getBuildChanges', summary: '만들면서 바뀐 파일과 줄을 내놓아요.' })
   @ApiOkResponse({ type: BuildChangesDto })
-  getBuildChanges(@Param('id') id: string): Promise<BuildChanges> {
+  getBuildChanges(@Param('id') id: string): BuildChanges {
     return this.requestBuildService.changes(id);
   }
 
@@ -48,8 +48,8 @@ export class RequestBuildController {
   @ApiOperation({ operationId: 'getBuildShot', summary: '화면으로 확인할 규칙이 보이는 이미지를 내놓아요.' })
   @ApiProduces('image/png')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
-  async getBuildShot(@Param('id') id: string, @Param('rule') rule: string): Promise<StreamableFile> {
-    return new StreamableFile(await this.requestBuildService.shot(id, rule), { type: 'image/png' });
+  getBuildShot(@Param('id') id: string, @Param('rule') rule: string): StreamableFile {
+    return new StreamableFile(this.requestBuildService.shot(id, rule), { type: 'image/png' });
   }
 
   /** POST /api/requests/:id/build 로 만들기 시작하거나 멈춘 것을 이어서 만들어요. */

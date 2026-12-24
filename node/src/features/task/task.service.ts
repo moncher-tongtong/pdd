@@ -110,7 +110,7 @@ export class TaskService {
     const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd');
     if (last?.state === 'waiting') return 'deciding';
     if (last?.state !== 'approved') return 'drafting';
-    const { version, left, waiting } = this.requestPrdService.find(requestId);
+    const { version, left, waiting } = this.requestPrdService.standing(requestId);
     return last.prdVersion !== version || left.length || waiting.length ? 'drafting' : 'settled';
   }
 
@@ -135,13 +135,15 @@ export class TaskService {
     const asked = this.taskRepository
       .of(requestId)
       .find((task) => task.kind === kind && task.state === 'waiting');
-    return asked ?? this.add({ kind, requestId, reason }, this.requestPrdService.find(requestId).version!);
+    return (
+      asked ?? this.add({ kind, requestId, reason }, this.requestPrdService.standing(requestId).version!)
+    );
   }
 
   /** 물음이나 답만 붙은 새 판을 앞서 올린 PRD 확정에 이어서, 확정을 다시 받지 않게 해요. 새 판을 돌려줘요. */
   private follow(requestId: string): number {
     const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd')!;
-    const prdVersion = this.requestPrdService.find(requestId).version!;
+    const prdVersion = this.requestPrdService.standing(requestId).version!;
     this.taskRepository.save({ ...last, prdVersion });
     return prdVersion;
   }

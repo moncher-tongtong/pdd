@@ -1,8 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Subject } from 'rxjs';
-import { WatchedMap } from '../../utils/watched-map.util.js';
+import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
@@ -21,7 +20,7 @@ import {
   LOCKED_PATHS,
   MAX_REWORKS,
 } from './constants/request-build.constant.js';
-import type { Build, BuildOutcome, BuildStep, ChangeRange } from './entities/request-build.entity.js';
+import type { Build, BuildOutcome, BuildStep, Made } from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
 import type { MappedCopy } from './interfaces/app-workspace.interface.js';
 import type { BuildAgent } from './interfaces/build-agent.interface.js';
@@ -37,37 +36,24 @@ const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 /** 사람이 취소해서 멈춘 것이에요. 서버가 꺼져서 멈춘 것과 갈라요. */
 const CANCELED = new Error('사람이 취소했어요.');
 
-const now = (): number => Date.now() / 1000;
-
 type Doing = Pick<BuildStep, 'kind' | 'text'>;
 
 const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기다려요.' };
 const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있어요.' };
 
-interface Running {
-  id: number;
-  requestId: string;
+interface Running extends Build {
   /** 만드는 사이에 다시 고르더라도 시작한 에이전트가 마쳐요. */
   agent: BuildAgent;
-  prdVersion: number;
-  startedAt: number;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
   merging: boolean;
-  unfixed?: string;
-  wanted?: string;
   doing?: Doing;
   abort: AbortController;
 }
 
 /** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 프로젝트마다 한 번에 하나만 만들어요. */
 @Injectable()
-export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
-  /** 차례를 기다리거나 취소하면 알려요. 만들면서 한 일은 저장소에 적으면서 알려요. */
-  readonly progress = new Subject<void>();
-
-  /** 값은 사람이 만든 것을 보고 합치라고 했는지예요. */
-  private readonly queue = new WatchedMap<string, boolean>(() => this.progress.next());
+export class RequestBuildService implements OnApplicationBootstrap, OnModuleDestroy {
   private running?: Running;
   private readonly logger = new Logger(RequestBuildService.name);
 
@@ -89,12 +75,17 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** 서버가 꺼지면서 멈춘 것도 결정할 일에 올려요. 데이터가 깨진 프로젝트도 보관할 수 있게, 읽지 못해도 던지지 않아요. */
-  onModuleInit(): void {
+  /**
+   * 서버가 꺼지기 전에 만들던 것과 차례를 기다리던 것을 이어서 만들고, 쉬고 있는 것은 결정할 일에 올려요.
+   *
+   * 데이터가 깨진 프로젝트도 보관할 수 있게, 읽지 못해도 던지지 않아요.
+   */
+  onApplicationBootstrap(): void {
     try {
+      this.proceed();
       for (const { id } of this.featureRequestService.list()) this.askToResume(id);
     } catch (error) {
-      this.logger.error('쉬고 있는 구현을 결정할 일에 올리지 못했어요.', (error as Error).stack);
+      this.logger.error('만들던 것을 이어 가지 못했어요.', (error as Error).stack);
     }
   }
 
@@ -121,9 +112,8 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
         return { state: 'canceling', cancelingMerge: merging, doing: CANCELING, cancelable: false };
       return { state: merging ? 'merging' : state, doing, startedAt, cancelable: true };
     }
-    const looked = this.queue.get(requestId);
-    if (looked !== undefined)
-      return { state: looked ? 'merging' : 'queued', doing: WAITING, cancelable: true };
+    const waiting = this.waiting(requestId);
+    if (waiting) return { state: waiting.merges ? 'merging' : 'queued', doing: WAITING, cancelable: true };
     return { ...this.rest(requestId), cancelable: false };
   }
 
@@ -132,11 +122,10 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     return this.requestBuildRepository.steps(requestId);
   }
 
-  /** 마지막으로 만들면서 바뀐 파일이에요. `main`에 합친 뒤에도 그대로 볼 수 있어요. */
-  async changes(requestId: string): Promise<BuildChanges> {
+  /** 마지막으로 검사를 통과한 것에서 바뀐 파일이에요. `main`에 합친 뒤에도 그대로 볼 수 있어요. */
+  changes(requestId: string): BuildChanges {
     this.featureRequestService.find(requestId);
-    const range = this.requestBuildRepository.latest(requestId)?.range;
-    const files = range ? await this.appWorkspace.changes(range) : [];
+    const files = this.requestBuildRepository.changes(requestId);
     return {
       count: files.length,
       added: files.reduce((total, file) => total + file.added, 0),
@@ -146,11 +135,9 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** 화면으로 확인할 규칙이 보이는 이미지예요. */
-  async shot(requestId: string, rule: string): Promise<Buffer> {
+  shot(requestId: string, rule: string): Uint8Array {
     this.featureRequestService.find(requestId);
-    const { prd } = this.requestPrdRepository.latest(requestId) ?? {};
-    const isAsked = prd !== undefined && screenRules(prd).some(({ id }) => id === rule);
-    const image = isAsked ? await this.appWorkspace.shot(requestId, rule) : undefined;
+    const image = this.requestBuildRepository.shot(requestId, rule);
     if (!image)
       throw new NotFoundException('이 규칙이 보이는 화면을 찍은 이미지가 없어요. 브랜치를 띄워서 봐요.');
     return image;
@@ -183,10 +170,12 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
   /** 띄운 명령이 모두 꺼질 때까지는 취소하는 중이에요. 만들던 것은 사본에 남아서 이어서 만들 수 있어요. */
   cancel(requestId: string): RequestBuildResponse {
     if (!this.unlocked(requestId).cancelable) throw new ConflictException('지금은 취소할 것이 없어요.');
-    this.queue.delete(requestId);
+    const waiting = this.waiting(requestId);
+    if (waiting) this.requestBuildRepository.drop(waiting.id);
     if (this.running?.requestId === requestId) {
       this.running.abort.abort(CANCELED);
-      this.progress.next();
+      // 하던 일이 꺼지기 전에 서버가 꺼져도, 다시 띄웠을 때 취소한 것을 이어서 만들지 않게 먼저 적어요.
+      this.requestBuildRepository.finish(this.running.id, stopped(this.running, canceled(this.running)));
     } else {
       this.askToResume(requestId);
     }
@@ -195,7 +184,7 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
 
   /** 만들던 것을 지울 수 없는 까닭이에요. */
   kept(requestId: string): string | undefined {
-    if (this.running?.requestId === requestId || this.queue.has(requestId))
+    if (this.running?.requestId === requestId || this.waiting(requestId))
       return '만들고 있어서 지울 수 없어요. 취소한 뒤에 지워요.';
     return this.requestBuildRepository.merged(requestId)
       ? '이미 main에 합친 기능이라 지울 수 없어요.'
@@ -218,13 +207,11 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     const build = this.requestBuildRepository.latest(requestId);
     const { version, prd } = this.requestPrdRepository.latest(requestId)!;
     if (build?.prdVersion !== version) return { state: 'ready' };
-    if (!build.finishedAt && !build.range)
-      return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged' };
     return {
       state: 'built',
-      held: build.finishedAt ? build.held : '합치는 동안 서버가 꺼졌어요.',
+      held: build.held,
       branch: this.appWorkspace.branch(requestId),
       head: build.range?.head,
       toSee: screenRules(prd),
@@ -245,67 +232,85 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     return kind && this.taskService.askToResume(requestId, kind, reason);
   }
 
-  /** 사람이 적은 고칠 것을 다음 에이전트가 이어받게 적어 둬요. 시작하기 전에 취소하거나 서버가 꺼져도 남아요. */
+  private waiting(requestId: string): Pick<Build, 'id' | 'merges'> | undefined {
+    return this.requestBuildRepository.waiting().find((build) => build.requestId === requestId);
+  }
+
+  /** 사람이 적은 고칠 것을 다음 에이전트가 이어받게 적어 둬요. 시작하기 전에 취소해도 남아요. */
   private sendBack(requestId: string, kind: BuildTaskKind, note: string): void {
     const { version } = this.requestPrdRepository.latest(requestId)!;
     const last = this.requestBuildRepository.latest(requestId);
     const wanted = joined(kind === 'build' ? last?.wanted : undefined, note);
-    const id = this.requestBuildRepository.start(requestId, version, { unfixed: last?.unfixed, wanted });
     const problem = '고칠 것을 적어 돌려보냈어요. 이어서 만들면 그것부터 고쳐요.';
-    this.requestBuildRepository.finish(id, { problem, merged: false, range: last?.range });
+    this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed: last?.unfixed, wanted });
   }
 
-  private enqueue(requestId: string, looked: boolean): void {
-    this.queue.set(requestId, looked);
-    if (!this.running) void this.work();
+  private enqueue(requestId: string, merges: boolean): void {
+    this.requestBuildRepository.wait(requestId, this.requestPrdRepository.latest(requestId)!.version, merges);
+    if (!this.running) this.proceed();
   }
 
-  private async work(): Promise<void> {
-    for (const [requestId, looked] of this.queue) {
-      this.queue.delete(requestId);
-      // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면, 막혀서 물은 것은 답하면 다시 들어와요.
-      if (this.taskService.prdStage(requestId) !== 'settled' || this.asked(requestId)) continue;
-      const { version, prd } = this.requestPrdRepository.latest(requestId)!;
-      const last = this.requestBuildRepository.latest(requestId);
-      const made = looked ? last?.range : undefined;
-      // 고친 것을 아직 보지 않았으면, 그사이 PRD를 다시 확정했어도 보고 합치게 이어받아요.
-      const left = { unfixed: last?.unfixed, wanted: looked ? undefined : last?.wanted };
-      const id = this.requestBuildRepository.start(requestId, version, { range: made, ...left });
-      const abort = new AbortController();
+  /** 만들다 만 것이 있으면 그것부터, 없으면 차례를 기다리던 것을 만들기 시작해요. */
+  private proceed(): void {
+    const build = this.requestBuildRepository.unfinished() ?? this.next();
+    if (!build) return;
+    acting.exit(() => {
       this.running = {
-        id,
-        requestId,
+        ...build,
         agent: this.agentService.chosen().build,
-        prdVersion: version,
-        startedAt: now(),
         state: 'building',
-        merging: looked,
-        ...left,
-        abort,
+        merging: build.range !== undefined,
+        abort: new AbortController(),
       };
-      try {
-        const range = made ?? (await this.build(this.running, prd, false));
-        this.requestBuildRepository.finish(id, await this.land(this.running, prd, looked, range));
-      } catch (error) {
-        if (isShutDown(abort.signal)) return;
-        const problem = abort.signal.aborted
-          ? '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.'
-          : (error as Error).message;
-        this.note(this.running, 'failed', problem);
-        this.requestBuildRepository.finish(id, { problem, merged: false });
+      void this.work(this.running);
+    });
+  }
+
+  /** 차례를 기다리던 것 가운데 만들 수 있는 첫 번째를 시작한 것으로 적어요. */
+  private next(): Build | undefined {
+    for (const { id, requestId, merges } of this.requestBuildRepository.waiting()) {
+      // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면, 막혀서 물은 것은 답하면 다시 들어와요.
+      if (this.taskService.prdStage(requestId) !== 'settled' || this.asked(requestId)) {
+        this.requestBuildRepository.drop(id);
+        continue;
       }
-      this.running = undefined;
-      this.askToResume(requestId);
+      const last = this.requestBuildRepository.latest(requestId);
+      this.requestBuildRepository.start(id, this.requestPrdRepository.latest(requestId)!.version, {
+        range: merges ? last?.range : undefined,
+        // 고친 것을 아직 보지 않았으면, 그사이 PRD를 다시 확정했어도 보고 합치게 이어받아요.
+        wanted: merges ? undefined : last?.wanted,
+        unfixed: last?.unfixed,
+      });
+      return this.requestBuildRepository.unfinished();
     }
+    return undefined;
+  }
+
+  private async work(running: Running): Promise<void> {
+    const { id, requestId, abort } = running;
+    const { prd } = this.requestPrdRepository.latest(requestId)!;
+    try {
+      this.assertSettled(running);
+      if (!running.range || running.unfixed) await this.build(running, prd, false);
+      this.requestBuildRepository.finish(id, await this.land(running, prd));
+    } catch (error) {
+      if (isShutDown(abort.signal)) return;
+      const why = abort.signal.aborted ? canceled(running) : (error as Error).message;
+      this.note(running, 'failed', why);
+      this.requestBuildRepository.finish(id, stopped(running, why));
+    }
+    this.running = undefined;
+    this.askToResume(requestId);
+    this.proceed();
   }
 
   /**
-   * 만들어서 바뀐 범위를 돌려줘요. 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
+   * 검사를 통과할 때까지 만들어요. 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
    *
-   * `made`면 이미 검사를 통과한 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요. 고치다 멈춘 것이 있으면 `made`라도
-   * 에이전트가 마저 고쳐요.
+   * `made`면 이미 검사를 통과한 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요. `main`과 부딪혔으면 `made`라도
+   * 에이전트가 풀어요.
    */
-  private async build(running: Running, prd: Prd, made: boolean): Promise<ChangeRange> {
+  private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
     const { requestId, agent, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
@@ -316,7 +321,7 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     if (clash) this.leave(running, clash);
     if (made && !running.unfixed) {
       this.leave(running, await this.check(running));
-      if (!running.unfixed) return this.appWorkspace.range(requestId, abort.signal);
+      if (!running.unfixed) return this.passed(running, prd);
     }
     let problem = reworked(running);
     if (problem) this.note(running, 'failed', problem);
@@ -326,7 +331,7 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
       const rework = problem ? { session, problem } : undefined;
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
       const answer = await agent.build(
-        { folder, prd, policies: this.teamService.find().policies, locked, rework },
+        { folder, prd, policies: this.teamService.team().policies, locked, rework },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
@@ -353,7 +358,7 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
           ...(await this.unseen(requestId, prd)),
         ]));
       this.leave(running, problem);
-      if (!problem) return this.appWorkspace.range(requestId, abort.signal);
+      if (!problem) return this.passed(running, prd);
       if (!left) throw new Error(problem);
       this.note(running, 'failed', problem);
     }
@@ -386,41 +391,42 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
     return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
   }
 
-  /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 합치지 않았으면 까닭을 `held`로 돌려줘요. */
-  private async land(
-    running: Running,
-    prd: Prd,
-    looked: boolean,
-    made: ChangeRange,
-  ): Promise<Pick<Build, 'held' | 'merged' | 'range'>> {
+  /** 검사를 통과한 것을 적어 둬요. */
+  private async passed(running: Running, prd: Prd): Promise<void> {
+    const { requestId, abort } = running;
+    const range = await this.appWorkspace.range(requestId, abort.signal);
+    const files = await this.appWorkspace.changes(range);
+    const shots: Made['shots'] = {};
+    for (const { id } of screenRules(prd)) {
+      const image = await this.appWorkspace.shot(requestId, id);
+      if (image) shots[id] = image;
+    }
+    this.requestBuildRepository.pass(running, { range, files, shots });
+    running.range = range;
+  }
+
+  /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 사람이 봐야 하면 합치지 않고 까닭을 `held`로 돌려줘요. */
+  private async land(running: Running, prd: Prd): Promise<Pick<Build, 'held' | 'merged'>> {
     const { requestId, abort } = running;
     const unseen = running.wanted
       ? '돌려보내면서 적은 것을 고쳤어요.'
       : screenRules(prd).length && '화면으로 확인할 규칙이 남아 있어요.';
-    if (!looked && unseen) return { held: `${unseen} 만든 것을 보고 합쳐요.`, merged: false, range: made };
+    if (!running.merges && unseen) return { held: `${unseen} 만든 것을 보고 합쳐요.`, merged: false };
     running.merging = true;
-    let range = made;
-    try {
-      for (;;) {
-        this.note(running, 'stage', '`main`에 합쳐요.');
-        const { definition, structure } = await this.appWorkspace.map(requestId, abort.signal);
-        this.assertSettled(running);
-        if (await this.appWorkspace.merge(requestId, range.head, abort.signal)) {
-          this.productDefinitionService.receive(definition);
-          this.codeStructureService.receive(structure);
-          break;
-        }
-        this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
-        range = await this.build(running, prd, true);
+    for (;;) {
+      this.note(running, 'stage', '`main`에 합쳐요.');
+      const { definition, structure } = await this.appWorkspace.map(requestId, abort.signal);
+      this.assertSettled(running);
+      if (await this.appWorkspace.merge(requestId, running.range!.head, abort.signal)) {
+        this.productDefinitionService.receive(definition);
+        this.codeStructureService.receive(structure);
+        break;
       }
-    } catch (error) {
-      if (isShutDown(abort.signal)) throw error;
-      const held = abort.signal.aborted ? '합치기를 취소했어요.' : (error as Error).message;
-      this.note(running, 'failed', held);
-      return { held, merged: false, range };
+      this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
+      await this.build(running, prd, true);
     }
     this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
-    return { merged: true, range };
+    return { merged: true };
   }
 
   /** 서버가 꺼져도 다음 에이전트가 이어받게 적어 둬요. */
@@ -443,6 +449,13 @@ const joined = (...texts: (string | undefined)[]): string => texts.filter(Boolea
 
 const reworked = ({ unfixed, wanted }: Running): string =>
   joined(wanted && `사람이 고쳐 달라고 적었어요.\n${wanted}`, unfixed);
+
+const canceled = ({ merging }: Running): string =>
+  merging ? '합치기를 취소했어요.' : '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.';
+
+/** 합치다 멈췄으면 만든 것은 그대로 있어서 다시 합칠 수 있어요. */
+const stopped = ({ merging }: Running, why: string): Pick<Build, 'problem' | 'held' | 'merged'> =>
+  merging ? { held: why, merged: false } : { problem: why, merged: false };
 
 const isShutDown = ({ aborted, reason }: AbortSignal): boolean => aborted && reason !== CANCELED;
 

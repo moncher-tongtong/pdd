@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { AccountService, actor } from '../features/account/account.service.js';
+import { AccountService, actor, asOwner } from '../features/account/account.service.js';
 import { home } from '../place.js';
 import { serverAt } from '../server.module.js';
 
@@ -8,8 +8,10 @@ export async function invite(): Promise<string | undefined> {
   const server = await NestFactory.createApplicationContext(serverAt(home()), { logger: false });
   try {
     const accountService = server.get(AccountService);
-    if (accountService.session(actor()).state === 'new') return undefined;
-    return accountService.invite(actor(), actor()).code;
+    return asOwner(() => {
+      if (accountService.session(actor()).state === 'new') return undefined;
+      return accountService.invite(actor(), actor()).code;
+    });
   } finally {
     await server.close();
   }

@@ -1,11 +1,15 @@
 import { FOUND, QUIET_SCANNER } from '../../../test/base.js';
-import { MemoryCodeStructureRepository } from '../../infrastructure/memory/memory-code-structure.repository.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { EventMetricService } from './event-metric.service.js';
 import { MetricSource } from './interfaces/metric-source.interface.js';
 
 function service(read: MetricSource['read']): EventMetricService {
-  const structures = new CodeStructureService(new MemoryCodeStructureRepository(), QUIET_SCANNER);
+  const structures = new CodeStructureService(
+    new SqliteCodeStructureRepository(new ProjectDatabase(':memory:')),
+    QUIET_SCANNER,
+  );
   structures.receive({
     ...FOUND,
     events: [{ name: 'bought', key: 'item_bought', uses: [{ file: 'A.swift', line: 1 }] }],

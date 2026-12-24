@@ -4,7 +4,6 @@ import { SHARED_TABLES, SharedDatabase } from '../../infrastructure/sqlite/share
 import { SqliteStoredChanges, TABLE_TOPICS } from '../../infrastructure/sqlite/sqlite-stored-changes.js';
 import type { IdeaService } from '../idea/idea.service.js';
 import type { ProductMapService } from '../product-map/product-map.service.js';
-import type { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { Topic } from './entities/live.entity.js';
@@ -31,7 +30,6 @@ it('적은 것과 메모리에만 있는 것이 바뀌면 알리고, 잇달아 �
     stub<IdeaService>({ changes: quiet }),
     stub<RequestChatService>({ changes: quiet, written }),
     stub<RequestPrdService>({ changes: quiet }),
-    stub<RequestBuildService>({ progress: quiet }),
   );
   const told: Topic[] = [];
   live.topics.subscribe((topic) => told.push(topic));
