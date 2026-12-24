@@ -31,7 +31,7 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
   /** 스캐너가 구조를 보낼 주소예요. 알려 주지 않으면 스캐너를 띄우지 않아요. */
   url?: string;
 
-  private readonly running = new Map<string, Promise<Running>>();
+  private readonly running = new Map<string, { folder: string; starting: Promise<Running> }>();
 
   constructor(
     private readonly database: SharedDatabase,
@@ -57,13 +57,16 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     return acting.run({ member: person }, () => question(app));
   }
 
-  /** 처음 부를 때 띄워요. 띄우지 못하면 다음에 부를 때 다시 해요. */
+  /** 처음 부를 때 띄우고, 앱 저장소를 옮겼으면 옮긴 자리에서 다시 띄워요. 띄우지 못하면 다음에 부를 때 다시 해요. */
   opened(place: Place): Promise<Running> {
     const kept = this.running.get(place.id);
-    if (kept) return kept;
+    if (kept?.folder === place.folder) return kept.starting;
     // 부른 사람의 요청 안에서 띄워도, 서버가 스스로 하는 일은 그 사람이 한 것이 되지 않게 해요.
-    const starting = acting.exit(() => this.start(place));
-    this.running.set(place.id, starting);
+    const starting = acting.exit(async () => {
+      if (kept) await closed(await kept.starting);
+      return this.start(place);
+    });
+    this.running.set(place.id, { folder: place.folder, starting });
     starting.catch(() => this.running.delete(place.id));
     return starting;
   }
@@ -91,9 +94,9 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
   };
 
   async onModuleDestroy(): Promise<void> {
-    const all = await Promise.all(this.running.values());
-    for (const { answering } of all) for (const response of answering) response.destroy();
-    await Promise.all(all.map(({ app }) => app.close()));
+    // 닫는 동안 알리면 받는 쪽이 이미 닫은 저장소를 다시 열어요.
+    this.changes.complete();
+    await Promise.all([...this.running.values()].map(async ({ starting }) => closed(await starting)));
   }
 
   private async start(place: Place): Promise<Running> {
@@ -113,4 +116,9 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     running.isScanned = true;
     void acting.exit(() => running.app.get(CodeStructureService).scan(`${this.url}/projects/${id}`));
   }
+}
+
+function closed({ app, answering }: Running): Promise<void> {
+  for (const response of answering) response.destroy();
+  return app.close();
 }

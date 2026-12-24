@@ -1,9 +1,12 @@
 import { once } from 'node:events';
+import { mkdirSync, realpathSync, renameSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { dirname, join } from 'node:path';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
+import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
-import { Root } from '../src/place.js';
+import { Place, Root } from '../src/place.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { split } from './base.js';
 import { calls, projectAt, served } from './server.js';
@@ -142,6 +145,18 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(url).delete(`${on.at}/api/team/members/${member}`).set({ Cookie: Owner }).expect(200);
     await expect(shop.next()).resolves.toMatchObject({ done: true });
     await expect(all.next()).resolves.toEqual({ value: { topic: 'directory' }, done: false });
+  });
+
+  it('앱 저장소를 옮기고 다시 맡기면 서버를 끄지 않아도 옮긴 자리에서 일해요', async () => {
+    const before = await projectAt(on, on.at);
+    const moved = join(dirname(on.folder), 'moved', 'Shop');
+    mkdirSync(dirname(moved));
+    renameSync(on.folder, moved);
+    on.app.get(DirectoryService).register(moved);
+    const after = await projectAt(on, on.at);
+    expect(after).not.toBe(before);
+    expect(after.get(Place).folder).toBe(realpathSync(moved));
+    await request(on.server).get(`${on.at}/api/team`).expect(200);
   });
 
   it('바뀐 것을 이어서 알리던 화면이 있어도 바로 꺼져요', async () => {
