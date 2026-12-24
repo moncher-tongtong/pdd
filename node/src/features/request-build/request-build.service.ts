@@ -14,16 +14,10 @@ import { screenRules } from '../request-prd/request-prd.service.js';
 import { heldBy, TeamService } from '../team/team.service.js';
 import type { BuildTaskKind, Task } from '../task/entities/task.entity.js';
 import { TaskService } from '../task/task.service.js';
-import {
-  BUILD_DECISIONS,
-  BUILD_SPECS,
-  LOCKED_PATHS,
-  MAX_REWORKS,
-} from './constants/request-build.constant.js';
+import { BUILD_DECISIONS, BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type { Build, BuildOutcome, BuildStep, Made } from './entities/request-build.entity.js';
-import { AppWorkspace } from './interfaces/app-workspace.interface.js';
+import { AppWorkspace, branchOf } from './interfaces/app-workspace.interface.js';
 import type { MappedCopy } from './interfaces/app-workspace.interface.js';
-import type { BuildAgent } from './interfaces/build-agent.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type {
   BuildChanges,
@@ -43,7 +37,7 @@ const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있�
 
 interface Running extends Build {
   /** 만드는 사이에 다시 고르더라도 시작한 에이전트가 마쳐요. */
-  agent: BuildAgent;
+  agent: ReturnType<AgentService['chosen']>;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
   merging: boolean;
@@ -212,7 +206,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return {
       state: 'built',
       held: build.held,
-      branch: this.appWorkspace.branch(requestId),
+      branch: branchOf(requestId),
       head: build.range?.head,
       toSee: screenRules(prd),
     };
@@ -257,7 +251,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     acting.exit(() => {
       this.running = {
         ...build,
-        agent: this.agentService.chosen().build,
+        agent: this.agentService.chosen(),
         state: 'building',
         merging: build.range !== undefined,
         abort: new AbortController(),
@@ -314,9 +308,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const { requestId, agent, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
-    const locked = [...LOCKED_PATHS, ...(await this.appWorkspace.locked())];
-    const prepare = (copy: string): Promise<void> => agent.prepare(copy, abort.signal);
-    const { folder, clashed } = await this.appWorkspace.open(requestId, prd, locked, prepare, abort.signal);
+    const clashed = await this.appWorkspace.open(requestId, prd, agent.id, abort.signal);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
     if (clash) this.leave(running, clash);
     if (made && !running.unfixed) {
@@ -330,14 +322,14 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       running.state = 'building';
       const rework = problem ? { session, problem } : undefined;
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
-      const answer = await agent.build(
-        { folder, prd, policies: this.teamService.team().policies, locked, rework },
+      const answer = await agent.build.build(
+        { request: requestId, prd, policies: this.teamService.team().policies, rework },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
       );
       session = answer.session;
-      const restored = await this.appWorkspace.restore(requestId, locked, abort.signal);
+      const restored = await this.appWorkspace.restore(requestId, abort.signal);
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
       this.assertSettled(running);
       const said = tidied(answer.outcome) as BuildOutcome;
@@ -355,7 +347,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         (await this.check(running, async ({ definition, structure }) => [
           ...uncovered(prd, definition as ProductDefinition, structure),
           ...unsent(prd, said.counted, structure),
-          ...(await this.unseen(requestId, prd)),
+          ...(await this.unseen(running, prd)),
         ]));
       this.leave(running, problem);
       if (!problem) return this.passed(running, prd);
@@ -385,24 +377,21 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /** 화면으로 확인할 규칙인데 검사가 이미지를 남기지 않은 것이에요. 사람이 볼 것이 없어요. */
-  private async unseen(requestId: string, prd: Prd): Promise<string[]> {
+  private async unseen({ requestId, abort }: Running, prd: Prd): Promise<string[]> {
     const rules = screenRules(prd).map(({ id }) => id);
-    const unseen = await this.appWorkspace.unseen(requestId, rules);
+    const unseen = await this.appWorkspace.unseen(requestId, rules, abort.signal);
     return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
   }
 
   /** 검사를 통과한 것을 적어 둬요. */
   private async passed(running: Running, prd: Prd): Promise<void> {
     const { requestId, abort } = running;
-    const range = await this.appWorkspace.range(requestId, abort.signal);
-    const files = await this.appWorkspace.changes(range);
+    const rules = screenRules(prd).map(({ id }) => id);
+    const made = await this.appWorkspace.made(requestId, rules, abort.signal);
     const shots: Made['shots'] = {};
-    for (const { id } of screenRules(prd)) {
-      const image = await this.appWorkspace.shot(requestId, id);
-      if (image) shots[id] = image;
-    }
-    this.requestBuildRepository.pass(running, { range, files, shots });
-    running.range = range;
+    for (const [rule, image] of Object.entries(made.shots)) shots[rule] = Buffer.from(image, 'base64');
+    this.requestBuildRepository.pass(running, { ...made, shots });
+    running.range = made.range;
   }
 
   /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 사람이 봐야 하면 합치지 않고 까닭을 `held`로 돌려줘요. */

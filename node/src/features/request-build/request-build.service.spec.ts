@@ -83,6 +83,8 @@ let merges: (() => boolean)[];
 let restores: string[][];
 /** 사본을 열 때마다 차례로 나올, `main`과 부딪힌 파일이에요. 다 쓰면 부딪히지 않아요. */
 let clashes: string[][];
+/** 사본을 연 요청과, 거기서 만들 에이전트예요. */
+let opened: string[];
 /** 지금 고른 에이전트예요. */
 let chosen: AgentId;
 /** 사본이 남아 있는지예요. 지우면 바뀐 파일도 찍은 화면도 사본에서는 볼 수 없어요. */
@@ -102,6 +104,7 @@ beforeEach(() => {
   merges = [];
   restores = [];
   clashes = [];
+  opened = [];
   chosen = 'claude';
   mapped = [];
   for (const id of ['a', 'b', 'c']) {
@@ -138,25 +141,27 @@ function started(): RequestBuildService {
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
-      locked: async () => ['Project.swift'],
-      open: async (id) => ({ folder: `/builds/${id}`, clashed: clashes.shift() ?? [] }),
+      open: async (id, _prd, agent) => {
+        opened.push(`${agent} ${id}`);
+        return clashes.shift() ?? [];
+      },
       restore: async () => restores.shift() ?? [],
       commit: async () => {},
       check: (_id, signal) => (isCheckStuck ? cut(signal) : Promise.resolve(checks.shift() ?? PASSED)),
       unseen: async () => unseen.shift() ?? [],
-      shot: async (_id, rule) => (hasCopies && rule === 'near-photo' ? Buffer.from('png') : undefined),
-      map: async (id) => ({ definition: id, structure: STRUCTURE }),
-      merge: async () => (merges.shift() ?? (() => true))(),
-      range: async (id) => ({ base: 'main', head: id }),
-      changes: async ({ base, head }) =>
-        hasCopies
+      made: async (id, rules) => ({
+        range: { base: 'main', head: id },
+        files: hasCopies
           ? [
-              { path: `${base}..${head}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
+              { path: `main..${id}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
               { path: 'Hello.swift', kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
             ]
           : [],
+        shots: hasCopies ? Object.fromEntries(rules.map((rule) => [rule, btoa('png')])) : {},
+      }),
+      map: async (id) => ({ definition: id, structure: STRUCTURE }),
+      merge: async () => (merges.shift() ?? (() => true))(),
       discard: async () => void (hasCopies = false),
-      branch: (id) => `request/${id}`,
     },
     choosing(() => ({ id: chosen, build: building(chosen) })),
   );
@@ -170,7 +175,6 @@ function decide(requestId: string, { note }: { note?: string }): void {
   resumed.next({ requestId, kind, note });
 }
 const building = (agent: AgentId): BuildAgent => ({
-  prepare: async () => {},
   build: (turn, _schema, step, signal) => {
     const answer = new Promise<{ outcome: unknown; session: string }>((resolve) =>
       turns.push({ agent, turn, step, finish: (outcome) => resolve({ outcome, session: 's' }) }),
@@ -238,7 +242,7 @@ describe('확정한 PRD 만들기', () => {
       doing: { kind: 'read', text: 'Hello.swift' },
       cancelable: true,
     });
-    expect(turns[0].turn).toMatchObject({ folder: '/builds/a', prd: PRD, policies: [] });
+    expect(turns[0].turn).toMatchObject({ request: 'a', prd: PRD, policies: [] });
     turns[0].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(mapped).toEqual(['a', STRUCTURE]);
@@ -335,7 +339,6 @@ describe('확정한 PRD 만들기', () => {
     restores = [['mise.toml', 'product/prd/b.json']];
     builds.start('a');
     await asked(1);
-    expect(turns[0].turn.locked).toEqual(expect.arrayContaining(['mise.toml', 'Project.swift']));
     turns[0].finish(MADE);
     await asked(2);
     expect(turns[1].turn.rework).toEqual({
@@ -357,11 +360,12 @@ describe('확정한 PRD 만들기', () => {
     await asked(2);
     turns[1].finish(MADE);
     await asked(3);
-    expect(turns.map(({ agent, turn }) => `${agent} ${turn.folder}`)).toEqual([
-      'claude /builds/a',
-      'claude /builds/a',
-      'codex /builds/b',
+    expect(turns.map(({ agent, turn }) => `${agent} ${turn.request}`)).toEqual([
+      'claude a',
+      'claude a',
+      'codex b',
     ]);
+    expect(opened).toEqual(['claude a', 'codex b']);
   });
 
   it('서버의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {
@@ -532,7 +536,7 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.find('a')).toMatchObject(canceling);
     expect(() => builds.cancel('a')).toThrow(ConflictException);
     await asked(2);
-    expect(turns[1].turn.folder).toBe('/builds/b');
+    expect(turns[1].turn.request).toBe('b');
     expect(builds.find('a')).toMatchObject({
       state: 'stopped',
       problem: '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.',
@@ -598,7 +602,7 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.find('a')).toMatchObject({ state: 'building', startedAt });
     expect(waiting.get('a')).toBeUndefined();
     await asked(3);
-    expect(turns[2].turn).toMatchObject({ folder: '/builds/a', rework: { problem: '빌드가 깨졌어요' } });
+    expect(turns[2].turn).toMatchObject({ request: 'a', rework: { problem: '빌드가 깨졌어요' } });
     turns[2].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
   });
@@ -676,12 +680,7 @@ describe('확정한 PRD 만들기', () => {
       turns[count - 1].finish(MADE);
     }
     await vi.waitFor(() => expect(state('a')).toBe('merged'));
-    expect(turns.map(({ turn }) => turn.folder)).toEqual([
-      '/builds/b',
-      '/builds/b',
-      '/builds/c',
-      '/builds/a',
-    ]);
+    expect(turns.map(({ turn }) => turn.request)).toEqual(['b', 'b', 'c', 'a']);
   });
 
   it('합치기를 기다리는 사이에 PRD를 바꿔 다시 확정하면, 앞서 만든 것을 합치지 않고 바뀐 PRD로 만들어요', async () => {
@@ -694,7 +693,7 @@ describe('확정한 PRD 만들기', () => {
     expect(state()).toBe('queued');
     turns[1].finish(MADE);
     await asked(3);
-    expect(turns[2].turn).toMatchObject({ folder: '/builds/a', prd: PRD });
+    expect(turns[2].turn).toMatchObject({ request: 'a', prd: PRD });
     expect(mapped).toEqual(['b', STRUCTURE]);
   });
 

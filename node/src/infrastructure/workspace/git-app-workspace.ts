@@ -1,13 +1,15 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
-import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import { AppWorkspace, branchOf } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { MappedCopy } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { ChangeRange, FileChange } from '../../features/request-build/entities/request-build.entity.js';
+import type { Made } from '../../features/request-build/entities/request-build.entity.js';
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { must, run } from './command.js';
 import { fileChanges } from './file-changes.js';
+import { lockedIn } from './locked.js';
 import { miseEnv } from './mise-env.js';
 
 const MAIN = 'main';
@@ -32,6 +34,9 @@ for from in \${TEST_RESULTS:-"$TEST_DERIVED_DATA/Logs/Test"}; do
   fi
 done`;
 
+/** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
+const CLAUDE_PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
+
 const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 만들 수 있어요. \`${MAIN}\`에 커밋한 뒤 이어서 만들어요.`;
 
 const OLD_APP =
@@ -47,22 +52,11 @@ export class GitAppWorkspace extends AppWorkspace {
     super();
   }
 
-  async locked(): Promise<string[]> {
-    const { LOCKED = '' } = await miseEnv(this.app);
-    return LOCKED.split(/\s+/).filter(Boolean);
-  }
-
-  async open(
-    requestId: string,
-    prd: Prd,
-    locked: readonly string[],
-    prepare: (folder: string) => Promise<void>,
-    signal: AbortSignal,
-  ): Promise<{ folder: string; clashed: string[] }> {
+  async open(requestId: string, prd: Prd, agent: AgentId, signal: AbortSignal): Promise<string[]> {
     const copy = this.copy(requestId);
     const resumed = existsSync(copy);
     let clashed: string[] = [];
-    if (resumed) clashed = await this.update(requestId, locked, signal);
+    if (resumed) clashed = await this.update(requestId, signal);
     else await this.create(requestId, signal);
     const written = join(PRDS, `${requestId}.json`);
     mkdirSync(join(copy, PRDS), { recursive: true });
@@ -74,18 +68,19 @@ export class GitAppWorkspace extends AppWorkspace {
     await must(['mise', 'install'], copy, signal);
     const { ok } = await run(['mise', 'tasks', 'info', 'structure'], copy, signal);
     if (!ok) throw new Error(OLD_APP);
-    await prepare(copy);
+    if (agent === 'claude') await must(CLAUDE_PLUGIN, copy, signal);
     // 만들던 것은 깨져 있거나 `main`과 충돌한 채일 수 있어요. 그래도 열어야 에이전트가 이어서 고쳐요.
     await (resumed ? run : must)(['mise', 'run', 'generate'], copy, signal);
     if (resumed && !clashed.length) await this.commit(requestId, `그사이 바뀐 ${MAIN} 브랜치를 합침`, signal);
     await must(['git', 'add', '--all'], copy, signal);
     // 올리면 git이 부딪힌 것을 푼 것으로 쳐요. 에이전트가 풀다 멈춰도 다시 알 수 있게 부딪힌 상태로 되돌려요.
     if (clashed.length) await must(['git', 'update-index', '--unresolve', '--', ...clashed], copy, signal);
-    return { folder: copy, clashed };
+    return clashed;
   }
 
-  async restore(requestId: string, locked: readonly string[], signal: AbortSignal): Promise<string[]> {
+  async restore(requestId: string, signal: AbortSignal): Promise<string[]> {
     const copy = this.copy(requestId);
+    const locked = await lockedIn(this.app, signal);
     const changed = await filesIn(locked, ['diff', '--name-only'], copy, signal);
     if (changed.length) await must(['git', 'checkout', '--quiet', '--', ...changed], copy, signal);
     // 에이전트가 안쪽 폴더에 더한 `.gitignore`가 다른 파일을 숨기지 못하게, 앱의 것만 따라요.
@@ -118,15 +113,27 @@ export class GitAppWorkspace extends AppWorkspace {
     return this.map(requestId, signal);
   }
 
-  async unseen(requestId: string, rules: string[]): Promise<string[]> {
-    const shots = await this.shots(requestId);
+  async unseen(requestId: string, rules: string[], signal: AbortSignal): Promise<string[]> {
+    const shots = await this.shots(this.copy(requestId), signal);
     return shots ? rules.filter((rule) => !existsSync(join(shots, `${rule}.png`))) : [];
   }
 
-  async shot(requestId: string, rule: string): Promise<Buffer | undefined> {
-    const shots = await this.shots(requestId);
-    const file = shots && join(shots, `${rule}.png`);
-    return file && existsSync(file) ? readFile(file) : undefined;
+  async made(requestId: string, rules: string[], signal: AbortSignal): Promise<Made<string>> {
+    const copy = this.copy(requestId);
+    const head = await this.head(copy, signal);
+    const base = (await must(['git', 'merge-base', MAIN, head], this.app, signal)).trim();
+    const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
+    const [counts, patches] = await Promise.all([
+      must([...diff, '--numstat', '-z'], this.app, signal),
+      must([...diff, '--patch'], this.app, signal),
+    ]);
+    const folder = await this.shots(copy, signal);
+    const shots: Made<string>['shots'] = {};
+    for (const rule of rules) {
+      const file = folder && join(folder, `${rule}.png`);
+      if (file && existsSync(file)) shots[rule] = await readFile(file, 'base64');
+    }
+    return { range: { base, head }, files: fileChanges(counts, patches), shots };
   }
 
   async map(requestId: string, signal: AbortSignal): Promise<MappedCopy> {
@@ -137,42 +144,25 @@ export class GitAppWorkspace extends AppWorkspace {
   }
 
   async merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean> {
-    const branch = this.branch(requestId);
-    const made = (await must(['git', 'rev-parse', branch], this.app, signal)).trim();
-    if (made !== checked) return false;
+    const copy = this.copy(requestId);
+    const head = await this.head(copy, signal);
+    if (head !== checked) return false;
     const follows = ['git', 'merge-base', '--is-ancestor'];
-    const { ok: current } = await run([...follows, MAIN, branch], this.app, signal);
     // 합치고 나서 그것을 적기 전에 서버가 꺼졌으면, 그 뒤에 `main`이 더 나아갔어도 이미 합친 것이에요.
-    if (!current) return (await run([...follows, branch, MAIN], this.app, signal)).ok;
+    if ((await run([...follows, head, MAIN], this.app, signal)).ok) return true;
+    if (!(await run([...follows, MAIN, head], this.app, signal)).ok) return false;
     const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
     // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
     const move =
       opened === MAIN
-        ? ['git', 'merge', '--quiet', '--ff-only', branch]
-        : ['git', 'fetch', '--quiet', '.', `${branch}:${MAIN}`];
+        ? ['git', 'merge', '--quiet', '--ff-only', head]
+        : ['git', 'fetch', '--quiet', '.', `${head}:${MAIN}`];
     const { signal: never } = new AbortController();
-    await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], this.copy(requestId), never);
+    await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], copy, never);
     const { ok, tail } = await run(move, this.app, never);
     if (!ok)
       throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
     return true;
-  }
-
-  async range(requestId: string, signal: AbortSignal): Promise<ChangeRange> {
-    const branch = this.branch(requestId);
-    const base = await must(['git', 'merge-base', MAIN, branch], this.app, signal);
-    const head = await must(['git', 'rev-parse', branch], this.app, signal);
-    return { base: base.trim(), head: head.trim() };
-  }
-
-  async changes({ base, head }: ChangeRange): Promise<FileChange[]> {
-    const { signal } = new AbortController();
-    const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
-    const [counts, patches] = await Promise.all([
-      must([...diff, '--numstat', '-z'], this.app, signal),
-      must([...diff, '--patch'], this.app, signal),
-    ]);
-    return fileChanges(counts, patches);
   }
 
   async discard(requestId: string): Promise<void> {
@@ -180,21 +170,21 @@ export class GitAppWorkspace extends AppWorkspace {
     if (!existsSync(copy)) return;
     const { signal } = new AbortController();
     await must(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
-    await must(['git', 'branch', '--quiet', '-D', this.branch(requestId)], this.app, signal);
-  }
-
-  branch(requestId: string): string {
-    return `request/${requestId}`;
+    await must(['git', 'branch', '--quiet', '-D', branchOf(requestId)], this.app, signal);
   }
 
   private copy(requestId: string): string {
     return join(this.root, requestId);
   }
 
+  private async head(copy: string, signal: AbortSignal): Promise<string> {
+    return (await must(['git', 'rev-parse', 'HEAD'], copy, signal)).trim();
+  }
+
   /** 앱의 검사가 화면으로 확인할 규칙마다 이미지를 남기는 폴더예요. */
-  private async shots(requestId: string): Promise<string | undefined> {
-    const { SHOTS } = await miseEnv(this.app);
-    return SHOTS && join(this.copy(requestId), SHOTS);
+  private async shots(copy: string, signal: AbortSignal): Promise<string | undefined> {
+    const { SHOTS } = await miseEnv(this.app, signal);
+    return SHOTS && join(copy, SHOTS);
   }
 
   private async structure(copy: string, signal: AbortSignal): Promise<CodeStructure> {
@@ -204,7 +194,7 @@ export class GitAppWorkspace extends AppWorkspace {
   private async create(requestId: string, signal: AbortSignal): Promise<void> {
     const { ok } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], this.app, signal);
     if (!ok) throw new Error(NO_MAIN);
-    const branch = this.branch(requestId);
+    const branch = branchOf(requestId);
     // 사본을 만들다 멈추면 git이 폴더만 치우고 브랜치는 남겨 둬요.
     const { ok: left } = await run(
       ['git', 'rev-parse', '--quiet', '--verify', `refs/heads/${branch}`],
@@ -241,7 +231,7 @@ export class GitAppWorkspace extends AppWorkspace {
    *
    * 멈출 때는 `restore`를 거치지 않으니, 막은 자리는 충돌했든 고쳐졌든 `main`의 것으로 되돌려요.
    */
-  private async update(requestId: string, locked: readonly string[], signal: AbortSignal): Promise<string[]> {
+  private async update(requestId: string, signal: AbortSignal): Promise<string[]> {
     const copy = this.copy(requestId);
     const solving = (await this.merging(copy, signal)) && (await this.clashed(copy, signal)).length > 0;
     if (!solving) {
@@ -254,6 +244,7 @@ export class GitAppWorkspace extends AppWorkspace {
       if (!ok && !(await this.merging(copy, signal)))
         throw new Error(`사본에 \`${MAIN}\`을 합치지 못했어요.\n${tail}`);
     }
+    const locked = await lockedIn(this.app, signal);
     const moved = await filesIn(locked, ['diff', '--name-only', '--no-renames', MAIN], copy, signal);
     const reset = ['git', 'restore', '--source', MAIN, '--staged', '--worktree', '--', ...moved];
     if (moved.length) await must(reset, copy, signal);

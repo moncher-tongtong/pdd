@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { BuildAgent } from '../../features/request-build/interfaces/build-agent.interface.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 import { buildPrompt, reworkPrompt } from '../agent/build.prompt.js';
@@ -5,15 +6,12 @@ import { failed, inside } from '../agent/build.step.js';
 import type { Step } from '../agent/build.step.js';
 import { BUILD_MS } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
-import { must } from '../workspace/command.js';
+import { lockedIn } from '../workspace/locked.js';
 import { COMMON, talkTo } from './claude.process.js';
 import type { ClaudeBlock, ClaudeEvent } from './claude.process.js';
 
 /** 앱을 내보내거나 Xcode를 여는 태스크를 돌리지 못하게 해요. */
 const DENIED = ['Bash(mise run deploy *)', 'Bash(mise run start *)'];
-
-/** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
-const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
 const WAYS = [
   '파일은 Write와 Edit로 쓰고 `rm`으로 지워요. 그 밖에 셸로 쓰는 명령은 막혀 있어요.',
@@ -28,8 +26,11 @@ const TOOLS = 'Bash,Edit,Read,Write,Skill';
 
 /** 사본 안에서 파일을 고치고 앱의 mise 태스크를 돌릴 수 있어요. 앱에 깐 플러그인과 훅만 쓰고 이 컴퓨터의 개인 설정은 읽지 않아요. */
 export class ClaudeBuildAgent extends BuildAgent {
-  override async prepare(folder: string, signal: AbortSignal): Promise<void> {
-    await must(PLUGIN, folder, signal);
+  constructor(
+    private readonly app: string,
+    private readonly copies: string,
+  ) {
+    super();
   }
 
   async build(
@@ -38,7 +39,9 @@ export class ClaudeBuildAgent extends BuildAgent {
     onStep: (step: Step) => void,
     signal: AbortSignal,
   ): Promise<{ outcome: unknown; session: string }> {
-    const { folder, locked, rework } = turn;
+    const { request, rework } = turn;
+    const folder = join(this.copies, request);
+    const locked = await lockedIn(this.app, signal);
     const options = [
       ...COMMON,
       '--setting-sources',
@@ -63,7 +66,7 @@ export class ClaudeBuildAgent extends BuildAgent {
       child,
       rework?.session
         ? reworkPrompt(rework.problem, '고치고 `mise run check`가 통과하면')
-        : buildPrompt(turn, WAYS),
+        : buildPrompt(turn, locked, WAYS),
       (said) => stepsOf(said, folder).forEach(onStep),
     );
     return { outcome: structured_output, session: session_id };

@@ -6,6 +6,7 @@ import { failed, inside } from '../agent/build.step.js';
 import type { Step } from '../agent/build.step.js';
 import { BUILD_MS } from '../agent/limits.js';
 import { must } from '../workspace/command.js';
+import { lockedIn } from '../workspace/locked.js';
 import { confined, PROFILE } from './codex.command.js';
 import { runCodex } from './codex.process.js';
 import type { CodexItem } from './codex.process.js';
@@ -24,18 +25,28 @@ const COMMON_GIT = ['git', 'rev-parse', '--path-format=absolute', '--git-common-
 
 /** 사본만 고칠 수 있고, 사본과 스킬과 앱 저장소의 기록만 읽을 수 있는 샌드박스에서 돌려요. */
 export class CodexBuildAgent extends BuildAgent {
+  constructor(
+    private readonly app: string,
+    private readonly copies: string,
+  ) {
+    super();
+  }
+
   async build(
     turn: BuildTurn,
     schema: object,
     onStep: (step: Step) => void,
     signal: AbortSignal,
   ): Promise<{ outcome: unknown; session: string }> {
-    const { folder, rework } = turn;
+    const { request, rework } = turn;
+    const folder = join(this.copies, request);
     const history = (await must(COMMON_GIT, folder, signal)).trim();
     const { answer, session } = await runCodex(
       {
         folder,
-        prompt: rework?.session ? reworkPrompt(rework.problem, '고친 뒤') : buildPrompt(turn, WAYS),
+        prompt: rework?.session
+          ? reworkPrompt(rework.problem, '고친 뒤')
+          : buildPrompt(turn, await lockedIn(this.app, signal), WAYS),
         schema,
         options: settings({ default_permissions: PROFILE, ...confined('write', [SKILLS, history]) }),
         session: rework?.session,

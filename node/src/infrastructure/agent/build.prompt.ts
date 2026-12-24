@@ -1,7 +1,11 @@
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 
-/** `ways`는 쓰는 도구가 달라서 에이전트마다 다르게 알릴 것이에요. */
-export const buildPrompt = ({ prd, policies, locked, rework }: BuildTurn, ways: string[]): string => `\
+/** `locked`는 고치지 못하게 막은 경로이고, `ways`는 쓰는 도구가 달라서 에이전트마다 다르게 알릴 것이에요. */
+export const buildPrompt = (
+  { prd, policies, rework }: BuildTurn,
+  locked: string[],
+  ways: string[],
+): string => `\
 사람들이 함께 확정한 PRD를 이 앱에 그대로 만들어요.
 
 - 새 기능이면 \`pdd-swift:add-feature\`, 이미 있는 것을 고치면 \`pdd-swift:change-code\` 스킬로 시작해요. 스킬이 사용자에게 받으라는 것은 PRD에서 찾아요.

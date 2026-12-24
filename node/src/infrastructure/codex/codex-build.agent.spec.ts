@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fakeCodex, recorded } from '../../../test/fake-codex.js';
 import type { FakeCodex } from '../../../test/fake-codex.js';
 import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
@@ -13,11 +13,17 @@ const PRD = { can: '한 잔을 취소할 수 있어요.' } as Prd;
 const line = (event: object): string => `${JSON.stringify(event)}\n`;
 
 describe('Codex가 만드는 앱', () => {
+  /** `folder`가 요청의 사본이에요. */
   let codex: FakeCodex;
+  let app: string;
   let steps: Omit<BuildStep, 'at'>[];
   beforeEach(() => {
     codex = fakeCodex();
     execFileSync('git', ['init', codex.folder]);
+    app = join(codex.folder, 'app');
+    mkdirSync(app);
+    writeFileSync(join(app, 'locked'), '{"LOCKED":"Project.swift"}');
+    writeFileSync(join(codex.folder, 'mise'), '#!/bin/sh\ncat locked\n', { mode: 0o755 });
     codex.say(recorded('build'));
     steps = [];
   });
@@ -27,8 +33,8 @@ describe('Codex가 만드는 앱', () => {
     rework?: BuildTurn['rework'],
     { signal } = new AbortController(),
   ): Promise<{ outcome: unknown; session: string }> =>
-    new CodexBuildAgent().build(
-      { folder: codex.folder, prd: PRD, policies: [], locked: ['mise.toml'], rework },
+    new CodexBuildAgent(app, dirname(codex.folder)).build(
+      { request: basename(codex.folder), prd: PRD, policies: [], rework },
       {},
       (step) => steps.push(step),
       signal,
@@ -71,7 +77,12 @@ describe('Codex가 만드는 앱', () => {
     ])
       expect(codex.received('args')).toContain(reach);
     expect(codex.received('args')).not.toContain('resume');
-    for (const told of ['한 잔을 취소할 수 있어요.', '`mise.toml`', 'skills/<이름>/SKILL.md'])
+    for (const told of [
+      '한 잔을 취소할 수 있어요.',
+      '`mise.toml`',
+      '`Project.swift`',
+      'skills/<이름>/SKILL.md',
+    ])
       expect(codex.received('stdin')).toContain(told);
   });
 
