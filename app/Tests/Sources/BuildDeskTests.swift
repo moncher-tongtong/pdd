@@ -53,14 +53,9 @@ struct BuildDeskTests {
   @Test
   func `화면으로 확인할 규칙마다 찍은 화면을 받고, 받지 못하면 까닭을 남겨요`() async throws {
     let desk = ProjectDesk(fake).requestDesk.build(of: "a")
-    try fake.answer("getBuild", with: RequestBuild(
-      state: .init(value1: .built),
-      cancelable: false,
-      toSee: [.init(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")],
-    ))
-    await desk.build.refresh()
+    let rules = [Components.Schemas.ScreenRuleDto(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")]
     try fake.refuse("getBuildShot", status: 404, because: "이미지가 없어요.")
-    await desk.loadShots()
+    await desk.loadShots(of: rules)
     guard case .missing("이미지가 없어요.") = desk.shots["near-photo"] else {
       Issue.record("까닭이 남지 않았어요.")
       return
@@ -70,7 +65,7 @@ struct BuildDeskTests {
       lEQVR42mMw7vgPQQxwFgBi5Apd4m+UtQAAAABJRU5ErkJggg==
       """
     try fake.answer("getBuildShot", of: "near-photo", withPNG: #require(Data(base64Encoded: png)))
-    await desk.loadShots()
+    await desk.loadShots(of: rules)
     guard case .taken(let image) = desk.shots["near-photo"] else {
       Issue.record("찍은 화면을 받지 못했어요.")
       return

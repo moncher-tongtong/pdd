@@ -37,10 +37,10 @@ final class BuildDesk {
     request.actions.first { [.build, .merge, .cancel].contains($0.kind.value1) }
   }
 
-  /// 화면으로 확인할 규칙마다 찍은 화면을 새로 받아요.
-  func loadShots() async {
+  /// 규칙마다 찍은 화면을 새로 받아요.
+  func loadShots(of rules: [Components.Schemas.ScreenRuleDto]) async {
     shots = [:]
-    for rule in build.value?.toSee ?? [] {
+    for rule in rules {
       shots[rule.id] = await shot(of: rule.id)
     }
   }
