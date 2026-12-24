@@ -4,6 +4,7 @@ import SwiftUI
 /// 사이드바가 없는 배치에서 볼 제품을 추려요.
 struct ProductFilter: View {
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     let spot = window.root(of: .features)
@@ -16,7 +17,7 @@ struct ProductFilter: View {
           },
         ) {
           Text("모든 제품").tag(String?.none)
-          ForEach(window.map.map?.products ?? []) { product in
+          ForEach(project.map.map?.products ?? []) { product in
             Text(product.label).tag(String?.some(product.id))
           }
         }

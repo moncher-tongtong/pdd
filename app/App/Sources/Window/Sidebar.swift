@@ -5,6 +5,7 @@ import SwiftUI
 struct Sidebar: View {
   let session: Session
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     ScrollView {
@@ -17,13 +18,13 @@ struct Sidebar: View {
         PageRow(
           page: .features,
           window: window,
-          count: window.map.map?.features.count ?? 0,
+          count: project.map.map?.features.count ?? 0,
         )
         PageRow(page: .map, window: window)
-        ForEach(window.map.map?.lines ?? []) { line in
-          ProductRows(line: line, window: window)
+        ForEach(project.map.map?.lines ?? []) { line in
+          ProductRows(line: line, window: window, project: project)
         }
-        WorkRows(window: window)
+        WorkRows(window: window, project: project)
       }
       .padding(.horizontal, 10)
       .padding(.bottom, 10)
@@ -59,7 +60,7 @@ struct Sidebar: View {
     }
     .safeAreaBar(edge: .bottom) {
       VStack(alignment: .leading, spacing: 2) {
-        ConnectionNotice(status: window.live.status)
+        ConnectionNotice(status: project.live.status)
         AccountRow(session: session, window: window)
       }
       .padding(10)

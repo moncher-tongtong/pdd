@@ -5,9 +5,10 @@ import SwiftUI
 struct IdeaRowActions: View {
   let idea: Idea
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    let desk = window.ideaDesk
+    let desk = project.ideaDesk
     if idea.allows(.join) {
       Button("참여하기", systemImage: "person.badge.plus") {
         Task {
@@ -39,9 +40,9 @@ struct IdeaRowActions: View {
 
   /// 줄에는 서버가 받지 않은 까닭을 적을 자리가 없어서, 까닭이 있는 속성을 펼쳐요.
   private func show(refusalOf action: IdeaDesk.Action) {
-    if window.ideaDesk.refusal(of: action, on: idea.id) != nil {
+    if project.ideaDesk.refusal(of: action, on: idea.id) != nil {
       window.open(idea.id, on: .ideas)
-      window.ideaDesk.panel.show(.properties)
+      project.ideaDesk.panel.show(.properties)
     }
   }
 }

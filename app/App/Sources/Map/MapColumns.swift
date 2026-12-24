@@ -5,9 +5,10 @@ import SwiftUI
 struct MapColumns: View {
   let map: ProductMap
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    let desk = window.map
+    let desk = project.map
     // `inspector`는 밀려 나오는 동안 판이 좁아져서, 고른 것이 가려지지 않게 옮길 자리를 잴 수 없어요.
     HStack(spacing: 0) {
       VStack(spacing: 0) {
@@ -19,7 +20,9 @@ struct MapColumns: View {
       }
       if let picked = desk.picked {
         Theme.hairline.frame(width: 1).ignoresSafeArea()
-        MapDetail(target: picked, map: map, window: window).id(picked).frame(width: 320)
+        MapDetail(target: picked, map: map, window: window, project: project)
+          .id(picked)
+          .frame(width: 320)
       }
     }
     .toolbar { ToolbarItem { TestTime(ranAt: map.ranAt) } }

@@ -9,7 +9,7 @@ struct IdeaDeskTests {
   private func window(_ ideas: [Idea]) async throws -> WindowDesk {
     try fake.answer("getIdeas", with: ideas)
     let window = WindowDesk(server: fake.server)
-    await window.ideas.refresh()
+    await window.project.ideas.refresh()
     return window
   }
 
@@ -20,7 +20,7 @@ struct IdeaDeskTests {
   @Test
   func `더한 의견은 바로 보이고, 받지 않은 의견은 적던 칸에 남아요`() async throws {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
-    let desk = window.ideaDesk
+    let desk = window.project.ideaDesk
     desk.write("달력처럼 보이면 좋겠어요.", on: "a")
     try fake.refuse("postOpinion", status: 409, because: "이미 컨펌했어요.")
     #expect(await !desk.opine(on: "a"))
@@ -32,12 +32,12 @@ struct IdeaDeskTests {
     )
     #expect(await desk.opine(on: "a"))
     #expect(desk.opinion(on: "a").isEmpty)
-    #expect(window.ideas.value?.map(\.opinions.count) == [1, 0])
+    #expect(window.project.ideas.value?.map(\.opinions.count) == [1, 0])
   }
 
   @Test
   func `받지 않은 까닭은 시킨 아이디어의 그 일 옆에만 보여요`() async throws {
-    let desk = try await window([.fixture(id: "a"), .fixture(id: "b")]).ideaDesk
+    let desk = try await window([.fixture(id: "a"), .fixture(id: "b")]).project.ideaDesk
     try fake.refuse("putParticipant", status: 409, because: "이미 컨펌했어요.")
     await desk.join("a")
     #expect(desk.refusal(of: .join, on: "a") == "이미 컨펌했어요.")
@@ -47,7 +47,7 @@ struct IdeaDeskTests {
 
   @Test
   func `넣은 의견은 빼고 뺀 의견은 다시 넣어요`() async throws {
-    let desk = try await window([.fixture()]).ideaDesk
+    let desk = try await window([.fixture()]).project.ideaDesk
     try fake.answer("deleteOpinion", with: Idea.fixture())
     try fake.answer("putOpinion", with: Idea.fixture())
     await desk.toggle(opinion(1, dropped: false), on: "a")
@@ -61,7 +61,7 @@ struct IdeaDeskTests {
   func `컨펌하면 같은 id의 요청으로 가는 길을 알려요`() async throws {
     let window = try await window([.fixture()])
     try fake.answer("postConfirmation", status: 201, with: Idea.fixture())
-    await window.ideaDesk.confirm(.fixture())
+    await window.project.ideaDesk.confirm(.fixture())
     #expect(window.toaster.toast?.spot == Spot(page: .requests, item: "a"))
   }
 
@@ -81,7 +81,7 @@ struct IdeaDeskTests {
   @Test
   func `고치던 글은 아이디어마다 남고, 저장해야 사라져요`() async throws {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
-    let desk = window.ideaDesk
+    let desk = window.project.ideaDesk
     let draft = Draft(label: "기록", body: "달력으로 보고 싶어요.")
     desk.edits["a"] = draft
     window.open("b", on: .ideas)
@@ -99,12 +99,12 @@ struct IdeaDeskTests {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     try fake.answer("deleteIdea", status: 204, with: "")
     window.open("a", on: .ideas)
-    await window.ideaDesk.remove(.fixture(id: "a"), from: window)
+    await window.project.ideaDesk.remove(.fixture(id: "a"), from: window)
     #expect(window.trail.current == Spot(page: .ideas))
     window.open("b", on: .ideas)
     fake.whileAnswering("deleteIdea") { await window.go(to: .map) }
-    await window.ideaDesk.remove(.fixture(id: "b"), from: window)
+    await window.project.ideaDesk.remove(.fixture(id: "b"), from: window)
     #expect(window.trail.current == Spot(page: .map))
-    #expect(window.ideas.value?.isEmpty == true)
+    #expect(window.project.ideas.value?.isEmpty == true)
   }
 }

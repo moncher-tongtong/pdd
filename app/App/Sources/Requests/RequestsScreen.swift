@@ -4,11 +4,12 @@ import SwiftUI
 /// PRD를 쓰고 만들고 합치는 요청이에요. 하나를 열면 그 안을 봐요.
 struct RequestsScreen: View {
   let window: WindowDesk
+  let project: ProjectDesk
   let opened: Request.ID?
 
   private var groups: [ListGroup<Request>] {
     Components.Schemas.RequestGroup.allCases.compactMap { group in
-      let requests = (window.requests.value ?? []).filter { $0.group.value1 == group }
+      let requests = (project.requests.value ?? []).filter { $0.group.value1 == group }
       return requests.isEmpty ? nil : ListGroup(title: group.label, items: requests)
     }
   }
@@ -17,13 +18,13 @@ struct RequestsScreen: View {
     let groups = groups
     let requests = groups.flatMap(\.items)
     if let request = requests.first(where: { $0.id == opened }) {
-      RequestDetail(request: request, window: window, desk: window.requestDesk)
+      RequestDetail(request: request, window: window, project: project, desk: project.requestDesk)
         .modifier(OpenedItem(
           ids: requests.map(\.id),
           window: window,
-          isEditing: window.requestDesk.isEditing(request.id),
+          isEditing: project.requestDesk.isEditing(request.id),
         ))
-    } else if opened != nil, window.arrangement == .tabs, window.requests.value != nil {
+    } else if opened != nil, window.arrangement == .tabs, project.requests.value != nil {
       ContentUnavailableView {
         Text("PRD를 찾을 수 없어요")
       } description: {
@@ -31,7 +32,7 @@ struct RequestsScreen: View {
       }
       .navigationTitle(Page.requests.title)
     } else if !requests.isEmpty {
-      GroupedList(groups, last: window.lastOpened[.requests]) { request in
+      GroupedList(groups, last: project.lastOpened[.requests]) { request in
         window.open(request.id, on: .requests)
       } row: { request in
         RequestRow(request: request)
@@ -48,7 +49,7 @@ struct RequestsScreen: View {
           }
         }
       }
-    } else if window.requests.value != nil {
+    } else if project.requests.value != nil {
       ContentUnavailableView {
         Text("아직 PRD가 없어요")
       } description: {
@@ -58,7 +59,7 @@ struct RequestsScreen: View {
       }
       .navigationTitle(Page.requests.title)
     } else {
-      FeedNotice(problem: window.requests.problem).navigationTitle(Page.requests.title)
+      FeedNotice(problem: project.requests.problem).navigationTitle(Page.requests.title)
     }
   }
 }

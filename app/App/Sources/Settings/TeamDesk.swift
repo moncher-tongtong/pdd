@@ -28,9 +28,9 @@ final class TeamDesk {
   @ObservationIgnored private let team: Feed<Team>
   @ObservationIgnored private var last: Task<Void, Never>?
 
-  init(_ window: WindowDesk) {
-    client = window.server.client
-    team = window.team
+  init(_ project: ProjectDesk) {
+    client = project.server.client
+    team = project.team
   }
 
   func isSaving(_ row: Row) -> Bool {

@@ -68,20 +68,20 @@ struct SessionTests {
   @Test
   func `로그인이 풀렸다가 같은 사람이 돌아오면 적던 것부터 이어 쓰고, 다른 사람이면 새로 시작해요`() async throws {
     let session = Session(server: fake.server)
-    session.window.composer.draft.body = "계정을 만들기 전에 적은 것"
+    session.window.project.composer.draft.body = "계정을 만들기 전에 적은 것"
     try answer(.signedIn, to: "postAccount", status: 201, member: "minji")
     await session.join(.init(email: "", password: "", name: "민지"))
-    #expect(session.window.composer.draft.body == "계정을 만들기 전에 적은 것")
-    session.window.ideaDesk.write("의견", on: "a")
+    #expect(session.window.project.composer.draft.body == "계정을 만들기 전에 적은 것")
+    session.window.project.ideaDesk.write("의견", on: "a")
     try fake.answer("deleteSession", status: 204, with: "")
     try answer(.signedOut, to: "getSession")
     await session.signOut()
     try answer(.signedIn, to: "postSession", status: 201, member: "minji")
     await session.signIn(email: "", password: "")
-    #expect(session.window.ideaDesk.opinion(on: "a") == "의견")
+    #expect(session.window.project.ideaDesk.opinion(on: "a") == "의견")
     try answer(.signedIn, to: "postSession", status: 201, member: "harin")
     await session.signIn(email: "", password: "")
-    #expect(session.window.composer.draft == Draft())
-    #expect(session.window.ideaDesk.opinion(on: "a").isEmpty)
+    #expect(session.window.project.composer.draft == Draft())
+    #expect(session.window.project.ideaDesk.opinion(on: "a").isEmpty)
   }
 }

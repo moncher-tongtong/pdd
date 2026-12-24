@@ -6,7 +6,7 @@ struct PrdReader: View {
   let prd: RequestPrd
   let request: Request
   let desk: PrdDesk
-  let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     if let problem = prd.problem {
@@ -54,6 +54,6 @@ struct PrdReader: View {
   }
 
   private func chatButton(_ title: String) -> some View {
-    Button(title) { window.requestDesk.panel.show(.chat) }
+    Button(title) { project.requestDesk.panel.show(.chat) }
   }
 }

@@ -41,7 +41,7 @@ struct NoticeWatchTests {
     let here = Notice.fixture(.answered, id: "1", of: "open")
     #expect(watch.isShowing(here))
     #expect(!watch.isShowing(.fixture(.answered, id: "2", of: "other")))
-    window.requestDesk.panel.toggle(.chat)
+    window.project.requestDesk.panel.toggle(.chat)
     #expect(!watch.isShowing(here))
   }
 }

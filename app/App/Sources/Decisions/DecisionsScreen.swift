@@ -5,6 +5,7 @@ import SwiftUI
 /// 탭 배치에서는 목록만 보이고, 고른 결정이 그 위로 밀려 들어와요.
 struct DecisionsScreen: View {
   let window: WindowDesk
+  let project: ProjectDesk
   /// 탭 배치에서 목록 위로 연 결정이에요.
   let opened: Decision.ID?
 
@@ -20,14 +21,15 @@ struct DecisionsScreen: View {
             }
           }
       } else if let decision = window.openedDecision {
-        DecisionColumns(decision: decision, window: window)
+        DecisionColumns(decision: decision, window: window, project: project)
           .modifier(SidePanelView(
             requestId: decision.requestId,
             chatTitle: "AI에게 물어보기",
             panel: desk.panel,
             window: window,
+            project: project,
           ) {
-            DecisionProperties(decision: decision, window: window)
+            DecisionProperties(decision: decision, window: window, project: project)
           })
           .toolbar {
             StepButtons(position: desk.position, count: desk.shown.count, move: desk.move)

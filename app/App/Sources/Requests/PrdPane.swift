@@ -5,10 +5,11 @@ import SwiftUI
 struct PrdPane: View {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
   @Low private var isLow
 
   var body: some View {
-    let desk = window.requestDesk.prd(of: request.id)
+    let desk = project.requestDesk.prd(of: request.id)
     if let prd = desk.feed.value {
       FieldScroll {
         VStack(alignment: .leading, spacing: 26) {
@@ -21,7 +22,7 @@ struct PrdPane: View {
             }
           } else {
             WaitingDecisions(requestId: request.id, window: window)
-            PrdReader(prd: prd, request: request, desk: desk, window: window)
+            PrdReader(prd: prd, request: request, desk: desk, project: project)
               .textSelection(.enabled)
           }
         }

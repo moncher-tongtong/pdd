@@ -7,14 +7,14 @@ struct PeopleSettings: View {
 
   let team: Team
   let desk: TeamDesk
-  let window: WindowDesk
+  let project: ProjectDesk
   @State private var accounts: Feed<[Account]>
 
-  init(team: Team, desk: TeamDesk, window: WindowDesk) {
+  init(team: Team, desk: TeamDesk, project: ProjectDesk) {
     self.team = team
     self.desk = desk
-    self.window = window
-    let client = window.server.client
+    self.project = project
+    let client = project.server.client
     _accounts = State(initialValue: Feed([.team]) {
       try await client.getAccounts().ok.body.json
     })
@@ -31,11 +31,11 @@ struct PeopleSettings: View {
           account: accounts.value?.first { $0.member == member.id },
           team: team,
           desk: desk,
-          server: window.server.url,
+          server: project.server.url,
         )
       }
       NewMemberRow(desk: desk)
     }
-    .task { await accounts.follow(window.live) }
+    .task { await accounts.follow(project.live) }
   }
 }

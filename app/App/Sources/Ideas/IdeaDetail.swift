@@ -5,26 +5,27 @@ import SwiftUI
 struct IdeaDetail: View {
   let idea: Idea
   let window: WindowDesk
+  let project: ProjectDesk
   @State private var scroll: ScrollPosition = .init()
 
   private var isEditing: Binding<Bool> {
-    Binding { window.ideaDesk.edits[idea.id] != nil } set: { isEditing in
+    Binding { project.ideaDesk.edits[idea.id] != nil } set: { isEditing in
       if !isEditing {
-        window.ideaDesk.edits[idea.id] = nil
+        project.ideaDesk.edits[idea.id] = nil
       }
     }
   }
 
   private var isRemoving: Binding<Bool> {
-    Binding { window.ideaDesk.removing == idea.id } set: { isRemoving in
+    Binding { project.ideaDesk.removing == idea.id } set: { isRemoving in
       if !isRemoving {
-        window.ideaDesk.removing = nil
+        project.ideaDesk.removing = nil
       }
     }
   }
 
   var body: some View {
-    let desk = window.ideaDesk
+    let desk = project.ideaDesk
     @Bindable var panel = desk.panel
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
@@ -34,7 +35,7 @@ struct IdeaDetail: View {
         }
         IdeaSummary(idea: idea, desk: desk)
         if window.arrangement == .tabs {
-          IdeaConfirmation(idea: idea, window: window)
+          IdeaConfirmation(idea: idea, window: window, project: project)
         }
         DetailSection(title: "처음 적은 것") {
           Text(idea.body).font(.title3).lineSpacing(5)
@@ -54,7 +55,7 @@ struct IdeaDetail: View {
       }
     }
     .modifier(SideColumn(title: "속성", isOpen: $panel.isOpen, width: 280 ... 280) {
-      IdeaProperties(idea: idea, window: window)
+      IdeaProperties(idea: idea, window: window, project: project)
         .presentationDetents([.medium, .large])
     })
     .toolbar { IdeaTools(idea: idea, desk: desk) }

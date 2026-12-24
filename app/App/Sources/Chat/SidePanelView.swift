@@ -6,6 +6,7 @@ struct SidePanelView<Properties: View>: ViewModifier {
   let chatTitle: String
   @Bindable var panel: SidePanel
   let window: WindowDesk
+  let project: ProjectDesk
   @ContentBuilder let properties: Properties
 
   func body(content: Content) -> some View {
@@ -26,7 +27,7 @@ struct SidePanelView<Properties: View>: ViewModifier {
               if window.arrangement == .sidebar {
                 Theme.hairline.frame(width: 1).ignoresSafeArea()
               }
-              ChatPane(requestId: requestId, window: window)
+              ChatPane(requestId: requestId, project: project)
             }
             .presentationDetents([.large])
           }

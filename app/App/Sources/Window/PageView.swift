@@ -7,13 +7,19 @@ struct PageView: View {
   let window: WindowDesk
 
   var body: some View {
+    let project = window.project
     switch spot.page {
-    case .decisions: DecisionsScreen(window: window, opened: spot.item)
-    case .ideas: IdeasScreen(window: window, opened: spot.item)
-    case .requests: RequestsScreen(window: window, opened: spot.item)
-    case .features: FeaturesScreen(window: window, productId: spot.item)
-    case .map: MapScreen(window: window)
-    case .settings: SettingsScreen(session: session, window: window, opened: spot.item)
+    case .decisions: DecisionsScreen(window: window, project: project, opened: spot.item)
+    case .ideas: IdeasScreen(window: window, project: project, opened: spot.item)
+    case .requests: RequestsScreen(window: window, project: project, opened: spot.item)
+    case .features: FeaturesScreen(window: window, project: project, productId: spot.item)
+    case .map: MapScreen(window: window, project: project)
+    case .settings: SettingsScreen(
+        session: session,
+        window: window,
+        project: project,
+        opened: spot.item,
+      )
     }
   }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct ProductRows: View {
   let line: Components.Schemas.LineDto
   let window: WindowDesk
+  let project: ProjectDesk
   @State private var isOpen = true
 
   var body: some View {
@@ -22,13 +23,13 @@ struct ProductRows: View {
     .buttonStyle(.quietRow(isSelected: false))
     .accessibilityValue(isOpen ? "펼침" : "접힘")
     if isOpen {
-      ForEach(window.map.map?.products.filter { $0.line == line.id } ?? []) { product in
+      ForEach(project.map.map?.products.filter { $0.line == line.id } ?? []) { product in
         Button { window.open(product.id, on: .features) } label: {
           HStack(spacing: 8) {
             RuleGlyph(state: product.state.value1).glyphColumn()
             Text(product.label).lineLimit(1)
             Spacer()
-            RowCount(count: window.map.map?.features.count { $0.product == product.id } ?? 0)
+            RowCount(count: project.map.map?.features.count { $0.product == product.id } ?? 0)
           }
         }
         .buttonStyle(.quietRow(isSelected: window.trail.current == Spot(

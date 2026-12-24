@@ -6,9 +6,10 @@ struct MapDetail: View {
   let target: MapTarget
   let map: ProductMap
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    let desk = window.map
+    let desk = project.map
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         if let part = desk.part {
@@ -22,7 +23,7 @@ struct MapDetail: View {
           }
 
         case .node(let key):
-          NodeDetail(key: key, map: map, window: window)
+          NodeDetail(key: key, map: map, window: window, project: project)
         }
       }
       .textSelection(.enabled)

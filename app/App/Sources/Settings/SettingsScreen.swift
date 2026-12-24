@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsScreen: View {
   let session: Session
   let window: WindowDesk
+  let project: ProjectDesk
   /// 연 묶음의 이름이에요.
   let opened: String?
 
@@ -19,13 +20,14 @@ struct SettingsScreen: View {
         HStack(spacing: 0) {
           SettingsList(current: section, open: open).frame(width: 200)
           Theme.hairline.frame(width: 1).ignoresSafeArea()
-          SettingsPane(section: section, session: session, window: window).id(section)
+          SettingsPane(section: section, session: session, window: window, project: project)
+            .id(section)
         }
         .navigationTitle(section.title)
 
       case .tabs:
         if let section {
-          SettingsPane(section: section, session: session, window: window)
+          SettingsPane(section: section, session: session, window: window, project: project)
             .navigationTitle(section.title)
         } else {
           ScrollView {

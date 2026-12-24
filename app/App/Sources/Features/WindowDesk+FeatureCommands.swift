@@ -2,7 +2,7 @@ import PDDApi
 
 extension WindowDesk {
   var featureCommands: [PaletteCommand] {
-    (map.map?.roster ?? []).flatMap { group in
+    (project.map.map?.roster ?? []).flatMap { group in
       group.features.map { feature in
         PaletteCommand(
           id: "feature \(feature.id)",

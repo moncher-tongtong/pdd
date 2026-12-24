@@ -90,36 +90,36 @@ struct MainWindowTests {
     let edit = Components.Schemas.IdeaActionDto(kind: .init(value1: .edit))
     try fake.answer("getIdeas", with: ["a", "b"].map { Idea.fixture(id: $0, actions: [edit]) })
     let windowDesk = session.window
-    await windowDesk.ideas.refresh()
+    await windowDesk.project.ideas.refresh()
     windowDesk.open("a", on: .ideas)
     let window = try await open()
     try await window.press("e")
     try await window.press("ㅋ")
     #expect(window.window.attachedSheet != nil)
-    let written = windowDesk.ideaDesk.edits["a"]
+    let written = windowDesk.project.ideaDesk.edits["a"]
     windowDesk.open("b", on: .ideas)
     try await window.settle()
     #expect(window.window.attachedSheet == nil)
     windowDesk.open("a", on: .ideas)
     try await window.settle()
     #expect(window.window.attachedSheet != nil)
-    #expect(windowDesk.ideaDesk.edits["a"] == written)
+    #expect(windowDesk.project.ideaDesk.edits["a"] == written)
   }
 
   @Test
   func `올리는 동안에는 만들기 창을 닫지 못해서 올리지 못한 까닭이 보여요`() async throws {
     try fake.refuse("postIdea", because: "이름이 너무 길어요.")
     let windowDesk = session.window
-    windowDesk.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
+    windowDesk.project.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
     windowDesk.composing = Composing(kind: .idea)
     let window = try await open()
     fake.whileAnswering("postIdea") {
       try? await window.settle()
       try? await window.press("\u{1b}")
     }
-    #expect(await !windowDesk.composer.propose())
+    #expect(await !windowDesk.project.composer.propose())
     #expect(windowDesk.composing != nil)
-    #expect(windowDesk.composer.errand.refusal == "이름이 너무 길어요.")
+    #expect(windowDesk.project.composer.errand.refusal == "이름이 너무 길어요.")
     try await window.settle()
     try await window.press("\u{1b}")
     #expect(windowDesk.composing == nil)
@@ -135,7 +135,7 @@ struct MainWindowTests {
       try await window.settle()
     }
     #expect(fake.receivedCount(of: "getPrd") == 1)
-    windowDesk.requestDesk.section = .changes
+    windowDesk.project.requestDesk.section = .changes
     for _ in 1 ... 5 {
       try await window.settle()
     }
@@ -186,10 +186,10 @@ struct MainWindowTests {
   func `합칠지 묻다가 다른 곳으로 가면 돌아와도 다시 묻지 않아요`() async throws {
     try fake.answer("getStatuses", with: [Request.fixture(phase: .built, actions: [.merge])])
     let windowDesk = session.window
-    await windowDesk.requests.refresh()
+    await windowDesk.project.requests.refresh()
     windowDesk.open("a", on: .requests)
     let window = try await open()
-    windowDesk.requestDesk.build(of: "a").isConfirming = true
+    windowDesk.project.requestDesk.build(of: "a").isConfirming = true
     try await window.settle()
     #expect(window.window.attachedSheet != nil)
     windowDesk.go(to: .decisions)

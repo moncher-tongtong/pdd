@@ -5,6 +5,7 @@ import SwiftUI
 struct RequestProperties: View {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
   @Environment(\.openURL) private var openURL
 
   var body: some View {
@@ -15,7 +16,7 @@ struct RequestProperties: View {
             request: request,
             place: .properties,
             toaster: window.toaster,
-            desk: window.requestDesk.build(of: request.id),
+            desk: project.requestDesk.build(of: request.id),
           )
           .padding(.horizontal, 8)
         }
@@ -59,9 +60,9 @@ struct RequestProperties: View {
                 Image(systemName: Page.ideas.symbol).accessibilityHidden(true)
               }
             }
-            DeployToggle(request: request, window: window)
+            DeployToggle(request: request, project: project)
           }
-          RequestParticipants(request: request, window: window)
+          RequestParticipants(request: request, window: window, project: project)
           PropertyGroup(title: "처음 적은 것") {
             Text(request.idea)
               .foregroundStyle(.secondary)
@@ -69,12 +70,17 @@ struct RequestProperties: View {
               .textSelection(.enabled)
               .padding(.horizontal, 8)
           }
-          RemoveRequest(request: request, desk: window.requestDesk)
+          RemoveRequest(request: request, desk: project.requestDesk)
         }
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 16)
     }
-    .modifier(RemovalDialog(request: request, window: window, isInProperties: true))
+    .modifier(RemovalDialog(
+      request: request,
+      window: window,
+      project: project,
+      isInProperties: true,
+    ))
   }
 }

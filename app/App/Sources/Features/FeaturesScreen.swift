@@ -4,15 +4,16 @@ import SwiftUI
 /// 제품에 있는 기능을 규칙이 지켜지는지에 따라 묶어 보여 줘요. 누르면 기능 맵에서 열어요.
 struct FeaturesScreen: View {
   let window: WindowDesk
+  let project: ProjectDesk
   let productId: String?
 
   /// 추려 보는 제품이에요.
   private var product: Components.Schemas.ProductViewDto? {
-    window.map.map?.products.first { $0.id == productId }
+    project.map.map?.products.first { $0.id == productId }
   }
 
   private var groups: [ListGroup<FeatureEntry>] {
-    (window.map.map?.roster ?? []).compactMap { group in
+    (project.map.map?.roster ?? []).compactMap { group in
       let features = group.features
         .filter { product == nil || $0.product.id == product?.id }
         .map { FeatureEntry(feature: $0, state: group.state.value1) }
@@ -22,7 +23,7 @@ struct FeaturesScreen: View {
 
   var body: some View {
     Group {
-      if let map = window.map.map {
+      if let map = project.map.map {
         VStack(spacing: 0) {
           if window.arrangement == .tabs {
             TestTime(ranAt: map.ranAt)
@@ -31,14 +32,14 @@ struct FeaturesScreen: View {
               .padding(.bottom, 8)
           }
           if let product {
-            ProductHead(product: product, window: window)
+            ProductHead(product: product, window: window, project: project)
           }
-          GroupedList(groups, last: window.map.feature?.id) { entry in
+          GroupedList(groups, last: project.map.feature?.id) { entry in
             window.open(entry.id, on: .map)
           } row: { entry in
             FeatureRow(entry: entry, showsProduct: product == nil)
           } actions: { entry in
-            if let place = window.map.place(.feature, entry.id) {
+            if let place = project.map.place(.feature, entry.id) {
               Button("아이디어 올리기", systemImage: Page.ideas.symbol) {
                 window.composing = Composing(kind: .idea, place: place)
               }
@@ -50,14 +51,14 @@ struct FeaturesScreen: View {
           .id(product?.id)
         }
       } else {
-        MapNotice(feed: window.map.feed)
+        MapNotice(feed: project.map.feed)
       }
     }
     .navigationTitle(product?.label ?? Page.features.title)
     .toolbar {
       if
         window.arrangement == .sidebar,
-        let charted = window.map.feed.value,
+        let charted = project.map.feed.value,
         let map = charted.map?.value1
       {
         ToolbarItemGroup {

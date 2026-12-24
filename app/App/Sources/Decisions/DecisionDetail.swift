@@ -5,6 +5,7 @@ import SwiftUI
 struct DecisionDetail: View {
   let decision: Decision
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     ScrollView {
@@ -20,7 +21,7 @@ struct DecisionDetail: View {
           }
           DetailTitle(text: decision.label)
           if decision.state != .waiting {
-            DecisionProgress(decision: decision, window: window)
+            DecisionProgress(decision: decision, project: project)
           }
         }
         if let ask = decision.ask {

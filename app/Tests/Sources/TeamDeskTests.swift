@@ -22,11 +22,11 @@ struct TeamDeskTests {
     short: [],
   )
 
-  private func open() async throws -> (WindowDesk, TeamDesk) {
+  private func open() async throws -> (ProjectDesk, TeamDesk) {
     try fake.answer("getTeam", with: team)
-    let window = WindowDesk(server: fake.server)
-    await window.team.refresh()
-    return (window, TeamDesk(window))
+    let project = ProjectDesk(server: fake.server, toaster: Toaster())
+    await project.team.refresh()
+    return (project, TeamDesk(project))
   }
 
   @Test
@@ -46,18 +46,18 @@ struct TeamDeskTests {
 
   @Test
   func `서버가 받지 않으면 그 줄에만 까닭을 적고 팀은 그대로 둬요`() async throws {
-    let (window, desk) = try await open()
+    let (project, desk) = try await open()
     let reason = "결정을 맡고 있는 역할은 지울 수 없어요."
     try fake.refuse("deleteRole", status: 409, because: reason)
     await desk.remove(team.roles[0])
     #expect(desk.refusals == [.role("planner"): reason])
-    #expect(window.team.value == team)
+    #expect(project.team.value == team)
     var next = team
     next.roles.removeFirst()
     try fake.answer("deleteRole", with: next)
     await desk.remove(team.roles[0])
     #expect(desk.refusals.isEmpty)
-    #expect(window.team.value == next)
+    #expect(project.team.value == next)
   }
 
   @Test

@@ -5,6 +5,7 @@ import SwiftUI
 struct RequestDetail: View {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
   let desk: RequestDesk
   @Environment(\.dynamicTypeSize) private var typeSize
   @Narrow private var isNarrow
@@ -22,9 +23,9 @@ struct RequestDetail: View {
   var body: some View {
     Group {
       switch desk.section {
-      case .prd: PrdPane(request: request, window: window)
-      case .steps: StepsPane(request: request, window: window)
-      case .changes: ChangesPane(request: request, window: window)
+      case .prd: PrdPane(request: request, window: window, project: project)
+      case .steps: StepsPane(request: request, window: window, project: project)
+      case .changes: ChangesPane(request: request, window: window, project: project)
       }
     }
     .id(request.id)
@@ -62,11 +63,17 @@ struct RequestDetail: View {
       chatTitle: "AI와 이야기하기",
       panel: desk.panel,
       window: window,
+      project: project,
     ) {
-      RequestProperties(request: request, window: window)
+      RequestProperties(request: request, window: window, project: project)
     })
     .navigationTitle(request.label)
-    .task(id: request.id) { await desk.follow(request.id, on: window.live) }
-    .modifier(RemovalDialog(request: request, window: window, isInProperties: false))
+    .task(id: request.id) { await desk.follow(request.id, on: project.live) }
+    .modifier(RemovalDialog(
+      request: request,
+      window: window,
+      project: project,
+      isInProperties: false,
+    ))
   }
 }

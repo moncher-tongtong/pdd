@@ -5,16 +5,17 @@ import SwiftUI
 struct MapSheet: View {
   let map: ProductMap
   let window: WindowDesk
+  let project: ProjectDesk
   /// 맵을 남겨 두고 올라오는 높이예요.
   let height: Double
   @Low private var isLow
 
   var body: some View {
-    let desk = window.map
+    let desk = project.map
     NavigationStack {
       Group {
         if let picked = desk.picked {
-          MapDetail(target: picked, map: map, window: window).id(picked)
+          MapDetail(target: picked, map: map, window: window, project: project).id(picked)
         }
       }
       .toolbar {

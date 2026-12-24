@@ -5,10 +5,11 @@ import SwiftUI
 struct ProductHead: View {
   let product: Components.Schemas.ProductViewDto
   let window: WindowDesk
+  let project: ProjectDesk
   @Narrow private var isNarrow
 
   private var line: Components.Schemas.LineDto? {
-    window.map.map?.lines.first { $0.id == product.line }
+    project.map.map?.lines.first { $0.id == product.line }
   }
 
   var body: some View {

@@ -5,6 +5,7 @@ import SwiftUI
 struct DecisionProperties: View {
   let decision: Decision
   let window: WindowDesk
+  let project: ProjectDesk
 
   private var product: String? {
     guard let prd = decision.prd, let product = prd.product else { return nil }
@@ -37,9 +38,9 @@ struct DecisionProperties: View {
           if
             decision.kind == .prd,
             decision.state == .waiting,
-            let request = window.request(decision.requestId)
+            let request = project.request(decision.requestId)
           {
-            DeployToggle(request: request, window: window).id(request.id)
+            DeployToggle(request: request, project: project).id(request.id)
           }
         }
         if !decision.needs.isEmpty {

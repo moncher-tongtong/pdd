@@ -5,16 +5,17 @@ import SwiftUI
 struct MapPage: View {
   let map: ProductMap
   let window: WindowDesk
+  let project: ProjectDesk
   @State private var height = 0.0
 
   /// 다른 탭이나 자리로 가거나 새로 올리는 동안에는 고른 것은 남기고 시트만 거둬요.
   private var showsPicked: Bool {
     window.tab == .page(.features) && window.page == .map
-      && window.composing == nil && window.map.picked != nil
+      && window.composing == nil && project.map.picked != nil
   }
 
   var body: some View {
-    let desk = window.map
+    let desk = project.map
     MapBoard(shape: map.shape(at: desk.level), desk: desk)
       .id(desk.level)
       // 고른 것이 시트에 가리지 않게 판을 시트 위까지만 펴요.
@@ -32,7 +33,7 @@ struct MapPage: View {
           desk.pick(nil)
         }
       }) {
-        MapSheet(map: map, window: window, height: height / 2)
+        MapSheet(map: map, window: window, project: project, height: height / 2)
       }
   }
 }
