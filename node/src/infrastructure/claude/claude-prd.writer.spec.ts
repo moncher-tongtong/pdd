@@ -17,6 +17,7 @@ const SOURCE: PrdSource = {
   messages: [{ author: 'person', text: '친구요' }],
   policies: [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }],
   lines: [],
+  rules: [{ id: 'one-friend', text: '한 명에게만 보내요.' }],
   products: [{ id: 'share', line: 'photo', label: '나누기', problem: '혼자만 봐요.' }],
 };
 
@@ -33,7 +34,13 @@ describe('Claude가 옮겨 적는 PRD', () => {
     expect(app).toBe('/app');
     expect(options.slice(0, 2)).toEqual(['--tools', '']);
     expect(options.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
-    for (const told of ['사진을 보내고 싶어요.', '친구요', '혼자만 봐요.', '돈을 받는 것'])
+    for (const told of [
+      '사진을 보내고 싶어요.',
+      '친구요',
+      '혼자만 봐요.',
+      '한 명에게만 보내요.',
+      '돈을 받는 것',
+    ])
       expect(prompt).toContain(told);
   });
 });

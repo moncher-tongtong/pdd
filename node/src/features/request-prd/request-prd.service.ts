@@ -89,11 +89,15 @@ export class RequestPrdService {
     const request = this.featureRequestService.find(requestId);
     const messages = this.requestChatRepository.messages(requestId);
     if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
-    const { lines = [], products = [] } = (this.productDefinitionService.find()?.value ??
-      {}) as Partial<ProductDefinition>;
+    const {
+      lines = [],
+      products = [],
+      rules = [],
+    } = (this.productDefinitionService.find()?.value ?? {}) as Partial<ProductDefinition>;
+    const kept = rules.map(({ id, text }) => ({ id, text }));
     const prd = this.requestPrdRepository.latest(requestId)?.prd;
     const { policies } = this.teamService.find();
-    void this.write({ request, messages, prd, lines, products, policies });
+    void this.write({ request, messages, prd, lines, products, rules: kept, policies });
     return this.find(requestId);
   }
 
@@ -142,7 +146,7 @@ export class RequestPrdService {
     this.writings.set(id, writing);
     this.requestPrdRepository.beginWriting(id);
     try {
-      const prd = checked(await this.agentService.chosen().prd.write(source, SCHEMA));
+      const prd = checked(tidied(await this.agentService.chosen().prd.write(source, SCHEMA)));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);
       this.requestPrdRepository.endWriting(id);

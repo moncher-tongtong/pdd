@@ -1,5 +1,5 @@
 import type { FeatureRequest } from '../../feature-request/entities/feature-request.entity.js';
-import type { Line, Product } from '../../product-definition/entities/product-definition.entity.js';
+import type { Line, Product, Rule } from '../../product-definition/entities/product-definition.entity.js';
 import type { ChatMessage } from '../../request-chat/entities/request-chat.entity.js';
 import type { Policy } from '../../team/entities/team.entity.js';
 import type { Prd } from '../entities/request-prd.entity.js';
@@ -9,9 +9,10 @@ export interface PrdSource {
   messages: ChatMessage[];
   /** 지난번에 적은 것이에요. 처음이면 없어요. */
   prd?: Prd;
-  /** 맵에 이미 있는 제품군과 제품이에요. */
+  /** 맵에 이미 있는 제품군, 제품, 규칙이에요. */
   lines: Line[];
   products: Product[];
+  rules: Pick<Rule, 'id' | 'text'>[];
   /** 역할에게 넘겨야 하는 결정이에요. */
   policies: Policy[];
 }

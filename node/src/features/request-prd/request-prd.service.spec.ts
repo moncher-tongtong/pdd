@@ -18,6 +18,7 @@ import { RequestPrdService } from './request-prd.service.js';
 
 const LINE = { id: 'photo', label: '사진', goal: '사진을 남기고 싶어요.' };
 const PRODUCT = { id: 'share', label: '공유', problem: '찍은 사진을 혼자만 봐요.' };
+const RULE = { id: 'keep-original', text: '원본은 그대로 둬요.', targets: ['share'] };
 const EMPTY: Prd = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
 const SETTLED: Prd = {
   ...EMPTY,
@@ -66,7 +67,7 @@ beforeEach(() => {
   database = new ProjectDatabase(join(root, 'pdd.db'));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
-  definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
+  definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }], rules: [RULE] });
   const chats = new SqliteRequestChatRepository(database);
   started = () =>
     new RequestPrdService(
@@ -90,7 +91,7 @@ const written = async (value: unknown): Promise<void> => {
 };
 
 describe('요청의 PRD', () => {
-  it('대화와 맵의 제품, 지난 PRD를 보고 적어요', async () => {
+  it('대화와 맵의 제품과 규칙, 지난 PRD를 보고 적어요', async () => {
     expect(prds.find(id)).toMatchObject({ state: 'new', prd: undefined, left: [] });
     expect(prds.rewrite(id)).toMatchObject({ state: 'writing', writingSince: expect.any(Number) });
     writer.calls[0].finish(SETTLED);
@@ -100,9 +101,15 @@ describe('요청의 PRD', () => {
       messages: [{ author: 'person', text: '친구에게요' }],
       lines: [LINE],
       products: [{ id: 'share' }],
+      rules: [{ id: RULE.id, text: RULE.text }],
       prd: SETTLED,
     });
     expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SHOWN });
+  });
+
+  it('에이전트가 적은 글도 앞뒤 빈칸을 떼어 둬요', async () => {
+    await written({ ...SETTLED, events: ['친구에게 보내기 '] });
+    expect(prds.latest(id)!.events).toEqual(['친구에게 보내기']);
   });
 
   it('들어갈 제품의 이름을 제품군부터 이어 적어요', async () => {

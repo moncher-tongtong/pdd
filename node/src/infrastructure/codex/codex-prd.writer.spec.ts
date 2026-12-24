@@ -10,6 +10,7 @@ const SOURCE: PrdSource = {
   request: { id: 'a', label: '알림', idea: '물을 안 마셔요.', deployNow: true, ...FROM_IDEA, createdAt: 1 },
   messages: [{ author: 'person', text: '두 시간마다요' }],
   lines: [],
+  rules: [],
   products: [],
   policies: [],
 };

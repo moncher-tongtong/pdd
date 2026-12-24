@@ -17,7 +17,7 @@ export const PRD_ROLE = `\
 - \`line\`, \`product\`: 맵에 있는 것이면 그대로 옮겨요. 새로 만들 것이면 소문자와 -로 \`id\`를 지어요.
 - \`can\`: "사용자가 무엇을 할 수 있어요." 한 문장
 - \`hypothesis\`: "그래서 사용자가 어떻게 할 거예요." 한 문장. 왜 만드는지, 무엇이 달라지길 바라는지 정했으면 이 꼴로 바꿔 적고 \`decided\`에는 적지 않아요.
-- \`rules\`: 하나에 약속 하나만 담아서 맞았는지 틀렸는지 확인할 수 있는 문장. 동작이면 \`check\`를 \`test\`로, 눈으로 봐야 하는 모양이면 \`screen\`으로 적어요. \`id\`는 소문자와 -로 지어요.
+- \`rules\`: 하나에 약속 하나만 담아서 맞았는지 틀렸는지 확인할 수 있는 문장. 동작이면 \`check\`를 \`test\`로, 눈으로 봐야 하는 모양이면 \`screen\`으로 적어요. \`id\`는 소문자와 -로 지어요. 맵에 있는 규칙을 바꾸는 것이면 그 \`id\`를 쓰고, 아니면 맵에 없는 \`id\`로 지어요.
 - \`screens\`: 화면이나 창마다 하나. \`place\`는 어디에 나오는지, \`states\`는 비었을 때처럼 달라지는 모습
 - \`excluded\`: 이번에 하지 않기로 한 것
 - \`events\`: 가설이 맞는지 보려고 세기로 한 행동. 하나에 행동 하나만 적어요.
@@ -33,9 +33,9 @@ export const PRD_ROLE = `\
 - 지난 PRD의 \`asks\`에 \`answer\`가 있으면 역할이 정한 것이에요. 그 답에 맞게 규칙이나 화면을 고치되 \`decided\`에 되풀이하지 않아요.`;
 
 export function prdPrompt(source: PrdSource): string {
-  const { messages, prd, lines, products, policies } = source;
+  const { messages, prd, lines, products, rules, policies } = source;
   const { label, idea, figma } = source.request;
   const topics = policies.map(({ id, label, when }) => ({ id, label, when }));
-  const told = { map: { lines, products }, topics, request: { label, idea, figma }, messages, prd };
-  return `맵에 있는 제품과 역할에게 넘길 일, 요청, 나눈 대화, 지난 PRD예요. PRD를 적어요.\n\n${JSON.stringify(told, null, 2)}`;
+  const told = { map: { lines, products, rules }, topics, request: { label, idea, figma }, messages, prd };
+  return `맵에 있는 제품과 규칙, 역할에게 넘길 일, 요청, 나눈 대화, 지난 PRD예요. PRD를 적어요.\n\n${JSON.stringify(told, null, 2)}`;
 }
