@@ -1,0 +1,35 @@
+{
+  "name": "pdd-admin",
+  "private": true,
+  "description": "운영자가 조직과 사람을 보고 멈추고 되살리고 지우는 화면이에요.",
+  "type": "module",
+  "scripts": {
+    "api": "mkdir -p ../.build && node ../node/dist/main.js openapi --admin > ../.build/openapi-admin.json && orval",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "format": "prettier --write index.html \"src/**/*.{ts,tsx,css}\" \"test/**/*.{ts,tsx}\" \"*.config.ts\"",
+    "lint": "prettier --check index.html \"src/**/*.{ts,tsx,css}\" \"test/**/*.{ts,tsx}\" \"*.config.ts\" && oxlint --type-aware --deny-warnings src/ test/",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "orval": "^8.53.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -9,10 +9,13 @@ swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
 
 [tasks.build]
-description = "서버와 Swift 스캐너를 빌드해요."
+description = "서버와 운영자 화면, Swift 스캐너를 빌드해요."
 run = [
   "npm --prefix node ci",
   "npm --prefix node run build",
+  "npm --prefix admin ci",
+  "npm --prefix admin run api",
+  "npm --prefix admin run build",
   "swift build -c release --package-path local/scanner/swift/codemap --scratch-path .build/codemap -q",
 ]
 
@@ -24,6 +27,10 @@ run = [
   "npm --prefix '{{config_root}}/node' run --silent build",
   "node '{{config_root}}/node/dist/dev/main.js'",
 ]
+
+[tasks.admin]
+description = "운영자 화면을 고치면서 보게 http://127.0.0.1:5173 에 띄워요. `mise run dev`를 먼저 띄워 둬요."
+run = ["npm --prefix admin run --silent api", "npm --prefix admin run dev"]
 
 [tasks.pack]
 description = "앱 저장소가 받을 `pdd`와 `codemap`을 하나로 묶어요. 빌드한 뒤에 돌려요. 만든 것은 .build/pdd-<버전>-macos-arm64.tar.gz 이에요."
@@ -85,7 +92,7 @@ mise run check
 """
 
 [tasks.check]
-description = "서버, 스캐너의 포맷, 린트, 타입, 테스트와 맥앱의 포맷, 린트, 편집 훅, 플러그인, 앱 템플릿의 테스트를 돌려요. PR과 main 푸시에서 CI가 돌려요."
+description = "서버, 운영자 화면, 스캐너의 포맷, 린트, 타입, 테스트와 맥앱의 포맷, 린트, 편집 훅, 플러그인, 앱 템플릿의 테스트를 돌려요. PR과 main 푸시에서 CI가 돌려요."
 run = [
   "python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'",
   "python3 -I -m unittest discover -s plugins/tests -p 'test_*.py'",
@@ -95,6 +102,11 @@ run = [
   "npm --prefix node run lint",
   "npm --prefix node exec -- tsc --noEmit -p node/tsconfig.json",
   "npm --prefix node test",
+  # 화면이 부르는 코드를 지금의 서버에서 다시 만들어요. 서버는 위의 `template-server`가 빌드했어요.
+  "npm --prefix admin run api",
+  "npm --prefix admin run lint",
+  "npm --prefix admin exec -- tsc -p admin/tsconfig.json",
+  "npm --prefix admin test",
   "swiftformat --lint --quiet local/scanner",
   # 앱에 깔릴 때와 같은 설정으로 봐요.
   "swiftformat --lint --quiet --config template/swift/dot-swiftformat template/swift",
