@@ -17,7 +17,7 @@ public final class HelloButtonModel {
   }
 
   public func sayHello() async {
-    await saying.run {
+    await saying.run(reload: nil) {
       greeting = try await api.sayHello()
       events.log(Event.helloSaid)
     }

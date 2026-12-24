@@ -151,12 +151,12 @@ public final class ApiLoad<Value> {
       // 비어 있을 때 값을 옵셔널로 이어 고치면 넣은 것이 없어도 불려요.
       guard oldValue != nil || value != nil else { return }
       settledLoad = latestLoad
-      problem = nil
+      problem.text = nil
     }
   }
 
-  /// 못 받은 까닭이에요. 사용자에게 그대로 보여 줄 수 있어요.
-  public private(set) var problem: String?
+  /// 못 받은 까닭이에요. ProblemText로 보여 줘요. 다시 받을 때까지는 맞는 말이라 화면을 떠나도 비우지 않아요.
+  public let problem = ApiProblem(isClearedOnLeave: false)
   @ObservationIgnored private var latestLoad = 0
   /// 답이 온 것 가운데 가장 나중에 받기 시작한 것이에요.
   @ObservationIgnored private var settledLoad = 0
@@ -172,7 +172,7 @@ public final class ApiLoad<Value> {
       value = loaded
     } catch {
       guard thisLoad > settledLoad, let reason = ApiError.problem(from: error) else { return }
-      problem = reason
+      problem.text = reason
     }
     settledLoad = thisLoad
   }
@@ -186,20 +186,89 @@ export const API_ACTION = String.raw`public import Observation
 @Observable
 public final class ApiAction {
   public private(set) var isRunning = false
-  /// 하지 못한 까닭이에요. 사용자에게 그대로 보여 줄 수 있어요. 화면을 떠날 때 비워요.
-  public var problem: String?
+  /// 하지 못한 까닭이에요. ProblemText로 보여 줘요.
+  public let problem = ApiProblem(isClearedOnLeave: true)
 
   public init() {}
 
-  public func run(_ work: @MainActor () async throws -> Void) async {
+  /// reload에는 화면이 보여 주는 것을 서버에서 다시 받는 메서드를 넘겨요. 하지 못한 까닭은 대개 그사이에 서버의 것이 달라진
+  /// 것이라, 해냈든 못 했든 불러요. 해내면 닫히는 화면은 닫은 뒤에 보일 화면의 것을 다시 받게 해요. 다시 받을 것이 없을 때만 nil을
+  /// 넘겨요.
+  public func run(
+    reload: (@MainActor () async -> Void)?,
+    _ work: @MainActor () async throws -> Void,
+  ) async {
     guard !isRunning else { return }
     isRunning = true
     defer { isRunning = false }
     do {
       try await work()
-      problem = nil
+      problem.text = nil
     } catch {
-      problem = ApiError.problem(from: error)
+      problem.text = ApiError.problem(from: error)
+    }
+    await reload?()
+  }
+}
+`;
+
+export const API_PROBLEM = String.raw`public import Observation
+
+/// 하지 못했거나 받지 못한 까닭이에요. 보여 주고 비우는 일은 ProblemText가 해요.
+@MainActor
+@Observable
+public final class ApiProblem {
+  var text: String?
+  @ObservationIgnored private let isClearedOnLeave: Bool
+  /// 지금 이 까닭을 보여 주는 곳의 수예요.
+  @ObservationIgnored private var places = 0
+
+  init(isClearedOnLeave: Bool) {
+    self.isClearedOnLeave = isClearedOnLeave
+  }
+
+  func appear() {
+    places += 1
+  }
+
+  /// 화면의 갈래가 바뀌면 옛 갈래가 사라진 바로 뒤에 새 갈래가 같은 까닭을 보여 줘요. 그래서 조금 뒤에도 보여 주는 곳이 없을 때만 비워요.
+  func disappear() {
+    places -= 1
+    let seen = text
+    Task {
+      if isClearedOnLeave, places == 0, text == seen {
+        text = nil
+      }
+    }
+  }
+}
+`;
+
+export const PROBLEM_TEXT = String.raw`public import SwiftUI
+
+/// 넘긴 것 가운데 앞에서부터 처음 있는 까닭을 보여 줘요. 없으면 자리도 차지하지 않아요. 화면을 떠나면 하지 못한 까닭을 비워서, 돌아왔을 때
+/// 옛 까닭이 보이지 않아요. List의 줄로 두면 굴려서 안 보일 때도 비워지니 목록 밖에 둬요.
+public struct ProblemText: View {
+  private let problems: [ApiProblem]
+
+  public init(_ problems: ApiProblem...) {
+    self.problems = problems
+  }
+
+  public var body: some View {
+    if let text = problems.lazy.compactMap(\.text).first {
+      Text(text)
+        .foregroundStyle(.red)
+        .onAppear {
+          for problem in problems {
+            problem.appear()
+          }
+        }
+        .onDisappear {
+          for problem in problems {
+            problem.disappear()
+          }
+        }
     }
   }
 }

@@ -16,10 +16,7 @@ public struct HelloButton: View {
       if let greeting = model.greeting {
         Text("\(greeting.text) \(greeting.count)번째 인사예요.")
       }
-      if let problem = model.saying.problem {
-        Text(problem).foregroundStyle(.red)
-      }
+      ProblemText(model.saying.problem)
     }
-    .onDisappear { model.saying.problem = nil }
   }
 }

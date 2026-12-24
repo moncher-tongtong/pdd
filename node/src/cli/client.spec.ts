@@ -138,8 +138,10 @@ describe('client', () => {
       'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
       'Sources/ApiLoad.swift',
+      'Sources/ApiProblem.swift',
       'Sources/NotesApi.swift',
       'Sources/PeopleApi.swift',
+      'Sources/ProblemText.swift',
       'Sources/Schemas.swift',
       'Testing/ApiTesting.swift',
       'Testing/FakeNotesApi.swift',
@@ -150,6 +152,8 @@ describe('client', () => {
       'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
       'Sources/ApiLoad.swift',
+      'Sources/ApiProblem.swift',
+      'Sources/ProblemText.swift',
       'Sources/Schemas.swift',
       'Testing/ApiTesting.swift',
     ]);
@@ -350,6 +354,7 @@ describe('client', () => {
         '-emit-module',
         '-emit-library',
         '-static',
+        '-enable-testing',
         '-module-name',
         module,
         '-o',
@@ -485,14 +490,14 @@ describe('client', () => {
   );
 
   it.skipIf(process.platform !== 'darwin')(
-    '늦게 온 옛 답은 버리고, 하는 동안 또 시킨 일은 무시하고, 안 되면 까닭을 알려요',
+    '늦게 온 옛 답은 버리고, 하는 동안 또 시킨 일은 무시하고, 안 되면 까닭을 들고 다시 받아요',
     async () => {
       const into = mkdtempSync(join(tmpdir(), 'pdd-'));
       await client([openapiFile(NOTES), into]);
       const main = built(
         into,
         String.raw`
-        import Api
+        @testable import Api
 
         let titles = ApiLoad<[String]>()
         var answers: [CheckedContinuation<[String], any Error>] = []
@@ -505,21 +510,21 @@ describe('client', () => {
         await late.value
         answers[0].resume(returning: ["옛것"])
         await early.value
-        print(titles.value ?? [], titles.problem ?? "nil")
+        print(titles.value ?? [], titles.problem.text ?? "nil")
         let missed = Task { await load() }
         await Task.yield()
         answers[2].resume(throwing: ApiError(status: 500, message: "못 받았어요."))
         await missed.value
-        print(titles.value ?? [], titles.problem ?? "nil")
+        print(titles.value ?? [], titles.problem.text ?? "nil")
         let left = Task { await load() }
         await Task.yield()
         titles.value = ["고친 것"]
         answers[3].resume(throwing: ApiError(status: 500, message: "늦었어요."))
         await left.value
-        print(titles.value ?? [], titles.problem ?? "nil")
+        print(titles.value ?? [], titles.problem.text ?? "nil")
         await titles.load { throw ApiError.cancelled }
         await titles.load { throw CancellationError() }
-        print(titles.problem ?? "nil")
+        print(titles.problem.text ?? "nil")
 
         let numbers = ApiLoad<[Int]>()
         var counts: [CheckedContinuation<[Int], any Error>] = []
@@ -537,14 +542,15 @@ describe('client', () => {
 
         let saving = ApiAction()
         var saved = 0
-        await saving.run {
+        let reload: @MainActor () -> Void = { print("다시 받음", saved, saving.isRunning) }
+        await saving.run(reload: reload) {
           print(saving.isRunning)
-          await saving.run { saved += 1 }
+          await saving.run(reload: reload) { saved += 1 }
           throw ApiError(status: 409, message: "이미 있어요.")
         }
-        print(saved, saving.isRunning, saving.problem ?? "nil")
-        await saving.run { saved += 1 }
-        print(saved, saving.isRunning, saving.problem ?? "nil")
+        print(saved, saving.isRunning, saving.problem.text ?? "nil")
+        await saving.run(reload: reload) { saved += 1 }
+        print(saved, saving.isRunning, saving.problem.text ?? "nil")
         `,
       );
       const { stdout } = await promisify(execFile)(main);
@@ -555,7 +561,9 @@ describe('client', () => {
         'nil',
         '[2]',
         'true',
+        '다시 받음 0 true',
         '0 false 이미 있어요.',
+        '다시 받음 1 true',
         '1 false nil',
       ]);
     },

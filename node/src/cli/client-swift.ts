@@ -1,5 +1,5 @@
 import type { Contract, Enum, Field, Request, Struct } from './client-contract.js';
-import { API_ACTION, API_CLIENT, API_LOAD } from './client-runtime.js';
+import { API_ACTION, API_CLIENT, API_LOAD, API_PROBLEM, PROBLEM_TEXT } from './client-runtime.js';
 
 /** 만든 파일은 모두 이렇게 시작해요. 다른 버전이 만든 파일도 알아보게 바꾸지 않아요. */
 export const MARK = '// `pdd client`';
@@ -43,6 +43,8 @@ export function swiftFiles({ structs, enums, requests }: Contract): Map<string, 
     ['Sources/ApiAction.swift', `${HEADER}\n\n${API_ACTION}`],
     ['Sources/ApiClient.swift', `${HEADER}\n\n${API_CLIENT}`],
     ['Sources/ApiLoad.swift', `${HEADER}\n\n${API_LOAD}`],
+    ['Sources/ApiProblem.swift', `${HEADER}\n\n${API_PROBLEM}`],
+    ['Sources/ProblemText.swift', `${HEADER}\n\n${PROBLEM_TEXT}`],
     ['Sources/Schemas.swift', schemas(structs, enums)],
     // 요청이 하나도 없어도 `ApiTesting`이 비어 있으면 앱이 빌드되지 않아요.
     ['Testing/ApiTesting.swift', `${HEADER}\n`],

@@ -138,7 +138,11 @@ enum Fixture {
       }
 
       func count() {
-        counting.run { left.load { api.left() } }
+        counting.run(reload: loadLeft) { api.count() }
+      }
+
+      private func loadLeft() {
+        left.load { api.left() }
       }
 
       func buy() {

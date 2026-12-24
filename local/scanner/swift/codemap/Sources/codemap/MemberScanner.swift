@@ -52,6 +52,14 @@ final class MemberScanner: SyntaxVisitor {
     return .visitChildren
   }
 
+  /// `ApiAction`의 `run(reload: load)`처럼 부르지 않고 이름만 넘긴 메서드예요.
+  override func visit(_ node: LabeledExprSyntax) -> SyntaxVisitorContinueKind {
+    if node.label?.text == "reload", let method = node.expression.as(DeclReferenceExprSyntax.self) {
+      member.uses.append([method.baseName.text])
+    }
+    return .visitChildren
+  }
+
   override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
     let elements = Array(node.elements)
     if
