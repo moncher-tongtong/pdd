@@ -50,6 +50,7 @@ final class Session {
   }
 
   @ObservationIgnored private var isConnecting = false
+  @ObservationIgnored private var isOutdated = false
   @ObservationIgnored private var following: Task<Void, Never>?
 
   /// 로그인한 사람이에요.
@@ -71,10 +72,13 @@ final class Session {
     }
   }
 
-  /// 서버가 답할 때까지 누가 쓰는지 물어요.
+  /// 서버가 답할 때까지 누가 쓰는지 물어요. 앱이 오래됐다고 하면 더 묻지 않아요.
   func enter() async {
     while visit == nil, !Task.isCancelled {
       await refresh()
+      if isOutdated {
+        return
+      }
       if visit == nil {
         do { try await Task.sleep(for: .seconds(2)) } catch { return }
       }
@@ -174,6 +178,7 @@ final class Session {
       }
       problem = nil
     } catch {
+      isOutdated = error.isOutdated
       if !Task.isCancelled {
         problem = error.reason
       }

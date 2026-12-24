@@ -19,7 +19,7 @@ struct Server: Sendable {
   ) {
     self.url = url
     self.transport = transport
-    middlewares = [RefusalMiddleware(onSignedOut: onSignedOut)]
+    middlewares = [RefusalMiddleware(onSignedOut: onSignedOut), VersionMiddleware()]
     client = Client(serverURL: url, transport: transport, middlewares: middlewares)
   }
 }
