@@ -24,7 +24,7 @@ struct MainWindowTests {
         WindowReach.Menu(reach: reach)
       }
       .task { await session.follow() }
-      .appEnvironment(defaults)
+      .appEnvironment(defaults, session: session)
     )
   }
 

@@ -2,7 +2,7 @@ import Observation
 import PDDServerApi
 import UserNotifications
 
-/// 붙어 본 서버에 새로 생긴 일을 시스템 알림으로 띄우고, 누르면 맞는 창에서 열어요. 앱에 하나만 있어요.
+/// 새로 생긴 일을 시스템 알림으로 띄우고, 누르면 맞는 창에서 열어요. 앱에 하나만 있어요.
 @MainActor
 @Observable
 final class Notifier: NSObject {
@@ -15,33 +15,20 @@ final class Notifier: NSObject {
     case blocked
   }
 
-  /// 어느 서버에서 온 알림인지예요. 알림에 담아 두었다가 누르면 꺼내요.
-  struct Announcement: Codable {
-    let server: ServerID
-    let notice: Notice
-
-    /// 창이 없을 때 새로 여는 자리예요.
-    var place: WindowPlace {
-      WindowPlace(server: server, project: notice.project.id)
-    }
-  }
-
   @MainActor
   private struct Window {
-    let server: ServerID
     let desk: WindowDesk
     /// 사람이 지금 이 창을 보고 있는지예요.
     let isFront: Bool
 
     var place: WindowPlace {
-      WindowPlace(server: server, project: desk.current)
+      WindowPlace(project: desk.current)
     }
 
-    /// 누른 알림에 이 창이 답할지예요. 더 볼 수 없는 프로젝트의 것이면 새 창에서도 열 수 없어서, 같은 서버의 창에서 알려요.
-    func answers(_ announcement: Announcement) -> Bool {
-      let project = announcement.notice.project.id
-      return desk.holds(project)
-        || server == announcement.server && desk.session.directory.value?.project(project) == nil
+    /// 누른 알림에 이 창이 답할지예요. 더 볼 수 없는 프로젝트의 것이면 새 창에서도 열 수 없어서, 떠 있는 창에서 알려요.
+    func answers(_ notice: Notice) -> Bool {
+      desk.holds(notice.project.id)
+        || desk.session.directory.value?.project(notice.project.id) == nil
     }
   }
 
@@ -53,29 +40,28 @@ final class Notifier: NSObject {
   }
 
   private(set) var permission: Permission
-  /// 창이 없어도 이어 두고 새로 생긴 일을 받는 서버예요.
-  private var sessions: [ServerID: Session] = [:]
   private var windows: [Window] = []
   /// 떠 있는 창마다 보는 자리예요. 목록을 아직 받지 못해서 `windows`에 없는 창도 있어요.
   var places: [UUID: WindowPlace] = [:]
   /// 프로젝트의 창을 앞으로 가져오거나 새로 여는 방법이에요. 창이 하나라도 뜬 뒤에 알 수 있어요.
   var raise: ((WindowPlace) -> Void)?
   /// 누른 알림을 열 창이 아직 뜨지 않아서 기다리는 것이에요.
-  private var clicked: Announcement?
+  private var clicked: Notice?
   /// 그 알림을 받을 창이 없는 것을 알 때까지 기다려요.
   @ObservationIgnored private var raising: Task<Void, Never>?
-  /// 이미 띄운 알림이에요. 한 서버에 두 주소로 붙으면 같은 일이 두 번 와요.
-  @ObservationIgnored private var announced: Set<String> = []
+  @ObservationIgnored private let session: Session
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let post: @MainActor (UNNotificationRequest) -> Void
 
   init(
+    session: Session,
     defaults: UserDefaults = .standard,
     permission: Permission = .unasked,
     post: @escaping @MainActor (UNNotificationRequest) -> Void = {
       UNUserNotificationCenter.current().add($0)
     },
   ) {
+    self.session = session
     self.defaults = defaults
     self.permission = permission
     self.post = post
@@ -86,21 +72,18 @@ final class Notifier: NSObject {
     isWanted && permission == .allowed
   }
 
-  /// 붙어 있는 서버마다 내가 결정할 차례인 것을 더한 수예요. 한 서버에 두 주소로 붙으면 같은 워크스페이스가 두 번 와서, 나중에 받은 것만 세요.
+  /// 모든 워크스페이스에서 내가 결정할 차례인 것의 수예요.
   var decisionCount: Int {
-    let received = sessions.values.compactMap(\.notices.latest).sorted { $0.cursor < $1.cursor }
-    let counts = received.flatMap(\.workspaces).map { ($0.id, $0.waiting) }
-    return Int(Dictionary(counts, uniquingKeysWith: { $1 }).values.reduce(0, +))
+    Int(session.notices.latest?.workspaces.reduce(0) { $0 + $1.waiting } ?? 0)
   }
 
-  /// 누른 알림을 받을 창이 없는지예요. 그 서버의 창이 떠 있으면 목록이 와야 알아요.
+  /// 누른 알림을 받을 창이 없는지예요. 떠 있는 창이 있으면 목록이 와야 알아요.
   private var lacksWindow: Bool {
     guard let clicked, raise != nil else { return false }
-    let seen = places.values.filter { $0.server == clicked.server }
-    guard let directory = sessions[clicked.server]?.directory.value else { return seen.isEmpty }
-    let projects = directory.workspace(of: clicked.notice.project.id)?.projects
+    guard let directory = session.directory.value else { return places.isEmpty }
+    let projects = directory.workspace(of: clicked.project.id)?.projects
       ?? directory.workspaces.flatMap(\.projects)
-    return !projects.contains { project in seen.contains { $0.project == project.id } }
+    return !projects.contains { project in places.values.contains { $0.project == project.id } }
   }
 
   func turnOn() async {
@@ -136,38 +119,38 @@ final class Notifier: NSObject {
     }
   }
 
-  /// 앱이 켜져 있는 동안 아는 서버와 창이 떠 있는 서버마다 붙어서 새로 생긴 일을 알려요. 서버가 늘거나 줄면 따라가요.
-  func follow(_ servers: @escaping @MainActor @Sendable () -> [ServerID: Session]) async {
-    var following = [ServerID: Task<Void, Never>]()
-    defer { for value in following.values {
-      value.cancel()
-    } }
-    let known = Observations { @MainActor [self] in
-      windows.reduce(into: servers()) { known, window in
-        known[window.server] = known[window.server] ?? window.desk.session
+  /// 앱이 켜져 있는 동안 창이 없어도 서버와 이어 두고 새로 생긴 일을 알려요. 로그인이 풀리면 멈췄다가, 들어오면 이어요.
+  func follow() async {
+    await session.enter()
+    async let connection: Void = session.follow()
+    for await _ in session.live.changes(of: NoticeWatch.topics) {
+      let watch = session.notices
+      let notices = await watch.receive()
+      // 받는 동안 다른 사람이 들어왔으면 앞사람의 것이에요.
+      guard watch === session.notices, isOn else { continue }
+      for notice in notices where !isShown(notice) {
+        show(
+          notice.title,
+          subtitle: notice.subtitle ?? "",
+          body: notice.body,
+          id: notice.id,
+          for: notice,
+        )
       }
     }
-    for await known in known {
-      for (server, session) in sessions where known[server] !== session {
-        following[server]?.cancel()
-        sessions[server] = nil
-      }
-      for (server, session) in known where sessions[server] == nil {
-        sessions[server] = session
-        following[server] = Task { await follow(session, on: server) }
-      }
-    }
+    await connection
   }
 
   /// 창이 뜨거나, 앞으로 나오거나 뒤로 갈 때 불러요. 이 창이 답할 알림을 먼저 눌러 두었으면 열어요. 그 프로젝트를 보는 창이 따로 뜨고 있으면 그 창에 맡겨요.
-  func take(_ desk: WindowDesk, on server: ServerID, isFront: Bool) {
+  func take(_ desk: WindowDesk, isFront: Bool) {
     forget(desk)
-    let window = Window(server: server, desk: desk, isFront: isFront)
+    let window = Window(desk: desk, isFront: isFront)
     windows.append(window)
     guard let clicked, window.answers(clicked) else { return }
-    if desk.current == clicked.place.project || !places.values.contains(clicked.place) {
+    let project = clicked.project.id
+    if desk.current == project || !places.values.contains(WindowPlace(project: project)) {
       self.clicked = nil
-      desk.open(clicked.notice)
+      desk.open(clicked)
     }
   }
 
@@ -186,16 +169,15 @@ final class Notifier: NSObject {
   }
 
   /// 알림을 눌렀을 때예요. 그 프로젝트를 보고 있는 창이나 같은 워크스페이스의 창에서 열고, 없으면 새로 뜨는 창에서 열어요.
-  func open(_ announcement: Announcement) {
-    let notice = announcement.notice
-    let answering = windows.filter { $0.answers(announcement) }
+  func open(_ notice: Notice) {
+    let answering = windows.filter { $0.answers(notice) }
     let window = answering.last { $0.desk.current == notice.project.id } ?? answering.last
     if let window {
       // 열고 나면 창의 자리가 바뀌어서, 아직 보고 있는 자리로 먼저 불러요.
       raise?(window.place)
       window.desk.open(notice)
     } else {
-      clicked = announcement
+      clicked = notice
       raising?.cancel()
       raising = Task { await raiseClicked() }
     }
@@ -208,33 +190,10 @@ final class Notifier: NSObject {
     }
     for await lacksWindow in lacksWindow where lacksWindow {
       if let clicked {
-        raise?(clicked.place)
+        raise?(WindowPlace(project: clicked.project.id))
       }
       return
     }
-  }
-
-  /// 로그인이 풀리면 멈췄다가, 들어오면 이어요.
-  private func follow(_ session: Session, on server: ServerID) async {
-    await session.enter()
-    async let connection: Void = session.follow()
-    for await _ in session.live.changes(of: NoticeWatch.topics) {
-      let watch = session.notices
-      let notices = await watch.receive()
-      // 받는 동안 다른 사람이 들어왔으면 앞사람의 것이에요.
-      guard watch === session.notices, isOn else { continue }
-      for notice in notices where !isShown(notice) && announced.insert(notice.id).inserted {
-        let announcement = Announcement(server: server, notice: notice)
-        show(
-          notice.title,
-          subtitle: notice.subtitle ?? "",
-          body: notice.body,
-          id: notice.id,
-          for: announcement,
-        )
-      }
-    }
-    await connection
   }
 
   private func show(
@@ -242,14 +201,14 @@ final class Notifier: NSObject {
     subtitle: String = "",
     body: String,
     id: String,
-    for announcement: Announcement? = nil,
+    for notice: Notice? = nil,
   ) {
     let content = UNMutableNotificationContent()
     content.title = title
     content.subtitle = subtitle
     content.body = body
     content.sound = .default
-    if let announcement, let data = try? JSONEncoder().encode(announcement) {
+    if let notice, let data = try? JSONEncoder().encode(notice) {
       content.userInfo = [Self.key: data]
     }
     post(UNNotificationRequest(identifier: id, content: content, trigger: nil))
@@ -273,8 +232,8 @@ extension Notifier: UNUserNotificationCenterDelegate {
     withCompletionHandler finish: @escaping () -> Void,
   ) {
     let data = response.notification.request.content.userInfo[Self.key] as? Data
-    if let data, let announcement = try? JSONDecoder().decode(Announcement.self, from: data) {
-      Task { @MainActor in open(announcement) }
+    if let data, let notice = try? JSONDecoder().decode(Notice.self, from: data) {
+      Task { @MainActor in open(notice) }
     }
     finish()
   }

@@ -98,7 +98,7 @@ struct LifecycleDeskTests {
     try fake.refuse("postArchive", status: 409, because: Self.reason)
     let defaults = try #require(UserDefaults(suiteName: "LifecycleDeskTests"))
     let main = try await ViewWindow(
-      MainWindow(session: session, window: window).appEnvironment(defaults)
+      MainWindow(session: session, window: window).appEnvironment(defaults, session: session)
     )
     window.placeSheet = .places
     while main.window.attachedSheet == nil {
@@ -164,7 +164,7 @@ struct LifecycleDeskTests {
       project: window.project("cafe"),
     )
     let settings = try await ViewWindow(
-      pane.task { [session] in await session.follow() }.appEnvironment(defaults)
+      pane.task { [session] in await session.follow() }.appEnvironment(defaults, session: session)
     )
     let harin = "디자인을 맡은 하린 내보내기"
     #expect(try await !settings.spoken().contains(harin))

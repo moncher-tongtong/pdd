@@ -51,7 +51,7 @@ struct SessionTests {
     fake.fail("getSession", with: URLError(.cannotConnectToHost))
     async let _: Void = session.enter()
     await wait { session.problem != nil }
-    #expect(session.problem == "서버가 꺼져 있거나, 이 기기에 열려 있지 않아요.")
+    #expect(session.problem == "서버가 꺼져 있어요.")
     try answer(.signedOut, to: "getSession")
     await wait { session.visit != nil }
     #expect(session.problem == nil)

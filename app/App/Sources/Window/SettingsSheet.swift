@@ -10,7 +10,7 @@ struct SettingsSheet: View {
   var body: some View {
     SpotStack(tab: .settings, session: session, window: window) {
       ToolbarItem(placement: .leading) {
-        // 프로젝트를 고르는 버튼이 없는 사람도 초대 코드를 넣고 다른 서버로 갈 수 있어야 해요.
+        // 프로젝트를 고르는 버튼이 없는 사람도 초대 코드를 넣고 다른 워크스페이스로 갈 수 있어야 해요.
         if !window.workspace.showsProjects {
           Button("다른 곳으로 가기", systemImage: "arrow.left.arrow.right") {
             window.showsSettingsSheet = false

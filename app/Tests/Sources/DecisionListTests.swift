@@ -13,7 +13,7 @@ struct DecisionListTests {
     let window = WindowDesk(fake, workspace: .fixture(isSpread ? [.fixture(), cafe] : [cafe]))
     await window.desk.queue.list.refresh()
     let defaults = try #require(UserDefaults(suiteName: "DecisionListTests"))
-    let list = DecisionList(window: window).appEnvironment(defaults)
+    let list = DecisionList(window: window).appEnvironment(defaults, session: window.session)
     let rows = try await ViewWindow(list).spoken()
     let row = try #require(rows.first { $0.contains("메뉴 늘리기") })
     #expect(row.contains("Cafe") == isSpread)

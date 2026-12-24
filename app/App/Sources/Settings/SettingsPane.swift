@@ -7,7 +7,6 @@ struct SettingsPane: View {
   let session: Session
   let window: WindowDesk
   let project: ProjectDesk
-  @Environment(\.nearbyHost) private var nearbyHost
   @Narrow private var isNarrow
 
   private var directory: Directory? {
@@ -49,22 +48,13 @@ struct SettingsPane: View {
 
         case .workspace: inWorkspace { WorkspaceNameSettings(workspace: $0, desk: $1) }
 
-        case .members: inWorkspace {
-            MembersSettings(workspace: $0, desk: $1, server: session.server.url)
-          }
+        case .members: inWorkspace { MembersSettings(workspace: $0, desk: $1) }
 
         case .organization: inOrganization {
             OrganizationNameSettings(organization: $0, desk: $1)
           }
 
-        case .everyone: inOrganization {
-            EveryoneSettings(organization: $0, desk: $1, server: session.server.url)
-          }
-
-        case .nearby:
-          if let nearbyHost {
-            NearbySettings(host: nearbyHost, session: session)
-          }
+        case .everyone: inOrganization { EveryoneSettings(organization: $0, desk: $1) }
         }
       }
       .frame(maxWidth: 640, alignment: .leading)

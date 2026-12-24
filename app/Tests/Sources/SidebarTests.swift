@@ -15,7 +15,7 @@ struct SidebarTests {
     await desk.works.refresh()
     let defaults = try #require(UserDefaults(suiteName: "SidebarTests"))
     let sidebar = Sidebar(session: session, window: desk, project: desk.project)
-    return try await ViewWindow(sidebar.appEnvironment(defaults)).spoken()
+    return try await ViewWindow(sidebar.appEnvironment(defaults, session: session)).spoken()
   }
 
   @Test

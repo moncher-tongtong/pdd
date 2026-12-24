@@ -2,9 +2,6 @@ import SwiftUI
 
 @main
 struct PDDApp: App {
-  /// 프로젝트를 고르지 않은 창을 새로 열 때 써요.
-  static let projectWindow = "project"
-
   #if os(macOS)
   @NSApplicationDelegateAdaptor private var delegate: AppDelegate
   #else
@@ -12,12 +9,10 @@ struct PDDApp: App {
   #endif
 
   var body: some Scene {
-    WindowGroup(id: Self.projectWindow, for: WindowPlace.self) { $place in
+    WindowGroup(for: WindowPlace.self) { $place in
       ProjectWindow(place: $place)
-        #if os(macOS)
-        .environment(delegate.local)
-        #endif
-        .environment(delegate.servers)
+        .environment(delegate.session)
+        .environment(delegate.lastPlace)
         .environment(delegate.notifier)
         .tint(Theme.accent)
         .touchDefaults()

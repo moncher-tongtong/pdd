@@ -18,8 +18,7 @@ struct PeopleSettings: View {
       .sheet(item: $desk.sheet) { sheet in
         switch sheet {
         case .adding: NewMemberForm(roles: team.roles, desk: desk)
-        case .invited(let invitation):
-          InviteSheet(invitation: invitation, server: session.server.url)
+        case .invited(let invitation): InviteSheet(invitation: invitation)
         }
       }
     if let people = desk.people.value {

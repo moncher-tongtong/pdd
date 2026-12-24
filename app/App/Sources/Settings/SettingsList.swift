@@ -7,15 +7,10 @@ struct SettingsList: View {
   let session: Session
   let project: ProjectDesk
   let open: (SettingsSection) -> Void
-  @Environment(\.nearbyHost) private var nearbyHost
 
   private var groups: [(title: String, sections: [SettingsSection])] {
     guard let directory = session.directory.value else { return [] }
-    return SettingsSection.groups(
-      of: project.live.project,
-      in: directory,
-      isHost: nearbyHost != nil,
-    )
+    return SettingsSection.groups(of: project.live.project, in: directory)
   }
 
   var body: some View {

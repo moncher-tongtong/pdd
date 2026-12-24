@@ -51,7 +51,6 @@ struct NarrowWindowTests {
   private nonisolated static let sections = SettingsSection.groups(
     of: FakeServer.project,
     in: .organized,
-    isHost: true,
   )
   .flatMap(\.sections)
 
@@ -243,12 +242,11 @@ struct NarrowWindowTests {
     _ view: some View,
     offered: Double,
     after asks: [String] = [],
-    servers: PDD.Servers? = nil,
   ) async throws -> (width: Double, cut: [String]) {
     let live = Task { await session.live.run() }
     defer { live.cancel() }
     let defaults = try #require(UserDefaults(suiteName: "NarrowWindowTests"))
-    let controller = NSHostingController(rootView: view.appEnvironment(defaults, servers: servers))
+    let controller = NSHostingController(rootView: view.appEnvironment(defaults, session: session))
     let window = NSWindow(contentViewController: controller)
     window.isReleasedWhenClosed = false
     window.setContentSize(CGSize(width: offered, height: 560))
@@ -276,12 +274,7 @@ struct NarrowWindowTests {
     // 대화가 속성보다 넓어서, 펼쳐 두면 본문이 가장 좁아요.
     window.project.requestDesk.panel.show(.chat)
     scene.open(window)
-    let page = PageView(
-      spot: window.trail.current,
-      session: session,
-      window: window,
-    )
-    .environment(\.nearbyHost, OpenHost())
+    let page = PageView(spot: window.trail.current, session: session, window: window)
     // 창의 최소 폭 900에서 사이드바의 최대 폭 320을 뺀 폭이에요.
     let (width, cut) = try await measure(page, offered: 580, after: scene.asks)
     #expect(width <= 580)
@@ -314,16 +307,13 @@ struct NarrowWindowTests {
     let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린", isReset: false)
     let organized = try #require(Directory.organized.workspace("a"))
     let empty = try #require(Directory.organized.workspace("b"))
-    let place = WindowPlace(server: .thisMac, workspace: "b")
+    let place = WindowPlace(workspace: "b")
     let screens: [(name: String, view: any View)] = [
       ("사람 더하기", NewMemberForm(roles: roles, desk: team)),
       ("구성원 더하기", NewPersonForm(desk: workspace)),
-      ("초대 코드", InviteSheet(invitation: invitation, server: fake.server.url)),
+      ("초대 코드", InviteSheet(invitation: invitation)),
       ("둘러보기", ProjectBrowser(workspace: organized, session: session) { _ in }),
-      (
-        "프로젝트 고르기",
-        ProjectChooser(server: .thisMac, session: session, directory: .organized) { _ in },
-      ),
+      ("프로젝트 고르기", ProjectChooser(session: session, directory: .organized) { _ in }),
       ("워크스페이스 만들기", NewWorkspaceForm(asksOrganization: true, session: session) { _ in }),
       ("빈 워크스페이스", EmptyWorkspace(workspace: empty, session: session, place: .constant(place))),
     ] + [.project, .people, .workspace, .members, .organization, .everyone].map { section in
@@ -335,9 +325,7 @@ struct NarrowWindowTests {
       ))
     }
     for (name, view) in screens {
-      let screen = view.environment(\.nearbyHost, OpenHost())
-        .environment(\.horizontalSizeClass, .compact)
-        .dynamicTypeSize(typeSize)
+      let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
       let width = try await measure(screen, offered: 375).width
       #expect(width <= 375, "\(name)")
     }
@@ -358,14 +346,6 @@ struct NarrowWindowTests {
   func `iPhone에서 이름이 긴 프로젝트를 오가도 화면이 옆으로 넘치지 않아요`(typeSize: DynamicTypeSize) async throws {
     try fake.answer("getDirectory", with: Directory.crowded)
     try fake.answer(notices: [], at: 1, waiting: 128, in: "b")
-    let suite = "NarrowWindowTests-\(UUID())"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defer { defaults.removePersistentDomain(forName: suite) }
-    let servers = PDD.Servers(defaults: defaults, transport: fake)
-    let url = try #require(URL(string: "http://127.0.0.1:3000"))
-    let place = WindowPlace(server: .remote(url), project: FakeServer.project)
-    servers.remember(place)
-    let session = servers.session(at: url)
     await session.directory.refresh()
     _ = await session.notices.receive()
     let window = WindowDesk(fake, session: session, workspace: .crowded)
@@ -380,20 +360,8 @@ struct NarrowWindowTests {
     ]
     for (name, view) in screens {
       let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
-        .environment(\.openedPlace, .constant(place))
-      let width = try await measure(screen, offered: 375, servers: servers).width
+      let width = try await measure(screen, offered: 375).width
       #expect(width <= 375, "\(name)")
     }
   }
-}
-
-@Observable
-private final class OpenHost: NearbyHost {
-  let isOpenNearby = true
-  let isUp = true
-  let isHiddenNearby = true
-  let workCount = 0
-  let nearbyAddresses = ["http://minji-macbook-pro.local:52431", "http://192.168.100.123:52431"]
-
-  func open(nearby _: Bool) {}
 }

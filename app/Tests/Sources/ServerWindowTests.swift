@@ -11,13 +11,13 @@ struct ServerWindowTests {
   @Observable
   @MainActor
   final class Opened {
-    var place: WindowPlace? = .init(server: .thisMac)
+    var place: WindowPlace?
     var isBrowsing = true
     var staysWhileJoining = false
 
     var project: String? {
       get { place?.project }
-      set { place?.project = newValue }
+      set { place = newValue.map(WindowPlace.init(project:)) }
     }
   }
 
@@ -42,11 +42,11 @@ struct ServerWindowTests {
     )
   }
 
-  private func open(_ project: String?) async throws -> ViewWindow {
-    try await open(WindowPlace(server: .thisMac, project: project))
+  private func open(_ project: String) async throws -> ViewWindow {
+    try await open(WindowPlace(project: project))
   }
 
-  private func open(_ place: WindowPlace) async throws -> ViewWindow {
+  private func open(_ place: WindowPlace?) async throws -> ViewWindow {
     opened.place = place
     let defaults = try #require(UserDefaults(suiteName: "ServerWindowTests"))
     let window = try await ViewWindow(
@@ -57,10 +57,36 @@ struct ServerWindowTests {
         )
         WindowReach.Menu(reach: reach)
       }
-      .appEnvironment(defaults)
+      .appEnvironment(defaults, session: session)
     )
     try await window.settle()
     return window
+  }
+
+  @Test
+  func `서버에 닿지 않으면 까닭을 보여 주고 계속 다시 시도해요`() async throws {
+    fake.fail("getSession", with: URLError(.cannotConnectToHost))
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    let window = try await open("shop")
+    #expect(try await window.written().contains("서버가 꺼져 있어요."))
+    try fake.answer("getSession", with: visit(of: "minji"))
+    while reach.window == nil {
+      try await window.settle()
+    }
+    window.window.close()
+  }
+
+  @Test
+  func `프로젝트를 고르는 사이에 서버와 끊겨도 까닭을 보여 줘요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture(), cafe]))
+    let window = try await open(nil)
+    fake.fail("getLive", with: URLError(.cannotConnectToHost))
+    fake.cutLive()
+    while session.live.status != .lost("서버가 꺼져 있어요.") {
+      try await window.settle()
+    }
+    #expect(try await window.written().contains("서버가 꺼져 있어요."))
+    window.window.close()
   }
 
   @Test
@@ -158,7 +184,7 @@ struct ServerWindowTests {
     fake.tellDirectory()
     try await window.settle()
     #expect(reach.window == nil)
-    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "a"))
+    #expect(opened.place == WindowPlace(workspace: "a"))
     window.window.close()
   }
 
@@ -173,7 +199,7 @@ struct ServerWindowTests {
     ]))
     #expect(await archive())
     try await window.settle()
-    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "a"))
+    #expect(opened.place == WindowPlace(workspace: "a"))
     #expect(try await window.written().contains("보관했어요: Shop"))
     window.window.close()
   }
@@ -191,27 +217,27 @@ struct ServerWindowTests {
   @Test
   func `둘러볼 것이 없는 빈 워크스페이스에서는 둘러보라고 하지 않아요`() async throws {
     for browsable in [true, false] {
-      let workspace = Components.Schemas.WorkspaceDto.fixture(
-        browsable: browsable,
-        opensFolders: false,
-      )
+      let workspace = Components.Schemas.WorkspaceDto.fixture(browsable: browsable)
       try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
       await session.directory.refresh()
-      let window = try await open(WindowPlace(server: .thisMac, workspace: "a"))
+      let window = try await open(WindowPlace(workspace: "a"))
       #expect(try await window.written().contains { $0.contains("둘러보고") } == browsable)
       window.window.close()
     }
   }
 
   @Test
-  func `빈 워크스페이스에서 폴더는 서버를 띄운 사람에게만 열라고 해요`() async throws {
-    for opensFolders in [true, false] {
-      let workspace = Components.Schemas.WorkspaceDto.fixture(opensFolders: opensFolders)
-      try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
+  func `빈 워크스페이스에서 워크스페이스를 만들 수 있는 사람에게는 초대를 기다리지 말고 프로젝트를 옮기라고 해요`() async throws {
+    for makes in [true, false] {
+      try fake.answer("getDirectory", with: Directory(
+        newWorkspace: makes ? .init(value1: .init(asksOrganization: false)) : nil,
+        workspaces: [.fixture()],
+      ))
       await session.directory.refresh()
-      let window = try await open(WindowPlace(server: .thisMac, workspace: "a"))
-      #expect(try await window.spoken().contains("폴더 열기") == opensFolders)
-      #expect(try await window.written().contains { $0.contains("폴더를 열면") } == opensFolders)
+      let window = try await open(WindowPlace(workspace: "a"))
+      let texts = try await window.written()
+      #expect(texts.contains { $0.contains("그 프로젝트의 설정에서 옮겨요") } == makes)
+      #expect(texts.contains { $0.contains("초대받으면") } == !makes)
       window.window.close()
     }
   }
@@ -228,7 +254,7 @@ struct ServerWindowTests {
     for y in stride(from: height, to: 0, by: -10) where opened.place == place {
       try await window.click(CGPoint(x: 620, y: y))
     }
-    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "b"))
+    #expect(opened.place == WindowPlace(workspace: "b"))
     window.window.close()
   }
 
@@ -239,7 +265,7 @@ struct ServerWindowTests {
       .fixture(id: "b", title: "연구소"),
     ])
     try fake.answer("getDirectory", with: empty)
-    let place = WindowPlace(server: .thisMac, workspace: "b")
+    let place = WindowPlace(workspace: "b")
     let window = try await open(place)
     #expect(opened.place == place)
     #expect(reach.window == nil)
@@ -250,7 +276,7 @@ struct ServerWindowTests {
     try fake.answer("getDirectory", with: grown)
     fake.tellDirectory()
     try await window.settle()
-    #expect(opened.place == WindowPlace(server: .thisMac, project: "cafe"))
+    #expect(opened.place == WindowPlace(project: "cafe"))
     #expect(reach.window?.workspace.id == "b")
     window.window.close()
   }
@@ -267,11 +293,7 @@ struct ServerWindowTests {
       desk: TeamDesk(first.project),
       session: session,
     )
-    let settings = try await ViewWindow(
-      row.frame(width: 640).environment(\.openedPlace, Binding {
-        WindowPlace(server: .thisMac, project: opened.project)
-      } set: { opened.project = $0?.project })
-    )
+    let settings = try await ViewWindow(row.frame(width: 640))
     try fake.answer("deleteMember", with: Team.fixture())
     try fake.answer("getDirectory", with: Directory.fixture([cafe]))
     let height = try #require(settings.window.contentView).bounds.height

@@ -15,7 +15,7 @@ struct PageView: View {
         let shown = window.workspace.project(id),
         let problem = shown.problem
       {
-        ProjectTrouble(name: shown.name, problem: problem, workspace: window.workspace.id)
+        ProjectTrouble(name: shown.name, problem: problem)
       } else {
         screen(of: window.project(id))
       }

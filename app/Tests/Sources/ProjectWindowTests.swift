@@ -9,17 +9,20 @@ import Testing
 final class ProjectWindowTests {
   private let name = "ProjectWindowTests-\(UUID())"
   private let defaults: UserDefaults
+  private let session: Session
   private let notifier: Notifier
   private let opened: Opened = .init()
-  private let fake: FakeServer = .init()
 
   init() throws {
     defaults = try #require(UserDefaults(suiteName: name))
-    // 테스트를 돌릴 때 주는 실행 인자가 여기에 남긴 서버까지 가려서 비워요.
-    defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
-    notifier = Notifier(defaults: defaults)
+    let fake = FakeServer()
+    session = Session(server: fake.server)
+    notifier = Notifier(session: session, defaults: defaults)
     try fake.answer("getSession", with: Session.Visit(state: .init(value1: .signedIn), server: ""))
-    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    try fake.answer("getDirectory", with: Directory.fixture([
+      .fixture(),
+      .fixture(id: "cafe", name: "Cafe"),
+    ]))
   }
 
   isolated deinit {
@@ -27,30 +30,34 @@ final class ProjectWindowTests {
   }
 
   @Test
-  func `창이 보는 자리는 뜰 때도, 다른 서버로 갈 때도 알리고 닫으면 거둬요`() async throws {
-    let last = try WindowPlace(
-      server: #require(ServerID(address: "a.example.com")),
-      project: "shop",
-    )
-    let next = try WindowPlace(
-      server: #require(ServerID(address: "b.example.com")),
-      project: "shop",
-    )
-    PDD.Servers(defaults: defaults).remember(last)
+  func `창은 마지막에 보던 자리에서 뜨고, 보는 자리를 뜰 때도 옮길 때도 알리고 닫으면 거둬요`() async throws {
+    let last = WindowPlace(project: "shop")
+    let next = WindowPlace(project: "cafe")
+    LastPlace(defaults: defaults).remember(last)
     let window = try await ViewWindow(
-      OpenedWindow(opened: opened).appEnvironment(
-        defaults,
-        notifier: notifier,
-        servers: PDD.Servers(defaults: defaults, transport: fake),
-      )
+      OpenedWindow(opened: opened).appEnvironment(defaults, session: session, notifier: notifier)
     )
     #expect(Array(notifier.places.values) == [last])
     opened.place = next
     try await window.settle()
     #expect(Array(notifier.places.values) == [next])
+    #expect(LastPlace(defaults: defaults).resumed() == next)
     opened.isShown = false
     try await window.settle()
     #expect(notifier.places.isEmpty)
+  }
+
+  @Test
+  func `프로젝트 목록으로 나왔으면 앱을 다시 켜도 나온 프로젝트로 돌아가지 않아요`() async throws {
+    LastPlace(defaults: defaults).remember(WindowPlace(project: "gone"))
+    let window = try await ViewWindow(
+      OpenedWindow(opened: opened).appEnvironment(defaults, session: session, notifier: notifier)
+    )
+    #expect(opened.place == WindowPlace(project: "gone"))
+    opened.place = nil
+    try await window.settle()
+    #expect(LastPlace(defaults: defaults).resumed() == nil)
+    window.window.close()
   }
 }
 

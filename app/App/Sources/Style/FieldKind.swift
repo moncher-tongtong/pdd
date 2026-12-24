@@ -2,7 +2,6 @@ import SwiftUI
 
 /// 사람의 말이 아니라 정해진 꼴을 적는 칸이에요.
 enum FieldKind {
-  case address
   case email
   case code
 }
@@ -22,7 +21,6 @@ extension View {
 extension FieldKind {
   fileprivate var keyboard: UIKeyboardType {
     switch self {
-    case .address: .URL
     case .email: .emailAddress
     case .code: .asciiCapable
     }

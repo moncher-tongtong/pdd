@@ -76,11 +76,6 @@ final class FakeServer: ClientTransport {
       .map { try JSONDecoder().decode(Form.self, from: $0.form) }
   }
 
-  /// 마지막 요청에 붙여 보낸 열쇠예요.
-  func authorization(of operation: String) -> String? {
-    state.withLock { $0.received[operation]?.last?.request.headerFields[.authorization] }
-  }
-
   func address(of operation: String) -> URL? {
     state.withLock { $0.received[operation]?.last?.baseURL }
   }
@@ -124,9 +119,6 @@ final class FakeServer: ClientTransport {
       return $0.answers["\(operationID) \(project) \(id)"] ?? $0.answers["\(operationID) \(id)"]
         ?? $0.answers[operationID]
     }
-    if operationID == Operations.GetLive.id {
-      return live()
-    }
     await state.withLock { $0.beforeReply[operationID] }?()
     switch answer {
     case .success(let status, let body),
@@ -141,6 +133,9 @@ final class FakeServer: ClientTransport {
 
     case .failure(let error):
       throw error
+
+    case nil where operationID == Operations.GetLive.id:
+      return live()
 
     case nil:
       throw URLError(.resourceUnavailable, userInfo: [NSLocalizedDescriptionKey: operationID])

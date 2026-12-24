@@ -1,9 +1,8 @@
 import PDDServerApi
 import SwiftUI
 
-/// 한 서버에서 들어간 프로젝트예요. 들어간 프로젝트가 없는 워크스페이스는 그 워크스페이스를 열어요. 둘러보고 들어가거나 초대 코드를 넣으면 늘어나요. 열 수 있는 프로젝트가 없어도 다른 계정으로 바꿀 수 있게 로그아웃도 여기에 둬요.
+/// 들어간 프로젝트예요. 들어간 프로젝트가 없는 워크스페이스는 그 워크스페이스를 열어요. 둘러보고 들어가거나 초대 코드를 넣으면 늘어나요. 열 수 있는 프로젝트가 없어도 다른 계정으로 바꿀 수 있게 로그아웃도 여기에 둬요.
 struct DirectoryRows: View {
-  let server: ServerID
   let session: Session
   let directory: Directory
   let open: (WindowPlace) -> Void
@@ -27,7 +26,7 @@ struct DirectoryRows: View {
         }
         if workspace.projects.isEmpty {
           EntryRow(title: "워크스페이스 열기", symbol: "square.stack") {
-            open(WindowPlace(server: server, workspace: workspace.id))
+            open(WindowPlace(workspace: workspace.id))
           }
         }
         if workspace.browsable {
@@ -57,6 +56,6 @@ struct DirectoryRows: View {
   }
 
   private func open(project: String) {
-    open(WindowPlace(server: server, project: project))
+    open(WindowPlace(project: project))
   }
 }

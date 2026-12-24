@@ -72,7 +72,16 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      # 앱이 붙을 서버의 주소예요. 저장소 변수에 적어 둬요.
+      PDD_SERVER_URL: ${{ vars.PDD_SERVER_URL }}
     steps:
+      - name: 서버의 주소가 맞는지 봐요
+        run: |
+          if [[ ! "$PDD_SERVER_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/*$ ]]; then
+            echo "::error::앱이 붙을 서버의 주소가 없거나 틀렸어요: '$PDD_SERVER_URL'. 저장소 변수 PDD_SERVER_URL에 https://pdd.example.com 처럼 적은 뒤에 다시 돌려요."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: jdx/mise-action@v2

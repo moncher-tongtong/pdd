@@ -47,7 +47,6 @@ extension Components.Schemas.WorkspaceDto {
     browsable: Bool = false,
     archived: [Components.Schemas.ArchivedProjectDto] = [],
     guest: Bool = false,
-    opensFolders: Bool = true,
   ) -> Self {
     .init(
       id: id,
@@ -57,7 +56,7 @@ extension Components.Schemas.WorkspaceDto {
       browsable: browsable || !archived.isEmpty,
       archived: archived,
       guest: guest,
-      opensFolders: opensFolders,
+      opensFolders: false,
     )
   }
 

@@ -6,7 +6,6 @@ struct PlacesSheet: View {
   let session: Session
   let window: WindowDesk
   private let openWorkspace: WorkspaceOpener = .init()
-  private let open: ProjectOpener = .init()
 
   var body: some View {
     SheetForm(width: 380, padding: 24) {
@@ -60,21 +59,12 @@ struct PlacesSheet: View {
 
   @ContentBuilder
   private var workspaces: some View {
-    let known = openWorkspace.known
-    ForEach(known) { server in
-      if let organization = server.organization {
-        elsewhere(titled: organization, on: [server])
-      }
-    }
-    elsewhere(titled: "다른 워크스페이스", on: known.filter { $0.organization == nil })
-  }
-
-  @ContentBuilder
-  private func elsewhere(titled title: String, on servers: [KnownWorkspaces]) -> some View {
-    let commands = servers.flatMap { openWorkspace.commands(on: $0, from: window) }
+    let commands = openWorkspace.commands(from: window)
     if !commands.isEmpty {
       VStack(alignment: .leading, spacing: 2) {
-        SidebarHeading(title: title)
+        SidebarHeading(
+          title: session.directory.value?.organization?.value1.title ?? "다른 워크스페이스"
+        )
         ForEach(commands) { command in
           Button(action: command.run) { CommandRow(command: command) }
             .buttonStyle(.quietRow(isSelected: false))
@@ -92,10 +82,6 @@ struct PlacesSheet: View {
       }
       if session.visit?.name != nil {
         EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
-      }
-      EntryRow(title: "다른 서버 고르기", symbol: "network") {
-        window.placeSheet = nil
-        open(nil)
       }
       EntryRow(title: "설정", symbol: Page.settings.symbol) { window.go(to: .settings) }
     }

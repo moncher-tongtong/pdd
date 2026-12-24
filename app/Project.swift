@@ -16,7 +16,7 @@ let settings: SettingsDictionary = [
   "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
   "OTHER_SWIFT_FLAGS": .array(["$(inherited)", "-warn-soft-deprecated"]),
   "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
-  // 앱에 든 Node가 Apple silicon용이에요.
+  // Apple silicon용으로만 내놔요.
   "ARCHS": "arm64",
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
   "CODE_SIGN_IDENTITY[sdk=macosx*]": "-",
@@ -60,16 +60,11 @@ let project: Project = .init(
       deploymentTargets: deployment,
       // 모든 OS에 들어가는 것만 적어요. 한 OS에만 들어가는 것은 아래에 `INFOPLIST_KEY_…[sdk=…]`로 적어요.
       infoPlist: .dictionary([
-        // 이 컴퓨터나 같은 네트워크의 Mac에 뜬 서버는 http로 불러요.
+        // 개발하는 컴퓨터에 띄운 서버는 http로 불러요.
         "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],
-        "NSLocalNetworkUsageDescription": "같은 네트워크에서 PDD를 열어 둔 Mac을 찾아서 연결해요.",
-        "NSBonjourServices": ["_pdd._tcp"],
+        "PDDServerURL": "$(PDD_SERVER_URL)",
       ]),
-      // `server`는 앱이 띄우는 서버예요. `mise run server`가 모아요.
-      resources: [
-        "App/AppIcon.icon",
-        .folderReference(path: "../.build/server", inclusionCondition: .when([.macos])),
-      ],
+      resources: ["App/AppIcon.icon"],
       buildableFolders: ["App/Sources"],
       dependencies: [.target(name: "PDDApi"), .target(name: "PDDServerApi")],
       settings: .settings(base: [
@@ -80,6 +75,8 @@ let project: Project = .init(
         // `mise run build`가 `node/package.json`의 버전을 넘겨요.
         "MARKETING_VERSION": "1.0",
         "CURRENT_PROJECT_VERSION": "1",
+        // 내놓는 앱은 `mise run build`가 받은 주소로 빌드해요.
+        "PDD_SERVER_URL": "http://127.0.0.1:3000",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 박형석",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.developer-tools",
         "INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]": "NSApplication",
@@ -110,11 +107,11 @@ let project: Project = .init(
     .scheme(
       name: "PDD",
       buildAction: .buildAction(targets: ["PDD"]),
-      // 테스트는 앱 안에서 돌아서, 아는 서버를 잊게 하지 않으면 이 Mac의 서버까지 띄워요.
+      // 테스트는 앱 안에서 돌아서, 아무도 없는 주소를 주지 않으면 이 Mac에 띄워 둔 서버에 붙어요.
       testAction: .targets(
         ["PDDTests"],
         arguments: .arguments(launchArguments: [.launchArgument(
-          name: "-servers ()",
+          name: "-server http://127.0.0.1:9",
           isEnabled: true,
         )]),
       ),

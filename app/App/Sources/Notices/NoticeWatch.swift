@@ -4,7 +4,7 @@ import PDDServerApi
 /// 에이전트가 멈추고 나를 기다리는 일이에요.
 typealias Notice = Components.Schemas.OverviewNoticeDto
 
-/// 서버 하나에서 나를 기다리는 일을 지켜봐요. 지난번에 받은 뒤로 새로 생긴 일만 전하고, 내가 결정할 차례인 것의 수를 들고 있어요.
+/// 나를 기다리는 일을 지켜봐요. 지난번에 받은 뒤로 새로 생긴 일만 전하고, 내가 결정할 차례인 것의 수를 들고 있어요.
 @MainActor
 @Observable
 final class NoticeWatch {

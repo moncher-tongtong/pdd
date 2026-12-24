@@ -20,14 +20,12 @@ struct CompactWindowTests {
 
   private func open(clicking notice: Notice) async throws {
     let defaults = try #require(UserDefaults(suiteName: "CompactWindowTests"))
-    let notifier = Notifier(defaults: defaults)
-    notifier.open(.init(server: .thisMac, notice: notice))
-    let place = WindowPlace(server: .thisMac, project: FakeServer.project)
+    let notifier = Notifier(session: session, defaults: defaults)
+    notifier.open(notice)
     let window = try await ViewWindow(
       MainWindow(session: session, window: windowDesk)
         .task { await session.follow() }
-        .appEnvironment(defaults, notifier: notifier)
-        .environment(\.openedPlace, .constant(place))
+        .appEnvironment(defaults, session: session, notifier: notifier)
         .environment(\.horizontalSizeClass, .compact)
     )
     try await window.settle()

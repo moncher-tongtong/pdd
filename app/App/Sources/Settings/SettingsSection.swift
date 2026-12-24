@@ -14,13 +14,11 @@ enum SettingsSection: String {
   case members
   case organization
   case everyone
-  case nearby
 
-  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 다룰 수 있는 사람에게만 있고, 다른 기기에 열지는 앱이 띄운 서버에서만 골라요.
+  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 다룰 수 있는 사람에게만 있어요.
   static func groups(
     of project: String,
     in directory: Directory,
-    isHost: Bool,
   ) -> [(title: String, sections: [Self])] {
     var groups: [(title: String, sections: [Self])] = [
       ("나", [.account, .appearance, .notices]),
@@ -34,9 +32,6 @@ enum SettingsSection: String {
     }
     if let organization = directory.organization?.value1, organization.id != nil {
       groups.append((organization.title, [.organization, .everyone]))
-    }
-    if isHost {
-      groups.append(("이 Mac", [.nearby]))
     }
     return groups
   }
@@ -55,7 +50,6 @@ enum SettingsSection: String {
     case .members: "구성원"
     case .organization: "조직"
     case .everyone: "모든 사람"
-    case .nearby: "다른 기기"
     }
   }
 
@@ -73,7 +67,6 @@ enum SettingsSection: String {
     case .members: "person.text.rectangle"
     case .organization: "building.2"
     case .everyone: "person.2.crop.square.stack"
-    case .nearby: "macbook.and.iphone"
     }
   }
 }

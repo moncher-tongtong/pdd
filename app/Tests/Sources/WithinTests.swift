@@ -4,11 +4,11 @@ import Testing
 
 struct WithinTests {
   @Test
-  func `잠든 컴퓨터처럼 답하지 않으면 정해 둔 만큼만 기다리고, 잠들었을 수 있다고 알려요`() async {
+  func `답도 오류도 오지 않으면 정해 둔 만큼만 기다리고, 서버가 답하지 않는다고 알려요`() async {
     let failure = await #expect(throws: URLError.self) {
       try await within(.milliseconds(50)) { try await Task.sleep(for: .seconds(30)) }
     }
-    #expect(failure?.reason == "서버가 답하지 않아요. 서버가 있는 컴퓨터가 잠들었을 수 있어요.")
+    #expect(failure?.reason == "서버가 답하지 않아요.")
   }
 
   @Test

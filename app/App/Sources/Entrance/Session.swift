@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PDDServerApi
 
-/// 이 서버를 누가 쓰고 있고 어느 프로젝트에 들어가는지예요. 서버마다 하나라서 창들이 함께 써요.
+/// 서버를 누가 쓰고 있고 어느 프로젝트에 들어가는지예요. 앱에 하나라서 창들이 함께 써요.
 @MainActor
 @Observable
 final class Session {

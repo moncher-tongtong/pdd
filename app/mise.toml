@@ -21,28 +21,19 @@ node ../node/dist/main.js openapi --server > ../.build/openapi-server.json
 generate ../.build/openapi-server.json Api/Generated/Server
 """
 
-[tasks.server]
-description = "앱에 넣을 서버를 모아요. 서버를 빌드한 뒤에 돌려요."
-run = """
-set -e
-rm -rf ../.build/server
-npm --prefix ../node run --silent bundle
-cp -R ../node/dist/infrastructure/skills ../.build/server/skills
-cp "$(node -p process.execPath)" ../.build/server/node/node
-"""
-
 [tasks.generate]
-description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift나 서버를 바꿨을 때 돌려요."
-depends = ["api", "server"]
+description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift나 서버의 API를 바꿨을 때 돌려요."
+depends = ["api"]
 run = ["tuist install", "tuist generate --no-open"]
 
 [tasks.build]
-description = "앱을 빌드해요. 만든 앱은 .build/mac/Build/Products/Release/PDD.app 이에요."
+description = "앱을 빌드해요. 앱이 붙을 서버의 주소는 PDD_SERVER_URL로 줘요. 만든 앱은 .build/mac/Build/Products/Release/PDD.app 이에요."
 run = """
 set -o pipefail
 xcodebuild build -workspace PDD.xcworkspace -scheme PDD -configuration Release \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath ../.build/mac \
-  MARKETING_VERSION="$(node -p 'require("../node/package.json").version')" 2>&1 | xcsift --warnings --Werror
+  MARKETING_VERSION="$(node -p 'require("../node/package.json").version')" \
+  ${PDD_SERVER_URL:+"PDD_SERVER_URL=$PDD_SERVER_URL"} 2>&1 | xcsift --warnings --Werror
 """
 
 [tasks.dmg]

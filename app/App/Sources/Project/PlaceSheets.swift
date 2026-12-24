@@ -19,7 +19,7 @@ struct PlaceSheets: ViewModifier {
 
       case .newWorkspace(let asked):
         NewWorkspaceForm(asksOrganization: asked.asksOrganization, session: session) {
-          open(workspace: $0)
+          open(WindowPlace(workspace: $0))
         }
 
       case .inviteCode:

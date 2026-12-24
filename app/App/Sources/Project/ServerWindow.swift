@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 서버 하나의 창이에요. 프로젝트나 빈 워크스페이스를 보여 주고, 어느 쪽도 정하지 않았으면 고르게 해요.
+/// 서버에 붙은 창이에요. 프로젝트나 빈 워크스페이스를 보여 주고, 어느 쪽도 정하지 않았으면 고르게 해요.
 struct ServerWindow: View {
   let session: Session
   @Binding var place: WindowPlace?
@@ -12,10 +12,15 @@ struct ServerWindow: View {
         .id(ObjectIdentifier(session.directory))
     } else {
       Entrance(session: session) { directory in
-        if let workspace = directory.workspace(place?.workspace) {
-          EmptyWorkspace(workspace: workspace, session: session, place: $place)
-        } else if let server = place?.server {
-          ProjectChooser(server: server, session: session, directory: directory) { place = $0 }
+        Group {
+          if let workspace = directory.workspace(place?.workspace) {
+            EmptyWorkspace(workspace: workspace, session: session, place: $place)
+          } else {
+            ProjectChooser(session: session, directory: directory) { place = $0 }
+          }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+          ConnectionNotice(status: session.live.status)
         }
       }
     }

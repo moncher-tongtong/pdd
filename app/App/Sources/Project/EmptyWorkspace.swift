@@ -9,17 +9,14 @@ struct EmptyWorkspace: View {
   @State private var isBrowsing = false
 
   private var guide: String {
-    guard workspace.opensFolders else {
-      return workspace.browsable
-        ? "프로젝트에 초대받거나, 둘러보고 들어가면 여기에 나와요."
-        : "프로젝트에 초대받으면 여기에 나와요."
+    // 워크스페이스를 만들 수 있는 사람에게는 초대해 줄 사람이 없어요.
+    if session.directory.value?.newWorkspace != nil {
+      "이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요."
+    } else if workspace.browsable {
+      "프로젝트에 초대받거나, 둘러보고 들어가면 여기에 나와요."
+    } else {
+      "프로젝트에 초대받으면 여기에 나와요."
     }
-    #if os(macOS)
-    if place?.server == .thisMac {
-      return "앱의 저장소 폴더를 열면 이 워크스페이스의 프로젝트가 돼요. 이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요."
-    }
-    #endif
-    return "서버가 있는 Mac에서 이 워크스페이스에 앱의 저장소 폴더를 열면 여기에 나와요."
   }
 
   var body: some View {
@@ -33,29 +30,21 @@ struct EmptyWorkspace: View {
         let names = workspace.archived.map(\.name).joined(separator: ", ")
         Label("보관했어요: \(names)", systemImage: "archivebox")
       }
-      #if os(macOS)
-      if workspace.opensFolders, place?.server == .thisMac {
-        FolderOpener(title: "폴더 열기", workspace: workspace.id, open: { place = $0 }) {}
-      }
-      #endif
       VStack(alignment: .leading, spacing: 2) {
         if workspace.browsable {
           EntryRow(title: "프로젝트 둘러보기", symbol: "square.grid.2x2") { isBrowsing = true }
         }
-        EntryRow(title: "프로젝트 목록 보기", symbol: "list.bullet") {
-          place = place.map { WindowPlace(server: $0.server) }
-        }
+        EntryRow(title: "프로젝트 목록 보기", symbol: "list.bullet") { place = nil }
       }
       .padding(.horizontal, -8)
     }
-    .modifier(ProjectExit())
     .navigationTitle(workspace.title)
     .sheet(isPresented: $isBrowsing) {
-      ProjectBrowser(workspace: workspace, session: session) { place?.project = $0 }
+      ProjectBrowser(workspace: workspace, session: session) { place = WindowPlace(project: $0) }
     }
     .onChange(of: workspace.projects.first?.id, initial: true) { _, project in
       if let project {
-        place?.project = project
+        place = WindowPlace(project: project)
       }
     }
   }

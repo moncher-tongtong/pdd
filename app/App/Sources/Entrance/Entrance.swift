@@ -12,9 +12,9 @@ struct Entrance<Content: View>: View {
       switch session.visit?.state.value1 {
       case .signedIn: inside
       case .new where session.postponesAccount: inside
-      case .new: AccountForm(session: session, purpose: .first).modifier(ProjectExit())
-      case .signedOut: AccountForm(session: session, purpose: .signIn).modifier(ProjectExit())
-      case nil: waiting(after: session.problem)
+      case .new: AccountForm(session: session, purpose: .first)
+      case .signedOut: AccountForm(session: session, purpose: .signIn)
+      case nil: FeedNotice(problem: session.problem)
       }
     }
     .task { await session.enter() }
@@ -25,13 +25,9 @@ struct Entrance<Content: View>: View {
       if let directory = session.directory.value {
         content(directory)
       } else {
-        waiting(after: session.directory.problem)
+        FeedNotice(problem: session.directory.problem)
       }
     }
     .task { await session.follow() }
-  }
-
-  private func waiting(after problem: String?) -> some View {
-    FeedNotice(problem: problem).modifier(ProjectExit())
   }
 }

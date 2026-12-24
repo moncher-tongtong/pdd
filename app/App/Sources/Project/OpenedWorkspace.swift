@@ -17,14 +17,14 @@ struct OpenedWorkspace: View {
       if let window {
         MainWindow(session: session, window: window).id(ObjectIdentifier(window))
       } else if directory.project(project) == nil {
-        missing(isArchived: directory.isArchived(project)).modifier(ProjectExit())
+        missing(isArchived: directory.isArchived(project))
       }
     }
     .onChange(of: session.directory.value, initial: true) { _, directory in
       guard let directory else { return }
       if let window {
         if !window.keepUp(with: directory) {
-          place = place.map { WindowPlace(server: $0.server, workspace: window.workspace.id) }
+          place = WindowPlace(workspace: window.workspace.id)
         }
       } else {
         open()
@@ -37,7 +37,7 @@ struct OpenedWorkspace: View {
     }
     .onChange(of: window?.current) { _, current in
       if let current {
-        place?.project = current
+        place = WindowPlace(project: current)
       }
     }
   }
@@ -56,7 +56,7 @@ struct OpenedWorkspace: View {
           : "빠졌거나 없어진 프로젝트예요. 다시 들어오려면 프로젝트 목록에서 둘러보고, 거기에 없으면 이 프로젝트의 관리자에게 부탁해요."
       )
     } actions: {
-      Button("프로젝트 목록 보기") { place?.project = nil }.mainButton()
+      Button("프로젝트 목록 보기") { place = nil }.mainButton()
     }
   }
 

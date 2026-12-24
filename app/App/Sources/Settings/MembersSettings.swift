@@ -5,7 +5,6 @@ import SwiftUI
 struct MembersSettings: View {
   let workspace: Workspace
   @Bindable var desk: WorkspaceDesk
-  let server: URL
 
   var body: some View {
     SettingsHead(
@@ -16,7 +15,7 @@ struct MembersSettings: View {
       .sheet(item: $desk.sheet) { sheet in
         switch sheet {
         case .adding: NewPersonForm(desk: desk)
-        case .invited(let invitation): InviteSheet(invitation: invitation, server: server)
+        case .invited(let invitation): InviteSheet(invitation: invitation)
         }
       }
     SettingsCard {
