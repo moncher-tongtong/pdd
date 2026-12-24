@@ -3,12 +3,8 @@ import SwiftUI
 /// 왼쪽에서 화면을 고르고 오른쪽에서 봐요.
 struct MainWindow: View {
   let session: Session
-  @State private var workspace: Workspace
-
-  init(session: Session) {
-    self.session = session
-    _workspace = State(initialValue: Workspace(server: session.server))
-  }
+  @Bindable var workspace: Workspace
+  @State private var takesKeys = true
 
   var body: some View {
     NavigationSplitView {
@@ -23,6 +19,7 @@ struct MainWindow: View {
     }
     .modifier(WindowKeys(workspace: workspace))
     .modifier(FollowsNotices(workspace: workspace))
+    .disabled(workspace.showsCommands)
     .overlay(alignment: .top) {
       if workspace.showsCommands {
         CommandPalette(workspace: workspace)
@@ -36,7 +33,9 @@ struct MainWindow: View {
     .animation(.snappy(duration: 0.12), value: workspace.showsCommands)
     .animation(.snappy(duration: 0.2), value: workspace.toaster.toast?.id)
     .sheet(item: $workspace.composing) { ComposeSheet(composing: $0, workspace: workspace) }
-    .focusedSceneValue(workspace)
+    .onTakingKeys { takesKeys = $0 }
+    .focusedSceneValue(takesKeys && !workspace.showsCommands ? workspace : nil)
+    .focusedSceneValue(\.showsCommands, takesKeys ? $workspace.showsCommands : nil)
     .task { await workspace.follow() }
     .onChange(of: workspace.desk.shown.first?.id) { workspace.desk.selectFirstIfNeeded() }
   }

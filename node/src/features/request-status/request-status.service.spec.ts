@@ -38,7 +38,7 @@ function told(facts: Record<string, Facts>): RequestStatusResponse[] {
     stub<RequestBuildService>({ find: (id: string) => ({ state: 'none', ...facts[id].build }) }),
     stub<RequestChatService>({ find: (id: string) => ({ state: 'ready', ...facts[id].chat }) }),
     stub<RequestDeployService>({ find: () => ({}) }),
-    stub<RequestPrdService>({ find: (id: string) => ({ left: [], ...facts[id].prd }) }),
+    stub<RequestPrdService>({ find: (id: string) => ({ left: [], waiting: [], ...facts[id].prd }) }),
     stub<TaskService>({ prdStage: (id: string) => facts[id].stage ?? 'drafting' }),
     stub<TeamService>({ find: () => ({ me: 'owner', members }) }),
   ).list();
@@ -63,6 +63,18 @@ describe('요청의 상태', () => {
     ]);
   });
 
+  it('취소하는 동안 목록에서 줄이 뛰지 않게, 취소를 마치면 갈 묶음에 둬요', () => {
+    const canceling = (cancelingMerge: boolean): Facts => ({
+      stage: 'settled',
+      build: { state: 'canceling', cancelingMerge },
+    });
+    const shown = told({ build: canceling(false), merge: canceling(true) });
+    expect(shown.map(({ id, phase, group }) => [id, phase, group])).toEqual([
+      ['merge', 'canceling', 'review'],
+      ['build', 'canceling', 'making'],
+    ]);
+  });
+
   it('지금 하고 있는 일을 멈춘 까닭이나 남은 것보다 먼저 알려요', () => {
     const problem = '멈췄어요';
     const notes = told({
@@ -71,7 +83,7 @@ describe('요청의 상태', () => {
       stopped: { chat: { state: 'stopped', problem } },
       building: { stage: 'settled', build: { state: 'building', doing: { text: '검사해요' }, startedAt: 5 } },
       unwritten: { prd: { problem, left: ['왜'] } },
-      left: { prd: { left: ['왜', '무엇을'] } },
+      left: { prd: { left: ['왜'], waiting: ['돈을 받나요?'] } },
     }).map(({ id, note }) => [id, note]);
     expect(Object.fromEntries(notes)).toEqual({
       reply: { tone: 'busy', text: 'AI가 답하고 있어요.', since: 3 },

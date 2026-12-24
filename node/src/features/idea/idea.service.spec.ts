@@ -161,6 +161,19 @@ describe('아이디어', () => {
     expect(() => ideas.remove(id)).toThrow(ConflictException);
   });
 
+  it('고친 뒤 다시 정리하지 못하거나 그 사이 서버가 꺼지면, 고치기 전의 정리로 컨펌하지 못해요', async () => {
+    const { id } = ideas.propose(PROPOSAL);
+    await summarized();
+    ideas.edit(id, { label: '인쇄', body: '뽑고 싶어요.' });
+    const restarted = started();
+    expect(restarted.list()[0]).toMatchObject({ summaryState: 'stale', summary: undefined });
+    expect(() => restarted.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
+    writings.at(-1)!.fail(new Error('로그인해요'));
+    await settled();
+    expect(ideas.list()[0]).toMatchObject({ summaryState: 'stale', problem: '로그인해요' });
+    expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
+  });
+
   it('지우면 의견과 정리까지 사라지고, 정리하던 것이 뒤늦게 와도 버려요', async () => {
     const { id } = ideas.propose(PROPOSAL);
     ideas.addOpinion(id, { text: '친구에게만요' });

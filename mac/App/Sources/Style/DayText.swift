@@ -12,7 +12,7 @@ struct DayText: View {
   var body: some View {
     Text(date, format: .dateTime.month(.defaultDigits).day())
       .font(.subheadline)
-      .foregroundStyle(.tertiary)
+      .foregroundStyle(.secondary)
       .monospacedDigit()
       .frame(width: 44, alignment: .trailing)
       .help(date.formatted(date: .long, time: .shortened))

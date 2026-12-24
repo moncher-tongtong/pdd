@@ -15,7 +15,7 @@ struct CommandRow: View {
       .foregroundStyle(.secondary)
       .frame(width: 16)
       Text(command.title)
-      Text(command.detail).foregroundStyle(.tertiary)
+      Text(command.detail).foregroundStyle(.secondary)
       Spacer()
       if let shortcut = command.shortcut {
         KeyHint(keys: shortcut)

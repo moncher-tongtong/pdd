@@ -20,13 +20,15 @@ struct ProductRows: View {
       .foregroundStyle(.secondary)
     }
     .buttonStyle(.quietRow(isSelected: false))
-    .accessibilityValue(isOpen ? "펼침" : "접음")
+    .accessibilityValue(isOpen ? "펼침" : "접힘")
     if isOpen {
       ForEach(workspace.map.map?.products.filter { $0.line == line.id } ?? []) { product in
         Button { workspace.open(product.id, on: .features) } label: {
           HStack(spacing: 8) {
             RuleGlyph(state: product.state.value1).frame(width: 16)
             Text(product.label).lineLimit(1)
+            Spacer()
+            RowCount(count: workspace.map.map?.features.count { $0.product == product.id } ?? 0)
           }
         }
         .buttonStyle(.quietRow(isSelected: workspace.trail.current == Spot(

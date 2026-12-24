@@ -14,6 +14,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   chat_message: 'chat',
   chat_session: undefined,
   prd: 'prd',
+  prd_writing: 'prd',
   task: 'task',
   build: 'build',
   build_step: 'build',

@@ -75,9 +75,9 @@ export class TaskService {
   prdStage(requestId: string): PrdStage {
     const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd');
     if (last?.state === 'waiting') return 'deciding';
-    return last?.state === 'approved' && !this.requestPrdService.find(requestId).left.length
-      ? 'settled'
-      : 'drafting';
+    if (last?.state !== 'approved') return 'drafting';
+    const { left, waiting } = this.requestPrdService.find(requestId);
+    return left.length || waiting.length ? 'drafting' : 'settled';
   }
 
   /** PRD와 함께 확정할 것이 바뀌었을 때, 앞의 것을 보고 한 확정을 거두고 새로 올려요. */

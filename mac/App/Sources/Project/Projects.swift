@@ -14,7 +14,13 @@ final class Projects {
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    // 끝에 `/`가 붙은 채로 남긴 주소가 있으면 같은 서버가 둘이 돼요.
     recent = (defaults.stringArray(forKey: Self.key) ?? []).compactMap(Project.init(rawValue:))
+      .reduce(into: []) { recent, project in
+        if !recent.contains(project) {
+          recent.append(project)
+        }
+      }
   }
 
   /// 앱을 켜고 처음 여는 창에서는 마지막에 보던 프로젝트로 돌아가요.

@@ -14,22 +14,19 @@ final class PrdDesk {
 
   let feed: Feed<RequestPrd>
   let errand: Errand<Job> = .init()
-  @ObservationIgnored private let requestId: String
-  @ObservationIgnored private let workspace: Workspace
-
-  init(requestId: String, workspace: Workspace) {
-    self.requestId = requestId
-    self.workspace = workspace
-    let client = workspace.server.client
-    feed = Feed([.prd, .request, .team]) {
-      try await client.getPrd(path: .init(id: requestId)).ok.body.json
-    }
-  }
-
   /// 고치고 있지 않으면 없어요. 다른 화면에 다녀와도 적던 것이 남아 있어요.
-  var editing: PrdEditing? {
-    get { workspace.requestDesk.edits[requestId] }
-    set { workspace.requestDesk.edits[requestId] = newValue }
+  var editing: PrdEditing?
+  @ObservationIgnored private let id: Request.ID
+  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let toaster: Toaster
+
+  init(id: Request.ID, server: Server, toaster: Toaster) {
+    self.id = id
+    self.server = server
+    self.toaster = toaster
+    feed = Feed([.prd, .request, .team]) {
+      try await server.client.getPrd(path: .init(id: id)).ok.body.json
+    }
   }
 
   /// 더한 줄에서 꼭 적어야 하는 칸을 모두 적었는지예요.
@@ -43,8 +40,9 @@ final class PrdDesk {
     return value.prd?.value1
   }
 
+  /// 이미 고치고 있으면 적던 것을 이어서 고쳐요.
   func edit() {
-    editing = feed.value.flatMap(PrdEditing.init)
+    editing = editing ?? feed.value.flatMap(PrdEditing.init)
   }
 
   func discard() {
@@ -59,26 +57,29 @@ final class PrdDesk {
     errand.dismissRefusal()
   }
 
+  /// 저장하는 동안 이어 적은 것이 있으면 양식을 닫지 않고 이어서 고쳐요.
   func save() async {
-    guard let editing, isFilled else { return }
-    let isSaved = await errand.run(.save) {
-      let saved = try await workspace.server.client.putPrd(
-        path: .init(id: requestId),
-        body: .json(editing.draft.form(version: editing.version)),
+    guard let sent = editing else { return }
+    await errand.run(.save) {
+      let saved = try await server.client.putPrd(
+        path: .init(id: id),
+        body: .json(sent.draft.form(version: sent.version)),
       ).ok.body.json
       feed.replace(with: saved)
-    }
-    if isSaved {
-      self.editing = nil
-      workspace.toaster.show("PRD를 고쳤어요")
+      if editing != sent, let next = PrdEditing(saved) {
+        editing?.carryOn(from: sent, to: next)
+      } else {
+        editing = nil
+      }
+      toaster.show("PRD를 고쳤어요")
     }
   }
 
   func rewrite() async {
     await errand.run(.rewrite) {
-      let started = try await workspace.server.client.postPrd(path: .init(id: requestId))
-        .created.body.json
-      feed.replace(with: started)
+      try await feed.replace(
+        with: server.client.postPrd(path: .init(id: id)).created.body.json
+      )
     }
   }
 }

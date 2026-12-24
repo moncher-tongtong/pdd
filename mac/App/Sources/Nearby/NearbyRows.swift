@@ -17,7 +17,7 @@ struct NearbyRows: View {
         }
       }
       .font(.subheadline)
-      .foregroundStyle(.tertiary)
+      .foregroundStyle(.secondary)
       .padding(.leading, 8)
       .padding(.bottom, 4)
       ForEach(projects) { project in
@@ -55,7 +55,7 @@ private struct NearbyRow: View {
         .accessibilityHidden(true)
       Text(project.name)
       Spacer()
-      Text(project.mac).font(.callout).foregroundStyle(.tertiary)
+      Text(project.mac).font(.callout).foregroundStyle(.secondary)
       if isOpening {
         ProgressView().controlSize(.mini)
       }

@@ -15,8 +15,7 @@ struct PrdScreen: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(14)
-    .background(Theme.raised, in: .rect(cornerRadius: 10))
-    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline) }
+    .raisedBox()
     .accessibilityElement(children: .combine)
   }
 }

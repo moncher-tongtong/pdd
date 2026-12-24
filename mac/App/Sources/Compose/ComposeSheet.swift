@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 새 아이디어나 작업을 적어서 올려요. 닫아도 적던 글이 남아요.
+/// 새 아이디어나 작업을 적어서 올려요. 닫아도 적던 글이 남아요. 올리는 동안에는 닫지 못해서, 올리지 못한 까닭을 놓치지 않아요.
 struct ComposeSheet: View {
   let composing: Composing
   let workspace: Workspace
@@ -23,6 +23,7 @@ struct ComposeSheet: View {
           .buttonStyle(.plain)
           .foregroundStyle(.secondary)
           .keyboardShortcut(.cancelAction)
+          .disabled(isBusy)
       }
       DraftFields(draft: $composer.draft, kind: composing.kind).disabled(isBusy)
       Theme.hairline.frame(height: 1).padding(.horizontal, -20)
@@ -36,6 +37,7 @@ struct ComposeSheet: View {
     }
     .padding(20)
     .frame(width: 750)
+    .interactiveDismissDisabled(isBusy)
     .onAppear { composer.open(at: composing.place) }
   }
 

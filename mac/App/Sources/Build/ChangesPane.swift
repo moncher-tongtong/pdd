@@ -4,14 +4,14 @@ import SwiftUI
 /// 만들면서 바뀐 파일을 하나씩 읽어요.
 struct ChangesPane: View {
   let workspace: Workspace
+  let build: Feed<RequestBuild>
   @State private var files: Feed<[ChangedFile]>
-  @State private var build: Feed<RequestBuild>
 
   init(request: Request, workspace: Workspace) {
     self.workspace = workspace
     let server = workspace.server
     let id = request.id
-    _build = State(initialValue: .build(of: id, on: server))
+    build = workspace.requestDesk.build(of: id).build
     _files = State(initialValue: Feed([.build]) {
       try await server.client.getBuildChanges(path: .init(id: id)).ok.body.json
         .map(ChangedFile.init)
@@ -37,6 +37,5 @@ struct ChangesPane: View {
       }
     }
     .task { await files.follow(workspace.live) }
-    .task { await build.follow(workspace.live) }
   }
 }

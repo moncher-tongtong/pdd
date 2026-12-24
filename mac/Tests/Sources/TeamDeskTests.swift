@@ -84,4 +84,24 @@ struct TeamDeskTests {
       .map(\.count)
     #expect(counts == [1, 2, 1])
   }
+
+  @Test
+  func `더하는 동안 또 더하면 보내지 않아서 같은 사람이나 역할이 둘 생기지 않아요`() async throws {
+    let (_, desk) = try await open()
+    for operation in ["postMember", "postRole", "postPolicy"] {
+      try fake.answer(operation, status: 201, with: team)
+    }
+    let adds: [(operation: String, add: @MainActor () async -> Bool)] = [
+      ("postMember", { await desk.addMember(name: "하린", email: "") }),
+      ("postRole", { await desk.addRole("개발") }),
+      ("postPolicy", { await desk.add(.init(label: "개발", when: "구조를 바꾸는 것", needs: [])) }),
+    ]
+    for (operation, add) in adds {
+      async let first = add()
+      async let second = add()
+      #expect(await [first, second].count(where: \.self) == 1)
+      #expect(fake.receivedCount(of: operation) == 1)
+      #expect(await add())
+    }
+  }
 }

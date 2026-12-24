@@ -37,9 +37,11 @@ extension Project {
     self.init(rawValue: address.contains("://") ? address : "http://\(address)")
   }
 
+  /// 서버의 주소는 끝에 붙은 `/`를 떼요. 남겨 두면 부르는 주소에서 `/`가 겹쳐 서버가 알아듣지 못해요.
   init?(rawValue: String) {
+    let address = rawValue.hasPrefix("file:") ? rawValue : rawValue.replacing(/\/+$/, with: "")
     guard
-      let url = URL(string: rawValue),
+      let url = URL(string: address),
       url.isFileURL || url.host() != nil && ["http", "https"].contains(url.scheme)
     else { return nil }
     self.url = url

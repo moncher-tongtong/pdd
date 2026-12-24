@@ -27,7 +27,7 @@ struct ProjectPicker: View {
         VStack(alignment: .leading, spacing: 2) {
           Text("최근에 연 것")
             .font(.subheadline)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .padding(.leading, 8)
             .padding(.bottom, 4)
           ForEach(projects.recent, id: \.self) { project in

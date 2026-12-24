@@ -35,6 +35,7 @@ const now = (): number => Date.now() / 1000;
 type Doing = Pick<BuildStep, 'kind' | 'text'>;
 
 const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기다려요.' };
+const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있어요.' };
 
 interface Running {
   id: number;
@@ -93,7 +94,9 @@ export class RequestBuildService implements OnModuleDestroy {
   private now(requestId: string): RequestBuildResponse {
     if (this.running?.requestId === requestId) {
       const { state, merging, doing, startedAt, abort } = this.running;
-      return { state: merging ? 'merging' : state, doing, startedAt, cancelable: !abort.signal.aborted };
+      if (abort.signal.aborted)
+        return { state: 'canceling', cancelingMerge: merging, doing: CANCELING, cancelable: false };
+      return { state: merging ? 'merging' : state, doing, startedAt, cancelable: true };
     }
     const looked = this.queue.get(requestId);
     if (looked !== undefined)

@@ -6,11 +6,6 @@ struct IdeaSummary: View {
   let idea: Idea
   let desk: IdeaDesk
 
-  private var trouble: String? {
-    idea.problem ??
-      (idea.summaryState.value1 == .stale ? "아이디어를 정리하지 못했어요." : nil)
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Group {
@@ -21,9 +16,9 @@ struct IdeaSummary: View {
         }
       }
       .font(.callout.weight(.medium))
-      if let trouble, idea.summarizingSince == nil, idea.allows(.summarize) {
+      if let trouble = idea.trouble {
         VStack(alignment: .leading, spacing: 10) {
-          RefusalLabel(reason: trouble)
+          ReasonText(text: trouble).foregroundStyle(Theme.returned)
           Button { Task { await desk.summarize(idea.id) } } label: {
             BusyLabel(title: "다시 정리하기", isBusy: desk.errand.running?.action == .summarize)
           }

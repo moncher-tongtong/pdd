@@ -28,7 +28,7 @@ struct BondEnds: View {
         Image(systemName: symbol).foregroundStyle(.tertiary).accessibilityHidden(true)
         Text(map.label(of: end) ?? end)
         Spacer()
-        Text(LinkSort(bond.kind.value1).label).foregroundStyle(.tertiary)
+        Text(LinkSort(bond.kind.value1).label).foregroundStyle(.secondary)
       }
     }
     .buttonStyle(.quietRow(isSelected: false))

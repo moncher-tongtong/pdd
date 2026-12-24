@@ -18,19 +18,21 @@ struct DecisionProperties: View {
           let glyph = StatusGlyph(decision)
           PropertyLine(title: "상태", value: glyph.label) { glyph }
           PropertyLine(title: "종류", value: decision.topic) {
-            Image(systemName: decision.kind == .ask ? "questionmark.bubble" : "doc.text")
+            Image(systemName: decision.kind == .ask ? "questionmark.bubble" : "checkmark.circle")
               .accessibilityHidden(true)
           }
+          PropertyDate(title: "올라온 때", date: decision.createdAt)
           if let product {
             PropertyLine(title: "제품", value: product) {
               Image(systemName: Page.features.symbol).accessibilityHidden(true)
             }
           }
-          PropertyLine(
-            title: "올라온 때",
-            value: decision.createdAt.formatted(.dateTime.month().day().hour().minute()),
-          ) {
-            Image(systemName: "calendar").accessibilityHidden(true)
+          if decision.kind == .prd {
+            PropertyLine(title: "확정할 PRD", value: "PRD 열기") {
+              workspace.openRequest(of: decision)
+            } icon: {
+              Image(systemName: Page.requests.symbol).accessibilityHidden(true)
+            }
           }
           if
             decision.kind == .prd,

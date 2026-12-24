@@ -10,7 +10,7 @@ struct ConnectionNotice: View {
         ProgressView().controlSize(.mini).frame(width: 16)
         VStack(alignment: .leading, spacing: 2) {
           Text("다시 잇고 있어요")
-          Text(reason).font(.caption).foregroundStyle(.tertiary)
+          Text(reason).font(.caption)
             .fixedSize(horizontal: false, vertical: true)
         }
       }

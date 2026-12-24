@@ -95,7 +95,13 @@ export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdD
   prd?: PrdDto;
   @ApiPropertyOptional({ description: '내놓은 PRD를 가리켜요. 내용이 바뀌면 달라져요.' }) version?: number;
   @ApiPropertyOptional({ description: '지금 내가 바로 고칠 수 없는 까닭이에요.' }) locked?: string;
-  @ApiProperty({ type: [String], description: '만들기 전에 정해야 하는 것이에요.' }) left!: string[];
+  @ApiProperty({ type: [String], description: '만들기 전에 이야기해서 정해야 하는 것이에요.' })
+  left!: string[];
+  @ApiProperty({
+    type: [String],
+    description: '만들기 전에 역할이나 참여자의 결정을 받아야 하는 물음이에요.',
+  })
+  waiting!: string[];
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */

@@ -10,7 +10,7 @@ struct FeatureRow: View {
     HStack(spacing: 10) {
       RuleGlyph(state: entry.state).frame(width: 16)
       Text(entry.feature.label).layoutPriority(1)
-      Text(entry.feature.text).font(.callout).foregroundStyle(.tertiary)
+      Text(entry.feature.text).font(.callout).foregroundStyle(.secondary)
       Spacer(minLength: 12)
       FlagChips(flags: entry.feature.flags)
       if showsProduct {
@@ -18,7 +18,7 @@ struct FeatureRow: View {
       }
       Text(entry.feature.ruleCount == 0 ? "" : "규칙 \(entry.feature.ruleCount)개")
         .font(.subheadline)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(.secondary)
         .monospacedDigit()
         .frame(width: 60, alignment: .trailing)
     }

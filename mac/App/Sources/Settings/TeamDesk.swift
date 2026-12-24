@@ -42,7 +42,7 @@ final class TeamDesk {
   }
 
   func addMember(name: String, email: String) async -> Bool {
-    await save(.newMember) { client, _ in
+    await add(.newMember) { client, _ in
       let form = Components.Schemas.MemberFormDto(name: name, email: email, roles: [])
       return try await client.postMember(body: .json(form)).created.body.json
     }
@@ -75,7 +75,7 @@ final class TeamDesk {
   }
 
   func addRole(_ label: String) async -> Bool {
-    await save(.newRole) { client, _ in
+    await add(.newRole) { client, _ in
       try await client.postRole(body: .json(.init(label: label))).created.body.json
     }
   }
@@ -101,7 +101,7 @@ final class TeamDesk {
   }
 
   func add(_ form: Components.Schemas.PolicyFormDto) async -> Bool {
-    await save(.newPolicy) { client, _ in
+    await add(.newPolicy) { client, _ in
       try await client.postPolicy(body: .json(form)).created.body.json
     }
   }
@@ -123,6 +123,15 @@ final class TeamDesk {
     await save(.policy(policy.id)) { client, _ in
       try await client.deletePolicy(path: .init(id: policy.id)).ok.body.json
     }
+  }
+
+  /// 더했으면 참이에요. 앞서 더한 것이 끝나지 않았으면 같은 것이 둘 생기지 않게 보내지 않아요.
+  private func add(
+    _ row: Row,
+    _ change: @escaping (Client, Team?) async throws -> Team,
+  ) async -> Bool {
+    guard !isSaving(row) else { return false }
+    return await save(row, change)
   }
 
   /// 저장했으면 참이에요.

@@ -27,6 +27,7 @@ const GROUP: Record<Phase, Group> = {
   building: 'making',
   checking: 'making',
   asking: 'making',
+  canceling: 'making',
   stopped: 'making',
   built: 'review',
   merging: 'review',
@@ -71,7 +72,7 @@ export class RequestStatusService {
       mine: author === team.me,
       joined: participants.includes(team.me),
       phase,
-      group: GROUP[phase],
+      group: build.cancelingMerge ? GROUP.merging : GROUP[phase],
       note: working(this.requestChatService.find(id)) ?? noteOn(phase, build, prd),
       actions: this.actions(request, team, phase, build, prd),
     };
@@ -125,7 +126,8 @@ function noteOn(
   if (doing) return { tone: 'busy', text: doing.text, since: startedAt };
   if (problem) return { tone: phase === 'asking' ? 'waiting' : 'stuck', text: problem };
   if (prd.problem) return { tone: 'stuck', text: prd.problem };
-  if (phase === 'drafting') return { tone: 'waiting', text: `정할 것이 ${prd.left.length}개 남았어요.` };
+  if (phase === 'drafting')
+    return { tone: 'waiting', text: `정할 것이 ${prd.left.length + prd.waiting.length}개 남았어요.` };
   if (phase === 'deciding') return { tone: 'waiting', text: '참여자의 확정을 기다려요.' };
   return held ? { tone: 'waiting', text: held } : undefined;
 }

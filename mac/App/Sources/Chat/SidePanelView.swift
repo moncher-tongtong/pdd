@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 본문 오른쪽에 요청의 속성이나 AI와의 대화를 펼쳐요. 도구 막대의 버튼이나 `I`와 `A`로 바꿔요.
+/// 본문 오른쪽에 요청의 속성이나 AI와의 대화를 펼쳐요. 도구 막대나 메뉴 막대에서 바꿔요.
 struct SidePanelView<Properties: View>: ViewModifier {
   let requestId: String
   let chatTitle: String
@@ -34,28 +34,11 @@ struct SidePanelView<Properties: View>: ViewModifier {
           Toggle(
             chatTitle,
             systemImage: "bubble.left.and.text.bubble.right",
-            isOn: Binding { panel.isShowing(.chat) } set: { _ in toggleChat() },
+            isOn: Binding { panel.isShowing(.chat) } set: { _ in workspace.toggleChat() },
           )
-          .help("\(chatTitle) (A)")
-          Toggle(
-            "속성",
-            systemImage: "sidebar.trailing",
-            isOn: Binding { panel.isShowing(.properties) } set: { _ in panel.toggle(.properties) },
-          )
-          .help("속성 (I)")
+          .help(chatTitle, keys: SidePanel.Kind.chat.keys)
+          PropertiesToggle(panel: panel)
         }
       }
-      .onKey { key in
-        switch key {
-        case "a": toggleChat()
-        case "i": panel.toggle(.properties)
-        default: return false
-        }
-        return true
-      }
-  }
-
-  private func toggleChat() {
-    workspace.toggleChat(of: requestId, in: panel)
   }
 }

@@ -31,6 +31,8 @@ final class Live {
 
   /// 끊기면 1초 뒤에 다시 이어요. 끊긴 동안 바뀐 것을 모르니 다시 이으면 모두에게 알려요.
   func run() async {
+    // 로그인이 풀려 창이 사라졌다가 돌아오면 처음 잇는 것처럼 시작해야, 이어지기 전과 뒤에 두 번 받지 않아요.
+    defer { status = .connecting }
     while !Task.isCancelled {
       do {
         let body = try await within(.seconds(10)) { [server] in

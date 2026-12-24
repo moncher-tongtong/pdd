@@ -79,6 +79,14 @@ describe('계정', () => {
     await expect(login(guest)).rejects.toThrow('이메일이나 비밀번호가 맞지 않아요.');
   });
 
+  it('이름과 이메일을 바꾸고 돌아와도 같은 사람이라고 알려요', async () => {
+    const { session } = await accounts.open(owner, HERE, true);
+    team.introduce(OWNER, { name: '민', email: 'min@example.com' });
+    const back = await login({ ...owner, email: 'min@example.com' });
+    expect(session.member).toBe(OWNER);
+    expect(back).toMatchObject({ session: { name: '민', member: OWNER } });
+  });
+
   it('비밀번호를 바꾸면 앞의 로그인이 풀리고 새 비밀번호로만 들어와요', async () => {
     const { token } = await accounts.open(owner, HERE, true);
     await expect(accounts.changePassword({ current: 'wrong', next: 'new password' })).rejects.toThrow(

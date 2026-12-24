@@ -19,7 +19,6 @@ struct CodeText: View {
 extension View {
   func codeBox() -> some View {
     frame(maxWidth: .infinity, alignment: .leading)
-      .background(Theme.raised, in: .rect(cornerRadius: 8))
-      .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
+      .raisedBox(cornerRadius: 8)
   }
 }

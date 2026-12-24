@@ -11,7 +11,7 @@ struct BusyNote: View {
       ProgressView().controlSize(.mini)
       Text(text)
       if let since {
-        ElapsedTime(since: since).foregroundStyle(.tertiary)
+        ElapsedTime(since: since)
       }
     }
     .foregroundStyle(.secondary)

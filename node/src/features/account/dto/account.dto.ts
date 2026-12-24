@@ -26,6 +26,7 @@ export class PasswordFormDto {
 export class SessionDto implements Pick<SessionResponse, keyof SessionDto> {
   @ApiProperty({ enum: SESSION_STATES, enumName: 'SessionState' }) state!: SessionState;
   @ApiProperty({ description: '서버가 맡은 앱 저장소의 폴더 이름이에요.' }) project!: string;
+  @ApiPropertyOptional({ description: '로그인한 사람의 id예요.' }) member?: string;
   @ApiPropertyOptional({ description: '로그인한 사람의 이름이에요.' }) name?: string;
   @ApiPropertyOptional({ description: '로그인한 사람의 이메일이에요.' }) email?: string;
 }

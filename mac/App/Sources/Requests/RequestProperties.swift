@@ -7,16 +7,16 @@ struct RequestProperties: View {
   let workspace: Workspace
   @Environment(\.openURL) private var openURL
 
-  private var startedAt: String {
-    Date(timeIntervalSince1970: request.createdAt)
-      .formatted(.dateTime.year().month().day().hour().minute())
-  }
-
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        BuildActions(request: request, workspace: workspace, place: .properties)
-          .padding(.horizontal, 8)
+        BuildActions(
+          request: request,
+          place: .properties,
+          toaster: workspace.toaster,
+          desk: workspace.requestDesk.build(of: request.id),
+        )
+        .padding(.horizontal, 8)
         VStack(alignment: .leading, spacing: 24) {
           PropertyGroup(title: "속성") {
             PropertyLine(title: "단계", value: request.phase.value1.label) {
@@ -25,9 +25,10 @@ struct RequestProperties: View {
             PropertyLine(title: "시작한 사람", value: "\(request.author) 님이 시작") {
               Avatar(name: request.author)
             }
-            PropertyLine(title: "시작한 때", value: startedAt) {
-              Image(systemName: "calendar").accessibilityHidden(true)
-            }
+            PropertyDate(
+              title: "시작한 때",
+              date: Date(timeIntervalSince1970: request.createdAt),
+            )
             if let place = request.place?.value1 {
               PropertyLine(title: "붙은 자리", value: place.label) {
                 workspace.open(place.id, on: .map)
@@ -58,7 +59,7 @@ struct RequestProperties: View {
               .textSelection(.enabled)
               .padding(.horizontal, 8)
           }
-          RemoveRequest(request: request, workspace: workspace)
+          RemoveRequest(request: request, desk: workspace.requestDesk)
         }
       }
       .padding(.horizontal, 8)

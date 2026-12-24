@@ -12,6 +12,8 @@ final class Feed<Value: Equatable & Sendable> {
   @ObservationIgnored private let topics: Set<Topic>
   @ObservationIgnored private let fetch: @Sendable () async throws -> Value
   @ObservationIgnored private var asked = 0
+  /// 지금 보여 주는 것이 몇 번째로 물은 답인지예요.
+  @ObservationIgnored private var answered = 0
 
   init(_ topics: Set<Topic>, fetch: @escaping @Sendable () async throws -> Value) {
     self.topics = topics
@@ -24,13 +26,15 @@ final class Feed<Value: Equatable & Sendable> {
     }
   }
 
+  /// 끝나면 부른 때나 그 뒤의 것을 보여 줘요. 받는 동안 또 불러도 기다리지 않고 자기 답을 받아요.
   func refresh() async {
     asked += 1
     let ticket = asked
     do {
       let received = try await fetch()
-      // 기다리는 동안 다시 물었거나 고쳤으면 그 전의 답이라 버려요.
-      guard ticket == asked else { return }
+      // 나중에 물은 답이 먼저 왔거나 기다리는 동안 고쳤으면 옛 답이라 버려요.
+      guard ticket > answered else { return }
+      answered = ticket
       if value != received {
         value = received
       }
@@ -45,6 +49,7 @@ final class Feed<Value: Equatable & Sendable> {
   /// 고친 뒤에 서버가 돌려준 것을 바로 보여 줘요.
   func replace(with value: Value) {
     asked += 1
+    answered = asked
     self.value = value
   }
 }

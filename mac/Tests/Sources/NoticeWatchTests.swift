@@ -25,27 +25,23 @@ struct NoticeWatchTests {
   }
 
   @Test
-  func `결정할 일을 보고 있으면 새 결정을 알리지 않지만, 창이 뒤에 있으면 알려요`() {
-    let first = Notice.fixture(id: "1")
-    let second = Notice.fixture(id: "2")
-    _ = watch.pick(from: [])
+  func `결정할 일 화면이어도 창이 뒤에 있으면 새 결정을 보고 있는 것이 아니에요`() {
+    let task = Notice.fixture(id: "1")
     workspace.go(to: .decisions)
     watch.isFront = true
-    #expect(watch.pick(from: [first]).isEmpty)
+    #expect(watch.isShowing(task))
     watch.isFront = false
-    #expect(watch.pick(from: [first, second]) == [second])
+    #expect(!watch.isShowing(task))
   }
 
   @Test
-  func `그 요청의 대화를 펼쳐 두었을 때만 AI가 답한 것을 알리지 않아요`() {
-    _ = watch.pick(from: [])
+  func `그 요청의 대화를 펼쳐 두었을 때만 AI가 답한 것을 보고 있어요`() {
     watch.isFront = true
     workspace.openChat(of: "open")
     let here = Notice.fixture(.answered, id: "1", of: "open")
-    let elsewhere = Notice.fixture(.answered, id: "2", of: "other")
-    #expect(watch.pick(from: [here, elsewhere]) == [elsewhere])
+    #expect(watch.isShowing(here))
+    #expect(!watch.isShowing(.fixture(.answered, id: "2", of: "other")))
     workspace.requestDesk.panel.toggle(.chat)
-    let folded = Notice.fixture(.answered, id: "3", of: "open")
-    #expect(watch.pick(from: [folded]) == [folded])
+    #expect(!watch.isShowing(here))
   }
 }

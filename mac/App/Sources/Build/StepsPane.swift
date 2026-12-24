@@ -5,15 +5,15 @@ import SwiftUI
 struct StepsPane: View {
   let request: Request
   let workspace: Workspace
+  let build: Feed<RequestBuild>
   @State private var steps: Feed<[BuildStep]>
-  @State private var build: Feed<RequestBuild>
 
   init(request: Request, workspace: Workspace) {
     self.request = request
     self.workspace = workspace
     let server = workspace.server
     let id = request.id
-    _build = State(initialValue: .build(of: id, on: server))
+    build = workspace.requestDesk.build(of: id).build
     _steps = State(initialValue: Feed([.build]) {
       try await server.client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
         .map { BuildStep($1, id: $0) }
@@ -30,7 +30,7 @@ struct StepsPane: View {
             if let note = request.note?.value1 {
               RequestNote(note: note)
             } else {
-              Text("만들기를 누르면 에이전트가 한 일이 여기에 차례로 나와요.")
+              Text("만들기를 누르면 AI가 한 일이 여기에 차례로 나와요.")
             }
           }
         } else {
@@ -41,6 +41,5 @@ struct StepsPane: View {
       }
     }
     .task { await steps.follow(workspace.live) }
-    .task { await build.follow(workspace.live) }
   }
 }

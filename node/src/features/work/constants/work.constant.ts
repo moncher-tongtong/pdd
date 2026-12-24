@@ -5,4 +5,13 @@
  *
  * 나머지는 PRD를 만드는 일이고 `BUILD_STATES`의 이름을 그대로 써요.
  */
-export const WORK_KINDS = ['summary', 'reply', 'prd', 'queued', 'building', 'checking', 'merging'] as const;
+export const WORK_KINDS = [
+  'summary',
+  'reply',
+  'prd',
+  'queued',
+  'building',
+  'checking',
+  'merging',
+  'canceling',
+] as const;

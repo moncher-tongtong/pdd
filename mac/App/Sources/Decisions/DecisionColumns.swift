@@ -12,10 +12,10 @@ struct DecisionColumns: View {
           DecisionList(desk: workspace.desk)
             .overlay {
               if workspace.desk.shown.isEmpty {
-                Text(workspace.desk.tab.emptyLabel).foregroundStyle(.tertiary)
+                Text(workspace.desk.tab.emptyLabel).foregroundStyle(.secondary)
               }
             }
-            .frame(minWidth: 280, maxWidth: 360)
+            .frame(width: min(max(geometry.size.width * 0.4, 280), 360))
           Theme.hairline.frame(width: 1).ignoresSafeArea()
         }
         DecisionDetail(decision: decision, workspace: workspace).id(decision.id)

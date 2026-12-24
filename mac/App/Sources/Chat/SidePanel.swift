@@ -7,6 +7,18 @@ final class SidePanel {
   enum Kind {
     case properties
     case chat
+
+    /// 메뉴 막대에서 ⌘과 함께 누르는 글자예요.
+    var letter: Character {
+      switch self {
+      case .properties: "i"
+      case .chat: "j"
+      }
+    }
+
+    var keys: String {
+      "⌘\(letter.uppercased())"
+    }
   }
 
   private(set) var kind: Kind = .properties

@@ -53,6 +53,8 @@ class FakeWriter extends PrdWriter {
 let root: string;
 let writer: FakeWriter;
 let prds: RequestPrdService;
+/** 같은 파일로 서버를 새로 켠 것이에요. */
+let started: () => RequestPrdService;
 let requests: FeatureRequestService;
 let database: SqliteDatabase;
 let id: string;
@@ -64,14 +66,16 @@ beforeEach(() => {
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
   const chats = new SqliteRequestChatRepository(database);
-  prds = new RequestPrdService(
-    requests,
-    definitions,
-    new TeamService(new SqliteTeamRepository(database)),
-    chats,
-    new SqliteRequestPrdRepository(database),
-    choosing(() => ({ id: 'claude', prd: writer })),
-  );
+  started = () =>
+    new RequestPrdService(
+      requests,
+      definitions,
+      new TeamService(new SqliteTeamRepository(database)),
+      chats,
+      new SqliteRequestPrdRepository(database),
+      choosing(() => ({ id: 'claude', prd: writer })),
+    );
+  prds = started();
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   chats.add(id, { author: 'person', text: '친구에게요' });
 });
@@ -141,14 +145,14 @@ describe('요청의 PRD', () => {
     const heard: PrdVersion[] = [];
     prds.written.subscribe((version) => heard.push(version));
     await written({ ...SETTLED, asks: [ASK] });
-    expect(prds.find(id)).toMatchObject({ state: 'open', left: ['결정을 기다려요: 돈을 받나요?'] });
+    expect(prds.find(id)).toMatchObject({ state: 'open', left: [], waiting: ['돈을 받나요?'] });
     expect(heard).toMatchObject([{ settled: false, asks: [ASK] }]);
     await written({ ...SETTLED, asks: [{ ...ASK, question: '무료인가요?' }] });
     await written(SETTLED);
     expect(prds.find(id).prd?.asks).toEqual([ASK]);
     prds.settle(id, 'price', '무료로 시작해요.');
     await written(SETTLED);
-    expect(prds.find(id)).toMatchObject({ state: 'settled', left: [] });
+    expect(prds.find(id)).toMatchObject({ state: 'settled', left: [], waiting: [] });
     expect(prds.find(id).prd?.asks).toEqual([{ ...ASK, answer: '무료로 시작해요.' }]);
   });
 
@@ -213,11 +217,28 @@ describe('요청의 PRD', () => {
     expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SETTLED });
   });
 
-  it('적지 못하면 까닭을 남기고, 다시 적을 수 있어요', async () => {
+  it('적지 못하면 까닭을 남기고, 서버를 다시 켜도 다시 적을 때까지 멈춘 것으로 둬요', async () => {
     prds.rewrite(id);
     writer.calls[0].fail('로그인해요');
     await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'stopped', problem: '로그인해요' }));
+    expect(started().find(id)).toMatchObject({
+      state: 'stopped',
+      problem: '이야기를 PRD에 다 옮겨 적지 못했어요.',
+    });
     await written(SETTLED);
+    expect(prds.find(id).state).toBe('settled');
+  });
+
+  it('적는 동안 서버가 꺼지면 멈춘 것으로 두고, 다시 적으면 풀려요', async () => {
+    await written(SETTLED);
+    prds = started();
+    expect(prds.find(id)).toMatchObject({ state: 'settled' });
+    prds.rewrite(id);
+    prds = started();
+    const problem = '이야기를 PRD에 다 옮겨 적지 못했어요.';
+    expect(prds.find(id)).toMatchObject({ state: 'stopped', problem, prd: SETTLED, locked: undefined });
+    await written(SETTLED);
+    prds = started();
     expect(prds.find(id).state).toBe('settled');
   });
 

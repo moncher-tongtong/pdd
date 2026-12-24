@@ -15,34 +15,16 @@ struct RemoveRequestTests {
     workspace.open("a", on: .requests)
   }
 
-  private func request(direct: Bool) -> Request {
-    .init(
-      id: "a",
-      label: "인사말 바꾸기",
-      idea: "늘 같은 말이에요.",
-      direct: direct,
-      author: "폴",
-      participants: ["폴"],
-      deployNow: false,
-      createdAt: 0,
-      mine: true,
-      joined: true,
-      phase: .init(value1: .drafting),
-      group: .init(value1: .drafting),
-      actions: [],
-    )
-  }
-
   @Test
   func `지우면 목록으로 돌아가고 남은 아이디어로 가는 길을 알려요`() async {
-    await errand.remove(request(direct: false), from: workspace)
+    await errand.remove(.fixture(), from: workspace)
     #expect(workspace.trail.current == Spot(page: .requests))
     #expect(workspace.toaster.toast?.spot == Spot(page: .ideas, item: "a"))
   }
 
   @Test
   func `아이디어 없이 시작한 것을 지우면 없는 아이디어로 보내지 않아요`() async {
-    await errand.remove(request(direct: true), from: workspace)
+    await errand.remove(.fixture(direct: true), from: workspace)
     #expect(workspace.toaster.toast != nil)
     #expect(workspace.toaster.toast?.spot == nil)
   }
@@ -63,11 +45,12 @@ struct RemoveRequestTests {
       prd: .init(value1: blank),
       version: 1,
       left: [],
+      waiting: [],
     )
-    workspace.requestDesk.edits["a"] = PrdEditing(prd)
+    workspace.requestDesk.prd(of: "a").editing = PrdEditing(prd)
     #expect(workspace.requestDesk.isEditing("a"))
-    await errand.remove(request(direct: false), from: workspace)
-    #expect(workspace.requestDesk.edits.isEmpty)
+    await errand.remove(.fixture(), from: workspace)
+    #expect(!workspace.requestDesk.isEditing("a"))
   }
 
   @Test
@@ -76,14 +59,14 @@ struct RemoveRequestTests {
     fake.whileAnswering("deleteRequest") {
       await workspace.open("b", on: .requests)
     }
-    await errand.remove(request(direct: true), from: workspace)
+    await errand.remove(.fixture(direct: true), from: workspace)
     #expect(workspace.trail.current == Spot(page: .requests, item: "b"))
   }
 
   @Test
   func `지우지 못하면 보던 것을 그대로 두고 까닭을 보여 줘요`() async throws {
     try fake.refuse("deleteRequest", status: 409, because: "만드는 동안에는 지울 수 없어요.")
-    await errand.remove(request(direct: true), from: workspace)
+    await errand.remove(.fixture(direct: true), from: workspace)
     #expect(workspace.trail.current == Spot(page: .requests, item: "a"))
     #expect(errand.refusal == "만드는 동안에는 지울 수 없어요.")
     #expect(workspace.toaster.toast == nil)

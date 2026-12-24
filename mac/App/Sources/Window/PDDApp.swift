@@ -19,6 +19,7 @@ struct PDDApp: App {
     .commands {
       SettingsMenu()
       NewMenu()
+      ViewMenu()
       GoMenu()
       DeskMenu()
     }

@@ -37,5 +37,6 @@ describe('지금 하는 일', () => {
       ['prd', 4],
       ['queued', undefined],
     ]);
+    expect(working({}, { state: 'canceling' })).toEqual([['canceling', undefined]]);
   });
 });

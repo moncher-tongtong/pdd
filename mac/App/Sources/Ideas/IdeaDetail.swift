@@ -7,12 +7,28 @@ struct IdeaDetail: View {
   let workspace: Workspace
   @State private var scroll: ScrollPosition = .init()
 
+  private var isEditing: Binding<Bool> {
+    Binding { workspace.ideaDesk.edits[idea.id] != nil } set: { isEditing in
+      if !isEditing {
+        workspace.ideaDesk.edits[idea.id] = nil
+      }
+    }
+  }
+
+  private var isRemoving: Binding<Bool> {
+    Binding { workspace.ideaDesk.removing == idea.id } set: { isRemoving in
+      if !isRemoving {
+        workspace.ideaDesk.removing = nil
+      }
+    }
+  }
+
   var body: some View {
-    @Bindable var desk = workspace.ideaDesk
+    let desk = workspace.ideaDesk
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
         VStack(alignment: .leading, spacing: 10) {
-          Text(idea.label).font(.system(size: 24, weight: .semibold))
+          DetailTitle(text: idea.label)
           RefusalLabel(reason: desk.refusal(of: .remove, on: idea.id))
         }
         IdeaSummary(idea: idea, desk: desk)
@@ -36,23 +52,19 @@ struct IdeaDetail: View {
         }
       }
     }
-    .modifier(SideColumn(isOpen: desk.showsProperties, width: 280 ... 280) {
+    .modifier(SideColumn(isOpen: desk.panel.isOpen, width: 280 ... 280) {
       IdeaProperties(idea: idea, workspace: workspace)
     })
     .toolbar { IdeaTools(idea: idea, desk: desk) }
     .onKey { key in
       guard key == "e", idea.allows(.edit) else { return false }
-      desk.editing = idea
+      desk.edits[idea.id] = Draft(idea)
       return true
     }
-    .sheet(item: $desk.editing) { IdeaEditor(idea: $0, desk: desk) }
-    .confirmationDialog("이 아이디어를 지울까요?", isPresented: $desk.asksRemoval) {
+    .sheet(isPresented: isEditing) { IdeaEditor(idea: idea, desk: desk) }
+    .confirmationDialog("이 아이디어를 지울까요?", isPresented: isRemoving) {
       Button("지우기", role: .destructive) {
-        Task {
-          if await desk.remove(idea) {
-            workspace.go(to: .ideas)
-          }
-        }
+        Task { await desk.remove(idea, from: workspace) }
       }
     } message: {
       Text("의견과 정리한 내용까지 모두 사라지고 되살릴 수 없어요.")

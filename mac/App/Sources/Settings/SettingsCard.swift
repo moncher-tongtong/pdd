@@ -15,7 +15,6 @@ struct SettingsCard<Rows: View>: View {
         }
       }
     }
-    .background(Theme.raised, in: .rect(cornerRadius: 10))
-    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline) }
+    .raisedBox()
   }
 }

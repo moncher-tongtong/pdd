@@ -5,7 +5,7 @@ extension Workspace {
     let open = (desk.queue.decisions ?? []).map { decision in
       PaletteCommand(
         id: "decision \(decision.id)",
-        section: .decisions,
+        section: decision.state == .waiting ? .decisions : .closedDecisions,
         title: decision.label,
         detail: decision.ask?.question ?? decision.topic,
         glyph: .status(StatusGlyph(decision)),
@@ -38,8 +38,8 @@ extension Workspace {
           section: .now,
           title: "AI에게 물어보기",
           glyph: .symbol("bubble.left.and.text.bubble.right"),
-          shortcut: "A",
-        ) { self.toggleChat(of: decision.requestId, in: visibleDesk.panel) },
+          shortcut: SidePanel.Kind.chat.keys,
+        ) { self.toggleChat() },
         PaletteCommand(
           id: "open request",
           section: .now,

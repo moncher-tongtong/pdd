@@ -14,6 +14,7 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiPropertyOptional({ description: '만들거나 합치기 시작한 때예요. 1970년부터 센 초예요.' })
   startedAt?: number;
   @ApiProperty() cancelable!: boolean;
+  @ApiPropertyOptional({ description: '취소하는 것이 합치기인지예요.' }) cancelingMerge?: boolean;
   @ApiPropertyOptional({ description: '만들지 못했거나 이어 가지 못하는 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
   @ApiPropertyOptional({ description: '내가 만들거나 취소하거나 합칠 수 없는 까닭이에요.' }) locked?: string;

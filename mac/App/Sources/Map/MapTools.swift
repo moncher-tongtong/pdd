@@ -25,20 +25,13 @@ struct MapTools: View {
 
   @ContentBuilder
   private func notes(isBrief: Bool) -> some View {
-    MapNote(
-      title: "맞지 않는 곳",
-      detail: "코드와 기능 맵이 맞지 않는 곳이에요.",
-      lines: desk.feed.value?.problems ?? [],
-      symbol: "exclamationmark.triangle",
-      color: Theme.waiting,
-      isBrief: isBrief,
-    )
+    MapNote(problems: desk.feed.value?.problems ?? [], isBrief: isBrief)
     MapNote(
       title: "원격에만 있는 플래그",
       detail: "원격에는 있지만 코드에서 쓰지 않는 플래그예요.",
       lines: desk.flags.value?.stale ?? [],
       symbol: "switch.2",
-      color: .secondary,
+      color: Theme.secondary,
       isBrief: isBrief,
     )
   }

@@ -17,14 +17,18 @@ final class Notifier: NSObject {
   }
 
   /// 어느 프로젝트에서 온 알림인지예요. 알림에 담아 두었다가 누르면 꺼내요.
-  struct Announcement: Codable {
+  struct Announcement: Codable, Identifiable {
     let project: Project
     let notice: Notice
+
+    var id: String {
+      "\(project.rawValue) \(notice.id)"
+    }
   }
 
   private struct Window {
     let project: Project
-    let workspace: Workspace
+    let watch: NoticeWatch
   }
 
   private nonisolated static let key = "notices"
@@ -36,6 +40,8 @@ final class Notifier: NSObject {
 
   private(set) var permission: Permission = .unasked
   private var windows: [Window] = []
+  /// 어느 창에서든 새로 생겼다고 한 번 전한 일이에요.
+  @ObservationIgnored private var met: Set<Announcement.ID> = []
 
   /// 프로젝트의 창을 앞으로 가져오거나 새로 여는 방법이에요. 창이 하나라도 뜬 뒤에 알 수 있어요.
   @ObservationIgnored var raise: ((Project) -> Void)? {
@@ -62,7 +68,7 @@ final class Notifier: NSObject {
   /// 열린 프로젝트마다 내가 결정할 일을 더한 수예요. 같은 프로젝트를 두 창에서 열어도 한 번만 세요.
   var decisionCount: Int {
     Dictionary(
-      windows.map { ($0.project, $0.workspace.desk.queue.mineCount) },
+      windows.map { ($0.project, $0.watch.workspace.desk.queue.mineCount) },
       uniquingKeysWith: max,
     )
     .values
@@ -105,28 +111,36 @@ final class Notifier: NSObject {
   /// 창이 떠 있는 동안 그 창에서 새로 생긴 일을 알려요.
   func follow(_ watch: NoticeWatch, in project: Project) async {
     let workspace = watch.workspace
-    windows.append(Window(project: project, workspace: workspace))
-    defer { windows.removeAll { $0.workspace === workspace } }
+    windows.append(Window(project: project, watch: watch))
+    defer { windows.removeAll { $0.watch === watch } }
     if let clicked, clicked.project == project {
       self.clicked = nil
       workspace.open(clicked.notice)
     }
     await watch.follow { notice in
-      if isOn {
+      let announcement = Announcement(project: project, notice: notice)
+      if isNews(announcement), isOn {
         show(
           notice.label,
           body: notice.kind.value1.label,
-          id: "\(project.rawValue) \(notice.id)",
-          for: Announcement(project: project, notice: notice),
+          id: announcement.id,
+          for: announcement,
         )
       }
+    }
+  }
+
+  /// 같은 프로젝트를 여러 창에서 열어도 한 번만 알리고, 그 가운데 한 창에서라도 보고 있으면 알리지 않아요.
+  func isNews(_ announcement: Announcement) -> Bool {
+    met.insert(announcement.id).inserted && !windows.contains { window in
+      window.project == announcement.project && window.watch.isShowing(announcement.notice)
     }
   }
 
   /// 알림을 눌렀을 때예요. 프로젝트가 열려 있지 않으면 열릴 때까지 기다렸다가 보여 줘요.
   func open(_ announcement: Announcement) {
     if let window = windows.last(where: { $0.project == announcement.project }) {
-      window.workspace.open(announcement.notice)
+      window.watch.workspace.open(announcement.notice)
     } else {
       clicked = announcement
     }

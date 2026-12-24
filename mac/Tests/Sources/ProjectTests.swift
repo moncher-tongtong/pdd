@@ -7,8 +7,10 @@ struct ProjectTests {
   @Test(arguments: [
     ("127.0.0.1:3000", "http://127.0.0.1:3000"),
     ("https://pdd.example.com", "https://pdd.example.com"),
+    ("http://127.0.0.1:3000/", "http://127.0.0.1:3000"),
+    ("https://pdd.example.com/shop//", "https://pdd.example.com/shop"),
   ])
-  func `주소만 적어도 서버로 알아들어요`(address: String, url: String) {
+  func `주소만 적거나 끝에 빗금을 붙여도 서버로 알아들어요`(address: String, url: String) {
     #expect(Project(address: address)?.rawValue == url)
   }
 
@@ -30,5 +32,17 @@ struct ProjectTests {
     #expect(Projects(defaults: defaults).recent.map(\.name) == ["Shop", "Other"])
     #expect(projects.resumed() == shop)
     #expect(projects.resumed() == nil)
+  }
+
+  @Test
+  func `끝에 빗금을 붙여 열었던 서버와 떼고 열었던 서버는 하나로 봐요`() throws {
+    let name = "ProjectTests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set(
+      ["http://127.0.0.1:3000", "file:///tmp/Shop/", "http://127.0.0.1:3000/"],
+      forKey: "recentProjects",
+    )
+    #expect(Projects(defaults: defaults).recent.map(\.name) == ["127.0.0.1:3000", "Shop"])
   }
 }

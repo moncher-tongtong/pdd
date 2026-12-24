@@ -8,10 +8,7 @@ struct SubmitButton: View {
 
   var body: some View {
     Button { Task { await submit() } } label: {
-      HStack(spacing: 6) {
-        BusyLabel(title: title, isBusy: isBusy)
-        Text("⌘↩").font(.caption).opacity(0.7).accessibilityHidden(true)
-      }
+      KeyLabel(title: title, keys: "⌘↩", isBusy: isBusy)
     }
     .keyboardShortcut(.return)
     .buttonBorderShape(.capsule)

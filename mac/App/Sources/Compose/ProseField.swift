@@ -12,7 +12,7 @@ struct ProseField: View {
   var body: some View {
     // 빈칸을 붙여서 줄을 막 바꿔 비어 있는 마지막 줄도 재요.
     Text(text.isEmpty ? prompt : text + " ")
-      .foregroundStyle(.tertiary)
+      .foregroundStyle(.secondary)
       .opacity(text.isEmpty ? 1 : 0)
       .lineLimit(lines)
       .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -20,6 +20,8 @@ struct ProseField: View {
       .overlay {
         TextEditor(text: $text)
           .scrollContentBackground(.hidden)
+          // 스크롤 막대가 늘 보이는 Mac에서는 한 줄인 칸에도 막대가 점처럼 생겨요.
+          .scrollIndicators(.never)
           .padding(.horizontal, -5)
           .accessibilityLabel(title)
           .accessibilityHint(prompt)

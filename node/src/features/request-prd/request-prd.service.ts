@@ -45,11 +45,14 @@ export class RequestPrdService {
     this.featureRequestService.find(requestId);
     const { prd, version } = this.requestPrdRepository.latest(requestId) ?? {};
     const left = prd ? leftIn(prd) : [];
-    const told = { prd, version, locked: this.locked(requestId), left };
+    const waiting = prd ? handedIn(prd) : [];
+    const told = { prd, version, locked: this.locked(requestId), left, waiting };
     const writing = this.writings.get(requestId);
     if (writing?.problem) return { state: 'stopped', problem: writing.problem, ...told };
     if (writing) return { state: 'writing', writingSince: writing.startedAt, ...told };
-    return { state: !prd ? 'new' : left.length ? 'open' : 'settled', ...told };
+    if (this.requestPrdRepository.isWriting(requestId))
+      return { state: 'stopped', problem: '이야기를 PRD에 다 옮겨 적지 못했어요.', ...told };
+    return { state: !prd ? 'new' : isSettled(prd) ? 'settled' : 'open', ...told };
   }
 
   /** 사람이 화면을 보고 확인하기로 한 규칙의 id예요. 만든 규칙은 맵에도 같은 id로 적혀요. */
@@ -117,10 +120,12 @@ export class RequestPrdService {
     const { id } = source.request;
     const writing = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
+    this.requestPrdRepository.beginWriting(id);
     try {
       const prd = checked(await this.agentService.chosen().prd.write(source, SCHEMA));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);
+      this.requestPrdRepository.endWriting(id);
       this.keep(id, handed(prd, this.requestPrdRepository.latest(id)?.prd.asks ?? [], source.policies));
     } catch (error) {
       if (this.writings.get(id) === writing)
@@ -133,7 +138,7 @@ export class RequestPrdService {
     if (!isDeepStrictEqual(prd, this.requestPrdRepository.latest(requestId)?.prd))
       this.requestPrdRepository.add(requestId, prd);
     const { version } = this.requestPrdRepository.latest(requestId)!;
-    this.written.next({ requestId, version, settled: !leftIn(prd).length, asks: waitingIn(prd) });
+    this.written.next({ requestId, version, settled: isSettled(prd), asks: waitingIn(prd) });
   }
 
   private locked(requestId: string): string | undefined {
@@ -171,8 +176,15 @@ function handed(prd: Prd, kept: PrdAsk[], policies: Policy[]): Prd {
 
 const waitingIn = ({ asks }: Prd): PrdAsk[] => asks.filter(({ answer }) => !answer);
 
-function leftIn(prd: Prd): string[] {
-  const { line, product, can, hypothesis, rules, events, uncounted, open } = prd;
+/** 구현하다 막혀서 물은 것은 확정한 뒤의 일이라 넣지 않아요. */
+const handedIn = (prd: Prd): string[] =>
+  waitingIn(prd)
+    .filter(({ fromBuild }) => !fromBuild)
+    .map(({ question }) => question);
+
+const isSettled = (prd: Prd): boolean => !leftIn(prd).length && !handedIn(prd).length;
+
+function leftIn({ line, product, can, hypothesis, rules, events, uncounted, open }: Prd): string[] {
   return [
     ...(line && product ? [] : ['어느 제품에 들어가는지']),
     ...(can ? [] : ['무엇을 할 수 있게 되는지']),
@@ -180,8 +192,5 @@ function leftIn(prd: Prd): string[] {
     ...(rules.length ? [] : ['꼭 지켜야 하는 규칙']),
     ...(events.length || uncounted ? [] : ['가설이 맞는지 보려고 셀 행동']),
     ...open,
-    ...waitingIn(prd)
-      .filter(({ fromBuild }) => !fromBuild)
-      .map(({ question }) => `결정을 기다려요: ${question}`),
   ];
 }

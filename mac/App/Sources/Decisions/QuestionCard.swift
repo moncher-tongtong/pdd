@@ -15,7 +15,6 @@ struct QuestionCard: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(16)
-    .background(Theme.raised, in: .rect(cornerRadius: 10))
-    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline) }
+    .raisedBox()
   }
 }

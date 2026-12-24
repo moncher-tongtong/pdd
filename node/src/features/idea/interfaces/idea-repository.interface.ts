@@ -2,6 +2,7 @@ import type { Confirmation, Idea, IdeaProposal, IdeaSummary, Opinion } from '../
 
 export abstract class IdeaRepository {
   abstract add(idea: Omit<Idea, 'opinions' | 'participants' | 'confirmation'>): void;
+  /** 고치기 전의 글을 정리한 것은 지워요. */
   abstract edit(id: string, idea: Omit<IdeaProposal, 'place'>): void;
   /** 의견과 참여자, 정리까지 함께 지워요. */
   abstract remove(id: string): void;

@@ -66,6 +66,9 @@ export const TABLES = `
     created_at REAL NOT NULL,
     body TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS prd_writing (
+    request_id TEXT PRIMARY KEY REFERENCES feature_request (id)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS task (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,

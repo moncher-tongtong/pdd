@@ -8,7 +8,7 @@ struct GroupHeader: View {
   var body: some View {
     HStack(spacing: 8) {
       Text(title).fontWeight(.medium)
-      Text(count, format: .number).foregroundStyle(.tertiary).monospacedDigit()
+      Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
       Spacer()
     }
     .padding(.horizontal, 20)

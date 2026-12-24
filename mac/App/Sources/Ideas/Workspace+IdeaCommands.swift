@@ -6,7 +6,7 @@ extension Workspace {
     let open = ideas.map { idea in
       PaletteCommand(
         id: "idea \(idea.id)",
-        section: .ideas,
+        section: idea.stage.value1 == .settled ? .closedIdeas : .ideas,
         title: idea.label,
         detail: idea.stage.value1.label,
         glyph: .status(StatusGlyph(idea.stage.value1)),
@@ -44,16 +44,16 @@ extension Workspace {
       (.edit, PaletteCommand(
         id: "edit",
         section: .now,
-        title: "아이디어 고치기",
+        title: "아이디어 수정",
         glyph: .symbol("pencil"),
         shortcut: "E",
-      ) { desk.editing = idea }),
+      ) { desk.edits[idea.id] = Draft(idea) }),
       (.remove, PaletteCommand(
         id: "remove",
         section: .now,
         title: "아이디어 지우기",
         glyph: .symbol("trash"),
-      ) { desk.asksRemoval = true }),
+      ) { desk.removing = idea.id }),
     ]
     return commands.filter { idea.allows($0.action) }.map(\.command)
   }

@@ -13,19 +13,22 @@ struct PrdSaveBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if let newer = desk.newer, !isBusy {
-        HStack {
-          if desk.errand.refusal == nil {
-            Text("고치는 사이에 PRD가 바뀌었어요.")
+        WrapRow {
+          Group {
+            if let refusal = desk.errand.refusal {
+              RefusalLabel(reason: refusal)
+            } else {
+              Text("고치는 사이에 PRD가 바뀌었어요.")
+            }
           }
-          RefusalLabel(reason: desk.errand.refusal)
-          Spacer()
+          .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
           Button("바뀐 PRD 보기") { showsNewer = true }
         }
         .sheet(isPresented: $showsNewer) { NewerPrd(prd: newer, desk: desk) }
       } else {
         RefusalLabel(reason: desk.errand.refusal)
       }
-      HStack(spacing: 8) {
+      WrapRow {
         Text(
           desk.isFilled
             ? "내용을 바꾸면 앞서 한 확정을 다시 받아요."
@@ -33,33 +36,20 @@ struct PrdSaveBar: View {
         )
         .font(.callout)
         .foregroundStyle(.secondary)
-        Spacer()
-        Button(action: cancel) {
-          HStack(spacing: 6) {
-            Text("취소")
-            KeyHint(keys: "Esc")
-          }
+        .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 8) {
+          Button(action: cancel) { KeyLabel(title: "취소", keys: "Esc") }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .disabled(isBusy)
+          SubmitButton(title: "저장하기", isBusy: isBusy) { await desk.save() }
+            .buttonStyle(.borderedProminent)
+            .disabled(!desk.isFilled || isBusy)
         }
-        .buttonStyle(.plain)
-        .keyboardShortcut(.cancelAction)
-        Button { Task { await desk.save() } } label: {
-          HStack(spacing: 6) {
-            BusyLabel(title: "저장하기", isBusy: isBusy)
-            Text("⌘↩").font(.caption).opacity(0.7).accessibilityHidden(true)
-          }
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .keyboardShortcut(.return)
-        .disabled(!desk.isFilled || isBusy)
+        .frame(maxWidth: .infinity, alignment: .trailing)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
-    .glassEffect(in: .rect(cornerRadius: 18))
-    .frame(maxWidth: 680)
-    .padding(.horizontal, 24)
-    .padding(.bottom, 16)
+    .floatingBar()
     .confirmationDialog("고치던 것을 버릴까요?", isPresented: $asksToDiscard) {
       Button("버리기", role: .destructive, action: desk.discard)
       Button("계속 고치기", role: .cancel) {}

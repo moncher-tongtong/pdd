@@ -38,5 +38,13 @@ struct FeaturesScreen: View {
       }
     }
     .navigationTitle(product?.label ?? Page.features.title)
+    .toolbar {
+      if let charted = workspace.map.feed.value, let map = charted.map?.value1 {
+        ToolbarItemGroup {
+          MapNote(problems: charted.problems, isBrief: false)
+          TestTime(ranAt: map.ranAt)
+        }
+      }
+    }
   }
 }

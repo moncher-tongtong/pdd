@@ -7,7 +7,7 @@ struct KeyHint: View {
   var body: some View {
     Text(keys)
       .font(.caption)
-      .foregroundStyle(.secondary)
+      .opacity(0.7)
       .padding(.horizontal, 5)
       .padding(.vertical, 1)
       .background(Theme.hovered, in: .rect(cornerRadius: 4))

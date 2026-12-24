@@ -9,19 +9,18 @@ struct ActivityVote: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         Avatar(name: vote.name)
-        Text(vote.name).fontWeight(.medium)
-        Text(vote.approve ? "확정했어요" : "돌려보냈어요").foregroundStyle(.secondary)
-        Text(Date(timeIntervalSince1970: vote.createdAt), format: .relative(presentation: .numeric))
-          .foregroundStyle(.tertiary)
+        ThreadHead(
+          name: vote.name,
+          deed: vote.approve ? "확정했어요" : "돌려보냈어요",
+          at: vote.createdAt,
+        )
       }
-      .font(.callout)
       if let note = vote.note {
         Text(note)
           .lineSpacing(3)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(12)
-          .background(Theme.raised, in: .rect(cornerRadius: 8))
-          .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
+          .raisedBox(cornerRadius: 8)
           .padding(.leading, 26)
       }
     }

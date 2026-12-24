@@ -1,6 +1,6 @@
 /// 명령 메뉴에서 고를 수 있는 것이에요.
 struct PaletteCommand: Identifiable {
-  /// 위에서부터 보여 줄 차례예요.
+  /// 위에서부터 보여 줄 차례예요. 이름이 더 맞는 것이 든 묶음은 앞으로 와요.
   enum Section: CaseIterable {
     case now
     case create
@@ -9,6 +9,16 @@ struct PaletteCommand: Identifiable {
     case ideas
     case requests
     case features
+    case closedDecisions
+    case closedIdeas
+    case closedRequests
+  }
+
+  /// 찾는 말이 이름과 얼마나 맞는지예요. 앞의 것일수록 잘 맞아요.
+  enum Closeness: Comparable {
+    case same
+    case leading
+    case loose
   }
 
   enum Glyph {
@@ -36,6 +46,25 @@ extension PaletteCommand.Section {
     case .ideas: Page.ideas.title
     case .requests: Page.requests.title
     case .features: Page.features.title
+    case .closedDecisions: "끝난 결정"
+    case .closedIdeas: "끝난 아이디어"
+    case .closedRequests: "합친 PRD"
+    }
+  }
+
+  /// 이름이 더 맞아도 앞지르지 못하는 차례예요. 결정과 아이디어, PRD는 이름이 같아서, 이름만 보면 끝난 것이 앞을 채워요.
+  var tier: Int {
+    switch self {
+    case .now: 0
+    case .create,
+         .go,
+         .decisions,
+         .ideas,
+         .requests,
+         .features: 1
+    case .closedDecisions,
+         .closedIdeas,
+         .closedRequests: 2
     }
   }
 
@@ -48,7 +77,10 @@ extension PaletteCommand.Section {
     case .decisions,
          .ideas,
          .requests,
-         .features: false
+         .features,
+         .closedDecisions,
+         .closedIdeas,
+         .closedRequests: false
     }
   }
 }

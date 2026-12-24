@@ -44,7 +44,7 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
         'DELETE FROM build_step WHERE build_id IN (SELECT id FROM build WHERE request_id = ?)',
         id,
       );
-      for (const table of ['build', 'task', 'prd', 'chat_message', 'chat_session'])
+      for (const table of ['build', 'task', 'prd', 'prd_writing', 'chat_message', 'chat_session'])
         this.database.run(`DELETE FROM ${table} WHERE request_id = ?`, id);
       this.database.run('DELETE FROM feature_request WHERE id = ?', id);
     });

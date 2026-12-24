@@ -15,7 +15,7 @@ struct PrdReader: View {
         symbol: "exclamationmark.triangle",
         color: Theme.returned,
       ) {
-        Text(problem).foregroundStyle(.secondary)
+        ReasonText(text: problem).foregroundStyle(.secondary)
         if request.action(.rewrite) != nil {
           Button { Task { await desk.rewrite() } } label: {
             BusyLabel(title: "다시 정리하기", isBusy: desk.errand.running == .rewrite)

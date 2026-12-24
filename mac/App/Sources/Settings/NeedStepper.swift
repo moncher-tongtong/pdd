@@ -13,7 +13,7 @@ struct NeedStepper: View {
           Text(label)
           Text(count == 0 ? "안 함" : "\(count.formatted())명")
             .monospacedDigit()
-            .foregroundStyle(count == 0 ? .tertiary : .primary)
+            .foregroundStyle(count == 0 ? .secondary : .primary)
         }
         .lineLimit(1)
       },

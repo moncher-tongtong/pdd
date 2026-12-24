@@ -9,7 +9,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
 | `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `client/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 `node/` 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
-| `mac/` | 결정할 일을 결정하고 기능 맵을 보는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 쓰는 사람의 Mac |
+| `mac/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 쓰는 사람의 Mac |
 | `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code와 서버가 부르는 Codex |
@@ -393,7 +393,7 @@ node/src/
 │   ├── agent/                         에이전트마다 하나씩 모아 Agents 포트로 내놓고, 함께 쓰는 지시문을 둬요
 │   ├── claude/                        IdeaWriter, ChatAgent, PrdWriter, BuildAgent를 이 컴퓨터의 Claude Code로 구현해요
 │   ├── codex/                         같은 네 가지를 이 컴퓨터의 Codex로 구현해요
-│   ├── process/                       프로세스가 띄운 자식까지 함께 끝내요
+│   ├── process/                       명령이 한 줄씩 내놓는 JSON을 읽고, 프로세스가 띄운 자식까지 함께 끝내요
 │   ├── workspace/                     AppWorkspace를 앱 저장소의 git 워크트리와 mise로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)

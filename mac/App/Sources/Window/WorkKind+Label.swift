@@ -10,6 +10,7 @@ extension Components.Schemas.WorkKind {
     case .building: "구현 중"
     case .checking: "검사 중"
     case .merging: "합치는 중"
+    case .canceling: "취소하는 중"
     }
   }
 }
