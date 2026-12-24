@@ -15,7 +15,7 @@ import { ProductDefinitionService, toldPlace } from '../product-definition/produ
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
-import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
+import { heldBy, nameOf, notAuthor, TeamService } from '../team/team.service.js';
 import { IDEA_SPECS } from './constants/idea.constant.js';
 import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
@@ -118,7 +118,7 @@ export class IdeaService {
   confirm(id: string): IdeaResponse {
     const idea = this.unconfirmed(id);
     const team = this.teamService.find();
-    if (idea.author !== team.me) throw new ForbiddenException(this.blocked(idea, team));
+    this.own(idea, '컨펌할');
     const blocked = this.blocked(idea, team);
     if (blocked) throw new ConflictException(blocked);
     const { label, figma, author, participants } = idea;
@@ -183,8 +183,8 @@ export class IdeaService {
   }
 
   private own({ author }: Idea, what: string): void {
-    const team = this.teamService.find();
-    if (author !== team.me) throw new ForbiddenException(onlyFor(author, team, what));
+    const blocked = notAuthor(author, this.teamService.find(), what);
+    if (blocked) throw new ForbiddenException(blocked);
   }
 
   private told(idea: Idea, team: TeamResponse): IdeaResponse {
@@ -193,7 +193,7 @@ export class IdeaService {
     return {
       ...rest,
       author: nameOf(author, team),
-      mine: author === team.me,
+      mine: heldBy([author], team).includes(team.me),
       stage: confirmation ? this.taskService.prdStage(idea.id) : 'gathering',
       opinions: opinions.map((opinion) => ({ ...opinion, author: nameOf(opinion.author, team) })),
       participants: participants.map((member) => nameOf(member, team)),
@@ -210,16 +210,14 @@ export class IdeaService {
 
   private actions(idea: Idea, team: TeamResponse): IdeaActionResponse[] {
     const { author, participants } = idea;
-    const mine = author === team.me;
-    const only = (what: string): string | undefined => (mine ? undefined : onlyFor(author, team, what));
     return [
       { kind: 'confirm', blocked: this.blocked(idea, team) },
       { kind: 'opine' },
-      { kind: 'choose', blocked: only('의견을 뺄') },
+      { kind: 'choose', blocked: notAuthor(author, team, '의견을 뺄') },
       { kind: 'summarize' },
-      ...(mine ? [] : [{ kind: participants.includes(team.me) ? 'leave' : 'join' } as const]),
-      { kind: 'edit', blocked: only('고칠') },
-      { kind: 'remove', blocked: only('지울') },
+      ...(author === team.me ? [] : [{ kind: participants.includes(team.me) ? 'leave' : 'join' } as const]),
+      { kind: 'edit', blocked: notAuthor(author, team, '고칠') },
+      { kind: 'remove', blocked: notAuthor(author, team, '지울') },
     ];
   }
 
@@ -230,9 +228,9 @@ export class IdeaService {
   }
 
   private blocked(idea: Idea, team: TeamResponse): string | undefined {
-    const { me, members, ideaQuorum } = team;
-    if (idea.author !== me) return onlyFor(idea.author, team, '컨펌할');
-    const short = ideaQuorum - members.filter(({ id }) => idea.participants.includes(id)).length;
+    const only = notAuthor(idea.author, team, '컨펌할');
+    if (only) return only;
+    const short = team.ideaQuorum - heldBy(idea.participants, team).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);
     if (state === 'writing') return 'AI가 아이디어를 정리하고 있어요. 마치면 컨펌할 수 있어요.';

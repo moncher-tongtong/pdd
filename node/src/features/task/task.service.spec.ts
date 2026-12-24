@@ -143,7 +143,7 @@ describe('PRD 확정', () => {
   });
 
   it('참여자가 아니면 즉시 배포를 바꾸지 못해요', () => {
-    joined();
+    joined(minji());
     expect(() => deploys.choose(id, { deployNow: true })).toThrow('참여자만 바꿀 수 있어요.');
   });
 
@@ -198,6 +198,15 @@ describe('PRD 확정', () => {
     const blocked = '참여자만 결정할 수 있어요: 민지';
     expect(first()).toMatchObject({ mine: false, blocked });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ForbiddenException(blocked));
+  });
+
+  it('참여자가 모두 팀에서 나가면 서버를 띄운 사람이 이어받아 확정해요', () => {
+    const member = minji();
+    joined(member);
+    team.removeMember(member);
+    expect(deploys.find(id).blocked).toBeUndefined();
+    expect(first()).toMatchObject({ mine: true, needs: [{ label: me() }] });
+    expect(tasks.decide(first().id, { approve: true }).state).toBe('approved');
   });
 
   it('돌려보내면 고칠 것을 에이전트에게 말하고, 고친 PRD로 다시 올라와요', async () => {

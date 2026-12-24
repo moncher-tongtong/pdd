@@ -12,7 +12,7 @@ import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { BuildAsk, PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { Member, Team } from '../team/entities/team.entity.js';
-import { TeamService } from '../team/team.service.js';
+import { heldBy, TeamService } from '../team/team.service.js';
 import type { PrdStage, Task, TaskState, Vote } from './entities/task.entity.js';
 import { TaskRepository } from './interfaces/task-repository.interface.js';
 import type { TaskResponse } from './interfaces/task-response.interface.js';
@@ -177,7 +177,8 @@ export class TaskService {
   }
 
   /** 물음은 맡은 역할이, PRD는 참여자 모두가 결정해요. 맡은 역할이 없는 물음도 참여자가 해요. */
-  private seats(task: Task, { members, roles, policies }: Team): Seat[] {
+  private seats(task: Task, team: Team): Seat[] {
+    const { members, roles, policies } = team;
     const policy = policies.find(({ id }) => id === task.ask?.topic);
     if (policy) {
       return policy.needs.map(({ role, count }) => ({
@@ -187,9 +188,9 @@ export class TaskService {
         members: members.filter((member) => member.roles.includes(role)).map(({ id }) => id),
       }));
     }
-    const { participants } = this.featureRequestService.find(task.requestId);
+    const holders = heldBy(this.featureRequestService.find(task.requestId).participants, team);
     return members
-      .filter(({ id }) => participants.includes(id))
+      .filter(({ id }) => holders.includes(id))
       .map(({ id, name }) => ({ label: name, count: 1, role: false, members: [id] }));
   }
 

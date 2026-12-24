@@ -10,7 +10,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
-import { TeamService } from '../team/team.service.js';
+import { heldBy, TeamService } from '../team/team.service.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, LOCKED_PATHS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type {
@@ -77,10 +77,10 @@ export class RequestBuildService implements OnModuleDestroy {
 
   find(requestId: string): RequestBuildResponse {
     const { participants } = this.featureRequestService.find(requestId);
-    const joined = participants.includes(this.teamService.find().me);
+    const team = this.teamService.find();
     return {
       ...this.now(requestId),
-      locked: joined ? undefined : '참여자만 만들고 합칠 수 있어요.',
+      locked: heldBy(participants, team).includes(team.me) ? undefined : '참여자만 만들고 합칠 수 있어요.',
       kept: this.kept(requestId),
     };
   }

@@ -215,6 +215,16 @@ describe('아이디어', () => {
     expect(ideas.leave('a').joined).toBe(false);
   });
 
+  it('올린 사람이 팀에서 나가면 서버를 띄운 사람이 이어받아 고치고 컨펌해요', async () => {
+    const author = team.addMember({ name: '민지', roles: [] }).members[1].id;
+    repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
+    repository.join('a', author);
+    team.removeMember(author);
+    ideas.edit('a', PROPOSAL);
+    expect(await summarized()).toMatchObject({ author: '나간 사람', mine: true, blocked: undefined });
+    expect(ideas.confirm('a').confirmedBy).toBe(team.find().members[0].name);
+  });
+
   it('참여자가 정한 수만큼 모여야 컨펌할 수 있고, 올린 사람은 늘 참여자예요', async () => {
     const { id } = ideas.propose(PROPOSAL);
     await summarized();

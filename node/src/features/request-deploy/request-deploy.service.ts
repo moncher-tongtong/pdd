@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { TaskService } from '../task/task.service.js';
-import { TeamService } from '../team/team.service.js';
+import { heldBy, TeamService } from '../team/team.service.js';
 import type { RequestDeployResponse } from './interfaces/request-deploy-response.interface.js';
 
 /** 만든 것을 어떻게 배포할지 PRD를 쓰면서 골라요. PRD와 함께 참여자 모두가 확정해요. */
@@ -33,6 +33,7 @@ export class RequestDeployService {
   private blocked(requestId: string): string | undefined {
     if (this.taskService.prdStage(requestId) === 'settled') return 'PRD를 확정한 뒤에는 바꿀 수 없어요.';
     const { participants } = this.featureRequestService.find(requestId);
-    return participants.includes(this.teamService.find().me) ? undefined : '참여자만 바꿀 수 있어요.';
+    const team = this.teamService.find();
+    return heldBy(participants, team).includes(team.me) ? undefined : '참여자만 바꿀 수 있어요.';
   }
 }

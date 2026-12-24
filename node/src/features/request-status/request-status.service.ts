@@ -10,7 +10,7 @@ import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-r
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
-import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
+import { nameOf, notAuthor, TeamService } from '../team/team.service.js';
 import { GROUPS } from './constants/request-status.constant.js';
 import type { Group, Phase } from './entities/request-status.entity.js';
 import type {
@@ -91,8 +91,7 @@ export class RequestStatusService {
     prd: RequestPrdResponse,
   ): StatusAction[] {
     const { me } = team;
-    const mine = author === me;
-    const joining = direct && !mine && (phase === 'drafting' || phase === 'deciding');
+    const joining = direct && author !== me && (phase === 'drafting' || phase === 'deciding');
     const { locked } = build;
     return [
       ...(phase === 'ready' || phase === 'stopped' ? [{ kind: 'build', blocked: locked } as const] : []),
@@ -102,7 +101,7 @@ export class RequestStatusService {
       ...(joining ? [{ kind: participants.includes(me) ? 'leave' : 'join' } as const] : []),
       ...(prd.prd ? [{ kind: 'edit', blocked: prd.locked } as const] : []),
       { kind: 'deploy', blocked: this.requestDeployService.find(id).blocked },
-      { kind: 'remove', blocked: mine ? build.kept : onlyFor(author, team, 'PRD를 지울') },
+      { kind: 'remove', blocked: notAuthor(author, team, 'PRD를 지울') ?? build.kept },
     ];
   }
 }
