@@ -31,9 +31,16 @@ export async function serve(args: string[]): Promise<number> {
       console.log(JSON.stringify({ pdd: server.url, key: server.key }));
       return 0;
     }
-    const project = await registered(server, folder);
-    console.log(running ? `떠 있는 서버에 더했어요: ${project}` : `서버를 띄웠어요: ${project}`);
-    if (!running) console.log('끄려면 Ctrl-C를 눌러요.');
+    const { at, archived } = await registered(server, folder);
+    if (archived) console.error(archived);
+    if (running) {
+      if (archived) return 1;
+      console.log(`떠 있는 서버에 더했어요: ${at}`);
+      return 0;
+    }
+    // 보관한 프로젝트를 되살리려면 떠 있는 서버가 있어야 해서, 맡지 않았어도 켜 둬요.
+    console.log(`서버를 띄웠어요: ${at}`);
+    console.log('끄려면 Ctrl-C를 눌러요.');
     return 0;
   } catch (error) {
     console.error((error as Error).message);

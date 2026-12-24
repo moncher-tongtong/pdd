@@ -75,7 +75,13 @@ describe('여러 프로젝트의 것', () => {
   });
 
   it('하는 일은 먼저 시작한 것부터, 차례를 기다리는 것은 맨 뒤에 늘어놓아요', async () => {
-    const work = (id: string, startedAt?: number): Work => ({ kind: 'building', id, label: id, startedAt });
+    const work = (id: string, startedAt?: number): Work => ({
+      kind: 'building',
+      id,
+      label: id,
+      doing: '구현 중',
+      startedAt,
+    });
     const service = gathering({ Shop: [work('a'), work('b', 3)], Cafe: [work('c', 2), work('d')] });
     const works = await service.works('apps', 'owner');
     expect(works.map(({ id }) => id)).toEqual(['c', 'b', 'a', 'd']);

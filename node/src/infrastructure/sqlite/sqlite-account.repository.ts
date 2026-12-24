@@ -77,6 +77,10 @@ export class SqliteAccountRepository extends AccountRepository {
   inviteFor(person: string): Pass | undefined {
     return passIn(this.database.all('SELECT * FROM invite WHERE person = ?', person));
   }
+
+  removeInvite(person: string): void {
+    this.database.run('DELETE FROM invite WHERE person = ?', person);
+  }
 }
 
 const personIn = ([row]: Rows): Person | undefined =>

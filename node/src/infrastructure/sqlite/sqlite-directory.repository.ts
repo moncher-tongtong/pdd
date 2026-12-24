@@ -39,9 +39,10 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       .map(({ id, name }) => ({ id: id as string, name: (name as string | null) ?? undefined }));
   }
 
-  addOrganization({ id, name }: Organization): void {
+  keepOrganization({ id, name }: Organization): void {
     this.database.run(
-      'INSERT INTO organization (id, created_at, name) VALUES (?, ?, ?)',
+      `INSERT INTO organization (id, created_at, name) VALUES (?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
       id,
       now(),
       name ?? null,
@@ -96,14 +97,17 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       folder: row.folder as string,
       dataName: row.data as string,
       private: row.private === 1,
+      archivedAt: (row.archived_at as number | null) ?? undefined,
     }));
   }
 
   keepProject(project: Project): void {
     this.database.run(
-      `INSERT INTO project (id, workspace_id, created_at, name, folder, data, private) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO project (id, workspace_id, created_at, name, folder, data, private, archived_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE
-         SET workspace_id = excluded.workspace_id, name = excluded.name, folder = excluded.folder, private = excluded.private`,
+         SET workspace_id = excluded.workspace_id, name = excluded.name, folder = excluded.folder,
+           private = excluded.private, archived_at = excluded.archived_at`,
       project.id,
       project.workspace,
       now(),
@@ -111,6 +115,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       project.folder,
       project.dataName,
       Number(project.private),
+      project.archivedAt ?? null,
     );
   }
 

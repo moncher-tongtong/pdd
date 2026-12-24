@@ -23,6 +23,10 @@ export function entersAs(standing: Standing, project: Pick<Project, 'private'>):
   return !standing.project && knows(standing, project) ? 'member' : undefined;
 }
 
-/** 안을 보지 않고도 정하는 것을 정할 수 있는지예요. 프로젝트의 이름과 누가 볼 수 있는지예요. */
+/** 안을 보지 않고도 정하는 것을 정할 수 있는지예요. 프로젝트의 이름과 누가 볼 수 있는지, 보관할지예요. */
 export const settles = ({ workspace, project }: Standing): boolean =>
   workspace === 'manager' || project === 'manager';
+
+/** 옮기면 볼 수 있는 사람이 바뀌어서, 지금 있는 곳과 옮길 곳을 모두 관리해야 해요. */
+export const moves = (from: Standing, to: Standing): boolean =>
+  from.workspace === 'manager' && to.workspace === 'manager';

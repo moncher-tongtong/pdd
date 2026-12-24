@@ -3,7 +3,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import { IdeaService } from '../idea/idea.service.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
-import { WORK_KINDS } from './constants/work.constant.js';
+import { WORK_KINDS, WORK_LABELS } from './constants/work.constant.js';
 import type { Work } from './entities/work.entity.js';
 
 @Injectable()
@@ -18,10 +18,10 @@ export class WorkService {
   list(): Work[] {
     const summaries = this.ideaService
       .list()
-      .flatMap(({ id, label, summarizingSince: startedAt }): Work[] =>
+      .flatMap(({ id, label, summarizingSince: startedAt }): Omit<Work, 'doing'>[] =>
         startedAt ? [{ kind: 'summary', id, label, startedAt }] : [],
       );
-    const requests = this.featureRequestService.list().flatMap(({ id, label }): Work[] => {
+    const requests = this.featureRequestService.list().flatMap(({ id, label }): Omit<Work, 'doing'>[] => {
       const { replyingSince, writingPrdSince } = this.requestChatService.find(id);
       const { state, startedAt } = this.requestBuildService.find(id);
       const building = WORK_KINDS.find((kind) => kind === state);
@@ -31,6 +31,6 @@ export class WorkService {
         ...(building ? [{ kind: building, id, label, startedAt }] : []),
       ];
     });
-    return [...summaries, ...requests];
+    return [...summaries, ...requests].map((work) => ({ ...work, doing: WORK_LABELS[work.kind] }));
   }
 }

@@ -26,14 +26,22 @@ export function announce(server: Server): void {
   process.once('exit', () => rmSync(FILE, { force: true }));
 }
 
-/** 앱 저장소를 맡기고 그 프로젝트의 주소를 돌려줘요. 스캐너를 직접 돌리면 여기로 보내요. */
-export async function registered({ url, key }: Server, folder: string): Promise<string> {
+/**
+ * 앱 저장소를 맡기고 그 프로젝트의 주소를 돌려줘요. 스캐너를 직접 돌리면 여기로 보내요.
+ *
+ * 보관한 프로젝트의 폴더면 맡지 않고, 그 까닭과 서버의 주소를 돌려줘요.
+ */
+export async function registered(
+  { url, key }: Server,
+  folder: string,
+): Promise<{ at: string; archived?: string }> {
   const response = await fetch(`${url}/api/projects`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ folder: resolve(folder) }),
   });
   const { id, message } = (await response.json()) as { id?: string; message?: string };
+  if (response.status === 409) return { at: url, archived: message };
   if (!id) throw new Error(message);
-  return `${url}/projects/${id}`;
+  return { at: `${url}/projects/${id}` };
 }

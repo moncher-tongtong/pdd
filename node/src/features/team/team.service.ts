@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Place } from '../../place.js';
+import { newId } from '../../utils/id.util.js';
 import { shapeErrors } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
 import type { Person } from '../account/entities/account.entity.js';
@@ -21,8 +21,6 @@ import type {
   TeamResponse,
 } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
-
-const newId = (): string => randomUUID().slice(0, 8);
 
 const NO_MANAGER = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
 
@@ -187,7 +185,7 @@ export class TeamService {
     if (!members.some((member) => member.id === actor() && member.manages)) return 'guest';
     const others = this.directoryRepository
       .projects()
-      .filter((project) => project.workspace === id && project.id !== this.place.id);
+      .filter((project) => project.workspace === id && project.id !== this.place.id && !project.archivedAt);
     return others.some((project) => !project.private) ? 'choice' : 'member';
   }
 

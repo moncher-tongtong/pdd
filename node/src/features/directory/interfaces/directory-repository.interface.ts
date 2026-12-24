@@ -8,12 +8,14 @@ export abstract class DirectoryRepository {
   /** 하나라도 실패하면 모두 없던 일로 해요. */
   abstract atomically<Result>(work: () => Result): Result;
   abstract organizations(): Organization[];
-  abstract addOrganization(organization: Organization): void;
+  /** 이미 있으면 이름을 지금 것으로 바꿔요. */
+  abstract keepOrganization(organization: Organization): void;
   abstract workspaces(): Workspace[];
   /** 그 프로젝트가 있는 워크스페이스예요. */
   abstract workspaceOf(project: string): Workspace;
   /** 이미 있으면 이름과 사람을 지금 것으로 바꿔요. */
   abstract keepWorkspace(workspace: Workspace): void;
+  /** 보관한 것까지예요. */
   abstract projects(): Project[];
   /** 이미 있으면 지금 것으로 바꿔요. */
   abstract keepProject(project: Project): void;

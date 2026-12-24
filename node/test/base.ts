@@ -146,7 +146,7 @@ export function teamIn(database: SharedDatabase): TeamService {
   if (!accounts.person(OWNER)) {
     const founder = { id: OWNER, name: '나' };
     accounts.add(founder);
-    directory.addOrganization({ id: 'maker' });
+    directory.keepOrganization({ id: 'maker' });
     const members = [{ id: OWNER, manages: true }];
     directory.keepWorkspace({ id: 'apps', organization: 'maker', members });
     directory.keepProject({

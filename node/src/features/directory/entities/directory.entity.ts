@@ -34,6 +34,8 @@ export interface Project {
   dataName: string;
   /** 초대한 사람만 있는 줄 알아요. 아니면 워크스페이스의 구성원이 보고 들어와요. */
   private: boolean;
+  /** 보관한 때예요. 1970년부터 센 초예요. 보관한 프로젝트는 되살릴 때까지 아무도 볼 수 없어요. */
+  archivedAt?: number;
 }
 
 /** 한 사람이 있는 줄 아는 프로젝트와, 거기서 그 사람이 무엇인지예요. */

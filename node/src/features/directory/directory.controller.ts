@@ -11,7 +11,7 @@ import { actor } from '../account/account.service.js';
 import { TeamGuard } from '../team/team.guard.js';
 import { HostGuard } from './directory.guard.js';
 import { DirectoryService } from './directory.service.js';
-import { DirectoryDto, FolderFormDto, ProjectDto, ProjectFormDto } from './dto/directory.dto.js';
+import { DirectoryDto, FolderFormDto, MoveFormDto, ProjectDto, ProjectFormDto } from './dto/directory.dto.js';
 import type { DirectoryResponse, ProjectResponse } from './interfaces/directory-response.interface.js';
 
 @ApiTags('directory')
@@ -47,6 +47,29 @@ export class DirectoryController {
   @ApiOkResponse({ type: ProjectDto })
   putProject(@Param('id') id: string, @Body() body: unknown): ProjectResponse {
     return this.directoryService.edit(id, body, actor());
+  }
+
+  @Post('projects/:id/move')
+  @UseGuards(TeamGuard)
+  @ApiOperation({
+    operationId: 'postMove',
+    summary: '프로젝트를 다른 워크스페이스로 옮겨요. 옮긴 곳에 없는 사람은 손님이 돼요.',
+  })
+  @ApiBody({ type: MoveFormDto })
+  @ApiCreatedResponse({ type: ProjectDto })
+  postMove(@Param('id') id: string, @Body() body: unknown): ProjectResponse {
+    return this.directoryService.move(id, body, actor());
+  }
+
+  @Post('projects/:id/restore')
+  @UseGuards(TeamGuard)
+  @ApiOperation({
+    operationId: 'postRestore',
+    summary: '보관한 프로젝트를 되살려요. 사람과 규칙, 기다리던 결정이 그대로 돌아와요.',
+  })
+  @ApiCreatedResponse({ type: ProjectDto })
+  postRestore(@Param('id') id: string): ProjectResponse {
+    return this.directoryService.restore(id, actor());
   }
 
   @Post('projects/:id/join')

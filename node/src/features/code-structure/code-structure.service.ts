@@ -22,7 +22,7 @@ export class CodeStructureService implements OnModuleDestroy {
     private readonly codeScanner: CodeScanner,
   ) {}
 
-  /** 서버가 꺼질 때까지 스캐너를 띄워 두고, 멈추면 다시 띄워요. */
+  /** 프로젝트의 앱을 닫을 때까지 스캐너를 띄워 두고, 멈추면 다시 띄워요. */
   async scan(server: string): Promise<void> {
     const { signal } = this.closed;
     while (!signal.aborted) {

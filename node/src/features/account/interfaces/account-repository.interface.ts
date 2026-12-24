@@ -17,4 +17,5 @@ export abstract class AccountRepository {
   abstract replaceInvite(invite: Pass): void;
   abstract invite(hash: string): Pass | undefined;
   abstract inviteFor(person: string): Pass | undefined;
+  abstract removeInvite(person: string): void;
 }

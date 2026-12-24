@@ -153,7 +153,7 @@ PRD는 두 가지로 시작해요.
 
 아이디어와 대화, PRD는 앱 저장소 밖의 `~/.pdd` 아래에 프로젝트마다 폴더를 두고 SQLite로 저장해요. 사람과 팀은 모든 프로젝트가 함께 쓰는 `~/.pdd/pdd.db`에 있어요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 백업할 때는 서버를 끄고 `~/.pdd`를 통째로 복사해요.
 
-앱 폴더를 다른 곳으로 옮겼으면 맥앱의 **폴더 다시 고르기**로 옮긴 자리를 고르거나, 거기서 `pdd serve`를 다시 돌려요. 폴더 이름이 그대로면 쓰던 프로젝트를 이어 가요.
+앱 폴더를 다른 곳으로 옮겼으면 맥앱의 **폴더 다시 고르기**로 옮긴 자리를 고르거나, 거기서 `pdd serve`를 다시 돌려요. 폴더 이름이 그대로면 쓰던 프로젝트를 이어 가요. 보관한 프로젝트면 먼저 되살려요. 되살리지 않고 열면 새 프로젝트가 생겨요.
 
 ## 올라온 일 결정하기
 
@@ -377,7 +377,9 @@ node/src/
 ├── commands/                          serve, check, invite, openapi가 서버 모듈의 서비스를 불러서 하는 일
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .service.ts와 HTTP로 받는 .controller.ts
 │   ├── directory/                     /api/directory, /api/projects  누가 어느 프로젝트에 들어가는지 정하고, 앱 저장소를 맡아요
-│   ├── membership/                    /api/workspaces/:id  워크스페이스에 누가 있고 어떤 프로젝트가 있는지 보여 주고, 사람을 들이고 내보내요
+│   ├── archive/                       /api/projects/:id/archive  하고 있는 일이 없는 프로젝트를 보관하고 그 앱을 닫아요
+│   ├── membership/                    /api/workspaces  워크스페이스를 만들고, 누가 있고 어떤 프로젝트가 있는지 보여 주고, 사람을 들이고 내보내요
+│   ├── organization/                  /api/organizations/:id  모든 워크스페이스의 사람을 한자리에서 보고 내보내요
 │   ├── overview/                      GET /api/workspaces/:id/tasks와 /works, /api/notices, /api/live, /api/server/works  여러 프로젝트의 것을 RunningProjects 포트로 물어 모아요
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
@@ -431,12 +433,16 @@ node/src/
 | `POST`, `PUT /api/account`, `PUT /api/account/password` | 첫 계정이나 초대받은 계정을 만들고, 이름과 이메일, 비밀번호를 바꿔요 |
 | `POST /api/invites/accept` | 로그인한 사람이 초대 코드로 다른 프로젝트에 들어가요 |
 | `GET /api/directory` | 내가 들어간 워크스페이스와 프로젝트를 내놓아요 |
+| `POST /api/workspaces` | 워크스페이스를 하나 더 만들어요. 서버를 띄운 사람이 로그인해서 불러요 |
 | `GET`, `PUT /api/workspaces/:id` | 워크스페이스의 사람과 볼 수 있는 프로젝트를 내놓고 이름을 바꿔요. `/people`로 사람을 더하고 내보내고 관리자로 올려요 |
 | `GET /api/workspaces/:id/tasks`, `GET /api/workspaces/:id/works` | 워크스페이스에서 내가 들어간 프로젝트들의 결정과 지금 돌고 있는 일을 모아 내놓아요 |
+| `GET`, `PUT /api/organizations/:id` | 조직의 이름과 모든 사람을 내놓고 이름을 바꿔요. `/people`로 사람을 모든 곳에서 내보내고 초대 코드를 만들어요. 서버를 띄운 사람이 로그인해서 불러요 |
 | `GET /api/notices` | 지난번에 물은 뒤로 나를 기다리게 된 일과, 내가 결정할 차례인 것의 수를 내놓아요 |
 | `GET /api/live` | 내가 들어간 모든 프로젝트에서 바뀐 것의 주제를 바로 알려요 |
 | `POST /api/projects` | 이 컴퓨터의 앱 저장소를 맡아요. 서버를 띄운 사람만 불러요 |
 | `PUT /api/projects/:id`, `POST /api/projects/:id/join` | 프로젝트의 이름과 누가 볼 수 있는지를 바꾸고, 열린 프로젝트에 들어가요 |
+| `POST /api/projects/:id/archive`, `POST /api/projects/:id/restore` | 프로젝트를 보관하고 되살려요. 하고 있는 일이 있으면 보관하지 않아요 |
+| `POST /api/projects/:id/move` | 프로젝트를 다른 워크스페이스로 옮겨요. 두 곳을 모두 관리하는 사람만 불러요 |
 | `GET /api/server/works` | 서버를 끄면 멈출 일이 몇인지 내놓아요. 서버를 띄운 사람만 불러요 |
 
 서버를 띄운 사람은 `~/.pdd/server.json`에 적힌 열쇠를 `Authorization: Bearer`로 보내요. 서버를 띄울 때마다 새로 만들고, 그 파일은 띄운 사람만 읽어요.

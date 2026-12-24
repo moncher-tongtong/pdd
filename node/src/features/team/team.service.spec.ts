@@ -145,8 +145,11 @@ describe('팀', () => {
 
     expect(team.people().newcomer).toBe('member');
     const [project] = directory.projects();
-    directory.keepProject({ ...project, id: 'cafe', folder: '/Cafe', dataName: 'Cafe', private: false });
+    const cafe = { ...project, id: 'cafe', folder: '/Cafe', dataName: 'Cafe', private: false };
+    directory.keepProject(cafe);
     expect(team.people().newcomer).toBe('choice');
+    directory.keepProject({ ...cafe, archivedAt: 1 });
+    expect(team.people().newcomer).toBe('member');
   });
 
   it('워크스페이스에 있는 사람은 초대하지 않고 더하고, 손님에게는 누가 있는지 보여 주지 않아요', () => {

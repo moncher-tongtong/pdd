@@ -15,3 +15,14 @@ export const WORK_KINDS = [
   'merging',
   'canceling',
 ] as const;
+
+export const WORK_LABELS: Record<(typeof WORK_KINDS)[number], string> = {
+  summary: '아이디어 정리 중',
+  reply: 'AI가 답하는 중',
+  prd: 'PRD 정리 중',
+  queued: '구현 대기',
+  building: '구현 중',
+  checking: '검사 중',
+  merging: '합치는 중',
+  canceling: '취소하는 중',
+};

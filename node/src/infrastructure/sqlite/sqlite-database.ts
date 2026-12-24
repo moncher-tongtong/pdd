@@ -14,6 +14,7 @@ export abstract class SqliteDatabase {
 
   private readonly connection: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
+  private isClosed = false;
 
   constructor(private readonly path: string) {
     this.connection = new DatabaseSync(path, { open: false, timeout: 5000 });
@@ -41,7 +42,9 @@ export abstract class SqliteDatabase {
     return transacted(connection, work);
   }
 
+  /** 닫는 사이에 끝나지 않은 일이 있어도 파일을 다시 열지 않아요. */
   close(): void {
+    this.isClosed = true;
     this.statements.clear();
     if (this.connection.isOpen) this.connection.close();
   }
@@ -60,6 +63,7 @@ export abstract class SqliteDatabase {
 
   /** `pdd check`처럼 저장하지 않는 명령은 파일을 만들지 않게 처음 쓸 때 열어요. */
   private opened(): DatabaseSync {
+    if (this.isClosed) throw new Error(`닫은 데이터베이스예요: ${this.path}`);
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();

@@ -2,19 +2,25 @@ import { once } from 'node:events';
 import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
+import { prepared } from '../src/commands/serve.command.js';
+import { AgentService } from '../src/features/agent/agent.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { DirectoryRepository } from '../src/features/directory/interfaces/directory-repository.interface.js';
 import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
+import { RequestBuildService } from '../src/features/request-build/request-build.service.js';
+import { TOPIC_MILLISECONDS } from '../src/features/live/constants/live.constant.js';
 import { RequestChatRepository } from '../src/features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
 import { Place, Root } from '../src/place.js';
 import { ProjectApps } from '../src/project-apps.js';
-import { split } from './base.js';
+import { choosing, split } from './base.js';
 import { calls, projectAt, served } from './server.js';
 import type { Served } from './server.js';
 
@@ -138,6 +144,22 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(404);
   });
 
+  it('조직의 모든 길은 서버를 띄운 사람이 아니면 없는 조직과 똑같이 답해요', async () => {
+    const Owner = await opened(owner);
+    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
+    const [{ id }] = on.app.get<DirectoryRepository>(DirectoryRepository).organizations();
+    const organization = calls(describeApi(on.app)).filter((call) => call.includes('/api/organizations/'));
+    expect(organization).toHaveLength(4);
+    for (const call of organization) {
+      const [method, path] = call.split(' ') as [Method, string];
+      const [hidden, none] = await Promise.all(
+        [id, 'none'].map((id) => request(on.server)[method](path.replace('{id}', id)).set({ Cookie })),
+      );
+      expect([call, hidden.status, hidden.text]).toEqual([call, 404, none.text]);
+    }
+    await request(on.server).get(`/api/organizations/${id}`).set({ Cookie: Owner }).expect(200);
+  });
+
   it('스캐너는 들어온 사람이 처음 부를 때 한 번만 띄워요', async () => {
     const watch = vi.spyOn(MiseCodeScanner.prototype, 'watch').mockReturnValue(new Promise(() => {}));
     on.app.get(ProjectApps).url = 'http://127.0.0.1:3000';
@@ -162,7 +184,13 @@ describe('프로젝트를 여럿 맡은 서버', () => {
       .set({ Cookie: await opened(owner) })
       .expect(401);
     const { body } = await add().set({ Authorization }).expect(201);
-    expect(body).toEqual({ id: on.at.slice('/projects/'.length), name: 'Shop', private: true });
+    expect(body).toEqual({
+      id: on.at.slice('/projects/'.length),
+      name: 'Shop',
+      private: true,
+      archivable: true,
+      destinations: [],
+    });
     const works = await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
     expect(works.body).toEqual({ count: 0 });
   });
@@ -358,7 +386,7 @@ describe('여러 프로젝트에서 모은 것', () => {
       await ask(`/api/notices?after=${wrong}`, Cookie).expect(400);
   });
 
-  it('한 프로젝트의 데이터가 깨지거나 폴더가 사라져도 나머지를 내놓고, 읽지 못한 것을 알려요', async () => {
+  it('한 프로젝트의 데이터가 깨지거나 폴더가 사라져도 나머지를 내놓고, 읽지 못한 것은 알려서 보관하게 해요', async () => {
     const quiet = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
     const [cafe, gone, Cookie] = [on.register('Cafe'), on.register('Gone'), await opened(owner)];
     const { data } = on.app.get(DirectoryService).place(cafe.slice('/projects/'.length))!;
@@ -379,6 +407,147 @@ describe('여러 프로젝트에서 모은 것', () => {
     await ask(`${workspace}/works`, Cookie).expect(200);
     const Authorization = `Bearer ${on.app.get(Root).key}`;
     await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
+
+    await change('archive', Cookie, cafe).expect(204);
+    const { body: left } = await ask('/api/notices', Cookie).expect(200);
+    expect([left.waiting, left.problem]).toEqual([2, undefined]);
     quiet.mockRestore();
+  });
+
+  const say = (at: string, Cookie: string) =>
+    request(on.server)
+      .post(`${at}/api/requests/share/chat/messages`)
+      .set({ Cookie })
+      .send({ text: '링크로 보내요.' });
+
+  /** 답을 마치지 않는 에이전트에게 그 요청의 답을 시켜요. */
+  async function replying(at: string, Cookie: string): Promise<void> {
+    const chat = { reply: () => new Promise<never>(() => {}) };
+    const agents = choosing(() => ({ id: 'claude', chat }));
+    vi.spyOn((await projectAt(on, at)).get(AgentService), 'chosen').mockImplementation(() => agents.chosen());
+    await say(at, Cookie).expect(201);
+  }
+
+  const change = (action: string, Cookie: string, at = on.at) =>
+    request(on.server).post(`/api${at}/${action}`).set({ Cookie });
+
+  it('하고 있는 일이 있으면 보관하지 않고, 보관하면 그 프로젝트만 닫아요', async () => {
+    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const { Cookie, me, workspace } = await entered(Owner);
+    for (const at of [on.at, cafe]) await raised(at, ['owner', me]);
+    await replying(on.at, Owner);
+    await change('archive', Cookie).expect(403);
+    const { body: refused } = await change('archive', Owner).expect(409);
+    expect(refused.message).toBe('하고 있는 일을 마치거나 취소한 뒤에 보관해요. 공유(AI가 답하는 중)');
+    const cancel = request(on.server).delete(`${on.at}/api/requests/share/chat/reply`);
+    await cancel.set({ Cookie: Owner }).expect(200);
+
+    const app = await projectAt(on, on.at);
+    const url = await listening();
+    const [shop, other] = await Promise.all(
+      [on.at, cafe].map(async (at) =>
+        told(await fetch(`${url}${at}/api/live`, { headers: { Cookie: Owner } })),
+      ),
+    );
+    await change('archive', Owner).expect(204);
+    await expect(shop.next()).rejects.toThrow('terminated');
+    expect(() => app.get(FeatureRequestService).list()).toThrow('닫은 데이터베이스예요');
+
+    await request(on.server).put(`${cafe}/api/structure`).send(split().structure).expect(204);
+    expect(await until(other, 'map')).toEqual({ topic: 'map' });
+    const { body: session } = await ask('/api/session', Cookie).expect(200);
+    expect(session.member).toBe(me);
+    const { body: tasks } = await ask(`/api/workspaces/${workspace}/tasks`, Owner).expect(200);
+    expect(tasks.mine).toMatchObject([{ project: { name: 'Cafe' } }]);
+    const { body: notices } = await ask('/api/notices', Cookie).expect(200);
+    expect(notices).toMatchObject({ waiting: 0, workspaces: [] });
+  });
+
+  it('들어가지 않은 관리자가 보관하면 무엇의 일이 돌고 있는지는 알리지 않아요', async () => {
+    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const { Cookie, me, workspace } = await entered(Owner);
+    const seat = request(on.server).put(`/api/workspaces/${workspace}/people/${me}`).set({ Cookie: Owner });
+    await seat.send({ manages: true }).expect(200);
+    await raised(cafe, ['owner']);
+    await replying(cafe, Owner);
+    const { body } = await change('archive', Cookie, cafe).expect(409);
+    expect(body.message).toBe('하고 있는 일을 마치거나 취소한 뒤에 보관해요. AI가 답하는 중');
+  });
+
+  it('지우던 것을 마친 뒤에 보관해서, 되살리면 반쯤 지운 것이 없어요', async () => {
+    const Owner = await opened(owner);
+    await raised(on.at, ['owner']);
+    const discard = vi.spyOn((await projectAt(on, on.at)).get(RequestBuildService), 'discard');
+    discard.mockImplementation(() => setTimeout(100));
+    const remove = request(on.server).delete(`${on.at}/api/requests/share`).set({ Cookie: Owner });
+    const removing = remove.then(({ status }) => status);
+    await vi.waitFor(() => expect(discard).toHaveBeenCalled());
+    await change('archive', Owner).expect(204);
+    expect(await removing).toBe(204);
+    await change('restore', Owner).expect(201);
+    expect((await projectAt(on, on.at)).get(FeatureRequestService).list()).toEqual([]);
+  });
+
+  it('프로젝트의 앱이 뜨는 사이에 말과 보관이 함께 오면 먼저 온 것만 받아요', async () => {
+    const Owner = await opened(owner);
+    await raised(on.at, ['owner']);
+    await change('archive', Owner).expect(204);
+    const reply = vi.fn(() => new Promise<never>(() => {}));
+    const agents = choosing(() => ({ id: 'claude', chat: { reply } }));
+    const chosen = vi.spyOn(AgentService.prototype, 'chosen').mockImplementation(() => agents.chosen());
+    const create = NestFactory.create.bind(NestFactory);
+    const slow = vi.spyOn(NestFactory, 'create');
+    slow.mockImplementation((...given) => setTimeout(50).then(() => create(...given)));
+    /** 되살려서 아직 앱이 없을 때, 첫째 것이 앱을 띄우는 사이에 둘째 것을 보내요. */
+    const together = async (first: () => request.Test, second: () => request.Test): Promise<number[]> => {
+      await change('restore', Owner).expect(201);
+      slow.mockClear();
+      const early = first().then(({ status }) => status);
+      await vi.waitFor(() => expect(slow).toHaveBeenCalled(), { interval: 1 });
+      const { status } = await second();
+      return [await early, status];
+    };
+    const archive = () => change('archive', Owner);
+    const told = () => say(on.at, Owner);
+    expect(await together(archive, told)).toEqual([204, 409]);
+    expect(reply).not.toHaveBeenCalled();
+    expect(await together(told, archive)).toEqual([201, 409]);
+    for (const spy of [chosen, slow]) spy.mockRestore();
+  });
+
+  it('서버를 다시 띄워도 보관한 채이고, 되살리면 기다리던 결정이 그대로예요', async () => {
+    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const { Cookie, me, workspace } = await entered(Owner);
+    await raised(on.at, ['owner', me]);
+    const tasks = async () => (await ask(`/api/workspaces/${workspace}/tasks`, Owner).expect(200)).body;
+    const before = await tasks();
+    await change('archive', Owner).expect(204);
+
+    for (const response of [
+      change('archive', Owner),
+      change('move', Owner).send({ workspace }),
+      ask(`${on.at}/api/team`, Cookie),
+    ])
+      expect((await response.expect(409)).body.message).toMatch(/^보관한 프로젝트예요\./);
+    await request(on.server).put(`${on.at}/api/structure`).send(split().structure).expect(401);
+    const Authorization = `Bearer ${on.app.get(Root).key}`;
+    const add = request(on.server).post('/api/projects').set({ Authorization });
+    await add.send({ folder: on.folder }).expect(409);
+
+    const again = await prepared(on.app.get(Root));
+    const open = vi.spyOn(again.get(ProjectApps), 'opened');
+    await again.get(ProjectApps).openAll();
+    expect(open.mock.calls.map(([{ id }]) => `/projects/${id}`)).toEqual([cafe]);
+    await request(again.getHttpServer()).get(`${on.at}/api/team`).set({ Cookie }).expect(409);
+    await again.close();
+
+    await change('restore', Cookie).expect(403);
+    await change('restore', Owner).expect(201);
+    expect(await tasks()).toEqual(before);
+    const changed: string[] = [];
+    on.app.get(ProjectApps).changes.subscribe(({ project }) => changed.push(`/projects/${project}`));
+    await setTimeout(TOPIC_MILLISECONDS);
+    await invited(on.at, Owner);
+    expect(changed.filter((at) => at === on.at)).toHaveLength(1);
   });
 });

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -6,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
 import { OWNER } from '../account/constants/account.constant.js';
@@ -14,7 +14,6 @@ import { AccountRepository } from '../account/interfaces/account-repository.inte
 import { DirectoryService } from '../directory/directory.service.js';
 import type { KnownProject, Workspace } from '../directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
-import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { MEMBERSHIP_SPECS } from './constants/membership.constant.js';
 import type {
   MembershipResponse,
@@ -32,7 +31,6 @@ const SELF_KEPT = '내 자리는 다른 관리자가 바꿔요.';
 export class MembershipService {
   constructor(
     private readonly directoryRepository: DirectoryRepository,
-    private readonly teamRepository: TeamRepository,
     private readonly accountRepository: AccountRepository,
     private readonly accountService: AccountService,
     private readonly directoryService: DirectoryService,
@@ -68,6 +66,28 @@ export class MembershipService {
     };
   }
 
+  /** 조직에 아직 이름이 없으면 함께 정해요. 워크스페이스가 둘이 되면 어느 조직의 것인지 보여 줘야 해요. */
+  create(form: unknown): MembershipResponse {
+    const { name, organization: chosen } = shaped<{ name: string; organization?: string }>(
+      form,
+      'newWorkspace',
+    );
+    const organization = this.directoryService.organizationOf(actor());
+    if (!organization)
+      throw new ForbiddenException(
+        '서버를 띄운 사람만 워크스페이스를 만들 수 있어요. 첫 프로젝트를 맡긴 뒤에 만들어요.',
+      );
+    const organizationName = organization.name ?? chosen;
+    if (!organizationName) throw new BadRequestException('조직의 이름도 적어야 해요.');
+    const id = newId();
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.keepOrganization({ ...organization, name: organizationName });
+      const members = [{ id: actor(), manages: true }];
+      this.directoryRepository.keepWorkspace({ id, organization: organization.id, name, members });
+    });
+    return this.find(id);
+  }
+
   rename(id: string, form: unknown): MembershipResponse {
     const { name } = shaped<{ name: string }>(form, 'workspace');
     this.directoryRepository.keepWorkspace({ ...this.managed(id), name });
@@ -78,7 +98,7 @@ export class MembershipService {
   add(id: string, form: unknown): NewPersonResponse {
     const { name } = shaped<{ name: string }>(form, 'newcomer');
     const workspace = this.managed(id);
-    const person = randomUUID().slice(0, 8);
+    const person = newId();
     this.directoryRepository.atomically(() => {
       this.accountRepository.add({ id: person, name });
       const members = [...workspace.members, { id: person, manages: false }];
@@ -103,15 +123,7 @@ export class MembershipService {
   remove(id: string, person: string): MembershipResponse {
     const workspace = this.managed(id);
     this.assertMovable(id, person);
-    const isLeft = (member: { id: string }): boolean => member.id !== person;
-    this.directoryRepository.atomically(() => {
-      this.directoryRepository.keepWorkspace({ ...workspace, members: workspace.members.filter(isLeft) });
-      for (const { project, team } of this.known(id)) {
-        const members = team.members.filter(isLeft);
-        if (members.length < team.members.length)
-          this.teamRepository.add(project.id, { ...team, members }, actor());
-      }
-    });
+    this.directoryService.remove(person, [workspace], actor());
     return this.find(id);
   }
 

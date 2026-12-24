@@ -1,10 +1,10 @@
-import { entersAs, knows, settles } from './directory-standing.js';
+import { entersAs, knows, moves, settles } from './directory-standing.js';
 import type { Grade } from './entities/directory.entity.js';
 
 type Place = Grade | undefined;
 const [manager, member, none] = ['manager', 'member', undefined] as const;
 
-/** 워크스페이스에서, 프로젝트에서, 초대한 사람만 아는지 / 있는 줄 아는지, 들어가면 무엇이 되는지, 이름을 바꾸는지예요. */
+/** 워크스페이스에서, 프로젝트에서, 초대한 사람만 아는지 / 있는 줄 아는지, 들어가면 무엇이 되는지, 이름을 바꾸고 보관하는지예요. */
 const TABLE: [Place, Place, boolean, boolean, Place, boolean][] = [
   [manager, manager, true, true, none, true],
   [manager, manager, false, true, none, true],
@@ -37,3 +37,21 @@ it.each(TABLE)(
     ]).toEqual([known, enters, settled]);
   },
 );
+
+/** 지금 있는 워크스페이스에서, 옮길 워크스페이스에서, 옮기는지예요. 프로젝트의 관리자인지는 보지 않아요. */
+const MOVES: [Place, Place, boolean][] = [
+  [manager, manager, true],
+  [manager, member, false],
+  [manager, none, false],
+  [member, manager, false],
+  [member, member, false],
+  [member, none, false],
+  [none, manager, false],
+  [none, member, false],
+  [none, none, false],
+];
+
+it.each(MOVES)('지금 있는 곳에서 %s, 옮길 곳에서 %s이면 옮기는지: %s', (from, to, moved) => {
+  expect(moves({ workspace: from, project: manager }, { workspace: to, project: manager })).toBe(moved);
+  expect(moves({ workspace: from }, { workspace: to })).toBe(moved);
+});

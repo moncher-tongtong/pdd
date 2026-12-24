@@ -1,10 +1,12 @@
 import type { ServerResponse } from 'node:http';
+import { setTimeout } from 'node:timers/promises';
 import { Injectable } from '@nestjs/common';
 import type { INestApplicationContext, OnModuleDestroy } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Handler } from 'express';
 import { Subject } from 'rxjs';
+import type { Subscription } from 'rxjs';
 import { appAt } from './app.module.js';
 import { AccountService, acting } from './features/account/account.service.js';
 import { CodeStructureService } from './features/code-structure/code-structure.service.js';
@@ -20,8 +22,13 @@ interface Running {
   app: NestExpressApplication;
   /** 아직 답하고 있는 것이에요. 닫을 때 이어서 알리던 화면까지 함께 끊어요. */
   answering: Set<ServerResponse>;
+  /** 이 프로젝트에서 바뀐 것을 `changes`로 옮기는 일이에요. */
+  telling: Subscription;
   isScanned: boolean;
 }
+
+/** 받은 요청을 마쳤는지 다시 볼 때까지예요. */
+const IDLE_MILLISECONDS = 10;
 
 /** 프로젝트마다 앱을 하나씩 띄우고, 그 프로젝트를 부른 것을 넘겨요. */
 @Injectable()
@@ -50,6 +57,16 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
 
   async ask<Answer>(project: string, question: (app: INestApplicationContext) => Answer): Promise<Answer> {
     const { app } = await this.opened(this.directoryService.place(project)!);
+    return question(app);
+  }
+
+  async askWhenIdle<Answer>(
+    project: string,
+    question: (app: INestApplicationContext) => Answer,
+  ): Promise<Answer> {
+    const { app, answering } = await this.opened(this.directoryService.place(project)!);
+    // 머리글은 하던 일을 마쳐야 나가요. 이어서 알리는 응답만 머리글을 먼저 보내요.
+    while ([...answering].some(({ headersSent }) => !headersSent)) await setTimeout(IDLE_MILLISECONDS);
     return question(app);
   }
 
@@ -82,12 +99,21 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
       return;
     }
     const running = await this.opened(place!);
+    // 앱이 뜨는 사이에 보관했으면 그 앱은 닫히고 있어서, 보관했다고 답하게 해요.
+    if (!this.directoryService.place(id)) return this.handle(request, response, next);
     if (!refused) this.scan(id, running);
     running.answering.add(response);
     response.once('close', () => running.answering.delete(response));
     const app = running.app.getHttpAdapter().getInstance() as Handler;
     acting.run({ member, refused }, () => app(request, response, next));
   };
+
+  async close(project: string): Promise<void> {
+    const { starting } = this.running.get(project)!;
+    // 닫는 사이에 되살려서 부르면 새로 띄워요.
+    this.running.delete(project);
+    await closed(await starting);
+  }
 
   async onModuleDestroy(): Promise<void> {
     // 닫는 동안 알리면 받는 쪽이 이미 닫은 저장소를 다시 열어요.
@@ -102,8 +128,10 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
       { bodyParser: false, abortOnError: false },
     );
     await app.init();
-    app.get(LiveService).topics.subscribe((topic) => this.changes.next({ project: place.id, topic }));
-    return { app, answering: new Set(), isScanned: false };
+    const telling = app
+      .get(LiveService)
+      .topics.subscribe((topic) => this.changes.next({ project: place.id, topic }));
+    return { app, answering: new Set(), telling, isScanned: false };
   }
 
   /** 아무도 보지 않는 프로젝트의 코드는 읽지 않게, 들어온 사람이 처음 부를 때 띄워요. */
@@ -114,7 +142,8 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
   }
 }
 
-function closed({ app, answering }: Running): Promise<void> {
+function closed({ app, answering, telling }: Running): Promise<void> {
   for (const response of answering) response.destroy();
+  telling.unsubscribe();
   return app.close();
 }
