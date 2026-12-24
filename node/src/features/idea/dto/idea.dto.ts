@@ -54,7 +54,11 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ enum: IDEA_STAGES, enumName: 'IdeaStage' }) stage!: IdeaStage;
   @ApiProperty({ type: [OpinionDto] }) opinions!: OpinionDto[];
-  @ApiProperty({ description: '내가 올렸는지예요. 올린 사람만 컨펌해요.' }) mine!: boolean;
+  @ApiProperty({
+    description:
+      '내가 맡았는지예요. 올린 사람이 맡고, 나갔으면 서버를 띄운 사람이 이어받아요. 맡은 사람만 컨펌해요.',
+  })
+  mine!: boolean;
   @ApiProperty({ type: [String] }) participants!: string[];
   @ApiProperty({ description: '내가 참여하고 있는지예요.' }) joined!: boolean;
   @ApiProperty({ enum: SUMMARY_STATES, enumName: 'SummaryState' }) summaryState!: SummaryState;

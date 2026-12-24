@@ -106,7 +106,9 @@ function started(): RequestBuildService {
       prdStage: () => stage,
       askFromBuild: (id: string, ask: BuildAsk) => answered(id, ask),
     } as unknown as TaskService,
-    { find: () => ({ policies: [], me: member }) } as unknown as TeamService,
+    {
+      find: () => ({ policies: [], members: [{ id: 'owner' }, { id: 'minji' }], me: member }),
+    } as unknown as TeamService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {

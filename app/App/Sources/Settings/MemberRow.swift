@@ -89,7 +89,7 @@ struct MemberRow: View {
     ) {
       Button("지우기", role: .destructive) { Task { await desk.remove(member) } }
     } message: {
-      Text("로그인이 바로 풀리고 다시 들어올 수 없어요. 그동안 적은 것은 ‘나간 사람’의 것으로 남아요.")
+      Text("로그인이 바로 풀리고 다시 들어올 수 없어요. 그동안 적은 것은 ‘나간 사람’의 것으로 남고, 혼자 맡던 일은 내가 이어받아요.")
     }
   }
 

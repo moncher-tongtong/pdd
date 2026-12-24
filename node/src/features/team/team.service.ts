@@ -216,3 +216,15 @@ export const nameOf = (id: string, { members }: Team): string =>
 /** 이 사람이 아니면 할 수 없는 까닭이에요. */
 export const onlyFor = (id: string, team: Team, what: string): string =>
   `${nameOf(id, team)} 님만 ${what} 수 있어요.`;
+
+/** 일을 맡은 사람 가운데 팀에 남은 사람이에요. 모두 나갔으면 서버를 띄운 사람이 이어받아요. */
+export function heldBy(ids: string[], { members }: Team): string[] {
+  const left = ids.filter((id) => members.some((member) => member.id === id));
+  return left.length ? left : [OWNER];
+}
+
+/** 올린 사람의 일이라 내가 할 수 없는 까닭이에요. */
+export function notAuthor(author: string, team: TeamResponse, what: string): string | undefined {
+  const [holder] = heldBy([author], team);
+  return holder === team.me ? undefined : onlyFor(holder, team, what);
+}

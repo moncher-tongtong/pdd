@@ -10,7 +10,7 @@ import type { ProductDefinition } from '../product-definition/entities/product-d
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import type { Policy } from '../team/entities/team.entity.js';
-import { TeamService } from '../team/team.service.js';
+import { heldBy, TeamService } from '../team/team.service.js';
 import { PRD_SPECS } from './constants/request-prd.constant.js';
 import type { BuildAsk, Prd, PrdAsk, PrdEdit, PrdVersion } from './entities/request-prd.entity.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
@@ -143,7 +143,8 @@ export class RequestPrdService {
 
   private locked(requestId: string): string | undefined {
     const { participants } = this.featureRequestService.find(requestId);
-    if (!participants.includes(this.teamService.find().me)) return '참여자만 고칠 수 있어요.';
+    const team = this.teamService.find();
+    if (!heldBy(participants, team).includes(team.me)) return '참여자만 고칠 수 있어요.';
     const writing = this.writings.get(requestId);
     return writing && !writing.problem
       ? 'AI가 이야기를 PRD에 옮겨 적고 있어요. 마치면 고칠 수 있어요.'

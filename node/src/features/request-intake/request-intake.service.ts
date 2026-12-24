@@ -8,7 +8,7 @@ import { ProductDefinitionService, toldPlace } from '../product-definition/produ
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TaskService } from '../task/task.service.js';
-import { nameOf, onlyFor, TeamService } from '../team/team.service.js';
+import { nameOf, notAuthor, TeamService } from '../team/team.service.js';
 import { INTAKE_SPECS } from './constants/request-intake.constant.js';
 import type { DirectWork } from './entities/request-intake.entity.js';
 import type { DirectWorkResponse } from './interfaces/request-intake-response.interface.js';
@@ -76,8 +76,8 @@ export class RequestIntakeService {
   /** PRD와 나눈 대화, 만들던 것을 지워요. 아이디어에서 나왔으면 컨펌하기 전으로 돌아가서 다듬고 다시 컨펌할 수 있어요. */
   async remove(id: string): Promise<void> {
     const { author } = this.featureRequestService.find(id);
-    const team = this.teamService.find();
-    if (author !== team.me) throw new ForbiddenException(onlyFor(author, team, 'PRD를 지울'));
+    const blocked = notAuthor(author, this.teamService.find(), 'PRD를 지울');
+    if (blocked) throw new ForbiddenException(blocked);
     await this.requestBuildService.discard(id);
     this.requestChatService.forget(id);
     this.featureRequestService.remove(id);
