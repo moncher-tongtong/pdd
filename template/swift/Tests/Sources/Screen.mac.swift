@@ -12,13 +12,18 @@ final class Screen {
     let description: String
   }
 
+  /// 띄울 기기예요.
+  enum Device: CaseIterable {
+    case mac
+  }
+
   /// 링크를 눌러 열려고 한 주소예요. 브라우저는 뜨지 않아요.
   private(set) var openedURLs: [URL] = []
   private let window: NSWindow
   /// 지금 하는 일을 시킨 테스트의 줄이에요.
   private var line = 0
 
-  init(_ view: some View, size: CGSize = CGSize(width: 1000, height: 3000)) {
+  init(_ view: some View, on _: Device = .mac, size: CGSize = CGSize(width: 1000, height: 3000)) {
     // SwiftUI는 손쉬운 사용이 앱에 무언가를 물은 뒤에만 트리를 만들어요. 제 앱에 묻는 데에는 권한이 필요 없어요.
     var role: CFTypeRef?
     AXUIElementCopyAttributeValue(

@@ -12,17 +12,25 @@ final class Screen {
     let description: String
   }
 
+  /// 띄울 기기예요. 시뮬레이터가 iPhone이어도 iPad의 모양으로 떠요. `UIDevice`가 알려 주는 것은 바뀌지 않아요.
+  enum Device: CaseIterable {
+    case iPhone
+    case iPad
+  }
+
   /// 링크를 눌러 열려고 한 주소예요. 브라우저로 넘어가지 않아요.
   private(set) var openedURLs: [URL] = []
   private let window: UIWindow
   /// 지금 하는 일을 시킨 테스트의 줄이에요.
   private var line = 0
 
-  init(_ view: some View, size: CGSize = CGSize(width: 440, height: 3000)) {
+  init(_ view: some View, on device: Device = .iPhone) {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard let scene = scenes.first else { fatalError("앱 안에서 도는 테스트가 아니에요.") }
     window = UIWindow(windowScene: scene)
-    window.frame = CGRect(origin: .zero, size: size)
+    window.frame = CGRect(x: 0, y: 0, width: device == .iPhone ? 440 : 1024, height: 3000)
+    window.traitOverrides.userInterfaceIdiom = device == .iPhone ? .phone : .pad
+    window.traitOverrides.horizontalSizeClass = device == .iPhone ? .compact : .regular
     // 직접 띄운 창에는 앱이 앞에 있다는 것이 전해지지 않아요.
     window.rootViewController = UIHostingController(
       rootView: view
@@ -53,8 +61,8 @@ final class Screen {
     return texts.filter { !$0.isEmpty && seen.insert($0).inserted }
   }
 
-  /// 버튼, 토글, 링크, 탭, 목록의 줄, 열린 메뉴의 항목을 눌러요. 같은 글자가 여럿이면 `row`에 그 줄이나 카드의 제목을
-  /// 줘요. 그러면 줄을 옆으로 밀어야 나오는 버튼도 눌러요.
+  /// 버튼, 토글, 링크, 탭, 목록의 줄, 열린 메뉴의 항목을 눌러요. 같은 글자가 여럿이면 `row`에 그 줄이나 카드, 위쪽 막대의
+  /// 제목을 줘요. 그러면 줄을 옆으로 밀어야 나오는 버튼도 눌러요.
   func press(_ label: String, in row: String? = nil, line: Int = #line) async throws {
     self.line = line
     try await act {
@@ -161,7 +169,8 @@ final class Screen {
       let choosers = choosers
       let content = window.rootViewController?.viewIfLoaded.map(items) ?? []
       let isShown = content.contains { item in
-        item.shownTexts.contains { !$0.isEmpty } && !choosers.contains { $0.contains(item.frame) }
+        item.tabs == nil && item.shownTexts.contains { !$0.isEmpty }
+          && !choosers.contains { $0.contains(item.frame) }
       }
       guard isShown else { throw problem("고를 것만 있고 내용이 비었어요.") }
     }
@@ -193,7 +202,16 @@ extension Screen {
     var isEnabled: Bool { !object.accessibilityTraits.contains(.notEnabled) }
 
     var isPressable: Bool {
-      !object.accessibilityTraits.isDisjoint(with: [.button, .link, .toggleButton])
+      !object.accessibilityTraits.isDisjoint(with: [.button, .link, .toggleButton]) || tabs != nil
+    }
+
+    /// 이것이 탭이면 그 탭들을 맡은 것이에요. iPad의 위쪽 탭은 버튼으로 읽히지 않고 컨트롤도 아니에요.
+    var tabs: UITabBarController? {
+      guard let view = object as? UIView else { return nil }
+      let tabs = sequence(first: view as UIResponder, next: \.next)
+        .lazy.compactMap { $0 as? UITabBarController }.first
+      let content = tabs?.selectedViewController?.viewIfLoaded
+      return content.map(view.isDescendant) == false ? tabs : nil
     }
 
     /// 누르면 골라지는 `List(selection:)`의 줄에 있어요.
@@ -271,8 +289,15 @@ extension Screen {
       if let search = (view as? UINavigationBar)?.topItem?.searchController {
         children.append(search.searchBar.searchTextField)
       }
+      let first = items.count
       for case let child as NSObject in children {
         read(child, in: cell, scroll)
+      }
+      // iPad의 위쪽 막대는 뷰가 뜬 뒤에 나온 단추를 알려 주지 않아서 그린 뷰에서 읽어요.
+      if let bar = view as? UINavigationBar, bar.accessibilityElements?.isEmpty == false {
+        let known = items[first...]
+        items += bar.subviews.flatMap(self.items)
+          .filter { one in !known.contains { $0.isSame(as: one) } }
       }
     }
     read(view, in: nil, nil)
@@ -281,14 +306,13 @@ extension Screen {
 
   /// 볼 것을 고르는 막대와 사이드바의 자리예요.
   private var choosers: [CGRect] {
-    func bars(in view: UIView) -> [UIView] {
-      view is UINavigationBar || view is UITabBar ? [view] : view.subviews.flatMap(bars)
-    }
-    func sidebars(in controller: UIViewController) -> [UIView] {
+    /// 칸 사이의 손잡이도 글자를 알려 줘요. 너비가 44pt이고 칸의 끝에 걸쳐 있어요.
+    func sidebars(in controller: UIViewController) -> [CGRect] {
       let split = (controller as? UISplitViewController).flatMap { $0.isCollapsed ? nil : $0 }
       let columns = [UISplitViewController.Column.primary, .supplementary]
         .compactMap { split?.viewController(for: $0)?.viewIfLoaded }
-      return columns + controller.children.flatMap(sidebars)
+      return columns.map { $0.convert($0.bounds, to: nil).insetBy(dx: -24, dy: 0) }
+        + controller.children.flatMap(sidebars)
     }
     /// 아래 도구 막대는 따로 그린 뷰라 타입으로 찾을 수 없어요. 화면이 그 막대를 피하려고 비워 둔 자리로 찾아요.
     func toolbars(in controller: UIViewController) -> [CGRect] {
@@ -301,8 +325,16 @@ extension Screen {
       return [place].compactMap(\.self) + controller.children.flatMap(toolbars)
     }
     guard let root = window.rootViewController else { return [] }
-    return (bars(in: window) + sidebars(in: root)).map { $0.convert($0.bounds, to: nil) }
-      + toolbars(in: root)
+    return places(of: UINavigationBar.self, in: window) + places(of: UITabBar.self, in: window)
+      + sidebars(in: root) + toolbars(in: root)
+  }
+
+  private func places(of type: UIView.Type, in view: UIView) -> [CGRect] {
+    if view.isKind(of: type) {
+      [view.convert(view.bounds, to: nil)]
+    } else {
+      view.subviews.flatMap { places(of: type, in: $0) }
+    }
   }
 
   private func find(
@@ -335,11 +367,11 @@ extension Screen {
     guard let place = places.first
     else { throw problem(row.map { "'\($0)' 줄에 없어요: \(name)" } ?? "화면에 없어요: \(name)") }
     guard places.count == 1
-    else { throw problem("\(places.count)곳에 있어요. `in`에 그 줄이나 카드의 제목을 줘요: \(name)") }
+    else { throw problem("\(places.count)곳에 있어요. `in`에 그 줄이나 카드, 막대의 제목을 줘요: \(name)") }
     return place
   }
 
-  /// `row`와 같은 줄에 있는 것이에요. 그런 것이 없으면 같은 카드에 있는 것이에요.
+  /// `row`와 같은 줄에 있는 것이에요. 그런 것이 없으면 같은 카드나, `row`가 제목인 위쪽 막대에 있는 것이에요.
   private func beside(_ row: String, of candidates: [Item]) throws -> [Item] {
     let items = items
     let named = items.filter { $0.isNamed(row) }
@@ -349,8 +381,13 @@ extension Screen {
     }
     guard inRows.isEmpty else { return inRows }
     let loose = candidates.filter { $0.cell == nil }
+    let bars = places(of: UINavigationBar.self, in: window)
     return named.filter { $0.cell == nil }.flatMap { title in
-      Card(title: title.frame, screen: items.map(\.frame)).indices(in: loose.map(\.frame))
+      // iPad에서는 막대의 제목이 단추보다 아래에 있어요. 탭은 그 단추와 나란히 있어요.
+      if let bar = bars.first(where: { $0.contains(title.frame) }) {
+        return loose.filter { $0.tabs == nil && bar.contains($0.frame) }
+      }
+      return Card(title: title.frame, screen: items.map(\.frame)).indices(in: loose.map(\.frame))
         .map { loose[$0] }
     }
   }
@@ -396,6 +433,12 @@ extension Screen {
     }
     if let control, control.isEnabled {
       return control.performPrimaryAction()
+    }
+    if let tabs = item.tabs, let tab = tabs.tabs.first(where: { $0.title == name }) {
+      let previous = tabs.selectedTab
+      tabs.selectedTab = tab
+      tabs.delegate?.tabBarController?(tabs, didSelectTab: tab, previousTab: previous)
+      return
     }
     // `List(selection:)`의 줄이에요.
     guard

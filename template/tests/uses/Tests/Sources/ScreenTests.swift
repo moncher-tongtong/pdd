@@ -376,6 +376,34 @@ struct ScreenTests {
     #expect(log.ticks == ticks)
   }
 
+  @Test(arguments: Screen.Device.allCases)
+  func `탭을 오가고, 연 화면의 막대에 늦게 나온 단추를 눌러요`(device: Screen.Device) async throws {
+    let screen = Screen(Tabs(log: log), on: device)
+    try await screen.shows("첫 책")
+    try await screen.press("모음")
+    try await screen.hides("첫 책")
+    try await screen.press("여름")
+    try await screen.press("고치기")
+    try await screen.press("마치기")
+    #expect(log.done == ["고치기", "마치기"])
+    #if os(iOS)
+    try await screen.press("모음", in: "여름")
+    try await screen.hides("든 책")
+    try await screen.shows("여름")
+    #endif
+    try await screen.press("책")
+    try await screen.shows("첫 책")
+  }
+
+  @Test(arguments: Screen.Device.allCases)
+  func `탭만 있고 내용이 비었으면 내용이 없다고 해요`(device: Screen.Device) async {
+    let screen = Screen(TabView {
+      Tab("책", systemImage: "book") { EmptyView() }
+      Tab("모음", systemImage: "folder") { Text("여름") }
+    }, on: device)
+    await #expect(throws: Screen.Problem.self) { try await screen.showsContent() }
+  }
+
   private struct Slow: View {
     let log: Log
 
@@ -387,6 +415,42 @@ struct ScreenTests {
           log.isOn = true
         }
       }
+    }
+  }
+
+  private struct Tabs: View {
+    let log: Log
+
+    var body: some View {
+      TabView {
+        Tab("책", systemImage: "book") { Text("첫 책") }
+        Tab("모음", systemImage: "folder") {
+          NavigationStack {
+            List { NavigationLink("여름") { Late(log: log) } }.navigationTitle("모음")
+          }
+        }
+      }
+    }
+  }
+
+  private struct Late: View {
+    @State private var isLoaded = false
+    let log: Log
+
+    var body: some View {
+      Text("든 책")
+        .navigationTitle("여름")
+        .toolbar {
+          if isLoaded {
+            Button(log.done.isEmpty ? "고치기" : "마치기") {
+              log.done.append(log.done.isEmpty ? "고치기" : "마치기")
+            }
+          }
+        }
+        .task {
+          try? await Task.sleep(for: .milliseconds(100))
+          isLoaded = true
+        }
     }
   }
 
