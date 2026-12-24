@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SESSION_STATES } from '../constants/account.constant.js';
 import type { AccountForm, Person, SessionState } from '../entities/account.entity.js';
 import type {
+  AcceptanceResponse,
   AccountResponse,
   InviteResponse,
   SessionResponse,
@@ -62,6 +63,13 @@ export class InviteDto implements Pick<InviteResponse, keyof InviteDto> {
   @ApiProperty({ description: '1970년부터 센 초예요.' }) expiresAt!: number;
 }
 
+export class AcceptanceDto implements Pick<AcceptanceResponse, keyof AcceptanceDto> {
+  @ApiPropertyOptional({
+    description: '들어간 프로젝트예요. 여럿이면 처음 것이고, 워크스페이스에만 들어갔으면 없어요.',
+  })
+  project?: string;
+}
+
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
@@ -70,4 +78,5 @@ export const COVERED: [
   Covers<SessionDto, SessionResponse>,
   Covers<AccountDto, AccountResponse>,
   Covers<InviteDto, InviteResponse>,
-] = [true, true, true, true, true];
+  Covers<AcceptanceDto, AcceptanceResponse>,
+] = [true, true, true, true, true, true];

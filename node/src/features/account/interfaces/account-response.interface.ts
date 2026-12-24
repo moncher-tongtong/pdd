@@ -26,6 +26,11 @@ export interface InviteResponse {
   expiresAt: number;
 }
 
+export interface AcceptanceResponse {
+  /** 들어간 프로젝트예요. 여럿이면 처음 것이고, 워크스페이스에만 들어갔으면 없어요. */
+  project?: string;
+}
+
 /** 로그인하고 받은 것이에요. `token`은 쿠키에만 담아요. */
 export interface SignedIn {
   token: string;

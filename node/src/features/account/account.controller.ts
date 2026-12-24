@@ -13,6 +13,7 @@ import { OriginGuard, TeamGuard } from '../team/team.guard.js';
 import { AccountService, acting, actor, tokenIn } from './account.service.js';
 import { SESSION_SECONDS } from './constants/account.constant.js';
 import {
+  AcceptanceDto,
   AccountFormDto,
   CodeFormDto,
   LoginFormDto,
@@ -20,7 +21,11 @@ import {
   PersonFormDto,
   SessionDto,
 } from './dto/account.dto.js';
-import type { SessionResponse, SignedIn } from './interfaces/account-response.interface.js';
+import type {
+  AcceptanceResponse,
+  SessionResponse,
+  SignedIn,
+} from './interfaces/account-response.interface.js';
 
 @ApiTags('account')
 @Controller('api')
@@ -95,16 +100,16 @@ export class AccountController {
   }
 
   @Post('invites/accept')
-  @HttpCode(204)
+  @HttpCode(200)
   @UseGuards(TeamGuard)
   @ApiOperation({
     operationId: 'postAcceptance',
     summary: '초대받은 자리에 지금 로그인한 계정으로 들어가요.',
   })
   @ApiBody({ type: CodeFormDto })
-  @ApiNoContentResponse()
-  postAcceptance(@Body() body: unknown, @Req() request: Request): void {
-    this.accountService.accept(body, actor(), addressOf(request));
+  @ApiOkResponse({ type: AcceptanceDto })
+  postAcceptance(@Body() body: unknown, @Req() request: Request): AcceptanceResponse {
+    return this.accountService.accept(body, actor(), addressOf(request));
   }
 
   private kept({ token, session }: SignedIn, request: Request, response: Response): SessionResponse {

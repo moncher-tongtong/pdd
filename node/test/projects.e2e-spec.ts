@@ -96,7 +96,9 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     }
 
     const code = await invited(cafe, Owner);
-    await request(on.server).post('/api/invites/accept').set({ Cookie }).send({ code }).expect(204);
+    const accept = request(on.server).post('/api/invites/accept').set({ Cookie });
+    const accepted = await accept.send({ code }).expect(200);
+    expect(accepted.body).toEqual({ project: cafe.slice('/projects/'.length) });
     const { body } = await request(on.server).get(`${cafe}/api/team`).set({ Cookie }).expect(200);
     expect(body.members).toMatchObject([{ name: '민지' }, { name: '지민', email: guest.email }]);
   });

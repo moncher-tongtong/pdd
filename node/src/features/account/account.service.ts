@@ -29,6 +29,7 @@ import {
 import type { AccountForm, Pass, Person } from './entities/account.entity.js';
 import { AccountRepository } from './interfaces/account-repository.interface.js';
 import type {
+  AcceptanceResponse,
   AccountResponse,
   InviteResponse,
   SessionResponse,
@@ -136,14 +137,18 @@ export class AccountService {
   }
 
   /** 초대받은 자리를 로그인한 사람에게 줘요. */
-  accept(form: unknown, person: string, address: string): void {
+  accept(form: unknown, person: string, address: string): AcceptanceResponse {
     const { code } = shaped<{ code: string }>(form, 'code');
     this.countTry(address, ADDRESS_MISSES);
     const seat = this.invited(code, false);
     if (this.isOpened(seat))
       throw new ConflictException('비밀번호를 다시 정하는 코드예요. 로그아웃한 뒤에 써요.');
     this.misses.delete(address);
+    const project = this.directoryRepository
+      .projects()
+      .find(({ id }) => this.teamRepository.latest(id).members.some((member) => member.id === seat))?.id;
     this.directoryRepository.handOver(seat, person);
+    return { project };
   }
 
   introduce(form: unknown, person: string): SessionResponse {
