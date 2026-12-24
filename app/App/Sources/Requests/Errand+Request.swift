@@ -1,35 +1,35 @@
 import PDDApi
 
 extension Errand<RequestAction> {
-  func chooseDeploy(_ deployNow: Bool, for request: Request, in window: WindowDesk) async {
+  func chooseDeploy(_ deployNow: Bool, for request: Request, of project: ProjectDesk) async {
     await run(.deploy) {
-      _ = try await window.server.client.putDeploy(
+      _ = try await project.server.client.putDeploy(
         path: .init(id: request.id),
         body: .json(.init(deployNow: deployNow)),
       ).ok
-      await window.requests.refresh()
+      await project.requests.refresh()
     }
   }
 
-  func join(_ request: Request, in window: WindowDesk) async {
-    await send(.join, on: request, in: window) {
-      _ = try await window.server.client.putWorkParticipant(path: .init(id: request.id)).ok
-      await window.requests.refresh()
+  func join(_ request: Request, of project: ProjectDesk, in window: WindowDesk) async {
+    await send(.join, on: request, of: project, in: window) {
+      _ = try await project.server.client.putWorkParticipant(path: .init(id: request.id)).ok
+      await project.requests.refresh()
     }
   }
 
-  func leave(_ request: Request, in window: WindowDesk) async {
-    await send(.leave, on: request, in: window) {
-      _ = try await window.server.client.deleteWorkParticipant(path: .init(id: request.id)).ok
-      await window.requests.refresh()
+  func leave(_ request: Request, of project: ProjectDesk, in window: WindowDesk) async {
+    await send(.leave, on: request, of: project, in: window) {
+      _ = try await project.server.client.deleteWorkParticipant(path: .init(id: request.id)).ok
+      await project.requests.refresh()
     }
   }
 
   /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
-  func remove(_ request: Request, from window: WindowDesk) async {
-    await send(.remove, on: request, in: window) {
-      _ = try await window.server.client.deleteRequest(path: .init(id: request.id)).noContent
-      window.requestDesk.forget(request.id)
+  func remove(_ request: Request, of project: ProjectDesk, from window: WindowDesk) async {
+    await send(.remove, on: request, of: project, in: window) {
+      _ = try await project.server.client.deleteRequest(path: .init(id: request.id)).noContent
+      project.requestDesk.forget(request.id)
       if window.trail.current == Spot(page: .requests, item: request.id) {
         window.go(to: .requests)
       }
@@ -38,7 +38,7 @@ extension Errand<RequestAction> {
         detail: request.label,
         at: request.direct ? nil : Spot(page: .ideas, item: request.id),
       )
-      await window.requests.refresh()
+      await project.requests.refresh()
     }
   }
 
@@ -46,6 +46,7 @@ extension Errand<RequestAction> {
   private func send(
     _ action: RequestAction,
     on request: Request,
+    of project: ProjectDesk,
     in window: WindowDesk,
     _ work: @MainActor () async throws -> Void,
   ) async {
@@ -54,7 +55,7 @@ extension Errand<RequestAction> {
       refusal(of: action) != nil,
       window.trail.current == Spot(page: .requests, item: request.id)
     {
-      window.requestDesk.panel.show(.properties)
+      project.requestDesk.panel.show(.properties)
     }
   }
 }

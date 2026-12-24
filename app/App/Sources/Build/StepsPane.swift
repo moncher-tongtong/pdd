@@ -5,15 +5,17 @@ import SwiftUI
 struct StepsPane: View {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
   let build: Feed<RequestBuild>
   @State private var steps: Feed<[BuildStep]>
 
-  init(request: Request, window: WindowDesk) {
+  init(request: Request, window: WindowDesk, project: ProjectDesk) {
     self.request = request
     self.window = window
-    let server = window.server
+    self.project = project
+    let server = project.server
     let id = request.id
-    build = window.requestDesk.build(of: id).build
+    build = project.requestDesk.build(of: id).build
     _steps = State(initialValue: Feed([.build]) {
       try await server.client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
         .map { BuildStep($1, id: $0) }
@@ -40,6 +42,6 @@ struct StepsPane: View {
         FeedNotice(problem: steps.problem ?? build.problem)
       }
     }
-    .task { await steps.follow(window.live) }
+    .task { await steps.follow(project.live) }
   }
 }

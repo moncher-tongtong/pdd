@@ -5,13 +5,14 @@ import SwiftUI
 struct IdeaProperties: View {
   let idea: Idea
   let window: WindowDesk
+  let project: ProjectDesk
   @Environment(\.openURL) private var openURL
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
         if window.arrangement == .sidebar {
-          IdeaConfirmation(idea: idea, window: window).padding(.horizontal, 8)
+          IdeaConfirmation(idea: idea, window: window, project: project).padding(.horizontal, 8)
         }
         PropertyGroup(title: "속성") {
           PropertyLine(title: "단계", value: idea.stage.value1.label) {
@@ -43,7 +44,7 @@ struct IdeaProperties: View {
             }
           }
         }
-        IdeaParticipants(idea: idea, desk: window.ideaDesk)
+        IdeaParticipants(idea: idea, desk: project.ideaDesk)
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 16)

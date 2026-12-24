@@ -8,7 +8,7 @@ extension WindowDesk {
   var sidePanel: SidePanel? {
     switch page {
     case .decisions: openedDecision.map { _ in desk.panel }
-    case .ideas: trail.current.item.map { _ in ideaDesk.panel }
+    case .ideas: trail.current.item.map { _ in project.ideaDesk.panel }
     case .requests: openedRequestDesk?.panel
     case .features,
          .map,
@@ -17,7 +17,7 @@ extension WindowDesk {
   }
 
   var openedRequestDesk: RequestDesk? {
-    page == .requests && trail.current.item != nil ? requestDesk : nil
+    page == .requests && trail.current.item != nil ? project.requestDesk : nil
   }
 
   /// 연 PRD나 고른 결정의 요청이에요. 이 요청을 두고 AI와 이야기해요.
@@ -36,6 +36,6 @@ extension WindowDesk {
   func toggleChat() {
     guard let sidePanel, let openedRequestId else { return }
     sidePanel.toggle(.chat)
-    chat(of: openedRequestId).wantsFocus = sidePanel.isShowing(.chat)
+    project.chat(of: openedRequestId).wantsFocus = sidePanel.isShowing(.chat)
   }
 }

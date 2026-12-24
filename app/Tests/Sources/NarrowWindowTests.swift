@@ -32,7 +32,7 @@ struct NarrowWindowTests {
     Scene("PRD 목록") { $0.go(to: .requests) },
     Scene("PRD", asks: ["getPrd"]) { $0.openRequest("a", showing: .prd) },
     Scene("PRD 고치기", asks: ["getPrd"]) {
-      $0.requestDesk.prd(of: "a").editing = PrdEditing(prd)
+      $0.project.requestDesk.prd(of: "a").editing = PrdEditing(prd)
       $0.openRequest("a", showing: .prd)
     },
     Scene("구현 과정", asks: ["getBuild", "getBuildSteps"]) { $0.openRequest("a", showing: .steps) },
@@ -74,10 +74,10 @@ struct NarrowWindowTests {
     try answerLists()
     try answerRequest()
     await window.desk.queue.refresh()
-    await window.ideas.refresh()
-    await window.requests.refresh()
-    await window.team.refresh()
-    await window.map.feed.refresh()
+    await window.project.ideas.refresh()
+    await window.project.requests.refresh()
+    await window.project.team.refresh()
+    await window.project.map.feed.refresh()
     window.desk.selectFirstIfNeeded()
   }
 
@@ -146,7 +146,7 @@ struct NarrowWindowTests {
     offered: Double,
     after asks: [String] = [],
   ) async throws -> (width: Double, cut: [String]) {
-    let live = Task { await self.window.live.run() }
+    let live = Task { await self.window.project.live.run() }
     defer { live.cancel() }
     let notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NarrowWindowTests")))
     let controller = NSHostingController(rootView: view.environment(notifier))
@@ -175,7 +175,7 @@ struct NarrowWindowTests {
   @Test(.timeLimit(.minutes(1)), arguments: scenes)
   func `창을 가장 좁혀도 화면이 옆으로 넘치거나 글자가 잘리지 않아요`(scene: Scene) async throws {
     // 대화가 속성보다 넓어서, 펼쳐 두면 본문이 가장 좁아요.
-    window.requestDesk.panel.show(.chat)
+    window.project.requestDesk.panel.show(.chat)
     scene.open(window)
     let page = PageView(
       spot: window.trail.current,
@@ -193,15 +193,15 @@ struct NarrowWindowTests {
   @Test
   func `결정의 본문과 오른쪽 칸의 내용도 제 폭을 넘지 않아요`() async throws {
     let decision = try #require(window.desk.current)
-    let detail = DecisionDetail(decision: decision, window: window)
+    let detail = DecisionDetail(decision: decision, window: window, project: window.project)
     #expect(try await measure(detail, offered: 280).width <= 280)
-    let ofDecision = DecisionProperties(decision: decision, window: window)
+    let ofDecision = DecisionProperties(decision: decision, window: window, project: window.project)
     #expect(try await measure(ofDecision, offered: 280).width <= 280)
-    let idea = try #require(window.ideas.value?.first)
-    let ofIdea = IdeaProperties(idea: idea, window: window)
+    let idea = try #require(window.project.ideas.value?.first)
+    let ofIdea = IdeaProperties(idea: idea, window: window, project: window.project)
     #expect(try await measure(ofIdea, offered: 280).width <= 280)
-    let request = try #require(window.request("a"))
-    let ofRequest = RequestProperties(request: request, window: window)
+    let request = try #require(window.project.request("a"))
+    let ofRequest = RequestProperties(request: request, window: window, project: window.project)
     #expect(try await measure(ofRequest, offered: 280).width <= 280)
   }
 }

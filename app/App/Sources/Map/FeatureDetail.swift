@@ -5,9 +5,10 @@ struct FeatureDetail: View {
   let feature: Feature
   let map: ProductMap
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    let desk = window.map
+    let desk = project.map
     VStack(alignment: .leading, spacing: 10) {
       DetailHead(kicker: desk.place(.product, feature.product)?.label ?? "", title: feature.label)
       HStack(spacing: 6) {
@@ -18,7 +19,7 @@ struct FeatureDetail: View {
       Text(feature.can).lineSpacing(3)
     }
     DetailSection(title: "가설") { Text(feature.hypothesis).lineSpacing(3) }
-    PlacePlans(place: desk.place(.feature, feature.id), window: window)
+    PlacePlans(place: desk.place(.feature, feature.id), window: window, project: project)
     RuleList(rules: map.rules(feature.rules))
     BondEnds(id: feature.id, map: map, desk: desk)
     SignalList(

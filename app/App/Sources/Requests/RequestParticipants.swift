@@ -5,9 +5,10 @@ import SwiftUI
 struct RequestParticipants: View {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    let errand = window.requestDesk.errand(on: request.id)
+    let errand = project.requestDesk.errand(on: request.id)
     PropertyGroup(title: "참여자 \(request.participants.count)명") {
       ForEach(request.participants, id: \.self) { name in
         PropertyLine(title: "참여자", value: name, showsTitle: false) { Avatar(name: name) }
@@ -15,12 +16,12 @@ struct RequestParticipants: View {
       Group {
         if request.action(.join) != nil {
           PropertyButton(title: "참여하기", symbol: "plus", isBusy: errand.running == .join) {
-            await errand.join(request, in: window)
+            await errand.join(request, of: project, in: window)
           }
         }
         if request.action(.leave) != nil {
           PropertyButton(title: "참여 그만하기", symbol: "minus", isBusy: errand.running == .leave) {
-            await errand.leave(request, in: window)
+            await errand.leave(request, of: project, in: window)
           }
         }
       }

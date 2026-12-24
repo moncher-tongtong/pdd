@@ -5,10 +5,10 @@ import Testing
 @MainActor
 struct PrdDeskTests {
   private let fake: FakeServer = .init()
-  private let window: WindowDesk
+  private let project: ProjectDesk
 
   init() {
-    window = WindowDesk(server: fake.server)
+    project = ProjectDesk(server: fake.server, toaster: Toaster())
   }
 
   private func written(
@@ -37,7 +37,7 @@ struct PrdDeskTests {
 
   private func editing(_ prd: RequestPrd) async throws -> PrdDesk {
     try fake.answer("getPrd", with: prd)
-    let desk = window.requestDesk.prd(of: "a")
+    let desk = project.requestDesk.prd(of: "a")
     await desk.feed.refresh()
     desk.edit()
     return desk
@@ -99,8 +99,8 @@ struct PrdDeskTests {
   func `다른 곳에 다녀와도 적던 것이 남아 있어요`() async throws {
     let desk = try await editing(written(version: 1))
     desk.editing?.draft.can = "인사말을 골라요."
-    #expect(window.requestDesk.prd(of: "b").editing == nil)
-    #expect(window.requestDesk.prd(of: "a").editing == desk.editing)
+    #expect(project.requestDesk.prd(of: "b").editing == nil)
+    #expect(project.requestDesk.prd(of: "a").editing == desk.editing)
   }
 
   @Test
@@ -133,9 +133,9 @@ struct PrdDeskTests {
   @Test
   func `구현 과정으로 넘어가면 고치던 PRD가 있어도 목록의 단축키를 막지 않아요`() async throws {
     _ = try await editing(written(version: 1))
-    #expect(window.requestDesk.isEditing("a"))
-    window.requestDesk.section = .steps
-    #expect(!window.requestDesk.isEditing("a"))
+    #expect(project.requestDesk.isEditing("a"))
+    project.requestDesk.section = .steps
+    #expect(!project.requestDesk.isEditing("a"))
   }
 
   @Test

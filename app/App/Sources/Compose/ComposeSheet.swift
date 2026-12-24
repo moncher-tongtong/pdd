@@ -4,11 +4,12 @@ import SwiftUI
 struct ComposeSheet: View {
   let composing: Composing
   let window: WindowDesk
+  let project: ProjectDesk
   @Environment(\.dismiss) private var dismiss
   @Narrow private var isNarrow
 
   var body: some View {
-    @Bindable var composer = window.composer
+    @Bindable var composer = project.composer
     let isBusy = composer.errand.running != nil
     SheetForm(width: 750, isDivided: true) {
       HStack(spacing: 6) {
@@ -55,12 +56,12 @@ struct ComposeSheet: View {
   private func submit() async {
     switch composing.kind {
     case .idea:
-      if await window.composer.propose() {
+      if await project.composer.propose() {
         dismiss()
       }
 
     case .work:
-      if let id = await window.composer.start() {
+      if let id = await project.composer.start() {
         dismiss()
         window.openChat(of: id)
       }

@@ -5,6 +5,7 @@ struct SettingsPane: View {
   let section: SettingsSection
   let session: Session
   let window: WindowDesk
+  let project: ProjectDesk
   @Environment(\.nearbyHost) private var nearbyHost
   @Narrow private var isNarrow
 
@@ -21,19 +22,19 @@ struct SettingsPane: View {
 
         case .notices: NoticeSettings()
 
-        case .people: TeamSettings(window: window) {
-            PeopleSettings(team: $0, desk: $1, window: window)
+        case .people: TeamSettings(project: project) {
+            PeopleSettings(team: $0, desk: $1, project: project)
           }
 
-        case .roles: TeamSettings(window: window) { RoleSettings(team: $0, desk: $1) }
+        case .roles: TeamSettings(project: project) { RoleSettings(team: $0, desk: $1) }
 
-        case .deciders: TeamSettings(window: window) { DeciderSettings(team: $0, desk: $1) }
+        case .deciders: TeamSettings(project: project) { DeciderSettings(team: $0, desk: $1) }
 
-        case .agent: AgentSettings(window: window)
+        case .agent: AgentSettings(project: project)
 
         case .nearby:
           if let nearbyHost {
-            NearbySettings(host: nearbyHost, session: session, window: window)
+            NearbySettings(host: nearbyHost, session: session, project: project)
           }
         }
       }

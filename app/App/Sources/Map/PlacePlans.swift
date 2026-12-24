@@ -5,10 +5,11 @@ import SwiftUI
 struct PlacePlans: View {
   let place: MapPlace?
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     // 목록이 늦게 와서 버튼이 밀리면 누르던 것이 빗나가요.
-    if let place, let ideas = window.ideas.value, let requests = window.requests.value {
+    if let place, let ideas = project.ideas.value, let requests = project.requests.value {
       let plans = Plans(at: place, ideas: ideas, requests: requests)
       PlanList(title: "아이디어", add: "아이디어 올리기") {
         window.composing = Composing(kind: .idea, place: place)

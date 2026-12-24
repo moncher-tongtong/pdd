@@ -4,6 +4,7 @@ import SwiftUI
 struct DecisionColumns: View {
   let decision: Decision
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
     GeometryReader { geometry in
@@ -18,7 +19,7 @@ struct DecisionColumns: View {
             .frame(width: min(max(geometry.size.width * 0.4, 280), 360))
           Theme.hairline.frame(width: 1).ignoresSafeArea()
         }
-        DecisionDetail(decision: decision, window: window).id(decision.id)
+        DecisionDetail(decision: decision, window: window, project: project).id(decision.id)
       }
     }
   }

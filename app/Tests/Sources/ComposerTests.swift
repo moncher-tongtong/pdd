@@ -13,7 +13,7 @@ struct ComposerTests {
 
   @Test
   func `적던 글이 있으면 붙인 자리까지 이어 쓰고, 없으면 앞서 고른 자리를 버려요`() {
-    let composer = WindowDesk(server: fake.server).composer
+    let composer = ProjectDesk(server: fake.server, toaster: Toaster()).composer
     composer.open(at: place)
     composer.open(at: nil)
     #expect(composer.draft.place == nil)
@@ -25,8 +25,9 @@ struct ComposerTests {
 
   @Test
   func `올린 아이디어는 목록에 바로 보이고, 올리지 못한 글은 남아요`() async throws {
-    let window = WindowDesk(server: fake.server)
-    let composer = window.composer
+    let toaster = Toaster()
+    let project = ProjectDesk(server: fake.server, toaster: toaster)
+    let composer = project.composer
     let draft = Draft(label: "기록", body: "나중에 보고 싶어요.", figma: "figma", place: place)
     composer.draft = draft
     try fake.refuse("postIdea", because: ["Figma 주소는 https://www.figma.com/ 으로 시작해야 해요."])
@@ -35,16 +36,16 @@ struct ComposerTests {
     try fake.answer("postIdea", status: 201, with: Idea.fixture(id: "new"))
     #expect(await composer.propose())
     #expect(composer.draft == Draft())
-    #expect(window.ideas.value?.map(\.id) == ["new"])
-    #expect(window.toaster.toast?.spot == Spot(page: .ideas, item: "new"))
+    #expect(project.ideas.value?.map(\.id) == ["new"])
+    #expect(toaster.toast?.spot == Spot(page: .ideas, item: "new"))
     let sent = try fake.received("postIdea", as: Components.Schemas.IdeaProposalDto.self).last
     #expect(sent?.place?.value1 == .init(kind: .init(value1: .feature), id: "hello"))
   }
 
   @Test
   func `작업을 시작하면 바로 열 수 있게 목록에 요청이 있어요`() async throws {
-    let window = WindowDesk(server: fake.server)
-    window.composer.draft = Draft(label: "인사 버튼 색 고치기", body: "잘 안 보여요.")
+    let project = ProjectDesk(server: fake.server, toaster: Toaster())
+    project.composer.draft = Draft(label: "인사 버튼 색 고치기", body: "잘 안 보여요.")
     let work = Components.Schemas.DirectWorkDto(
       id: "new",
       label: "인사 버튼 색 고치기",
@@ -55,8 +56,8 @@ struct ComposerTests {
     )
     try fake.answer("postDirectWork", status: 201, with: work)
     try fake.answer("getStatuses", with: [Request.fixture(id: "new")])
-    #expect(await window.composer.start() == "new")
-    #expect(window.requests.value?.map(\.id) == ["new"])
-    #expect(window.composer.draft == Draft())
+    #expect(await project.composer.start() == "new")
+    #expect(project.requests.value?.map(\.id) == ["new"])
+    #expect(project.composer.draft == Draft())
   }
 }

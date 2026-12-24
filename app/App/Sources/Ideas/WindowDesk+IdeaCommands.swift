@@ -2,7 +2,7 @@ import PDDApi
 
 extension WindowDesk {
   var ideaCommands: [PaletteCommand] {
-    let ideas = ideas.value ?? []
+    let ideas = project.ideas.value ?? []
     let open = ideas.map { idea in
       PaletteCommand(
         id: "idea \(idea.id)",
@@ -20,7 +20,7 @@ extension WindowDesk {
 
   /// 연 아이디어에 지금 할 수 있는 일이에요.
   private func commands(on idea: Idea) -> [PaletteCommand] {
-    let desk = ideaDesk
+    let desk = project.ideaDesk
     let commands: [(action: IdeaDesk.Action, command: PaletteCommand)] = [
       (.confirm, PaletteCommand(
         id: "confirm",

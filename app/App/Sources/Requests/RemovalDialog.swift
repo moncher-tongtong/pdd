@@ -5,10 +5,11 @@ import SwiftUI
 struct RemovalDialog: ViewModifier {
   let request: Request
   let window: WindowDesk
+  let project: ProjectDesk
   let isInProperties: Bool
 
   private var isAsking: Binding<Bool> {
-    let desk = window.requestDesk
+    let desk = project.requestDesk
     let isCovered = window.arrangement == .tabs && desk.panel.isShowing(.properties)
     return Binding { desk.removing == request.id && isCovered == isInProperties } set: { isAsking in
       if !isAsking {
@@ -30,7 +31,8 @@ struct RemovalDialog: ViewModifier {
     ) {
       Button("지우기", role: .destructive) {
         Task {
-          await window.requestDesk.errand(on: request.id).remove(request, from: window)
+          await project.requestDesk.errand(on: request.id)
+            .remove(request, of: project, from: window)
         }
       }
       Button("취소", role: .cancel) {}

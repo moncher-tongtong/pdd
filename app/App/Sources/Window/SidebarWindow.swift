@@ -7,7 +7,7 @@ struct SidebarWindow: View {
 
   var body: some View {
     NavigationSplitView {
-      Sidebar(session: session, window: window)
+      Sidebar(session: session, window: window, project: window.project)
         .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
     } detail: {
       PageView(spot: window.trail.current, session: session, window: window)

@@ -16,13 +16,13 @@ final class NoticeWatch {
   private var known: Set<String>?
 
   init(_ window: WindowDesk) {
-    let client = window.server.client
+    let client = window.project.server.client
     self.window = window
     feed = Feed([.task, .chat, .prd]) { try await client.getNotices().ok.body.json }
   }
 
   func follow(_ tell: (Notice) -> Void) async {
-    async let received: Void = feed.follow(window.live)
+    async let received: Void = feed.follow(window.project.live)
     for await notices in Observations({ self.feed.value }) {
       if let notices {
         pick(from: notices).forEach(tell)

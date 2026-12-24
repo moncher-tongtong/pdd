@@ -4,9 +4,10 @@ import SwiftUI
 /// 에이전트가 지금 하고 있는 일이에요. 없으면 아무것도 보이지 않아요.
 struct WorkRows: View {
   let window: WindowDesk
+  let project: ProjectDesk
 
   var body: some View {
-    if let works = window.works.value, !works.isEmpty {
+    if let works = project.works.value, !works.isEmpty {
       SidebarHeading(title: "지금 하는 일")
       ForEach(works, id: \.self) { work in
         Button { window.open(work) } label: {

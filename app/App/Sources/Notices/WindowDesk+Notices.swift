@@ -18,7 +18,7 @@ extension WindowDesk {
     case .answered,
          .chatStopped: showsChat(of: notice.requestId)
     case .prdStopped: trail.current == Spot(page: .requests, item: notice.requestId)
-      && requestDesk.section == .prd
+      && project.requestDesk.section == .prd
     }
   }
 
@@ -27,7 +27,8 @@ extension WindowDesk {
     if let visibleDesk {
       visibleDesk.current?.requestId == requestId && visibleDesk.panel.isShowing(.chat)
     } else {
-      trail.current == Spot(page: .requests, item: requestId) && requestDesk.panel.isShowing(.chat)
+      trail.current == Spot(page: .requests, item: requestId)
+        && project.requestDesk.panel.isShowing(.chat)
     }
   }
 }

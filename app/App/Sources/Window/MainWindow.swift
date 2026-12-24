@@ -35,7 +35,9 @@ struct MainWindow: View {
     .toast(of: window, at: arrangement == .tabs ? .top : .bottomTrailing)
     .animation(.snappy(duration: 0.12), value: window.showsCommands)
     .animation(.snappy(duration: 0.2), value: window.toaster.toast?.id)
-    .sheet(item: $window.composing) { ComposeSheet(composing: $0, window: window) }
+    .sheet(item: $window.composing) {
+      ComposeSheet(composing: $0, window: window, project: window.project)
+    }
     .onTakingKeys { takesKeys = $0 }
     .focusedSceneValue(takesKeys && !window.showsCommands ? window : nil)
     .focusedSceneValue(\.showsCommands, takesKeys ? $window.showsCommands : nil)

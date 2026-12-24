@@ -6,13 +6,13 @@ import SwiftUI
 struct NearbySettings: View {
   let host: any NearbyHost
   let session: Session
-  let window: WindowDesk
+  let project: ProjectDesk
   /// AI가 하고 있는 일이 멈추는데도 할지 묻고 있는 것이에요.
   @State private var asked: Bool?
   @State private var addresses: [String] = []
 
   private var workCount: Int {
-    window.works.value?.count ?? 0
+    project.works.value?.count ?? 0
   }
 
   private var isOn: Binding<Bool> {

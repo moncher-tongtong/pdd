@@ -55,9 +55,9 @@ struct WindowDeskTabsTests {
     window.desk.panel.toggle(.properties)
     window.openChat(of: "r")
     #expect(!window.desk.panel.isOpen)
-    #expect(window.requestDesk.panel.isShowing(.chat))
+    #expect(window.project.requestDesk.panel.isShowing(.chat))
     window.tab = .search
-    #expect(!window.requestDesk.panel.isOpen)
+    #expect(!window.project.requestDesk.panel.isOpen)
   }
 
   @Test

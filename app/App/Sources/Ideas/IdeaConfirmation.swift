@@ -5,9 +5,10 @@ import SwiftUI
 struct IdeaConfirmation: View {
   let idea: Idea
   let window: WindowDesk
+  let project: ProjectDesk
 
   private var desk: IdeaDesk {
-    window.ideaDesk
+    project.ideaDesk
   }
 
   var body: some View {

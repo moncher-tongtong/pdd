@@ -2,7 +2,7 @@ import PDDApi
 
 extension WindowDesk {
   var requestCommands: [PaletteCommand] {
-    let requests = requests.value ?? []
+    let requests = project.requests.value ?? []
     let open = requests.map { request in
       PaletteCommand(
         id: "request \(request.id)",
@@ -19,7 +19,7 @@ extension WindowDesk {
 
   /// 연 요청에 지금 할 수 있는 일이에요. 되돌릴 수 없는 일은 화면의 버튼처럼 먼저 물어요.
   private func actionCommands(on request: Request) -> [PaletteCommand] {
-    let desk = requestDesk
+    let desk = project.requestDesk
     let build = desk.build(of: request.id)
     let prd = desk.prd(of: request.id)
     let errand = desk.errand(on: request.id)
@@ -60,14 +60,18 @@ extension WindowDesk {
           desk.section = .prd
           prd.edit()
         },
-      command(.join, "참여하기", "plus") { Task { await errand.join(request, in: self) } },
-      command(.leave, "참여 그만하기", "minus") { Task { await errand.leave(request, in: self) } },
+      command(.join, "참여하기", "plus") {
+        Task { await errand.join(request, of: self.project, in: self) }
+      },
+      command(.leave, "참여 그만하기", "minus") {
+        Task { await errand.leave(request, of: self.project, in: self) }
+      },
       command(.remove, "PRD 지우기", "trash") { desk.removing = request.id },
     ].compactMap(\.self)
   }
 
   private func viewCommands(of request: Request) -> [PaletteCommand] {
-    let desk = requestDesk
+    let desk = project.requestDesk
     let sections = RequestDesk.Section.allCases.filter { $0 != desk.section }.map { section in
       PaletteCommand(
         id: "show \(section)",
