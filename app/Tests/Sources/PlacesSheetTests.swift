@@ -32,7 +32,7 @@ struct PlacesSheetTests {
         ]),
         .fixture(id: "guild", title: "길드", workspaces: [.fixture(id: "c", title: "모임")]),
       ]))
-      let places = ["메이커", "연구소", "워크스페이스 만들기…", "길드", "모임"]
+      let places = ["조직 · 메이커", "연구소", "워크스페이스 만들기…", "조직 · 길드", "모임"]
       let shown = manages ? places : places.filter { $0 != "워크스페이스 만들기…" }
       #expect(rows.filter(places.contains) == shown)
       #expect(rows.contains("조직 만들기…"))

@@ -62,7 +62,7 @@ struct PlacesSheet: View {
       let commands = openWorkspace.commands(in: organization, from: window)
       if !commands.isEmpty || organization.manages {
         VStack(alignment: .leading, spacing: 2) {
-          SidebarHeading(title: organization.title)
+          SidebarHeading(title: "조직 · \(organization.title)")
           ForEach(commands) { command in
             Button(action: command.run) { CommandRow(command: command) }
               .buttonStyle(.quietRow(isSelected: false))

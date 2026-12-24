@@ -10,7 +10,7 @@ struct WorkspaceMenu: View {
   var body: some View {
     Menu {
       ForEach(session.directory.value?.organizations ?? [], id: \.id) { organization in
-        Section(organization.title) {
+        Section("조직 · \(organization.title)") {
           ForEach(organization.workspaces, id: \.id) { workspace in
             let isCurrent = workspace.id == window.workspace.id
             let waiting = session.notices.waiting(in: workspace.id)

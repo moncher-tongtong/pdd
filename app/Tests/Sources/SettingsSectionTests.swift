@@ -9,7 +9,7 @@ struct SettingsSectionTests {
 
   @Test
   func `설정을 나, 프로젝트, 워크스페이스로 나누고, 손님이면 워크스페이스가 없어요`() {
-    #expect(titles(in: .fixture([.fixture()])) == ["나", "Shop", "민지의 워크스페이스"])
+    #expect(titles(in: .fixture([.fixture()])) == ["나", "Shop", "워크스페이스 · 민지의 워크스페이스"])
     #expect(titles(in: .fixture([.fixture()], guest: true)) == ["나", "Shop"])
   }
 
@@ -20,7 +20,13 @@ struct SettingsSectionTests {
       .fixture(id: "guild", title: "길드", workspaces: [.fixture(id: "b")]),
       .fixture(id: "lab", title: "연구소", manages: true, workspaces: [.fixture(id: "c")]),
     ])
-    #expect(titles(in: directory) == ["나", "Shop", "민지의 워크스페이스", "메이커", "연구소"])
+    #expect(titles(in: directory) == [
+      "나",
+      "Shop",
+      "워크스페이스 · 민지의 워크스페이스",
+      "조직 · 메이커",
+      "조직 · 연구소",
+    ])
     let sections = SettingsSection.groups(of: "shop", in: directory).flatMap(\.sections)
     #expect(Set(sections.map(\.id)).count == sections.count)
   }

@@ -38,10 +38,10 @@ enum SettingsSection: Hashable, Identifiable {
       ),
     ]
     if let workspace = directory.workspace(of: project), !workspace.guest {
-      groups.append((workspace.title, [.workspace, .members]))
+      groups.append(("워크스페이스 · \(workspace.title)", [.workspace, .members]))
     }
     groups += directory.organizations.filter(\.manages).map {
-      ($0.title, [.organization($0.id), .everyone($0.id)])
+      ("조직 · \($0.title)", [.organization($0.id), .everyone($0.id)])
     }
     return groups
   }
