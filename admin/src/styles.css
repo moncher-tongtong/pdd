@@ -1,4 +1,4 @@
-/* 색은 누를 것과 멈춘 것에만 써요. 나머지는 회색이에요. */
+/* 색은 누를 것과, 멈추거나 끈 것에만 써요. 나머지는 회색이에요. */
 :root {
   color-scheme: light dark;
   --page: light-dark(#ffffff, #141414);
@@ -10,6 +10,7 @@
   --accent: light-dark(#0b5cad, #7ab8ff);
   --on-accent: light-dark(#ffffff, #10131a);
   --bad: light-dark(#b3261e, #ff9a91);
+  accent-color: var(--accent);
 }
 *,
 *::before,
@@ -78,12 +79,19 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+a {
+  color: var(--accent);
+}
 :is(input, textarea) {
   min-height: 32px;
   padding: 4px 10px;
   border: 1px solid var(--edge);
   border-radius: 6px;
   background: var(--page);
+}
+input[type='radio'] {
+  min-height: 0;
+  margin: 0;
 }
 textarea {
   field-sizing: content;
@@ -178,15 +186,53 @@ th {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.suspended {
+:is(.suspended, .off) {
   color: var(--bad);
 }
 td.changes {
   padding-right: 0;
   white-space: nowrap;
 }
+.state {
+  white-space: nowrap;
+}
+td a {
+  display: block;
+  width: fit-content;
+  text-wrap: balance;
+}
 td.changes > button + button {
   margin-left: 8px;
+}
+
+/* 왼쪽에 기능이 하는 일을, 오른쪽에 누구에게 켰는지를 놓아요. */
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 560px);
+  gap: 12px 48px;
+  align-items: baseline;
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--hair);
+}
+:is(section > div > p, small) {
+  color: var(--ink-2);
+}
+ul {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(96px, auto);
+  gap: 8px 24px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+li > button {
+  justify-self: end;
 }
 
 dialog {
@@ -214,6 +260,38 @@ h2 {
 /* 이름에 빈칸이 이어져 있어도 보이는 대로 적을 수 있게 해요. */
 .exact {
   white-space: pre-wrap;
+}
+fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 4px;
+}
+small {
+  font-size: 12px;
+}
+/* 조직이 몇백 개여도 창이 길어지지 않고, 찾는 동안 창이 움직이지도 않게 해요. */
+.picks {
+  height: 188px;
+  padding: 4px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.choices {
+  display: flex;
+  gap: 24px;
+}
+fieldset label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-block: 3px;
 }
 .buttons {
   display: flex;
@@ -245,6 +323,9 @@ h2 {
 }
 
 @media (width < 960px) {
+  section {
+    grid-template-columns: minmax(0, 1fr);
+  }
   thead {
     display: none;
   }
@@ -282,6 +363,9 @@ h2 {
   td.name {
     font-size: 16px;
   }
+  td:empty {
+    display: none;
+  }
   td.count {
     flex: none;
   }
@@ -307,5 +391,11 @@ h2 {
   }
   textarea {
     padding-block: 9px;
+  }
+  fieldset label {
+    padding-block: 11px;
+  }
+  .picks {
+    height: 200px;
   }
 }

@@ -2,10 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type {
   AdminOrganizationDto,
   AdminPersonDto,
+  AdminSwitchDto,
   AuditDto,
   OrganizationDeletionFormDto,
+  OrganizationSwitchFormDto,
   PersonDeletionFormDto,
   SuspensionFormDto,
+  SwitchId,
 } from '../src/api/admin';
 import { App } from '../src/App';
 
@@ -26,6 +29,8 @@ const HARBOR: AdminOrganizationDto = {
   managers: ['jimin'],
   suspended: { at: 0, reason: '요금을 내지 않았어요' },
 };
+/** 과수원과 이름이 같은 다른 조직이에요. */
+const TWIN: AdminOrganizationDto = { ...ORCHARD, id: 'twin', managers: ['taeo'] };
 const JIMIN: AdminPersonDto = {
   id: 'jimin',
   login: 'jimin-gh',
@@ -33,6 +38,13 @@ const JIMIN: AdminPersonDto = {
   createdAt: 0,
   organizations: [{ id: 'harbor', name: '항구' }],
   suspended: { at: 0, reason: '광고를 올렸어요' },
+};
+const BUILD: AdminSwitchDto = {
+  id: 'build',
+  label: 'AI 구현',
+  guide: '확정한 PRD를 AI가 앱으로 만들어요.',
+  isOn: true,
+  overrides: [],
 };
 
 const NO_REASON = '$.reason: 꼭 적어야 해요';
@@ -43,6 +55,7 @@ let on: {
   isSignedIn: boolean;
   organizations: AdminOrganizationDto[];
   people: AdminPersonDto[];
+  switches: AdminSwitchDto[];
   audits: AuditDto[];
 };
 
@@ -54,7 +67,7 @@ interface Answer {
 /** 받은 대로 바꾸고, 진짜 서버가 하는 말로 거절해요. */
 function answered(method: string, path: string, form: unknown): Answer {
   if (!on.isSignedIn) return { status: 401, body: { message: '운영자로 로그인해야 해요.' } };
-  const [, , kind, id] = path.split('/');
+  const [, , kind, id, , inside] = path.split('/');
   const organization = on.organizations.find((each) => each.id === id);
   if (form && !(form as SuspensionFormDto).reason.trim())
     return { status: 400, body: { message: [NO_REASON] } };
@@ -68,6 +81,8 @@ function answered(method: string, path: string, form: unknown): Answer {
       return { status: 200, body: on.organizations };
     case 'GET /api/people':
       return { status: 200, body: on.people };
+    case 'GET /api/switches':
+      return { status: 200, body: on.switches };
     case 'GET /api/audit':
       return { status: 200, body: on.audits };
     case 'PUT /api/organizations': {
@@ -98,6 +113,22 @@ function answered(method: string, path: string, form: unknown): Answer {
         return { status: 400, body: { message: '적은 이름이 GitHub에서 쓰는 이름과 달라요.' } };
       return { status: 409, body: { message: STILL_SEATED } };
     }
+    case 'PUT /api/switches': {
+      const { isOn, reason } = form as OrganizationSwitchFormDto;
+      const before = on.switches.find((each) => each.id === id)!;
+      const where = on.organizations.find((each) => each.id === inside);
+      if (inside && !where) return { status: 404, body: { message: '없는 조직이에요.' } };
+      const kept = before.overrides.filter(({ organization: { id: there } }) => there !== inside);
+      const changed = !where
+        ? { ...before, isOn: isOn! }
+        : { ...before, overrides: isOn === null ? kept : [...kept, { organization: where, isOn }] };
+      on.switches = on.switches.map((each) => (each.id === id ? changed : each));
+      const set = isOn === null ? '모두와 같게' : ['끔', '켬'][Number(isOn)];
+      const label = `${before.label} · ${where?.name ?? '모두'} · ${set}`;
+      const target = inside ?? id;
+      on.audits.push({ id: 0, at: 0, operator: 'operator', action: 'switch.set', target, label, reason });
+      return { status: 200, body: changed };
+    }
     default:
       throw new Error(`${method} ${path}`);
   }
@@ -118,6 +149,7 @@ beforeEach(() => {
     isSignedIn: true,
     organizations: [ORCHARD, HARBOR],
     people: [JIMIN],
+    switches: [BUILD],
     audits: [],
   };
   window.location.hash = '';
@@ -139,6 +171,12 @@ async function asked(button: string) {
   fireEvent.click(await screen.findByRole('button', { name: button }));
   return within(screen.getByRole('dialog'));
 }
+
+/** 기능 하나를 누구에게 켰는지와, 그 옆의 버튼이에요. */
+const settings = async (feature: string): Promise<(string | null)[]> =>
+  within(await screen.findByRole('region', { name: feature }))
+    .getAllByRole('listitem')
+    .map(({ textContent }) => textContent);
 
 type Dialog = Awaited<ReturnType<typeof asked>>;
 
@@ -324,6 +362,156 @@ describe('운영자 화면', () => {
     window.dispatchEvent(new Event('visibilitychange'));
     await screen.findByText('먼저 멈췄어요');
     expect(dialog.getByRole('heading').textContent).toBe('과수원 조직을 멈출까요?');
+  });
+
+  it('모두에게 끄기 전에 까닭을 물어요', async () => {
+    on.switches = [{ ...BUILD, overrides: [{ organization: HARBOR, isOn: true }] }];
+    window.location.hash = '#/features';
+    render(<App />);
+    await screen.findByRole('button', { name: '항구 (jimin) AI 구현 모두와 같게' });
+    expect(await settings('AI 구현')).toEqual(['모두켬끄기', '항구 jimin켬모두와 같게']);
+    const dialog = await asked('AI 구현 모두에게 끄기');
+    expect(dialog.getByText(/따로 정한 조직 1곳은 바뀌지 않아요\./)).toBeDefined();
+    type(dialog, /^까닭/, '   ');
+    press(dialog, '끄기');
+    expect((await dialog.findByRole('alert')).textContent).toBe(NO_REASON);
+    expect(on.audits).toEqual([]);
+    type(dialog, /^까닭/, '모델이 답하지 않아요');
+    press(dialog, '끄기');
+    await closed();
+    expect(await settings('AI 구현')).toEqual(['모두끔켜기', '항구 jimin켬모두와 같게']);
+  });
+
+  it('모두에게 끄려는 사이에 다른 운영자가 먼저 꺼도 켜는 창으로 바뀌지 않아요', async () => {
+    window.location.hash = '#/features';
+    render(<App />);
+    const dialog = await asked('AI 구현 모두에게 끄기');
+    on.switches = [{ ...BUILD, isOn: false }];
+    window.dispatchEvent(new Event('visibilitychange'));
+    await screen.findByText('끔');
+    type(dialog, /^까닭/, '모델이 답하지 않아요');
+    press(dialog, '끄기');
+    await closed();
+    expect(on.switches[0].isOn).toBe(false);
+  });
+
+  it('한 조직에만 다르게 정하고 다시 되돌릴 수 있어요', async () => {
+    on.organizations = [ORCHARD, HARBOR, TWIN];
+    window.location.hash = '#/features';
+    render(<App />);
+    const setting = await asked('AI 구현 한 조직에만 다르게');
+    await setting.findByRole('radio', { name: '항구 jimin' });
+    type(setting, /^조직 찾기/, ' 과수 ');
+    const names = within(setting.getByRole('group', { name: '조직' }))
+      .getAllByRole('radio')
+      .map((each) => each.closest('label')!.textContent);
+    expect(names).toEqual(['과수원 minji, harin', '과수원 taeo']);
+    fireEvent.click(setting.getByRole('radio', { name: '과수원 taeo' }));
+    type(setting, /^까닭/, '너무 많이 만들어요');
+    press(setting, '정하기');
+    expect(on.audits).toEqual([]);
+    fireEvent.click(setting.getByRole('radio', { name: '끄기' }));
+    press(setting, '정하기');
+    await closed();
+    expect(await settings('AI 구현')).toEqual(['모두켬끄기', '과수원 taeo끔모두와 같게']);
+    expect(on.switches[0].overrides).toEqual([{ organization: TWIN, isOn: false }]);
+
+    window.location.hash = '#/organizations';
+    const link = await screen.findByRole('link', { name: 'AI 구현 끔' });
+    expect(link.closest('tr')!.textContent).toContain('taeo');
+    expect(within(screen.getByRole('table')).getAllByRole('link')).toEqual([link]);
+    fireEvent.click(link);
+
+    const restoring = await asked('과수원 (taeo) AI 구현 모두와 같게');
+    type(restoring, /^까닭/, '이제 괜찮아요');
+    press(restoring, '모두와 같게');
+    await closed();
+    expect(await settings('AI 구현')).toEqual(['모두켬끄기']);
+
+    window.location.hash = '#/audit';
+    expect((await rowOf('AI 구현 · 과수원 · 끔')).getByText('너무 많이 만들어요')).toBeDefined();
+    expect((await rowOf('AI 구현 · 과수원 · 모두와 같게')).getByText('이제 괜찮아요')).toBeDefined();
+  });
+
+  it('조직을 고르지 않으면 보내지 않고, 고른 뒤에는 찾는 말을 바꿔도 풀리지 않아요', async () => {
+    window.location.hash = '#/features';
+    render(<App />);
+    const setting = await asked('AI 구현 한 조직에만 다르게');
+    fireEvent.click(setting.getByRole('radio', { name: '끄기' }));
+    type(setting, /^까닭/, '너무 많이 만들어요');
+    type(setting, /^조직 찾기/, '등대');
+    await setting.findByText('찾은 것이 없어요.');
+    press(setting, '정하기');
+    expect((await setting.findByRole('alert')).textContent).toBe('어느 조직인지 골라요.');
+
+    type(setting, /^조직 찾기/, '');
+    fireEvent.click(setting.getByRole('radio', { name: '항구 jimin' }));
+    type(setting, /^조직 찾기/, '과수');
+    expect(setting.getByRole<HTMLInputElement>('radio', { name: '항구 jimin' }).checked).toBe(true);
+    press(setting, '정하기');
+    await closed();
+    expect(on.switches[0].overrides).toEqual([{ organization: HARBOR, isOn: false }]);
+  });
+
+  it('조직을 받지 못하면 알리고, 고른 조직 없이 보내지 않아요', async () => {
+    const fetched = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url === '/api/organizations' ? Promise.reject(new TypeError('Failed to fetch')) : fetched(url, init),
+    );
+    window.location.hash = '#/features';
+    render(<App />);
+    const lost = (await screen.findByRole('alert')).textContent;
+    const setting = await asked('AI 구현 한 조직에만 다르게');
+    fireEvent.click(setting.getByRole('radio', { name: '끄기' }));
+    type(setting, /^까닭/, '너무 많이 만들어요');
+    press(setting, '정하기');
+    await waitFor(() =>
+      expect(setting.getAllByRole('alert').map(({ textContent }) => textContent)).toEqual([
+        lost,
+        '어느 조직인지 골라요.',
+      ]),
+    );
+  });
+
+  it('이름이 같은 두 조직을 관리자로 가려서 고른 쪽만 되돌려요', async () => {
+    const both = [ORCHARD, TWIN].map((organization) => ({ organization, isOn: false }));
+    on.organizations = [ORCHARD, TWIN];
+    on.switches = [{ ...BUILD, overrides: both }];
+    window.location.hash = '#/features';
+    render(<App />);
+    const restoring = await asked('과수원 (taeo) AI 구현 모두와 같게');
+    expect(restoring.getByRole('heading').textContent).toContain('과수원 (taeo) 조직');
+    type(restoring, /^까닭/, '이제 괜찮아요');
+    press(restoring, '모두와 같게');
+    await closed();
+    expect(await settings('AI 구현')).toEqual(['모두켬끄기', '과수원 minji, harin끔모두와 같게']);
+    expect(on.switches[0].overrides).toEqual([both[0]]);
+  });
+
+  it('서버에 기능이 늘면 화면에도 저절로 나와요', async () => {
+    const added = { ...BUILD, id: 'voice' as SwitchId, label: '음성 입력', guide: '말로 아이디어를 적어요.' };
+    on.switches = [BUILD, { ...added, overrides: [{ organization: ORCHARD, isOn: false }] }];
+    render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: '음성 입력 끔' }));
+    expect(await settings('음성 입력')).toEqual(['모두켬끄기', '과수원 minji, harin끔모두와 같게']);
+    expect(screen.getByText('말로 아이디어를 적어요.')).toBeDefined();
+    const dialog = await asked('음성 입력 모두에게 끄기');
+    type(dialog, /^까닭/, '아직 잘 안 돼요');
+    press(dialog, '끄기');
+    await closed();
+    expect(await settings('음성 입력')).toEqual(['모두끔켜기', '과수원 minji, harin끔모두와 같게']);
+    window.location.hash = '#/audit';
+    expect((await rowOf('음성 입력 · 모두 · 끔')).getByText('아직 잘 안 돼요')).toBeDefined();
+  });
+
+  it('따로 정한 기능을 받지 못하면 없는 것처럼 두지 않고 알려요', async () => {
+    const fetched = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      url === '/api/switches' ? Promise.reject(new TypeError('Failed to fetch')) : fetched(url, init),
+    );
+    render(<App />);
+    await screen.findByRole('cell', { name: '과수원' });
+    expect(await screen.findByRole('alert')).toBeDefined();
   });
 
   it('보이는 말로 찾아서 그 말이 든 줄만 남겨요', async () => {

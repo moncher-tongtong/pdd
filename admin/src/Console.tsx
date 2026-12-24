@@ -2,12 +2,14 @@ import { useAddress } from './address';
 import { useDeleteOperator } from './api/admin';
 import type { OperatorDto } from './api/admin';
 import { Audits } from './Audits';
+import { Features } from './Features';
 import { Organizations } from './Organizations';
 import { People } from './People';
 
 const SCREENS = [
   { address: '#/organizations', title: '조직', Screen: Organizations },
   { address: '#/people', title: '사람', Screen: People },
+  { address: '#/features', title: '기능', Screen: Features },
   { address: '#/audit', title: '기록', Screen: Audits },
 ];
 

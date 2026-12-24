@@ -21,7 +21,7 @@ function newClient(): QueryClient {
         if (queryKey[0] !== operator[0]) void client.invalidateQueries({ queryKey: operator });
       },
     }),
-    // 하나를 바꾸면 조직과 사람, 기록이 함께 바뀌어요. 거절당했으면 그사이에 다른 운영자가 바꿨을 수 있어요.
+    // 하나를 바꾸면 조직과 사람, 기능, 기록이 함께 바뀌어요. 거절당했으면 그사이에 다른 운영자가 바꿨을 수 있어요.
     mutationCache: new MutationCache({ onSettled: () => client.invalidateQueries() }),
   });
   return client;

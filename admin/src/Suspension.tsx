@@ -11,7 +11,7 @@ export const STATE: Column<{ suspended?: SuspensionDto }> = {
   text: ({ suspended }) => words(suspended).join(' '),
   cell: ({ suspended }) => {
     const [state, at, reason] = words(suspended);
-    if (!suspended) return state;
+    if (!suspended) return <span className="state">{state}</span>;
     return (
       <>
         <strong className="suspended">{state}</strong> <span className="time">{at}</span>

@@ -1,19 +1,22 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { SubmitEvent } from 'react';
+import type { ReactNode, SubmitEvent } from 'react';
 
 const ACTIONS = { suspend: '멈추기', restore: '되살리기', delete: '지우기' };
 
 type Change = keyof typeof ACTIONS;
 
 /** 바꾸기 전에 묻는 것이에요. */
-interface Question {
+export interface Question {
   title: string;
   /** 바꾸면 어떻게 되는지예요. */
   effect: string;
-  /** 지울 것의 이름을 그대로 적게 해요. */
-  retype?: { label: string; name: string };
-  send: (answer: { reason: string; retyped: string }) => Promise<unknown>;
+  /** 보내는 버튼에 적을 말이에요. */
+  action: string;
+  /** 까닭보다 먼저 적을 칸이에요. */
+  fields?: ReactNode;
+  /** `fields`에 적은 것은 그 칸을 놓은 쪽이 꺼내요. */
+  send: (reason: string, fields: FormData) => Promise<unknown>;
 }
 
 /** 조직이나 사람을 멈추고 되살리고 지우는 버튼이에요. 지우기는 멈춘 것에만 있어요. */
@@ -24,7 +27,7 @@ export function Changes({
 }: {
   name: string;
   isSuspended: boolean;
-  questions: Record<Change, Question>;
+  questions: Record<Change, Omit<Question, 'action'>>;
 }) {
   const [asking, setAsking] = useState<Change>();
   const toggle = isSuspended ? 'restore' : 'suspend';
@@ -43,33 +46,52 @@ export function Changes({
         </button>
       )}
       {asking && (
-        <ChangeDialog change={asking} question={questions[asking]} onClose={() => setAsking(undefined)} />
+        <ChangeDialog
+          {...questions[asking]}
+          action={ACTIONS[asking]}
+          isDanger={asking === 'delete'}
+          onClose={() => setAsking(undefined)}
+        />
       )}
     </>
   );
 }
 
+/** 지울 것의 이름을 그대로 적게 해요. */
+export function Retype({ label, name }: { label: string; name: string }) {
+  return (
+    <label>
+      <span>
+        {label} <b className="exact">{name}</b> 그대로 적기
+      </span>
+      {/* 한 줄 칸은 붙여 넣은 이름에서 줄바꿈을 지워요. */}
+      <textarea name="retyped" rows={1} required autoComplete="off" autoCapitalize="off" spellCheck={false} />
+    </label>
+  );
+}
+
+/** `Retype`에 적은 글이에요. */
+export const retyped = (fields: FormData): string => fields.get('retyped') as string;
+
 /** 까닭을 물어요. 서버가 받으면 닫고, 거절하면 적은 것을 두고 서버가 한 말을 보여 줘요. */
-function ChangeDialog({
-  change,
-  question: { title, effect, retype, send },
+export function ChangeDialog({
+  title,
+  effect,
+  action,
+  fields,
+  send,
+  isDanger,
   onClose,
-}: {
-  change: Change;
-  question: Question;
-  onClose: () => void;
-}) {
+}: Question & { isDanger?: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const { mutate, isPending, error } = useMutation({ mutationFn: send });
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: (fields: FormData) => send(fields.get('reason') as string, fields),
+  });
   useEffect(() => dialog.current!.showModal(), []);
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    mutate(
-      { reason: form.get('reason') as string, retyped: form.get('retyped') as string },
-      { onSuccess: () => dialog.current!.close() },
-    );
+    mutate(new FormData(event.currentTarget), { onSuccess: () => dialog.current!.close() });
   };
   return (
     <dialog
@@ -83,22 +105,7 @@ function ChangeDialog({
       <form onSubmit={submit}>
         <h2 id={titleId}>{title}</h2>
         <p>{effect}</p>
-        {retype && (
-          <label>
-            <span>
-              {retype.label} <b className="exact">{retype.name}</b> 그대로 적기
-            </span>
-            {/* 한 줄 칸은 붙여 넣은 이름에서 줄바꿈을 지워요. */}
-            <textarea
-              name="retyped"
-              rows={1}
-              required
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-            />
-          </label>
-        )}
+        {fields}
         <label>
           까닭 (운영자끼리만 봐요)
           <input name="reason" required autoComplete="off" />
@@ -108,8 +115,8 @@ function ChangeDialog({
           <button type="button" disabled={isPending} onClick={() => dialog.current!.close()}>
             취소
           </button>
-          <button className={change === 'delete' ? 'primary danger' : 'primary'} disabled={isPending}>
-            {ACTIONS[change]}
+          <button className={isDanger ? 'primary danger' : 'primary'} disabled={isPending}>
+            {action}
           </button>
         </div>
       </form>

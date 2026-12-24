@@ -1,7 +1,7 @@
 {
   "name": "pdd-admin",
   "private": true,
-  "description": "운영자가 조직과 사람을 보고 멈추고 되살리고 지우는 화면이에요.",
+  "description": "운영자가 조직과 사람을 보고 멈추고 되살리고 지우고, 기능을 끄고 켜는 화면이에요.",
   "type": "module",
   "scripts": {
     "api": "mkdir -p ../.build && node ../node/dist/main.js openapi --admin > ../.build/openapi-admin.json && orval",

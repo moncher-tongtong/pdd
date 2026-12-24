@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { isFound, Search } from './Search';
 
 export interface Column<Row> {
   title: string;
@@ -24,8 +25,7 @@ export function Listing<Row extends { id: string | number }>({
   changes?: (row: Row) => ReactNode;
 }) {
   const [typed, setTyped] = useState('');
-  const wanted = typed.trim().toLowerCase();
-  const found = rows?.filter((row) => columns.some(({ text }) => text(row).toLowerCase().includes(wanted)));
+  const found = rows?.filter((row) => columns.some(({ text }) => isFound(text(row), typed)));
   return (
     <>
       <div className="heading">
@@ -33,16 +33,10 @@ export function Listing<Row extends { id: string | number }>({
         {rows && found && (
           <output>{found.length === rows.length ? rows.length : `${found.length} / ${rows.length}`}</output>
         )}
-        <input
-          type="search"
-          aria-label={`${title} 찾기`}
-          placeholder="찾기"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
+        <Search label={`${title} 찾기`} typed={typed} onType={setTyped} />
       </div>
       {error && <p role="alert">{error.message}</p>}
-      {found?.length === 0 && <p>{wanted ? '찾은 것이 없어요.' : '아직 없어요.'}</p>}
+      {found?.length === 0 && <p>{typed.trim() ? '찾은 것이 없어요.' : '아직 없어요.'}</p>}
       {found && found.length > 0 && (
         <table>
           <thead>
