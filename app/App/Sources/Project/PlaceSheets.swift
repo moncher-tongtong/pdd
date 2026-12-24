@@ -27,6 +27,11 @@ struct PlaceSheets: ViewModifier {
 
       case .inviteCode:
         InviteCodeForm(session: session) { open($0, from: window) }
+
+      #if os(macOS)
+      case .link(let app):
+        LinkSheet(app: app, target: .new(window.workspace)) { open($0, from: window) }
+      #endif
       }
     }
   }

@@ -67,7 +67,12 @@ let project: Project = .init(
         // 하위 항목이 있어서 `INFOPLIST_KEY_…`로 적을 수 없어요. 맥은 읽지 않아요.
         "UILaunchScreen": ["UIColorName": "LaunchBackground"],
       ]),
-      resources: ["App/AppIcon.icon", "App/Assets.xcassets"],
+      // `runner`는 이 Mac에서 AI의 일을 하는 러너예요. `mise run runner`가 모아요.
+      resources: [
+        "App/AppIcon.icon",
+        "App/Assets.xcassets",
+        .folderReference(path: "../.build/runner", inclusionCondition: .when([.macos])),
+      ],
       buildableFolders: ["App/Sources"],
       dependencies: [.target(name: "PDDApi"), .target(name: "PDDServerApi")],
       settings: .settings(base: [

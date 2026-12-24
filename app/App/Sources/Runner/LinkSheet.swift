@@ -1,0 +1,117 @@
+#if os(macOS)
+import PDDServerApi
+import SwiftUI
+
+/// 폴더를 잇기 전에, 이 Mac이 무엇을 하고 무엇을 서버로 보내는지 알리고 동의를 받아요.
+struct LinkSheet: View {
+  let app: AppFolder
+  let target: LinkTarget
+  let open: (String) -> Void
+  @State private var name: String
+  @State private var errand: Errand<AppFolder> = .init()
+  @Environment(Runner.self) private var runner
+  @Environment(\.dismiss) private var dismiss
+
+  private var isBusy: Bool {
+    errand.running != nil
+  }
+
+  init(app: AppFolder, target: LinkTarget, open: @escaping (String) -> Void) {
+    self.app = app
+    self.target = target
+    self.open = open
+    _name = State(initialValue: app.name)
+  }
+
+  var body: some View {
+    SheetForm(width: 460, padding: 24) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("이 Mac에 이을까요?").font(.title2.weight(.semibold))
+        Text(app.folder.shortPath)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+      destination
+      VStack(alignment: .leading, spacing: 12) {
+        fact("person.badge.key", "내 Claude나 Codex 로그인으로 일해요", """
+          프로젝트에 있는 사람은 누구나 대화, 요약, PRD 쓰기, 구현을 시킬 수 있어요.
+          """)
+        fact("hammer", "AI가 쓴 코드를 샌드박스 없이 돌려요", """
+          만든 것은 이 Mac의 main에 합치고, 푸시하지 않아요.
+          """)
+        fact("arrow.up.circle", "이런 것을 Nod 서버로 보내요", """
+          코드의 구조, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 화면을 찍은 이미지예요.
+          """)
+        fact("power", "이 Mac에서 Nod를 켜 둔 동안만 일해요")
+      }
+      RefusalLabel(reason: errand.refusal)
+    } actions: {
+      HStack {
+        Spacer()
+        Button("취소", role: .cancel) { dismiss() }
+          .keyboardShortcut(.cancelAction)
+          .disabled(isBusy)
+        Button { Task { await link() } } label: { BusyLabel(title: "동의하고 잇기", isBusy: isBusy) }
+          .buttonStyle(.prominent)
+          .keyboardShortcut(.defaultAction)
+          .disabled(name.isBlank || isBusy)
+      }
+    }
+    .interactiveDismissDisabled(isBusy)
+  }
+
+  @ContentBuilder
+  private var destination: some View {
+    switch target {
+    case .new(let workspace):
+      VStack(alignment: .leading, spacing: 6) {
+        TextField("프로젝트 이름", text: $name)
+          .textFieldStyle(.plain)
+          .fieldBox()
+          .onSubmit { Task { await link() } }
+          .disabled(isBusy)
+        Text("워크스페이스: \(workspace.title)").font(.callout).foregroundStyle(.secondary)
+      }
+
+    case .existing(let project):
+      Text("프로젝트: \(project.name)")
+      if !runner.serves(project) {
+        fact("arrow.left.arrow.right", project.mac.map {
+          "지금은 다른 Mac에 이어져 있어요: \($0.value1.name)"
+        } ?? "다른 Mac에서 일하던 프로젝트라면", """
+          먼저 그 Mac에서 main을 푸시해요. 합치지 않은 구현은 이 Mac에서 다시 만들어요.
+          """)
+      }
+    }
+  }
+
+  private func fact(_ symbol: String, _ title: String, _ detail: String = "") -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Image(systemName: symbol)
+        .glyphColumn(width: 18)
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+        if !detail.isEmpty {
+          Text(detail).font(.callout).foregroundStyle(.secondary)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private func link() async {
+    guard !name.isBlank else { return }
+    var linked: String?
+    await errand.run(app) {
+      linked = try await runner.link(app, to: target, named: name)
+    }
+    if let linked {
+      dismiss()
+      open(linked)
+    }
+  }
+}
+#endif

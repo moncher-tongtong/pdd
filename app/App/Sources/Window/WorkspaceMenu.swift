@@ -5,6 +5,10 @@ import SwiftUI
 struct WorkspaceMenu: View {
   let session: Session
   let window: WindowDesk
+  #if os(macOS)
+  @State private var isChoosingFolder = false
+  private let openProject: ProjectOpener = .init()
+  #endif
   private let open: WorkspaceOpener = .init()
 
   var body: some View {
@@ -33,6 +37,11 @@ struct WorkspaceMenu: View {
       if window.workspace.browsable {
         Button("프로젝트 둘러보기…") { window.placeSheet = .browser }
       }
+      #if os(macOS)
+      if !window.workspace.guest {
+        Button("폴더 열기…") { isChoosingFolder = true }
+      }
+      #endif
       Button("조직 만들기…") { window.placeSheet = .newOrganization }
       Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
     } label: {
@@ -48,5 +57,12 @@ struct WorkspaceMenu: View {
     .menuStyle(.button)
     .menuIndicator(.hidden)
     .buttonStyle(.quietRow(isSelected: false))
+    #if os(macOS)
+    .folderImporter(isPresented: $isChoosingFolder, target: .new(window.workspace)) {
+      openProject($0, from: window)
+    } ask: {
+      window.placeSheet = .link($0)
+    }
+    #endif
   }
 }

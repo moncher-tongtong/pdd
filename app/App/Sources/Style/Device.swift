@@ -9,9 +9,12 @@ enum Device {
   static let hitSize: CGFloat? = nil
   /// 가리키면 나오는 설명을 볼 수 있어요.
   static let showsHelp = true
+  /// 앱의 저장소 폴더를 이어서 그 프로젝트의 일을 할 수 있어요.
+  nonisolated static let opensFolders = true
   #else
   static let name = UIDevice.current.model
   static let hitSize: CGFloat? = 44
   static let showsHelp = false
+  nonisolated static let opensFolders = false
   #endif
 }

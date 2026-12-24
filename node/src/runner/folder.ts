@@ -18,4 +18,4 @@ export function look(folder: string): { folder: string; name: string } | { probl
 
 /** 이어 둔 폴더에서 지금 일할 수 없는 까닭이에요. 외장 디스크처럼 다시 돌아오기도 해서 볼 때마다 다시 봐요. */
 export const gone = (folder: string): string | undefined =>
-  existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.';
+  existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 프로젝트의 설정에서 폴더를 다시 골라요.';

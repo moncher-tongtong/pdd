@@ -12,9 +12,14 @@ extension Error {
     }
   }
 
+  /// 서버가 받지 않으면서 답한 상태예요.
+  var status: HTTPResponse.Status? {
+    (cause as? ServerRefusal)?.status
+  }
+
   /// 앱이 오래돼서 서버가 받지 않았는지예요. 앱을 새로 받기 전에는 다시 물어도 답이 같아요.
   var isOutdated: Bool {
-    (cause as? ServerRefusal)?.status == .upgradeRequired
+    status == .upgradeRequired
   }
 
   private var cause: any Error {

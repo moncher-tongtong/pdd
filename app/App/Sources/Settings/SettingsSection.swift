@@ -5,6 +5,8 @@ enum SettingsSection: Hashable, Identifiable {
   case account
   case appearance
   case notices
+  /// 이 Mac에 이은 폴더예요. 폴더를 열 수 없는 기기에는 없어요.
+  case mac
   case project
   case people
   case roles
@@ -26,19 +28,21 @@ enum SettingsSection: Hashable, Identifiable {
     }
   }
 
-  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 관리하는 것만 있어요.
+  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 들어간 프로젝트가 없는 워크스페이스에서 열면 프로젝트의 묶음이 없어요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 관리하는 것만 있어요.
   static func groups(
-    of project: String,
+    at place: WindowPlace,
     in directory: Directory,
   ) -> [(title: String, sections: [Self])] {
     var groups: [(title: String, sections: [Self])] = [
-      ("나", [.account, .appearance, .notices]),
-      (
+      ("나", [.account, .appearance, .notices] + (Device.opensFolders ? [.mac] : []))
+    ]
+    if let project = place.project {
+      groups.append((
         directory.project(project)?.name ?? "",
         [.project, .people, .roles, .deciders, .agent, .release],
-      ),
-    ]
-    if let workspace = directory.workspace(of: project), !workspace.guest {
+      ))
+    }
+    if let workspace = directory.workspace(at: place), !workspace.guest {
       groups.append(("워크스페이스 · \(workspace.title)", [.workspace, .members]))
     }
     groups += directory.organizations.filter(\.manages).map {
@@ -52,6 +56,7 @@ enum SettingsSection: Hashable, Identifiable {
     case .account: "내 계정"
     case .appearance: "모양"
     case .notices: "알림"
+    case .mac: "이 Mac"
     case .project: "프로젝트"
     case .people: "사람"
     case .roles: "역할"
@@ -70,6 +75,7 @@ enum SettingsSection: Hashable, Identifiable {
     case .account: "person.crop.circle"
     case .appearance: "circle.lefthalf.filled"
     case .notices: "bell"
+    case .mac: "desktopcomputer"
     case .project: "folder"
     case .people: "person.2"
     case .roles: "tag"

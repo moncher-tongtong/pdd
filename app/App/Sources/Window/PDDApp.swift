@@ -15,6 +15,9 @@ struct PDDApp: App {
         .environment(delegate.session)
         .environment(delegate.lastPlace)
         .environment(delegate.notifier)
+        #if os(macOS)
+        .environment(delegate.runner)
+        #endif
         .tint(Theme.accent)
         .touchDefaults()
         .modifier(OpensWithSplash(isOpening: $isOpening))

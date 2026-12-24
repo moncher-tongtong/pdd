@@ -160,8 +160,9 @@ struct LifecycleDeskTests {
     let pane = SettingsPane(
       section: .members,
       session: session,
-      window: window,
+      place: WindowPlace(project: "cafe"),
       project: window.project("cafe"),
+      showsTitle: true,
     )
     let settings = try await ViewWindow(
       pane.task { [session] in await session.follow() }.appEnvironment(defaults, session: session)

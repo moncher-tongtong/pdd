@@ -7,6 +7,10 @@ enum PlaceSheet: Hashable, Identifiable {
   case newWorkspace(DirectoryOrganization)
   case newOrganization
   case inviteCode
+  #if os(macOS)
+  /// 고른 폴더를 이 창의 워크스페이스에 새 프로젝트로 이어요.
+  case link(AppFolder)
+  #endif
 
   var id: Self {
     self

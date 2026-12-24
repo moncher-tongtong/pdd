@@ -21,13 +21,22 @@ node ../node/dist/main.js openapi --server > ../.build/openapi-server.json
 generate ../.build/openapi-server.json Api/Generated/Server
 """
 
+[tasks.runner]
+description = "맥앱에 넣을 러너와 러너를 돌릴 Node를 모아요. 서버를 빌드한 뒤에 돌려요."
+run = """
+set -e
+npm --prefix ../node run --silent bundle
+cp "$(node -p process.execPath)" ../.build/runner/node/node
+"""
+
 [tasks.generate]
-description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift나 서버의 API를 바꿨을 때 돌려요."
-depends = ["api"]
+description = "Xcode 워크스페이스를 만들어요. 새로 클론했거나 Project.swift나 서버의 API나 러너를 바꿨을 때 돌려요."
+depends = ["api", "runner"]
 run = ["tuist install", "tuist generate --no-open"]
 
 [tasks.build]
 description = "앱을 빌드해요. 앱이 붙을 서버의 주소는 PDD_SERVER_URL로 줘요. 만든 앱은 .build/mac/Build/Products/Release/Nod.app 이에요."
+depends = ["runner"]
 run = """
 set -o pipefail
 xcodebuild build -workspace PDD.xcworkspace -scheme PDD -configuration Release \

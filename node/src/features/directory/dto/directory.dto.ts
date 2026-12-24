@@ -43,6 +43,7 @@ export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, 
   @ApiPropertyOptional({ description: '이름과 누가 볼 수 있는지를 내가 바꿀 수 없는 까닭이에요.' })
   locked?: string;
   @ApiProperty({ description: '내가 보관할 수 있는지예요.' }) archivable!: boolean;
+  @ApiProperty({ description: '내가 Mac을 잇거나 끊을 수 있는지예요.' }) linkable!: boolean;
   @ApiProperty({
     type: [DestinationDto],
     description: '내가 이 프로젝트를 옮길 수 있는 다른 워크스페이스예요. 없으면 비어 있어요.',

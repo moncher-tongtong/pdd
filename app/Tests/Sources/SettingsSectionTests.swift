@@ -3,8 +3,10 @@ import Testing
 @testable import PDD
 
 struct SettingsSectionTests {
+  private let place: WindowPlace = .init(project: "shop")
+
   private func titles(in directory: Directory) -> [String] {
-    SettingsSection.groups(of: "shop", in: directory).map(\.title)
+    SettingsSection.groups(at: place, in: directory).map(\.title)
   }
 
   @Test
@@ -27,7 +29,7 @@ struct SettingsSectionTests {
       "조직 · 메이커",
       "조직 · 연구소",
     ])
-    let sections = SettingsSection.groups(of: "shop", in: directory).flatMap(\.sections)
+    let sections = SettingsSection.groups(at: place, in: directory).flatMap(\.sections)
     #expect(Set(sections.map(\.id)).count == sections.count)
   }
 }

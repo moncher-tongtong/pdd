@@ -566,7 +566,7 @@ describe('러너', () => {
     const problem = (): string | undefined => server.turns.at(-1)?.projects[0]?.problem;
     await vi.waitFor(() => expect(problem()).toBe('스캐너가 멈췄어요. 코드를 읽지 못했어요'), PATIENCE);
     renameSync(app, `${app}-옮김`);
-    const missing = '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.';
+    const missing = '폴더가 없어졌어요. 옮겼으면 프로젝트의 설정에서 폴더를 다시 골라요.';
     expect(await server.end(server.give('workspace.check', { request: REQUEST }))).toEqual({
       problem: missing,
     });

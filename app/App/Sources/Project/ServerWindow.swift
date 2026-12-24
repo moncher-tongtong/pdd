@@ -7,6 +7,13 @@ struct ServerWindow: View {
   @Binding var place: WindowPlace?
   @State private var sheet: EntrySheet?
 
+  /// `sheet`는 창이 뜰 때부터 띄울 시트예요.
+  init(session: Session, place: Binding<WindowPlace?>, sheet: EntrySheet? = nil) {
+    self.session = session
+    _place = place
+    _sheet = State(initialValue: sheet)
+  }
+
   var body: some View {
     // 본문이 읽지 않으면, 다른 화면에서 목록으로 돌아왔을 때 iOS가 바뀐 것을 놓쳐서 시트를 띄우지 않아요.
     let _ = sheet
@@ -30,6 +37,14 @@ struct ServerWindow: View {
 
       case .browser(let workspace):
         ProjectBrowser(workspace: workspace, session: session) { place = WindowPlace(project: $0) }
+
+      case .settings(let workspace):
+        EntrySettings(workspace: workspace, session: session)
+
+      #if os(macOS)
+      case .link(let app, let workspace):
+        LinkSheet(app: app, target: .new(workspace)) { place = WindowPlace(project: $0) }
+      #endif
       }
     }
     .onChange(of: session.me?.id) { sheet = nil }

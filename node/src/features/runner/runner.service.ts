@@ -58,12 +58,16 @@ export class RunnerService {
   async link(project: string, form: unknown, person: string): Promise<ProjectResponse> {
     const { runner: last } = this.directoryService.linkable(project, person);
     const mac = this.owned(person, shaped<{ runner: string }>(form, 'link').runner);
-    if (last?.person === person && last.id === mac.id) this.directoryService.link(project, mac);
+    const isOther = last?.person !== person || last.id !== mac.id;
+    // 같은 Mac에 다시 이으면 앱의 폴더를 바꾸는 거예요. 지금 그 폴더에서 일하지 않으면 멈출 일이 없어요.
+    if (!isOther && this.runnerHub.away(project)) this.directoryService.link(project, mac);
     else
-      await this.whenIdle(project, person, (app) => {
-        // 마지막으로 이었던 Mac에만 있는 대화 자리와 커밋이에요.
-        app.get(RequestChatService).forgetSessions();
-        app.get(RequestBuildService).remake();
+      await this.whenIdle(project, person, isOther ? 'Mac을 바꿔요.' : '폴더를 바꿔요.', (app) => {
+        if (isOther) {
+          // 마지막으로 이었던 Mac에만 있는 대화 자리와 커밋이에요.
+          app.get(RequestChatService).forgetSessions();
+          app.get(RequestBuildService).remake();
+        }
         this.directoryService.link(project, mac);
       });
     this.runnerHub.relinked(project);
@@ -72,7 +76,7 @@ export class RunnerService {
 
   async unlink(project: string, person: string): Promise<void> {
     this.directoryService.linkable(project, person);
-    await this.whenIdle(project, person, () => this.directoryService.unlink(project));
+    await this.whenIdle(project, person, 'Mac을 바꿔요.', () => this.directoryService.unlink(project));
     this.runnerHub.relinked(project);
   }
 
@@ -129,11 +133,12 @@ export class RunnerService {
   private whenIdle(
     project: string,
     person: string,
+    then: string,
     change: (app: INestApplicationContext) => void,
   ): Promise<void> {
     return this.runningProjects.askWhenIdle(project, (app) =>
       acting.run({ member: person }, () => {
-        if (this.runnerHub.linked(project)) assertIdle(app.get(WorkService).list(), 'Mac을 바꿔요.', true);
+        if (this.runnerHub.linked(project)) assertIdle(app.get(WorkService).list(), then, true);
         change(app);
       }),
     );

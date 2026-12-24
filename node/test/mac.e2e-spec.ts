@@ -339,6 +339,25 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     expect(mac.given.filter(({ kind }) => kind === 'workspace.open')).toHaveLength(1);
   });
 
+  it('하고 있는 일이 있으면 같은 Mac에서 폴더도 바꾸지 않고, 폴더를 열지 않은 Mac이면 기다리던 것이 있어도 다시 이어요', async () => {
+    const link = (): request.Test => ask('put', `/api${on.at}/runner`, { runner: on.macOf(on.person) });
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    await mac.take('build.build');
+    const { body } = await link().expect(409);
+    expect((body as { message: string }).message).toBe(
+      '하고 있는 일을 마치거나 취소한 뒤에 폴더를 바꿔요. 공유(구현 중)',
+    );
+    mac.off();
+    mac.projects = [];
+    mac.on();
+    const unopened = expect.stringContaining('폴더를 열지 않았어요.');
+    await until(build(), { state: 'building', doing: { text: unopened } });
+    await link().expect(200);
+    expect(await read(build())).toMatchObject({ state: 'building' });
+  });
+
   it('일할 Mac이 없으면 기다리던 것이 있어도 이을 수 있고, 새 Mac에서 처음부터 만들어요', async () => {
     const link = `/api${on.at}/runner`;
     const mac = macIn(on, url, { script: COPIES });

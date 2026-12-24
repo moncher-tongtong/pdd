@@ -27,6 +27,8 @@ export interface ProjectResponse {
   locked?: string;
   /** 내가 보관할 수 있는지예요. */
   archivable: boolean;
+  /** 내가 Mac을 잇거나 끊을 수 있는지예요. */
+  linkable: boolean;
   /** 내가 이 프로젝트를 옮길 수 있는 다른 워크스페이스예요. */
   destinations: DestinationResponse[];
   /** 내가 이 프로젝트의 알림을 껐는지예요. */

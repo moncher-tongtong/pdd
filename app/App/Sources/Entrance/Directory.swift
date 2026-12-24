@@ -29,6 +29,11 @@ extension Directory {
     workspaces.first { $0.projects.contains { $0.id == project } }
   }
 
+  /// 창이 보는 프로젝트가 든 워크스페이스거나, 창이 보는 워크스페이스예요.
+  func workspace(at place: WindowPlace) -> Components.Schemas.WorkspaceDto? {
+    place.project.map(workspace(of:)) ?? workspace(place.workspace)
+  }
+
   func organization(of workspace: String) -> DirectoryOrganization? {
     organizations.first { $0.workspaces.contains { $0.id == workspace } }
   }

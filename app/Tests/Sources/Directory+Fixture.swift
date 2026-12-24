@@ -102,6 +102,7 @@ extension Components.Schemas.ProjectDto {
       _private: true,
       id: id,
       archivable: true,
+      linkable: true,
       destinations: destinations,
       muted: muted,
       mac: mac.map(Components.Schemas.ProjectDto.MacPayload.init),
@@ -112,10 +113,11 @@ extension Components.Schemas.ProjectDto {
 extension Components.Schemas.ProjectMacDto {
   /// 켜져 있는 내 Mac이에요.
   static func fixture(
+    id: String = "mac",
     name: String = "작업실 Mac",
     online: Bool = true,
     problem: String? = nil,
   ) -> Self {
-    .init(id: "mac", name: name, owner: "민지", mine: true, online: online, problem: problem)
+    .init(id: id, name: name, owner: "민지", mine: true, online: online, problem: problem)
   }
 }

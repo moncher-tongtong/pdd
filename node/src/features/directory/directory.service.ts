@@ -20,7 +20,7 @@ import { Mac } from '../runner/interfaces/mac.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
-import { entersAs, knows, moves, settles, standingOf } from './directory-standing.js';
+import { entersAs, knows, links, moves, settles, standingOf } from './directory-standing.js';
 import type { KnownProject, Organization, Project, Workspace } from './entities/directory.entity.js';
 import { DirectoryRepository } from './interfaces/directory-repository.interface.js';
 import type {
@@ -262,11 +262,10 @@ export class DirectoryService {
     return this.one(project.id, person);
   }
 
-  /** 이 사람이 Mac을 잇거나 끊을 수 있는 프로젝트예요. 이은 사람이 프로젝트에 들어가 있어야 그 Mac이 일할 수 있어요. */
+  /** 이 사람이 Mac을 잇거나 끊을 수 있는 프로젝트예요. */
   linkable(id: string, person: string): Project {
     const { project, standing } = this.existing(id, person);
-    if (standing.project !== 'manager')
-      throw new ForbiddenException('프로젝트의 관리자만 Mac을 잇거나 끊을 수 있어요.');
+    if (!links(standing)) throw new ForbiddenException('프로젝트의 관리자만 Mac을 잇거나 끊을 수 있어요.');
     return project;
   }
 
@@ -303,6 +302,7 @@ export class DirectoryService {
       private: closed,
       locked: archivable ? undefined : LOCKED,
       archivable,
+      linkable: links(known.standing),
       destinations: this.destinations(known, person).map((workspace) => ({
         id: workspace.id,
         title: workspace.name,

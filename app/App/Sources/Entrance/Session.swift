@@ -43,6 +43,8 @@ final class Session {
   let server: Server
   let live: Live
   let errand: Errand<Deed> = .init()
+  /// 로그인이 살아 있을 때 마쳐야 하는 일이에요. 로그아웃하기 전에 기다려요.
+  @ObservationIgnored var beforeSignOut: @MainActor () async -> Void = {}
 
   /// `directory`를 보던 사람이에요. 로그인이 풀려도 남아요.
   @ObservationIgnored private var owner: String?
@@ -114,6 +116,7 @@ final class Session {
 
   func signOut() async {
     await errand.run(.signOut) {
+      await beforeSignOut()
       _ = try await server.client.deleteSession().noContent
       visit = try await server.client.getSession().ok.body.json
     }

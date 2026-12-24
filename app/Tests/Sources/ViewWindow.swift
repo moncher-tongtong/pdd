@@ -5,12 +5,22 @@ import Testing
 /// 화면에 내놓지 않는 창에 뷰를 띄우고, 앱이 받는 것처럼 키를 눌러요.
 @MainActor
 struct ViewWindow {
-  let window: NSWindow
+  /// 시트를 몇 번이나 닫으라고 받았는지 세요.
+  final class Window: NSWindow {
+    private(set) var closings = 0
+
+    override func endSheet(_ sheet: NSWindow, returnCode: NSApplication.ModalResponse) {
+      closings += 1
+      super.endSheet(sheet, returnCode: returnCode)
+    }
+  }
+
+  let window: Window
 
   init(_ view: some View) async throws {
     // 시트가 움직이는 동안 AppKit이 런 루프를 안에서 또 돌리는데, 그때 SwiftUI가 같은 시트를 다시 닫으면 가끔 죽어요.
     UserDefaults.standard.register(defaults: ["NSWindowResizeTime": 0])
-    window = NSWindow(
+    window = Window(
       contentRect: CGRect(x: 0, y: 0, width: 1240, height: 780),
       styleMask: [.titled],
       backing: .buffered,

@@ -27,6 +27,9 @@ export function entersAs(standing: Standing, project: Pick<Project, 'private'>):
 export const settles = ({ workspace, project }: Standing): boolean =>
   workspace === 'manager' || project === 'manager';
 
+/** Mac을 잇거나 끊을 수 있는지예요. 이은 사람이 프로젝트에 들어가 있어야 그 Mac이 일할 수 있어요. */
+export const links = ({ project }: Standing): boolean => project === 'manager';
+
 /** 옮기면 볼 수 있는 사람이 바뀌어서, 지금 있는 곳과 옮길 곳을 모두 관리해야 해요. */
 export const moves = (from: Standing, to: Standing): boolean =>
   from.workspace === 'manager' && to.workspace === 'manager';

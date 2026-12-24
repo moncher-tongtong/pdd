@@ -37,7 +37,7 @@ struct ServerWindowTests {
     try await open(WindowPlace(project: project))
   }
 
-  private func open(_ place: WindowPlace?) async throws -> ViewWindow {
+  private func open(_ place: WindowPlace?, sheet: EntrySheet? = nil) async throws -> ViewWindow {
     opened.place = place
     let defaults = try #require(UserDefaults(suiteName: "ServerWindowTests"))
     let window = try await ViewWindow(
@@ -45,6 +45,7 @@ struct ServerWindowTests {
         ServerWindow(
           session: session,
           place: Binding { opened.place } set: { opened.place = $0 },
+          sheet: sheet,
         )
         WindowReach.Menu(reach: reach)
       }
@@ -238,29 +239,91 @@ struct ServerWindowTests {
   }
 
   @Test
-  func `빈 워크스페이스에서 조직의 관리자에게는 초대를 기다리라고 하지 않아요`() async throws {
+  func `빈 워크스페이스에서는 폴더를 열라고 하고, 손님에게만 초대를 기다리라고 해요`() async throws {
     let empty = Components.Schemas.WorkspaceDto.fixture()
     let other = Components.Schemas.WorkspaceDto.fixture(id: "b", [.fixture()])
     let left = { id in
       Components.Schemas.WorkspaceDto.fixture(id: id, archived: [.init(name: "Shop", id: "shop")])
     }
+    let folder = "앱의 저장소 폴더를 열면 여기에 나와요."
     let guides: [(organization: DirectoryOrganization, guide: String)] = [
-      (.fixture(manages: true, workspaces: [empty, other]), "그 프로젝트의 설정에서 옮겨요."),
-      (.fixture(manages: true, workspaces: [empty, left("b")]), "그 프로젝트의 설정에서 옮겨요."),
-      (.fixture(manages: true, workspaces: [empty]), "프로젝트가 생기면"),
-      (.fixture(manages: true, workspaces: [left("a"), other]), "둘러보고 들어가거나 되살리면"),
-      (.fixture(workspaces: [empty, other]), "프로젝트에 초대받으면"),
+      (
+        .fixture(manages: true, workspaces: [empty, other]),
+        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요.",
+      ),
+      (
+        .fixture(manages: true, workspaces: [empty, left("b")]),
+        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요.",
+      ),
+      (.fixture(manages: true, workspaces: [empty]), folder),
+      (
+        .fixture(manages: true, workspaces: [left("a"), other]),
+        "\(folder) 이미 있는 프로젝트는 둘러보고 들어가거나 되살려요.",
+      ),
+      (.fixture(workspaces: [empty, other]), folder),
+      (.fixture(workspaces: [.fixture(guest: true)]), "프로젝트에 초대받으면 여기에 나와요."),
     ]
     for (organization, guide) in guides {
       try fake.answer("getDirectory", with: Directory(organizations: [organization]))
       await session.directory.refresh()
       let window = try await open(WindowPlace(workspace: "a"))
-      let texts = try await window.written()
-      #expect(Set(guides.map(\.guide)).filter { guide in
-        texts.contains { $0.contains(guide) }
-      } == [guide])
+      #expect(try await window.written().contains("들어간 프로젝트가 없어요. \(guide)"))
       window.window.close()
     }
+  }
+
+  @Test
+  func `손님에게는 폴더 열기가 없어요`() async throws {
+    for guest in [true, false] {
+      let workspace = Components.Schemas.WorkspaceDto.fixture(guest: guest)
+      try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
+      await session.directory.refresh()
+      let window = try await open(WindowPlace(workspace: "a"))
+      #expect(try await window.spoken().contains("폴더 열기") == !guest)
+      window.window.close()
+    }
+  }
+
+  @Test
+  func `빈 워크스페이스에서 폴더를 이으면, 서버가 답하기 전에 창이 바뀌어도 시트를 한 번만 닫고 새 프로젝트를 열어요`() async throws {
+    try fake.answer("getDirectory", with: Directory(workspaces: [.fixture()]))
+    try fake.answer("putRunner", with: Components.Schemas.RunnerPassDto(token: "열쇠"))
+    try fake.answer("postProject", status: 201, with: Components.Schemas.ProjectDto.fixture())
+    // 시트는 들어온 사람이 바뀌면 닫혀요.
+    await session.enter()
+    await session.directory.refresh()
+    let app = AppFolder(folder: "/tmp/Shop", name: "Shop")
+    let window = try await open(WindowPlace(workspace: "a"), sheet: .link(app, .fixture()))
+    let sheet = try #require(window.window.attachedSheet)
+    fake.whileAnswering("postProject") { [fake, opened] in
+      try? fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+      fake.tellDirectory()
+      while await opened.project == nil {
+        try? await window.settle()
+      }
+    }
+    #expect(try sheet.performKeyEquivalent(with: #require(window.event("\r"))))
+    while window.window.attachedSheet != nil {
+      try await window.settle()
+    }
+    #expect(window.window.closings == 1)
+    #expect(opened.project == "shop")
+    #expect(reach.window != nil)
+    window.window.close()
+  }
+
+  @Test
+  func `들어간 프로젝트가 없는 워크스페이스에서도 설정을 열어요`() async throws {
+    try fake.answer("getDirectory", with: Directory(workspaces: [.fixture()]))
+    let window = try await open(WindowPlace(workspace: "a"))
+    let height = try #require(window.window.contentView).bounds.height
+    for y in stride(from: 0, to: height, by: 10) where window.window.attachedSheet == nil {
+      try await window.click(CGPoint(x: 460, y: y))
+    }
+    let sheet = try #require(window.window.attachedSheet)
+    #expect(!(sheet is NSOpenPanel))
+    #expect(opened.place == WindowPlace(workspace: "a"))
+    window.window.close()
   }
 
   @Test

@@ -126,8 +126,11 @@ describe('프로젝트에 이은 Mac', () => {
     accounts.add({ id: 'harin', name: '하린' });
     repository.keepWorkspace({ ...apps, members: [...apps.members, { id: 'harin', manages: true }] });
     expect(directory.linkable(shop.id, MANAGER).id).toBe(shop.id);
-    for (const person of ['jimin', 'harin'])
+    expect(directory.one(shop.id, MANAGER).linkable).toBe(true);
+    for (const person of ['jimin', 'harin']) {
       expect(() => directory.linkable(shop.id, person)).toThrow('프로젝트의 관리자만 Mac을 잇거나');
+      expect(directory.one(shop.id, person).linkable).toBe(false);
+    }
     expect(() => directory.linkable(shop.id, 'stranger')).toThrow('없는 프로젝트예요.');
   });
 });
@@ -146,7 +149,7 @@ describe('내가 들어간 곳', () => {
       });
 
     const cafe = created('Cafe');
-    const settled = { private: true, archivable: true, destinations: [], muted: false };
+    const settled = { private: true, archivable: true, linkable: true, destinations: [], muted: false };
     expect(directory.find(MANAGER)).toEqual({
       organizations: [
         {

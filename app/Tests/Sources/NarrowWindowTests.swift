@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import PDDApi
 import PDDServerApi
 import SwiftUI
@@ -54,7 +55,7 @@ struct NarrowWindowTests {
   }
 
   private nonisolated static let sections = SettingsSection.groups(
-    of: FakeServer.project,
+    at: WindowPlace(project: FakeServer.project),
     in: .organized,
   )
   .flatMap(\.sections)
@@ -114,14 +115,32 @@ struct NarrowWindowTests {
     waiting: ["모든 버튼의 색을 초록으로 바꿀까요?"],
   )
 
+  private nonisolated static let app: AppFolder = .init(
+    folder: "/tmp/여러 앱을 함께 만드는 사람들의 저장소를 모아 둔 폴더/동네 가게를 찾는 앱",
+    name: "동네 가게를 찾는 앱",
+  )
+
   private let fake: FakeServer = .init()
   private let session: Session
   private let window: WindowDesk
+  private let runner: Runner
 
   init() async throws {
     UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "Always"])
     session = Session(server: fake.server)
     window = WindowDesk(fake, session: session)
+    let defaults = try #require(UserDefaults(suiteName: "NarrowWindowTests"))
+    // `.organized`의 프로젝트를 맡은 Mac이에요.
+    defaults.set("mac", forKey: "mac")
+    runner = Runner(
+      session: session,
+      folders: RunnerFolders(defaults: defaults),
+      program: ["/none/이 Mac의 셸이 찾지 못하는 긴 이름의 폴더에 있는 러너"],
+      shell: ["/bin/sh", "-c"],
+    )
+    runner.folders.link(Self.app.folder, to: FakeServer.project, by: "minji")
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
+    await session.enter()
     try answerLists()
     try answerRequest()
     try answerPeople()
@@ -284,7 +303,9 @@ struct NarrowWindowTests {
     let live = Task { await session.live.run() }
     defer { live.cancel() }
     let defaults = try #require(UserDefaults(suiteName: "NarrowWindowTests"))
-    let controller = NSHostingController(rootView: view.appEnvironment(defaults, session: session))
+    let controller = NSHostingController(
+      rootView: view.appEnvironment(defaults, session: session, runner: runner)
+    )
     let window = NSWindow(contentViewController: controller)
     window.isReleasedWhenClosed = false
     window.setContentSize(CGSize(width: offered, height: 560))
@@ -367,6 +388,7 @@ struct NarrowWindowTests {
         place: .constant(place),
         sheet: .constant(nil),
       )),
+      ("프로젝트가 없는 설정", EntrySettings(workspace: "b", session: session)),
     ] + [
       SettingsSection.project,
       .people,
@@ -374,14 +396,38 @@ struct NarrowWindowTests {
       .members,
       .organization("maker"),
       .everyone("maker"),
-    ].map { section in
-      (section.title, SettingsPane(
-        section: section,
-        session: session,
-        window: window,
-        project: window.project,
-      ))
+    ].map { ($0.title, settings($0)) }
+    for (name, view) in screens {
+      let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
+      let width = try await measure(screen, offered: 375).width
+      #expect(width <= 375, "\(name)")
     }
+  }
+
+  private func settings(_ section: SettingsSection) -> SettingsPane {
+    SettingsPane(
+      section: section,
+      session: session,
+      place: WindowPlace(project: FakeServer.project),
+      project: window.project,
+      showsTitle: false,
+    )
+  }
+
+  @Test(.timeLimit(.minutes(1)), arguments: [DynamicTypeSize.large, .accessibility5])
+  func `iPhone의 폭에서도 폴더를 잇는 화면과 Mac의 상태가 옆으로 넘치지 않아요`(typeSize: DynamicTypeSize) async throws {
+    let workspace = try #require(Directory.organized.workspace("a"))
+    let away = try #require(Components.Schemas.WorkspaceDto.crowded.project("cafe"))
+    runner.start()
+    for await isStopped in Observations({ runner.problem != nil }) where isStopped {
+      break
+    }
+    let screens: [(name: String, view: any View)] = [
+      ("새 프로젝트로 잇기", LinkSheet(app: Self.app, target: .new(workspace)) { _ in }),
+      ("다른 Mac에서 옮겨 잇기", LinkSheet(app: Self.app, target: .existing(away)) { _ in }),
+      ("Mac이 꺼졌다고 알리기", MacNotice(project: away, window: window)),
+      ("이 Mac의 설정", settings(.mac)),
+    ]
     for (name, view) in screens {
       let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
       let width = try await measure(screen, offered: 375).width
