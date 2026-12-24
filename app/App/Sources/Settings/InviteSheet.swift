@@ -7,6 +7,7 @@ struct InviteSheet: View {
   let name: String
   /// 이미 계정이 있어서 비밀번호만 다시 정하는지예요.
   let isReset: Bool
+  let server: URL
   @Environment(\.nearbyHost) private var nearbyHost
   @Environment(\.dismiss) private var dismiss
 
@@ -14,15 +15,25 @@ struct InviteSheet: View {
     Date(timeIntervalSince1970: invite.expiresAt)
   }
 
-  /// 앱이 띄운 서버를 다른 기기에 열어 두었으면 어디로 붙는지예요.
+  /// 초대받은 사람이 붙을 주소예요. 이 기기에서만 열리는 서버면 없어요.
   private var address: String? {
-    nearbyHost?.isOpenNearby == true ? nearbyHost?.nearbyAddresses.first : nil
+    if let nearbyHost {
+      if nearbyHost.isOpenNearby {
+        nearbyHost.nearbyAddresses.first
+      } else {
+        nil
+      }
+    } else if ["127.0.0.1", "localhost"].contains(server.host()) {
+      nil
+    } else {
+      server.absoluteString
+    }
   }
 
   private var guide: String {
     if isReset {
       "로그인 화면의 ‘초대 코드가 있어요’에서 코드와 새 비밀번호를 적으면 돼요."
-    } else if address != nil {
+    } else if nearbyHost?.isOpenNearby == true {
       "앱에서 ‘가까이 있는 프로젝트’의 이 프로젝트를 누르거나 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
     } else {
       "앱에서 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."

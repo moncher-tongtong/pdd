@@ -31,6 +31,7 @@ struct PeopleSettings: View {
           account: accounts.value?.first { $0.member == member.id },
           team: team,
           desk: desk,
+          server: workspace.server.url,
         )
       }
       NewMemberRow(desk: desk)

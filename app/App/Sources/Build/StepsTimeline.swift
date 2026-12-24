@@ -56,9 +56,7 @@ struct StepsTimeline: View {
     }
     .scrollPosition($position)
     .scrollEdgeEffectStyle(.hard, for: .top)
-    .onScrollGeometryChange(for: Double.self) { geometry in
-      geometry.contentSize.height - geometry.visibleRect.maxY
-    } action: { _, below in
+    .onScrollGeometryChange(for: Double.self, of: \.below) { _, below in
       isAtBottom = below < 24
       // 아래의 줄을 그리면서 높이를 다시 재면 맨 아래에 못 미치거나 지나쳐요.
       if abs(below) >= 24, position.edge == .bottom {
