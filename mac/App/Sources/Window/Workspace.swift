@@ -1,4 +1,3 @@
-import AppKit
 import Observation
 import PDDApi
 
@@ -26,6 +25,7 @@ final class Workspace {
   let works: Feed<[Work]>
   let team: Feed<Team>
   private(set) var trail: Trail = .init(at: Spot(page: .decisions))
+  private(set) var arrangement: Arrangement = .sidebar
   /// 화면마다 마지막으로 연 것이에요. 목록으로 돌아오면 거기부터 이어 봐요.
   private(set) var lastOpened: [Page: String] = [:]
   /// 새로 올리려고 적고 있는 것이에요.
@@ -34,7 +34,12 @@ final class Workspace {
   var showsCommands = false {
     willSet {
       if newValue {
-        NSApp.keyWindow?.makeFirstResponder(nil)
+        Editing.end()
+      }
+    }
+    didSet {
+      if arrangement == .tabs, showsCommands {
+        setPanels(open: false)
       }
     }
   }
@@ -68,7 +73,7 @@ final class Workspace {
 
   /// 메뉴와 단축키가 시킬 결정이에요. 결정이 보이지 않는 화면에서는 없어요.
   var visibleDesk: DecisionDesk? {
-    page == .decisions ? desk : nil
+    page == .decisions && (arrangement == .sidebar || trail.current.isPushed) ? desk : nil
   }
 
   func request(_ id: String) -> Request? {
@@ -87,8 +92,51 @@ final class Workspace {
     _ = await (live, decisions, map, ideas, requests, works, team)
   }
 
+  /// 창의 크기가 바뀌어 배치가 달라져도 보던 것을 이어서 봐요.
+  func arrange(_ arrangement: Arrangement) {
+    guard arrangement != self.arrangement else { return }
+    self.arrangement = arrangement
+    setPanels(open: arrangement == .sidebar)
+    if page == .decisions {
+      trail.swap(to: Spot(page: page, item: arrangement == .tabs ? desk.current?.id : nil))
+    }
+  }
+
+  /// 탭 배치에서 목록 위로 결정을 열어 두었는지예요. 그 위에 대화까지 펼치고 있을 수 있어서 저절로 다른 결정으로 바꾸지 않아요.
+  private var hasDecisionOpen: Bool {
+    arrangement == .tabs && !path(in: .decisions).isEmpty
+  }
+
+  /// 맨 위의 결정이 바뀌었을 때 고른 것이 없으면 그것을 골라요.
+  func selectFirstDecision() {
+    if !hasDecisionOpen {
+      desk.selectFirstIfNeeded()
+    }
+  }
+
+  func followOpenDecision() {
+    if hasDecisionOpen {
+      desk.followRenewal()
+    }
+  }
+
+  /// 탭 배치에서 보던 결정을 끝내거나 넘기면 자리도 새로 고른 결정으로 옮겨요.
+  func followSelection() {
+    if arrangement == .tabs, page == .decisions, trail.current.isPushed {
+      trail.swap(to: Spot(page: page, item: desk.selection))
+    }
+  }
+
   func go(to page: Page) {
-    trail.go(to: Spot(page: page))
+    go(to: Spot(page: page))
+  }
+
+  func go(to spot: Spot) {
+    if arrangement == .tabs, spot != trail.current {
+      setPanels(open: false)
+    }
+    trail.go(to: spot)
+    leaveSearch()
   }
 
   /// 고른 것을 각자 들고 있는 화면에서는 그것을 고르고, 나머지 화면에서는 그것을 열어요.
@@ -96,7 +144,7 @@ final class Workspace {
     switch page {
     case .decisions:
       desk.show(id)
-      go(to: page)
+      go(to: Spot(page: page, item: arrangement == .tabs ? id : nil))
 
     case .map:
       map.pick(.node(id))
@@ -107,7 +155,7 @@ final class Workspace {
          .features,
          .settings:
       lastOpened[page] = id
-      trail.go(to: Spot(page: page, item: id))
+      go(to: Spot(page: page, item: id))
     }
   }
 
@@ -137,8 +185,8 @@ final class Workspace {
   }
 
   func openChat(of id: String) {
-    requestDesk.panel.show(.chat)
     open(id, on: .requests)
+    requestDesk.panel.show(.chat)
   }
 
   /// 에이전트가 하고 있는 일을 볼 수 있는 자리를 열어요.
@@ -157,9 +205,32 @@ final class Workspace {
 
   func goBack() {
     trail.goBack()
+    settle()
   }
 
   func goForward() {
     trail.goForward()
+    settle()
+  }
+
+  /// 탭 배치에서는 옆 패널이 본문을 덮는 시트로 떠서, 열어 볼 때까지 접어 두고 다른 자리로 가면 거둬요.
+  private func setPanels(open: Bool) {
+    desk.panel.isOpen = open
+    requestDesk.panel.isOpen = open
+    ideaDesk.panel.isOpen = open
+  }
+
+  private func settle() {
+    leaveSearch()
+    if page == .decisions, let id = trail.current.item {
+      desk.show(id)
+    }
+  }
+
+  /// 탭 배치에서는 찾기도 탭이라서, 자리를 옮기면 그 자리의 탭이 보여야 해요.
+  private func leaveSearch() {
+    if arrangement == .tabs {
+      showsCommands = false
+    }
   }
 }

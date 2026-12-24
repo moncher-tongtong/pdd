@@ -8,6 +8,11 @@ struct Trail {
     current = spot
   }
 
+  /// 지금 자리부터 거꾸로 짚은, 지나온 자리예요.
+  var latest: some Sequence<Spot> {
+    [current] + behind.reversed()
+  }
+
   var canGoBack: Bool {
     !behind.isEmpty
   }
@@ -26,6 +31,9 @@ struct Trail {
   /// 지나온 자리로 남기지 않고 옮겨요. 목록의 것을 차례로 넘겨 봐도 뒤로 가면 목록이 나와요.
   mutating func swap(to spot: Spot) {
     current = spot
+    if behind.last == spot {
+      behind.removeLast()
+    }
   }
 
   mutating func goBack() {

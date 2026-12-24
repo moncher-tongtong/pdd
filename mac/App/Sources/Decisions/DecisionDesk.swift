@@ -15,6 +15,8 @@ final class DecisionDesk {
   let queue: DecisionQueue
   private(set) var tab: Tab = .mine
   private(set) var selection: Decision.ID?
+  /// 마지막으로 읽은 결정이에요. 서버가 거두어 목록에서 빠져도 남아요.
+  private(set) var lastRead: Decision?
   let panel: SidePanel = .init()
   var isGivingBack = false
   private var drafts: [Decision.ID: String] = [:]
@@ -82,6 +84,7 @@ final class DecisionDesk {
 
   func select(_ id: Decision.ID?) {
     selection = id
+    lastRead = current
     isGivingBack = false
   }
 
@@ -90,6 +93,20 @@ final class DecisionDesk {
     if current == nil {
       select(shown.first?.id)
     }
+  }
+
+  /// 이야기하다 PRD가 바뀌면 서버가 결정을 거두고, 다 정하면 새로 올려요. 새로 올라온 것이 있으면 그것으로 이어 봐요.
+  func followRenewal() {
+    if
+      current == nil,
+      let lastRead,
+      let renewed = queue.decisions?.first(where: {
+        $0.requestId == lastRead.requestId && $0.state == .waiting
+      })
+    {
+      show(renewed.id)
+    }
+    lastRead = current ?? lastRead
   }
 
   func move(by offset: Int) {
