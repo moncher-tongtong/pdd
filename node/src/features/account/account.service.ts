@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { ScryptOptions } from 'node:crypto';
-import { hostname } from 'node:os';
 import {
   BadRequestException,
   ConflictException,
@@ -64,7 +63,7 @@ export class AccountService {
   constructor(
     private readonly accountRepository: AccountRepository,
     private readonly directoryRepository: DirectoryRepository,
-    root: Root,
+    private readonly root: Root,
   ) {
     this.cookie = `pdd_${hashOf(root.path).slice(0, 8)}`;
   }
@@ -81,7 +80,7 @@ export class AccountService {
   }
 
   session(person: string | undefined): SessionResponse {
-    const server = hostname().replace(/\.local$/, '');
+    const server = this.root.computer;
     if (person === OWNER && this.isNew()) return { state: 'new', server };
     const { name, email } = (person && this.accountRepository.person(person)) || {};
     return name
