@@ -10,8 +10,8 @@ import { LostCall, Mac } from './interfaces/mac.interface.js';
 import type { LinkedMac } from './interfaces/mac.interface.js';
 import { RunnerRepository } from './interfaces/runner-repository.interface.js';
 
-const UNLINKED = '이 프로젝트의 일을 할 Mac이 없어요. 관리자가 Mac의 PDD에서 앱의 폴더를 이어요.';
-const UNOPENED = '이은 Mac의 PDD가 이 앱의 폴더를 열지 않았어요. 그 Mac에서 앱의 폴더를 다시 이어요.';
+const UNLINKED = '이 프로젝트의 일을 할 Mac이 없어요. 관리자가 Mac의 Nod에서 앱의 폴더를 이어요.';
+const UNOPENED = '이은 Mac의 Nod가 이 앱의 폴더를 열지 않았어요. 그 Mac에서 앱의 폴더를 다시 이어요.';
 
 /** 할 일이 있는지 묻고 있는 Mac이에요. */
 interface Station {
@@ -65,7 +65,7 @@ export class RunnerHub extends Mac {
   away(project: string): string | undefined {
     const mac = this.linked(project);
     if (!mac) return UNLINKED;
-    if (!mac.online) return `이은 Mac의 PDD가 꺼져 있어요. 그 Mac에서 PDD를 켜요: ${mac.name}`;
+    if (!mac.online) return `이은 Mac에 Nod가 켜져 있어야 해요. 그 Mac에서 Nod를 켜요: ${mac.name}`;
     return this.stations.get(keyOf(mac))!.projects.has(project) ? undefined : UNOPENED;
   }
 
@@ -136,7 +136,7 @@ export class RunnerHub extends Mac {
     const fresh = told.slice(Math.max(0, pending.heard - from));
     if (!fresh.every(progress) || (end && 'answer' in end && !answer(end.answer))) {
       const { kind } = pending.call;
-      this.fail(pending, new Error(`Mac이 알린 것의 모양이 약속과 달라요. PDD를 새로 받아요: ${kind}`));
+      this.fail(pending, new Error(`Mac이 알린 것의 모양이 약속과 달라요. Nod를 새로 받아요: ${kind}`));
       return true;
     }
     pending.heard = Math.max(pending.heard, from + told.length);

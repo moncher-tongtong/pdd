@@ -8,7 +8,7 @@ export class RunnerFormDto {
 export class RunnerPassDto implements RunnerPassResponse {
   @ApiProperty({
     description:
-      '이 Mac의 PDD가 서버에 할 일을 물을 때 쓰는 열쇠예요. 다시 받거나 로그아웃하면 앞의 것은 쓸 수 없어요.',
+      '이 Mac의 Nod가 서버에 할 일을 물을 때 쓰는 열쇠예요. 다시 받거나 로그아웃하면 앞의 것은 쓸 수 없어요.',
   })
   token!: string;
 }

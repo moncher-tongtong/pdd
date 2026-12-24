@@ -365,7 +365,7 @@ describe('러너', () => {
     order();
     for (const id of ids) {
       const { problem } = (await server.end(id)) as { problem: string };
-      expect(problem).toMatch(/^이 Mac의 PDD가 모르는 일이에요|^서버가 시킨 일의 모양이 약속과 달라서/);
+      expect(problem).toMatch(/^이 Mac의 Nod가 모르는 일이에요|^서버가 시킨 일의 모양이 약속과 달라서/);
     }
     await pidOf('codemap');
     // 스캐너를 띄운 것 말고는 아무 명령도 부르지 않았어요.
@@ -590,11 +590,11 @@ describe('러너', () => {
     expect(server.turns[asked]).toMatchObject({ token: 'Bearer second', holding: [] });
   });
 
-  it('너무 오래된 PDD라고 하면 그 까닭을 알리고 꺼져요', async () => {
-    server.refusal = () => ({ status: 426, message: 'PDD를 새로 받아요.' });
+  it('너무 오래된 Nod라고 하면 그 까닭을 알리고 꺼져요', async () => {
+    server.refusal = () => ({ status: 426, message: 'Nod를 새로 받아요.' });
     order();
     expect(await once(child, 'close')).toEqual([0, null]);
-    expect(news).toContainEqual({ outdated: 'PDD를 새로 받아요.' });
+    expect(news).toContainEqual({ outdated: 'Nod를 새로 받아요.' });
   });
 
   it('표준 입력이 닫히면 하던 일을 모두 멈추고 꺼져요', async () => {

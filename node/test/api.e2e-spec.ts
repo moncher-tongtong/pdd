@@ -102,7 +102,7 @@ describe('서버', () => {
     };
     await send('structure', structure).expect(204);
     const { body: off } = await ask('get', '/api/flags').expect(200);
-    expect(off.notes).toEqual([expect.stringContaining('이은 Mac의 PDD가 꺼져 있어요.')]);
+    expect(off.notes).toEqual([expect.stringContaining('이은 Mac에 Nod가 켜져 있어야 해요.')]);
     const mac = macIn(on, await listening(on), {
       script: { 'flags.read': () => null, 'metrics.read': () => null },
     });

@@ -23,7 +23,7 @@ const Caller = createParamDecorator(
     context.switchToHttp().getResponse<Response>().locals.runner as Runner,
 );
 
-/** Mac의 PDD가 할 일을 묻고 한 일을 알리는 곳이에요. */
+/** Mac의 Nod가 할 일을 묻고 한 일을 알리는 곳이에요. */
 @ApiExcludeController()
 @Controller('runner')
 export class RunnerTurnController {

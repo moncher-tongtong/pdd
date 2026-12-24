@@ -72,7 +72,8 @@ export class GitAppWorkspace extends AppWorkspace {
     if (agent === 'claude') await must(CLAUDE_PLUGIN, copy, signal);
     // 만들던 것은 깨져 있거나 `main`과 충돌한 채일 수 있어요. 그래도 열어야 에이전트가 이어서 고쳐요.
     await (resumed ? run : must)(['mise', 'run', 'generate'], copy, signal);
-    if (resumed && !clashed.length) await this.commit(requestId, `그사이 바뀐 ${MAIN} 브랜치를 합침`, signal);
+    if (resumed && !clashed.length)
+      await this.commit(requestId, `지금의 PRD와 ${MAIN} 브랜치에 맞춤`, signal);
     await must(['git', 'add', '--all'], copy, signal);
     // 올리면 git이 부딪힌 것을 푼 것으로 쳐요. 에이전트가 풀다 멈춰도 다시 알 수 있게 부딪힌 상태로 되돌려요.
     if (clashed.length) await must(['git', 'update-index', '--unresolve', '--', ...clashed], copy, signal);

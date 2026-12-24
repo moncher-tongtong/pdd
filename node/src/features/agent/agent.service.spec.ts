@@ -93,7 +93,7 @@ describe('일을 맡길 에이전트', () => {
     expect(asked).toBe(1);
     vi.advanceTimersByTime(11_000);
     expect((await service.find()).agents[1].blocked).toBe('로그인해요');
-    [signedOut, away] = [undefined, 'Mac의 PDD를 켜요'];
+    [signedOut, away] = [undefined, 'Mac의 Nod를 켜요'];
     await service.find();
     away = undefined;
     expect((await service.find()).agents[1].blocked).toBeUndefined();

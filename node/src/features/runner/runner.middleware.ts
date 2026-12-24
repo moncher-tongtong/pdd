@@ -20,6 +20,6 @@ export class RunnerMiddleware implements NestMiddleware {
   use(request: Request, response: Response, next: NextFunction): void {
     response.locals.runner = this.runnerService.callerOf(request);
     if (response.locals.runner) return next();
-    response.status(401).json({ message: '로그인이 풀렸어요. PDD에서 다시 로그인해요.' });
+    response.status(401).json({ message: '로그인이 풀렸어요. Nod에서 다시 로그인해요.' });
   }
 }

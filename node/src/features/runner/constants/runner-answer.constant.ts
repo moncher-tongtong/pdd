@@ -30,7 +30,7 @@ const isMappedCopy = shaped<MappedCopy>({
 const hasProblem = shaped<{ problem: string }>({ problem: isText });
 
 /**
- * Mac이 보낸 진행과 답의 모양이에요. Mac의 PDD는 고객의 컴퓨터에서 돌아서 약속한 모양인지 서버가 다시 봐요.
+ * Mac이 보낸 진행과 답의 모양이에요. Mac의 Nod는 고객의 컴퓨터에서 돌아서 약속한 모양인지 서버가 다시 봐요.
  *
  * 에이전트가 쓴 것은 모양을 그 일의 `schema`로 정해서, 시킨 기능이 봐요.
  */

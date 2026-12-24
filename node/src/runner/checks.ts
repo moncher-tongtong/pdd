@@ -63,7 +63,7 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
 
 /** 시킨 일을 하지 않을 까닭이에요. */
 export function refusal({ kind, ask }: Call): string | undefined {
-  if (!Object.hasOwn(CHECKS, kind)) return `이 Mac의 PDD가 모르는 일이에요. PDD를 새로 받아요: ${kind}`;
+  if (!Object.hasOwn(CHECKS, kind)) return `이 Mac의 Nod가 모르는 일이에요. Nod를 새로 받아요: ${kind}`;
   const asked: Record<string, unknown> = isObject(ask) ? ask : {};
   const wrong = Object.entries<Check>(CHECKS[kind]).find(([field, check]) => !check(asked[field]));
   return wrong && `서버가 시킨 일의 모양이 약속과 달라서 하지 않았어요: ${kind}의 ${wrong[0]}`;

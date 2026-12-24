@@ -728,7 +728,7 @@ describe('이은 Mac', () => {
     builds.start('b');
     const doing = (): (string | undefined)[] => ['a', 'b'].map((id) => builds.find(id).doing?.text);
     expect(doing()).toEqual(['PRD를 보고 만들게 해요.', '앞의 요청을 마치기를 기다려요.']);
-    away = 'Mac의 PDD를 켜요';
+    away = 'Mac의 Nod를 켜요';
     expect(doing()).toEqual([away, away]);
   });
 

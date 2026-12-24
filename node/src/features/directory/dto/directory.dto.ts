@@ -31,7 +31,7 @@ export class ProjectMacDto implements Pick<ProjectMacResponse, keyof ProjectMacD
   @ApiProperty() name!: string;
   @ApiProperty({ description: 'Mac을 이은 사람의 이름이에요.' }) owner!: string;
   @ApiProperty({ description: '내 Mac인지예요.' }) mine!: boolean;
-  @ApiProperty({ description: 'PDD가 켜져 있어서 지금 일할 수 있는지예요.' }) online!: boolean;
+  @ApiProperty({ description: 'Nod가 켜져 있어서 지금 일할 수 있는지예요.' }) online!: boolean;
   @ApiPropertyOptional({
     description: '켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요.',
   })

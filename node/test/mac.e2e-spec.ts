@@ -16,7 +16,7 @@ import type { Served } from './server.js';
 
 type Method = 'get' | 'post' | 'put' | 'delete';
 
-const OFFLINE = expect.stringContaining('이은 Mac의 PDD가 꺼져 있어요.');
+const OFFLINE = expect.stringContaining('이은 Mac에 Nod가 켜져 있어야 해요.');
 /** 사람이 화면으로 확인해야 합칠 수 있는 PRD예요. */
 const SEEN: Prd = {
   ...PRD,

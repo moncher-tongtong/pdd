@@ -59,7 +59,7 @@ export class Relay {
     if (!isAccepted(answered)) {
       const why = `맵을 서버에 보내지 못했어요. ${sentence(answered)}`;
       console.error(why);
-      // 끊긴 연결과 풀린 로그인, 오래된 PDD는 맵만의 문제가 아니라서 러너가 따로 알려요.
+      // 끊긴 연결과 풀린 로그인, 오래된 Nod는 맵만의 문제가 아니라서 러너가 따로 알려요.
       if (answered.status < 500 && ![401, 426].includes(answered.status)) this.tell(project, why);
       // 스캐너는 받지 않으면 0.5초마다 코드를 모두 다시 읽어 보내요. 서버가 꺼져 있는 동안 그러지 않게 붙잡아 둬요.
       await rest(RETRY_MS, left.signal);

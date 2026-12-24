@@ -12,7 +12,7 @@ import { DirectoryService } from './directory.service.js';
 import type { Project, Workspace } from './entities/directory.entity.js';
 import type { WorkspaceResponse } from './interfaces/directory-response.interface.js';
 
-/** 관리자가 PDD를 켠 Mac이에요. */
+/** 관리자가 Nod를 켠 Mac이에요. */
 const RUNNER = { person: MANAGER, id: 'mac', name: '작업실 Mac' };
 
 let accounts: SqliteAccountRepository;

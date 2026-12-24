@@ -126,13 +126,13 @@ export class ScriptedMac {
     });
   }
 
-  /** PDD를 켜서 끌 때까지 스스로 묻고 일해요. 서버가 답하지 않으면 다시 물어요. */
+  /** Nod를 켜서 끌 때까지 스스로 묻고 일해요. 서버가 답하지 않으면 다시 물어요. */
   on(): void {
     this.power = new AbortController();
     void this.work(this.power.signal);
   }
 
-  /** PDD를 꺼요. 하던 일은 모두 잊어요. */
+  /** Nod를 꺼요. 하던 일은 모두 잊어요. */
   off(): void {
     this.power.abort();
     this.holding = [];

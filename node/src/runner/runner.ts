@@ -70,7 +70,7 @@ export class Runner {
     this.changed.abort();
   }
 
-  /** 끄라고 하거나 이 PDD가 너무 오래돼서 일할 수 없을 때까지 돌아요. */
+  /** 끄라고 하거나 이 Nod가 너무 오래돼서 일할 수 없을 때까지 돌아요. */
   async run(): Promise<void> {
     let failures = 0;
     while (!this.closed.signal.aborted) {

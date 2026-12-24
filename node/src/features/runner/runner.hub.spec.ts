@@ -104,7 +104,7 @@ describe('Mac에 시킬 일', () => {
     const reading = hub.call('shop', 'flags.read', {});
     accounts.removeSession('session');
     vi.advanceTimersByTime(ONLINE_MILLISECONDS);
-    await expect(reading).rejects.toThrow('이은 Mac의 PDD가 꺼져 있어요.');
+    await expect(reading).rejects.toThrow('이은 Mac에 Nod가 켜져 있어야 해요.');
     expect(changed).toHaveLength(5);
   });
 });

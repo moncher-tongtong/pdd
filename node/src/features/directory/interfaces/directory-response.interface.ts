@@ -12,7 +12,7 @@ export interface ProjectMacResponse {
   owner: string;
   /** 내 Mac인지예요. */
   mine: boolean;
-  /** PDD가 켜져 있어서 지금 일할 수 있는지예요. */
+  /** Nod가 켜져 있어서 지금 일할 수 있는지예요. */
   online: boolean;
   /** 켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요. */
   problem?: string;

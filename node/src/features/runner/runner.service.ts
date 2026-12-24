@@ -141,7 +141,7 @@ export class RunnerService {
 
   private owned(person: string, id: string): Runner {
     const runner = this.runnerRepository.find(person, id);
-    if (!runner) throw new NotFoundException('내 Mac 가운데 없는 Mac이에요. 이을 Mac에서 PDD를 켜요.');
+    if (!runner) throw new NotFoundException('내 Mac 가운데 없는 Mac이에요. 이을 Mac에서 Nod를 켜요.');
     return runner;
   }
 }
