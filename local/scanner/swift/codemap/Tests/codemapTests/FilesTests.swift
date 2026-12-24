@@ -6,10 +6,17 @@ struct FilesTests {
   private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
   @Test
-  func `폴더에서는 가장 늦게 바뀐 xcresult 묶음을 골라요`() throws {
-    try make("old.xcresult", modified: 100)
-    try make("new.xcresult", modified: 300)
+  func `폴더에서는 끝까지 돌린 것 가운데 가장 늦게 바뀐 xcresult 묶음을 골라요`() throws {
+    try make("old.xcresult/Info.plist", modified: 100)
+    try make("new.xcresult/Info.plist", modified: 300)
+    try make("stopped.xcresult/Staging/log", modified: 600)
     try make("notes.txt", modified: 900)
+    for (name, seconds) in [("old", 100.0), ("new", 300.0), ("stopped", 600.0)] {
+      try FileManager.default.setAttributes(
+        [.modificationDate: Date(timeIntervalSince1970: seconds)],
+        ofItemAtPath: folder.appending(path: "\(name).xcresult").path,
+      )
+    }
     defer { try? FileManager.default.removeItem(at: folder) }
 
     #expect(try Files.result(at: folder.path) == folder.appending(path: "new.xcresult").path)

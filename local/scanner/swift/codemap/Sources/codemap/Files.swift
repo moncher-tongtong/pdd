@@ -47,13 +47,15 @@ enum Files {
     return names.filter { !$0.hasPrefix(".") }.sorted()
   }
 
-  /// 폴더를 받으면 그 안에서 가장 늦게 바뀐 xcresult 묶음을 골라요. 아직 돌린 결과가 없으면 `nil`이에요.
+  /// 폴더를 받으면 그 안에서 가장 늦게 바뀐 xcresult 묶음을 골라요. 아직 돌린 결과가 없으면 `nil`이에요. 도는 중이거나 끊긴 테스트의
+  /// 묶음에는 `Info.plist`가 없어서 읽을 수 없어요.
   static func result(at path: String) throws -> String? {
     guard FileManager.default.fileExists(atPath: path) else { return nil }
     guard !path.hasSuffix(".xcresult"), !path.hasSuffix(".json") else { return path }
     let bundles = try FileManager.default.contentsOfDirectory(atPath: path)
       .filter { $0.hasSuffix(".xcresult") }
       .map { "\(path)/\($0)" }
+      .filter { FileManager.default.fileExists(atPath: "\($0)/Info.plist") }
     return try stamp(bundles).max { $0.value < $1.value }?.key
   }
 
