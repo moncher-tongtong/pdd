@@ -30,7 +30,7 @@ struct OrganizationDeskTests {
 
   @Test
   func `관리자로 올리면 서버가 돌려준 조직으로 바뀌고, 받지 않으면 까닭을 그 사람의 줄에 남겨요`() async throws {
-    let last = "조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요."
+    let last = "지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요."
     try fake.refuse("putOrganizationPerson", status: 409, because: last)
     await desk.regrade(harin, manages: true)
     #expect(desk.organization.value == .crowded)

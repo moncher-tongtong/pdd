@@ -4,6 +4,11 @@ let bundleId = "io.github.moncher-tongtong.pdd"
 let destinations: Destinations = [.mac, .iPhone, .iPad]
 let deployment: DeploymentTargets = .multiplatform(iOS: "26.0", macOS: "26.0")
 
+/// `node/package.json`의 버전이에요. 서버가 이것으로 오래된 앱을 알아봐서, Xcode에서 빌드해도 이 버전이 들어가요.
+guard case .string(let version) = Environment.appVersion else {
+  fatalError("앱의 버전을 몰라요. app 폴더에서 `mise run generate`로 만들어요.")
+}
+
 /// 앱 템플릿(`template/swift/Project.swift`)과 같은 엄격함으로 빌드해요.
 let settings: SettingsDictionary = [
   "SWIFT_VERSION": "6.0",
@@ -82,8 +87,7 @@ let project: Project = .init(
         "GENERATE_INFOPLIST_FILE": "YES",
         // 앱의 이름은 Nod지만 코드에서는 PDD라고 불러요.
         "PRODUCT_MODULE_NAME": "PDD",
-        // `mise run build`가 `node/package.json`의 버전을 넘겨요.
-        "MARKETING_VERSION": "1.0",
+        "MARKETING_VERSION": .string(version),
         "CURRENT_PROJECT_VERSION": "1",
         // 내놓는 앱은 `mise run build`가 받은 주소로 빌드해요.
         "PDD_SERVER_URL": "http://127.0.0.1:3000",

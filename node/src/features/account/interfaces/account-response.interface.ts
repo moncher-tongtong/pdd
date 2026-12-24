@@ -12,6 +12,8 @@ export interface AccountResponse {
   invitedUntil?: number;
   /** 이 사람에게 초대 코드를 만들어 줄 수 없는 까닭이에요. */
   blocked?: string;
+  /** 운영자가 멈춰서 로그인하지 못하는 사람인지예요. */
+  suspended?: boolean;
 }
 
 export interface InviteResponse {

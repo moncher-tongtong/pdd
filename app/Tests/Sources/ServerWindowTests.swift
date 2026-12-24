@@ -55,6 +55,21 @@ struct ServerWindowTests {
     return window
   }
 
+  /// 이 창의 설정에 나오는 내 줄에서 나가요. 버튼은 오른쪽 끝에 있어서, 거기를 위에서부터 눌러 내려가요.
+  private func leave(from row: some View) async throws {
+    let settings = try await ViewWindow(
+      row
+        .frame(width: 640)
+        .environment(\.openedPlace, Binding { opened.place } set: { opened.place = $0 })
+    )
+    let height = try #require(settings.window.contentView).bounds.height
+    for y in stride(from: height, to: 0, by: -10) where settings.window.attachedSheet == nil {
+      try await settings.click(CGPoint(x: 600, y: y))
+    }
+    try await settings.answer("나가기")
+    settings.window.close()
+  }
+
   @Test
   func `서버에 닿지 않으면 까닭을 보여 주고 계속 다시 시도해요`() async throws {
     fake.fail("getSession", with: URLError(.cannotConnectToHost))
@@ -192,6 +207,22 @@ struct ServerWindowTests {
     try await window.settle()
     #expect(reach.window == nil)
     #expect(opened.place == WindowPlace(workspace: "a"))
+    window.window.close()
+  }
+
+  @Test
+  func `보던 프로젝트의 워크스페이스까지 볼 수 없게 되면 첫 화면으로 보내지 않고 알리고, 다시 볼 수 있으면 열어요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    let window = try await open("shop")
+    try fake.answer("getDirectory", with: Directory(organizations: []))
+    fake.tellDirectory()
+    try await window.settle()
+    #expect(reach.window == nil)
+    #expect(try await window.written().contains("이 프로젝트를 볼 수 없어요"))
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    fake.tellDirectory()
+    try await window.settle()
+    #expect(reach.window?.current == "shop")
     window.window.close()
   }
 
@@ -418,25 +449,58 @@ struct ServerWindowTests {
     let window = try await open("shop")
     let first = try #require(reach.window)
     first.project("cafe").ideaDesk.write("적던 것", on: "a")
-    let row = MemberRow(
+    try fake.answer("deleteMember", with: Team.fixture())
+    try fake.answer("getDirectory", with: Directory.fixture([cafe]))
+    try await leave(from: MemberRow(
       person: .fixture(),
       team: .fixture(),
       desk: TeamDesk(first.project),
       session: session,
-    )
-    let settings = try await ViewWindow(row.frame(width: 640))
-    try fake.answer("deleteMember", with: Team.fixture())
-    try fake.answer("getDirectory", with: Directory.fixture([cafe]))
-    let height = try #require(settings.window.contentView).bounds.height
-    for y in stride(from: height, to: 0, by: -10) where settings.window.attachedSheet == nil {
-      try await settings.click(CGPoint(x: 600, y: y))
-    }
-    try await settings.answer("나가기")
+    ))
     try await window.settle()
     #expect(reach.window === first)
     #expect(opened.project == "cafe")
     #expect(first.project.ideaDesk.opinion(on: "a") == "적던 것")
-    settings.window.close()
+    window.window.close()
+  }
+
+  @Test
+  func `하나뿐이던 프로젝트에서 스스로 나가면 볼 수 없다고 하지 않고 첫 화면으로 가요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()], guest: true))
+    let window = try await open("shop")
+    let project = try #require(reach.window).project
+    try fake.answer("deleteMember", with: Team.fixture())
+    try fake.answer("getDirectory", with: Directory(organizations: []))
+    try await leave(from: MemberRow(
+      person: .fixture(),
+      team: .fixture(),
+      desk: TeamDesk(project),
+      session: session,
+    ))
+    try await window.settle()
+    #expect(opened.place == nil)
+    #expect(try await window.spoken().contains("조직 만들기"))
+    window.window.close()
+  }
+
+  @Test
+  func `보던 조직에서 스스로 나가면 볼 수 없다고 하지 않고 남은 프로젝트를 고르게 해요`() async throws {
+    let guild = DirectoryOrganization.fixture(id: "guild", title: "길드", workspaces: [
+      .fixture(id: "b", title: "연구소", [cafe])
+    ])
+    let maker = DirectoryOrganization.fixture(workspaces: [.fixture([.fixture()])])
+    try fake.answer("getDirectory", with: Directory(organizations: [maker, guild]))
+    let window = try await open("shop")
+    try fake.answer("deleteOrganizationPerson", with: Organization.fixture([]))
+    try fake.answer("getDirectory", with: Directory(organizations: [guild]))
+    try await leave(from: OrganizationPersonRow(
+      person: Organization.crowded.people[1],
+      isMe: true,
+      desk: OrganizationDesk("maker", of: session),
+    ))
+    try await window.settle()
+    #expect(opened.place == nil)
+    #expect(try await window.spoken().contains("Cafe, 작업실 Mac · 켜져 있어요"))
     window.window.close()
   }
 

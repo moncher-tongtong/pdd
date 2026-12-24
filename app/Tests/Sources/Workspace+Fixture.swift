@@ -35,6 +35,7 @@ extension Workspace {
         login: "jimin-with-a-long-github-login-name",
         opened: true,
         blocked: "이미 들어온 사람이에요.",
+        suspended: true,
         rank: .init(value1: .member),
         projects: [],
       ),

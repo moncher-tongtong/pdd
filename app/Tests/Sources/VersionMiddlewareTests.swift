@@ -22,6 +22,22 @@ struct VersionMiddlewareTests {
   }
 
   @Test
+  func `Xcode에서 빌드한 앱도 함께 내놓는 서버와 버전이 같아요`() throws {
+    struct Package: Decodable {
+      let version: String
+    }
+    let file = URL(
+      filePath: "../../../node/package.json",
+      relativeTo: URL(filePath: #filePath),
+    )
+    let package = try JSONDecoder().decode(Package.self, from: Data(contentsOf: file))
+    #expect(
+      Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        == package.version
+    )
+  }
+
+  @Test
   func `모든 요청에 앱의 버전을 적어요`() async throws {
     let ledger = Ledger()
     let session = Session {

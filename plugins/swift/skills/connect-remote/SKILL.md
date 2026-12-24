@@ -11,7 +11,8 @@ allowed-tools: Read(/${CLAUDE_SKILL_DIR}/**)
 | 곳 | 하는 일 | 여는 파일 |
 |---|---|---|
 | 앱 | `RemoteFlags`, `EventLog`를 따르는 App의 타입으로 플래그를 읽고 이벤트를 남겨요 | Firebase면 [references/app-firebase.md](references/app-firebase.md) |
-| PDD 맵 서버 | 원격의 플래그 값과 이벤트 지표를 읽어 맵에 보여 줘요 | Firebase면 [references/map-firebase.md](references/map-firebase.md), 아니면 [references/map-custom.md](references/map-custom.md) |
+| 맵 | 프로젝트에 이은 Mac의 맥앱 Nod가 원격의 플래그 값과 이벤트 지표를 읽어 맵에 보여 줘요 | Firebase면 [references/map-firebase.md](references/map-firebase.md), 아니면 [references/map-custom.md](references/map-custom.md) |
 
+- 맵에 이을 값은 프로젝트에 이은 앱 폴더의 `mise.local.toml`에 적어요. 같은 앱이라도 다른 클론이나 워크트리에 적은 것은 Nod가 읽지 않아요. 이은 폴더는 그 Mac에서 Nod를 열고 **설정**의 **이 Mac**을 보면 나와요. 지금 폴더가 이은 폴더인지 사용자에게 먼저 묻고, 아니면 거기서 할 일을 알려 줘요.
 - 앱에 Firebase가 아닌 도구를 이을 때도 Firebase 파일의 두 타입과 같은 모양으로 감싸요.
 - 프로젝트 ID, 키, 설정 파일은 사용자에게 받아요. 지어내지 않아요.

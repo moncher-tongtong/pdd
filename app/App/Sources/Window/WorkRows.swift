@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 에이전트가 이 워크스페이스에서 지금 하고 있는 일이에요. 없으면 아무것도 보이지 않아요.
+/// 이 워크스페이스에서 지금 하고 있는 일이에요. 없으면 아무것도 보이지 않아요.
 struct WorkRows: View {
   let window: WindowDesk
 

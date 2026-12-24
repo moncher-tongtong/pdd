@@ -15,6 +15,7 @@
 
    | 칸 | 값 |
    |---|---|
+   | **GitHub App name** | 고객이 로그인할 때 보는 이름이에요. GitHub 전체에서 하나뿐이어야 해요 |
    | **Homepage URL** | `https://pdd.example` |
    | **Callback URL** | `https://pdd.example/sign-in/github/callback` |
    | **Add callback URL**로 더한 칸 | `https://admin.pdd.example/sign-in/github/callback` |
@@ -36,7 +37,7 @@
 
 2. 운영자가 모두 GitHub의 2단계 인증을 켰는지 확인해요. 운영자 화면은 GitHub 로그인만으로 열려요.
 
-운영자를 빼려면 `PDD_OPERATORS`에서 id를 지우고 서버를 다시 띄워요.
+운영자를 빼려면 `PDD_OPERATORS`에서 id를 지우고 [컨테이너를 지운 뒤 새로 띄워요](#환경-변수-적기).
 
 ## 환경 변수 적기
 
@@ -52,6 +53,8 @@
 | `PDD_DATA` | 데이터를 둘 폴더 | `/data` |
 | `PORT` | 앱이 부르는 포트 | `3000` |
 | `ADMIN_PORT` | 운영자가 여는 포트 | `3001` |
+
+`.env`를 고치면 `docker stop nod`와 `docker rm nod`로 앞 컨테이너를 지우고 [띄우기](#띄우기)의 3번처럼 다시 띄워요. `docker restart`는 앞의 값을 그대로 써요.
 
 ## 띄우기
 
@@ -107,9 +110,11 @@
 1. 스냅샷으로 새 볼륨을 만들어 다른 기계에 붙여요.
 2. 연습용 주소를 `PDD_URL`과 `PDD_ADMIN_URL`에 적고, GitHub App의 **Callback URL**에도 더해요.
 3. [띄우기](#띄우기)대로 띄워요.
-4. 폴더를 이은 적이 없는 Mac이나 iPhone 시뮬레이터를 골라요. 이은 Mac으로 붙으면 스냅샷 뒤에 만들고 아직 합치지 않은 코드가 그 Mac에서 지워져요.
+4. 폴더를 이은 적이 없는 Mac이나 iPhone 시뮬레이터를 골라요. 이은 Mac으로 붙으면 연습용 서버도 그 Mac에서 앱을 만들고 `main`에 합쳐요.
 5. 앱을 [연습용 주소에 붙여](../README.md#맥앱) 로그인하고, 프로젝트의 아이디어와 PRD가 그대로 있는지 봐요.
 6. 연습용 기계와 볼륨, 콜백 주소를 지워요.
+
+진짜로 되살리면 스냅샷 뒤에 시작한 요청은 서버에 없어요. 아직 합치지 않은 코드는 고객의 이은 Mac에 있는 `~/.pdd/copies`에 그대로 남아 있어요.
 
 볼륨의 남은 자리도 지켜봐요. 가입과 데이터의 양에 제한이 없어서 가득 찰 수 있어요.
 

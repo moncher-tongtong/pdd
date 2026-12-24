@@ -14,13 +14,13 @@ final class OrganizationDesk {
     case person(String)
   }
 
+  let session: Session
   let organization: Feed<Organization>
   let errands: RowErrands<Row> = .init()
   /// 방금 만들어서 보여 주고 있는 초대 코드예요.
   var invitation: Invitation?
 
   @ObservationIgnored private let id: String
-  @ObservationIgnored private let session: Session
 
   init(_ id: String, of session: Session) {
     self.id = id
@@ -59,7 +59,9 @@ final class OrganizationDesk {
     }
   }
 
-  func remove(_ person: OrganizationPerson) async {
+  /// 내보냈거나 나갔으면 참이에요.
+  @discardableResult
+  func remove(_ person: OrganizationPerson) async -> Bool {
     await errands.run(.person(person.id)) { [self] in
       let left = try await client.deleteOrganizationPerson(path: .init(id: id, person: person.id))
         .ok.body.json

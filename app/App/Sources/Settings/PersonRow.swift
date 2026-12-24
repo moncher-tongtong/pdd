@@ -64,6 +64,9 @@ struct PersonRow<Person: ListedPerson, Details: View, Removal: View>: View {
           }
         }
         Group {
+          if person.suspended == true {
+            Text("서비스 운영자가 이용을 멈춰서 로그인하지 못해요.")
+          }
           if !isLocked, !isMe, !person.opened, let blocked = person.blocked {
             Text(blocked)
           }

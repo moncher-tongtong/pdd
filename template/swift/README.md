@@ -39,7 +39,7 @@ mise run serve
 
 ## 맵 보기
 
-[PDD 맥앱](https://github.com/moncher-tongtong/pdd/releases)에서 이 저장소의 폴더를 열어요. Swift 코드나 서버 코드, `product/map.json`을 고치면 맵이 따라 바뀌고, 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
+맥앱 [Nod](https://github.com/moncher-tongtong/pdd/releases)에서 이 저장소의 폴더를 열어요. Swift 코드나 서버 코드, `product/map.json`을 고치면 맵이 따라 바뀌고, 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
 
 ## 처음 들어 있는 것
 

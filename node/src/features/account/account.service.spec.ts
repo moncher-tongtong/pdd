@@ -183,6 +183,21 @@ describe('계정', () => {
     expect(team.people().people[2].invitedUntil).toBeUndefined();
   });
 
+  it('운영자가 멈춘 사람이면 함께 있는 사람에게 알리고, 멈추거나 되살리면 열어 둔 목록도 바뀌어요', () => {
+    const { id } = signIn(jimin);
+    accounts.accept({ code: seat('지민').code }, id);
+    const told = vi.fn();
+    database.changes.subscribe(told);
+    const suspended = (): (boolean | undefined)[] => team.people().people.map((person) => person.suspended);
+    admin.suspendPerson(act(id));
+    expect(suspended()).toEqual([undefined, true]);
+    expect(told).toHaveBeenCalled();
+    told.mockClear();
+    admin.restorePerson(act(id));
+    expect(suspended()).toEqual([undefined, undefined]);
+    expect(told).toHaveBeenCalled();
+  });
+
   it('기한이 지난 로그인과 초대, 팀에서 빠진 사람의 초대는 받지 않아요', () => {
     const { id, token } = signIn(jimin);
     const [late, gone] = [seat('하린'), seat('서연')];

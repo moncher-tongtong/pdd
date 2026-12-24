@@ -47,6 +47,30 @@ struct TeamSettingsTests {
   }
 
   @Test
+  func `운영자가 멈춘 사람이면 사람을 바꿀 수 없는 구성원에게도 알려요`() async throws {
+    var locked = team
+    locked.locked = "하린 님만 바꿀 수 있어요."
+    for suspended in [true, nil] {
+      let person = TeamPerson(
+        id: "jimin",
+        name: "지민",
+        roles: [],
+        manages: false,
+        opened: true,
+        suspended: suspended,
+        guest: false,
+      )
+      let window = try await ViewWindow(
+        MemberRow(person: person, team: locked, desk: TeamDesk(project), session: session)
+          .frame(width: 640)
+      )
+      let isTold = try await window.written().contains("서비스 운영자가 이용을 멈춰서 로그인하지 못해요.")
+      #expect(isTold == (suspended == true))
+      window.window.close()
+    }
+  }
+
+  @Test
   func `스스로 관리자에서 내려올 때는 묻고 나서 바꿔요`() async throws {
     try fake.answer("putMember", with: team)
     let window = try await ViewWindow(

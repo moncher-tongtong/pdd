@@ -21,12 +21,11 @@ struct OpenedWorkspace: View {
       }
     }
     .onChange(of: session.directory.value, initial: true) { _, directory in
-      guard let directory else { return }
-      if let window {
-        if !window.keepUp(with: directory) {
-          place = WindowPlace(workspace: window.workspace.id)
-        }
+      guard let directory, window?.keepUp(with: directory) != true else { return }
+      if let emptied = directory.workspace(window?.workspace.id) {
+        place = WindowPlace(workspace: emptied.id)
       } else {
+        // 워크스페이스까지 볼 수 없게 됐으면 자리는 그대로 둬요. 그래야 그 프로젝트를 볼 수 없다고 알리고, 다시 볼 수 있을 때 열어요.
         open()
       }
     }

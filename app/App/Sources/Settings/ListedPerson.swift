@@ -8,6 +8,8 @@ protocol ListedPerson {
   var invitedUntil: Double? { get }
   /// 초대 코드를 만들어 줄 수 없는 까닭이에요.
   var blocked: String? { get }
+  /// 운영자가 멈춰서 로그인하지 못하는 사람인지예요. 아니면 없어요.
+  var suspended: Bool? { get }
   /// 빼거나 관리자에서 내릴 수 없는 까닭이에요.
   var kept: String? { get }
 }

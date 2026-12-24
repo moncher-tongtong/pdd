@@ -167,6 +167,7 @@ export class SqliteAdminRepository extends AdminRepository {
         act.target,
       ),
     );
+    this.database.tellOrganizationsOf(act.target);
   }
 
   deletePerson(act: Act): void {

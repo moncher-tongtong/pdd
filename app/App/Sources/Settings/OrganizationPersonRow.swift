@@ -7,6 +7,7 @@ struct OrganizationPersonRow: View {
   let isMe: Bool
   let desk: OrganizationDesk
   @State private var isRemoving = false
+  private let leave: PlaceLeaver = .init()
 
   private var losses: String {
     let always = "이 조직의 모든 워크스페이스와 프로젝트에서 빠져요."
@@ -62,6 +63,14 @@ struct OrganizationPersonRow: View {
       verb: isMe ? "나가기" : "내보내기",
       losing: losses,
       isPresented: $isRemoving,
-    ) { Task { await desk.remove(person) } }
+    ) {
+      Task {
+        if isMe {
+          await leave(desk.session) { await desk.remove(person) }
+        } else {
+          await desk.remove(person)
+        }
+      }
+    }
   }
 }

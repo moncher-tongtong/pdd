@@ -8,6 +8,7 @@ struct MemberRow: View {
   let desk: TeamDesk
   let session: Session
   @State private var isRemoving = false
+  private let leave: PlaceLeaver = .init()
 
   private var isMe: Bool {
     person.id == team.me
@@ -56,7 +57,7 @@ struct MemberRow: View {
       Button(isMe ? "나가기" : "빼기", role: .destructive) {
         Task {
           if isMe {
-            await leave()
+            await leave(session) { await desk.leave(as: person.id) }
           } else {
             await desk.remove(person)
           }
@@ -71,12 +72,5 @@ struct MemberRow: View {
 
   private func edit(_ change: @escaping (inout Seat) -> Void) {
     Task { await desk.edit(person, change) }
-  }
-
-  /// 나온 프로젝트가 목록에서 빠지면 창이 스스로 남은 프로젝트로 가요.
-  private func leave() async {
-    if await desk.leave(as: person.id) {
-      await session.directory.refresh()
-    }
   }
 }

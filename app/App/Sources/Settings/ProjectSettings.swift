@@ -67,7 +67,9 @@ struct ProjectSettings: View {
     ) {
       Button("모두에게 열기") { Task { await save(.sight) { $0._private = false } } }
     } message: {
-      Text("들어온 사람은 누구나 이 프로젝트에 이은 Mac에서 AI에게 일을 시키고 main에 합칠 수 있어요.")
+      Text(
+        "들어온 사람은 누구나 이 프로젝트에 이은 Mac에서 AI에게 일을 시키고 main에 합칠 수 있어요. 배포를 설정했으면 앱과 서버도 내보낼 수 있어요."
+      )
     }
   }
 

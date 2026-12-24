@@ -128,6 +128,7 @@ export class AccountService {
       opened: this.isOpened(person),
       invitedUntil: invite && this.isAcceptable(invite) ? invite.expiresAt : undefined,
       blocked: this.uninvitable(person, reader),
+      suspended: this.accountRepository.isSuspended(person) || undefined,
     };
   }
 

@@ -6,7 +6,7 @@ export class WorkDto implements Pick<Work, keyof WorkDto> {
   @ApiProperty({ enum: WORK_KINDS, enumName: 'WorkKind' }) kind!: WorkKind;
   @ApiProperty({ description: '아이디어나 요청의 id예요. 배포는 함께 나가는 첫 요청의 것이에요.' })
   id!: string;
-  @ApiProperty({ description: '아이디어나 요청의 이름이나, 배포하는 버전이에요.' }) label!: string;
+  @ApiProperty({ description: '아이디어나 요청이나 배포의 이름이에요.' }) label!: string;
   @ApiProperty({ description: '무엇을 하고 있는지 그대로 보여 줄 말이에요.' }) doing!: string;
   @ApiPropertyOptional({ description: '1970년부터 센 초예요. 차례를 기다리면 없어요.' }) startedAt?: number;
 }

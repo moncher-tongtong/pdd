@@ -22,7 +22,7 @@ extension Organization {
           projects: ["Shop", "동네 카페의 주문 앱 (보관)"],
         )
       ],
-      kept: "조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요.",
+      kept: "지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.",
     ),
     .init(
       id: "c",
@@ -30,6 +30,7 @@ extension Organization {
       login: "jimin-with-a-long-github-login-name",
       opened: true,
       blocked: "이미 들어온 사람이에요.",
+      suspended: true,
       manages: false,
       workspaces: [.init(id: "b", title: "연구소", rank: .init(value1: .member), projects: [])],
     ),
