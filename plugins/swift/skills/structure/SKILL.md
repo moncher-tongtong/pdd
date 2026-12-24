@@ -29,7 +29,7 @@ PDD는 이 구조를 읽어 제품군, 제품, 기능을 나누고 화면과 처
 |---|---|
 | `Sources` | 뷰, 모델, 프로토콜의 구현 |
 | `Tests` | 화면 없이 보는 이 기능의 테스트 |
-| `Interface` | 다른 기능이 쓰는 프로토콜과 값 타입. 구현, 뷰, 모델은 두지 않아요 |
+| `Interface` | 다른 기능이 쓰는 프로토콜과 값 타입, 여러 기능이 똑같이 보여 주는 모양. 구현, 뷰, 모델은 두지 않아요 |
 | `Testing` | Interface 프로토콜의 가짜 구현 |
 
 ## 뷰 하나에 모델 하나예요
@@ -61,5 +61,5 @@ PDD는 뷰의 버튼과 변화가 부르는 모델 메서드를 처리로 읽어
 
 | 이럴 때 | 여는 파일 |
 |---|---|
-| 기능이 다른 기능을 쓰거나, 기능 둘의 상태를 함께 봐야 할 때 | [references/using-features.md](references/using-features.md) |
+| 기능이 다른 기능을 쓰거나 다른 기능과 같은 모양을 보여 줄 때, 기능 둘의 상태를 함께 봐야 할 때 | [references/using-features.md](references/using-features.md) |
 | 원격 플래그나 이벤트를 넣거나 고칠 때 | [references/flags-and-events.md](references/flags-and-events.md) |

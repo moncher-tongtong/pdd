@@ -20,7 +20,10 @@ enum Repository {
     }
   }
 
+  /// 저장소가 `/tmp`처럼 링크를 거친 폴더에 있으면 시뮬레이터에서는 파일의 경로에만 `/private`이 붙어요.
   static func relativePath(of file: URL) -> String {
-    file.path(percentEncoded: false).replacing(root.path(percentEncoded: false), with: "")
+    let path = file.path(percentEncoded: false)
+    let root = path.firstRange(of: root.path(percentEncoded: false))
+    return root.map { String(path[$0.upperBound...]) } ?? path
   }
 }
