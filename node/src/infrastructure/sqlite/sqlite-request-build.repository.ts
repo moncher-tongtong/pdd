@@ -7,14 +7,22 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     super();
   }
 
-  start(requestId: string, prdVersion: number): number {
+  start(requestId: string, prdVersion: number, { range, unfixed }: Pick<Build, 'range' | 'unfixed'>): number {
     const [row] = this.database.all(
-      'INSERT INTO build (request_id, prd_id, created_at) VALUES (?, ?, ?) RETURNING id',
+      `INSERT INTO build (request_id, prd_id, created_at, base, head, unfixed) VALUES (?, ?, ?, ?, ?, ?)
+       RETURNING id`,
       requestId,
       prdVersion,
       Date.now() / 1000,
+      range?.base ?? null,
+      range?.head ?? null,
+      unfixed ?? null,
     );
     return row.id as number;
+  }
+
+  leave(id: number, unfixed: string): void {
+    this.database.run('UPDATE build SET unfixed = ? WHERE id = ?', unfixed, id);
   }
 
   finish(
@@ -78,6 +86,7 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
         problem: (row.problem as string | null) ?? undefined,
         held: (row.held as string | null) ?? undefined,
         merged: row.merged_at !== null,
+        unfixed: (row.unfixed as string | null) ?? undefined,
         range: row.base === null ? undefined : { base: row.base as string, head: row.head as string },
       }
     );

@@ -5,7 +5,10 @@ import { fakeCodex, recorded } from '../../../test/fake-codex.js';
 import type { FakeCodex } from '../../../test/fake-codex.js';
 import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
+import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { CodexBuildAgent } from './codex-build.agent.js';
+
+const PRD = { can: '한 잔을 취소할 수 있어요.' } as Prd;
 
 const line = (event: object): string => `${JSON.stringify(event)}\n`;
 
@@ -25,7 +28,7 @@ describe('Codex가 만드는 앱', () => {
     { signal } = new AbortController(),
   ): Promise<{ outcome: unknown; session: string }> =>
     new CodexBuildAgent().build(
-      { folder: codex.folder, requestId: 'a', policies: [], locked: ['mise.toml'], rework },
+      { folder: codex.folder, prd: PRD, policies: [], locked: ['mise.toml'], rework },
       {},
       (step) => steps.push(step),
       signal,
@@ -68,7 +71,7 @@ describe('Codex가 만드는 앱', () => {
     ])
       expect(codex.received('args')).toContain(reach);
     expect(codex.received('args')).not.toContain('resume');
-    for (const told of ['product/prd/a.json', '`mise.toml`', 'skills/<이름>/SKILL.md'])
+    for (const told of ['한 잔을 취소할 수 있어요.', '`mise.toml`', 'skills/<이름>/SKILL.md'])
       expect(codex.received('stdin')).toContain(told);
   });
 

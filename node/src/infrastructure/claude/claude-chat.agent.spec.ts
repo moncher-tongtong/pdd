@@ -111,7 +111,7 @@ describe('Claude와 나누는 대화', () => {
     install([result]);
     await new ClaudeChatAgent(root).reply(TURN, () => {}, SIGNAL);
     expect(received('args')).toContain(
-      '--strict-mcp-config --restricted --permission-mode dontAsk --tools Read,Glob,Grep --append',
+      '--strict-mcp-config --no-chrome --restricted --permission-mode dontAsk --tools Read,Glob,Grep --append',
     );
   });
 

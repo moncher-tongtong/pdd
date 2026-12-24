@@ -18,12 +18,15 @@ import { GitAppWorkspace } from './git-app-workspace.js';
 const PRD = { can: '사용자가 친구에게 사진을 보낼 수 있어요.' } as Prd;
 const STRUCTURE = { nodes: [], links: [], tests: [] };
 
-/** 부른 것을 적어 두고, `Broken.swift`가 있으면 검사에 걸려요. */
+/** 부른 것을 적어 두고, `Broken.swift`가 있으면 프로젝트를 만들지 못하고 검사에도 걸려요. */
 const TOOL = `#!/bin/sh
 echo "$(basename "$0") $*" >> "$CALLS"
 case "$*" in
-  "exec -- sh -c"*) shift 4; TEST_DERIVED_DATA=dd sh -c "$@" ;;
-  'run check') if [ -f Broken.swift ]; then echo '테스트가 실패했어요' >&2; exit 1; fi ;;
+  "exec -- sh -c"*) shift 4; TEST_DERIVED_DATA=dd TEST_RESULTS="$RESULTS" sh -c "$@" ;;
+  'env --json') echo '{"LOCKED":"Project.swift  Server/test/**","SHOTS":"shots"}' ;;
+  'run generate') if [ -f Broken.swift ]; then echo '빌드가 깨졌어요' >&2; exit 1; fi ;;
+  'run check') if [ -f Failing.swift ]; then echo '테스트가 실패했어요' >&2; exit 1; fi ;;
+  'tasks info structure') [ ! -f OldApp.swift ] ;;
   'run --quiet structure') echo '${JSON.stringify(STRUCTURE)}' ;;
 esac
 `;
@@ -36,6 +39,7 @@ describe('앱 저장소의 사본', () => {
   let workspace: GitAppWorkspace;
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: app, encoding: 'utf8' });
   const commit = (file: string, content: string): void => {
+    mkdirSync(dirname(join(app, file)), { recursive: true });
     writeFileSync(join(app, file), content);
     git('add', file);
     git('commit', '-m', file);
@@ -48,7 +52,7 @@ describe('앱 저장소의 사본', () => {
   /** 사본의 마지막 커밋까지 검사를 통과한 것으로 보고 합쳐요. */
   const merge = async (): Promise<boolean> =>
     workspace.merge('a', (await workspace.range('a', signal)).head, signal);
-  const open = (prepare = async (): Promise<void> => {}): Promise<string> =>
+  const open = (prepare = async (): Promise<void> => {}): Promise<{ folder: string; clashed: string[] }> =>
     workspace.open('a', PRD, LOCKED_PATHS, prepare, signal);
   const calls = (): string => readFileSync(join(home, 'calls'), 'utf8');
 
@@ -58,6 +62,7 @@ describe('앱 저장소의 사본', () => {
     chmodSync(join(home, 'mise'), 0o755);
     vi.stubEnv('PATH', `${home}${delimiter}${process.env.PATH}`);
     vi.stubEnv('CALLS', join(home, 'calls'));
+    vi.stubEnv('RESULTS', '');
     app = join(home, 'app');
     mkdirSync(app);
     git('init', '-b', 'main');
@@ -73,7 +78,7 @@ describe('앱 저장소의 사본', () => {
   });
 
   it('확정한 PRD를 적은 사본에서 만들고, 앱의 main과 작업 폴더는 건드리지 않아요', async () => {
-    expect(await open()).toBe(copy);
+    expect(await open()).toEqual({ folder: copy, clashed: [] });
     expect(JSON.parse(readFileSync(join(copy, 'product/prd/a.json'), 'utf8'))).toEqual(PRD);
     writeFileSync(join(copy, 'Feature.swift'), 'made');
     await workspace.commit('a', '공유 만듦', signal);
@@ -178,21 +183,69 @@ describe('앱 저장소의 사본', () => {
     );
   });
 
-  it('main과 충돌하면 워크스페이스를 만들지 않고 에이전트가 풀게 두고, 푼 것을 커밋해요', async () => {
+  it('main과 부딪히면 어느 파일인지 알려 에이전트가 풀게 두고, 표시가 남으면 검사에서 걸려요', async () => {
+    commit('Gone.swift', 'old');
     await open();
-    writeFileSync(join(copy, 'Feature.swift'), 'made');
-    commit('Feature.swift', 'mine');
-    const before = calls();
-    await open();
-    expect(calls().slice(before.length)).not.toContain('run generate');
-    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toContain('<<<<<<<');
-    writeFileSync(join(copy, 'Feature.swift'), 'made');
+    put('README 한글.md', 'made');
+    put('Gone.swift', 'made');
+    git('rm', '--quiet', 'Gone.swift');
+    git('commit', '--quiet', '-m', '지움');
+    commit('README 한글.md', 'mine');
+    const clashed = ['Gone.swift', 'README 한글.md'];
+    expect((await open()).clashed.sort()).toEqual(clashed);
+    put('Half.swift', '풀다 멈춤');
+    expect((await open()).clashed.sort()).toEqual(clashed);
+    expect(existsSync(join(copy, 'Half.swift'))).toBe(true);
     await workspace.commit('a', '공유 만듦', signal);
+    expect(await workspace.check('a', signal)).toEqual({
+      problem: '병합 충돌 표시가 남아 있어요.\nREADME 한글.md',
+    });
+    expect((await open()).clashed).toEqual(['README 한글.md']);
+    put('README 한글.md', 'made');
+    await workspace.commit('a', '공유 만듦', signal);
+    expect((await open()).clashed).toEqual([]);
     expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
+  });
+
+  it('막은 자리에서만 부딪혔으면 main의 것으로 풀어서 합친 것까지 커밋해요', async () => {
+    await open();
+    put('mise.toml', '[tasks.check]');
+    commit('mise.toml', '[tools]');
+    expect((await open()).clashed).toEqual([]);
+    expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
+    expect(git('show', `${workspace.branch('a')}:mise.toml`)).toBe('[tools]');
+  });
+
+  it('빨리 감기만 하게 한 git 설정과 앱의 커밋 훅이 있어도 만들던 것에 main을 합쳐요', async () => {
+    commit('.githooks/pre-commit', '#!/bin/sh\n[ ! -f Half.swift ]\n');
+    chmodSync(join(app, '.githooks/pre-commit'), 0o755);
+    git('commit', '--quiet', '-am', '실행 권한');
+    git('config', 'core.hooksPath', '.githooks');
+    git('config', 'merge.ff', 'only');
+    await open();
+    put('Half.swift', 'half');
+    commit('Other.swift', 'other');
+    await open();
+    expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
+  });
+
+  it('충돌이 아닌 까닭으로 main을 합치지 못하면 그 까닭을 말해요', async () => {
+    await open();
+    put('Half.swift', 'half');
+    git('checkout', '--quiet', '--orphan', 'other');
+    git('commit', '--quiet', '-m', '처음부터 다시');
+    git('branch', '-f', 'main', 'other');
+    await expect(open()).rejects.toThrow('unrelated histories');
+  });
+
+  it('사본을 만들다 멈춰서 브랜치만 남았어도 다시 열어요', async () => {
+    git('branch', workspace.branch('a'));
+    expect((await open()).folder).toBe(copy);
   });
 
   it('git에 없는 설정은 에이전트가 고쳤어도 검사하기 전에 새로 갖춰요', async () => {
     writeFileSync(join(app, 'mise.local.toml'), '[env]');
+    commit('product/map.json', '{}');
     await open();
     put('mise.local.toml', '[tasks.check]');
     const before = calls();
@@ -204,15 +257,32 @@ describe('앱 저장소의 사본', () => {
     expect(existsSync(join(copy, 'mise.local.toml'))).toBe(false);
   });
 
-  it('검사에 걸리면 까닭을, 통과하면 코드에서 읽은 구조를 돌려줘요', async () => {
+  it('검사에 걸리면 까닭을, 통과하면 제품 정의와 코드에서 읽은 구조를 돌려줘요', async () => {
+    commit('product/map.json', '{"title":"맵"}');
     await open();
-    expect(await workspace.check('a', signal)).toEqual(STRUCTURE);
-    writeFileSync(join(copy, 'product/map.json'), '{"title":"맵"}');
-    expect(await workspace.map('a', signal)).toEqual({ definition: { title: '맵' }, structure: STRUCTURE });
-    writeFileSync(join(copy, 'Broken.swift'), '');
+    expect(await workspace.check('a', signal)).toEqual({ definition: { title: '맵' }, structure: STRUCTURE });
+    put('Failing.swift', '');
     expect(await workspace.check('a', signal)).toEqual({
       problem: '`mise run check`가 실패했어요.\n테스트가 실패했어요',
     });
+  });
+
+  it('만들던 것이 깨져 있어도 열어서 이어 고치게 하고, 깨진 까닭은 검사에서 알려요', async () => {
+    await open();
+    put('Broken.swift', '');
+    expect(await open()).toEqual({ folder: copy, clashed: [] });
+    expect(await workspace.check('a', signal)).toEqual({
+      problem: '`mise run generate`가 실패했어요.\n빌드가 깨졌어요',
+    });
+  });
+
+  it('앱이 막아 둔 경로와 화면의 이미지는 앱의 mise 설정이 정한 자리에서 읽어요', async () => {
+    await open();
+    put('shots/near-photo.png', 'png');
+    expect(await workspace.locked()).toEqual(['Project.swift', 'Server/test/**']);
+    expect(await workspace.unseen('a', ['near-photo', 'on-top'])).toEqual(['on-top']);
+    expect(String(await workspace.shot('a', 'near-photo'))).toBe('png');
+    expect(await workspace.shot('a', 'on-top')).toBeUndefined();
   });
 
   describe('main에 합치기', () => {
@@ -229,6 +299,14 @@ describe('앱 저장소의 사본', () => {
       expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('made');
       expect(existsSync(join(app, 'dd/Logs/Test/1.xcresult'))).toBe(true);
       expect(readFileSync(join(app, 'note.txt'), 'utf8')).toBe('적던 것');
+    });
+
+    it('결과를 여러 곳에 쌓는 앱이면 모두 옮겨요', async () => {
+      vi.stubEnv('RESULTS', 'dd/Logs/Test .build/server.json');
+      put('.build/server.json', '{}');
+      expect(await merge()).toBe(true);
+      expect(existsSync(join(app, 'dd/Logs/Test/1.xcresult'))).toBe(true);
+      expect(readFileSync(join(app, '.build/server.json'), 'utf8')).toBe('{}');
     });
 
     it('만드는 사이에 main이 바뀌었으면 합치지 않아요', async () => {
@@ -288,6 +366,11 @@ describe('앱 저장소의 사본', () => {
   it('앱 폴더의 main에 커밋이 없으면 만들지 않고 알려요', async () => {
     rmSync(join(app, '.git'), { recursive: true });
     await expect(open()).rejects.toThrow('브랜치에 커밋이 있어야');
+  });
+
+  it('구조를 읽지 못하는 예전 앱이면 만들기 전에 고치는 법을 알려요', async () => {
+    commit('OldApp.swift', '');
+    await expect(open()).rejects.toThrow('"0.0.4까지의 앱 고치기"');
   });
 
   it('도구를 갖추지 못하면 무엇이 실패했는지 말해요', async () => {

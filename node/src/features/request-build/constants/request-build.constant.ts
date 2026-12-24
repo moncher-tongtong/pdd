@@ -1,4 +1,4 @@
-import { id, list, text } from '../../../utils/shape.util.js';
+import { list, text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
 /**
@@ -67,11 +67,9 @@ export const MAX_REWORKS = 2;
 
 export const BUILD_SPECS: Specs = {
   outcome: {
-    covered: list('cover', 0, true),
     counted: list('count', 0, true),
     ask: { type: 'object', of: 'ask' },
   },
   ask: { topic: { type: 'id' }, question: text, why: text, suggestion: text },
   count: { event: text, key: text },
-  cover: { rule: id, tests: { type: 'tests', required: true } },
 };

@@ -149,6 +149,7 @@ describe('서버', () => {
         '/api/requests/{id}/build',
         '/api/requests/{id}/build/steps',
         '/api/requests/{id}/build/changes',
+        '/api/requests/{id}/build/shots/{rule}',
         '/api/requests/{id}/build/merge',
         '/api/requests/{id}/deploy',
         '/api/mute',

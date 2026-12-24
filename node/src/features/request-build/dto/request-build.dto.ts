@@ -1,10 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { PrdRule } from '../../request-prd/entities/request-prd.entity.js';
 import { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 import type { BuildState, BuildStep, FileChange } from '../entities/request-build.entity.js';
 import type { BuildChanges, RequestBuildResponse } from '../interfaces/request-build-response.interface.js';
 
 export class BuildDoingDto implements Pick<BuildStep, keyof BuildDoingDto> {
   @ApiProperty({ enum: STEP_KINDS, enumName: 'BuildStepKind' }) kind!: BuildStep['kind'];
+  @ApiProperty() text!: string;
+}
+
+export class ScreenRuleDto implements Pick<PrdRule, keyof ScreenRuleDto> {
+  @ApiProperty() id!: string;
   @ApiProperty() text!: string;
 }
 
@@ -18,8 +24,11 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   @ApiPropertyOptional({ description: '만들지 못했거나 이어 가지 못하는 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '만들었지만 아직 `main`에 합치지 않은 까닭이에요.' }) held?: string;
   @ApiPropertyOptional({ description: '내가 만들거나 취소하거나 합칠 수 없는 까닭이에요.' }) locked?: string;
-  @ApiPropertyOptional({ type: [String], description: '합치기 전에 사람이 화면에서 봐야 하는 규칙이에요.' })
-  toSee?: string[];
+  @ApiPropertyOptional({
+    type: [ScreenRuleDto],
+    description: '합치기 전에 사람이 화면에서 봐야 하는 규칙이에요.',
+  })
+  toSee?: ScreenRuleDto[];
   @ApiPropertyOptional({ description: '지금 PRD를 지울 수 없는 까닭이에요.' }) kept?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;
 }

@@ -1,16 +1,17 @@
 import type { Policy } from '../../team/entities/team.entity.js';
+import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
 import type { BuildStep } from '../entities/request-build.entity.js';
 
 export interface BuildTurn {
-  /** 앱 저장소의 사본이 있는 폴더예요. 확정한 PRD도 여기에 있어요. */
+  /** 앱 저장소의 사본이 있는 폴더예요. */
   folder: string;
-  requestId: string;
+  prd: Prd;
   /** 막혔을 때 맡은 역할에게 물어야 하는 결정이에요. */
   policies: Policy[];
   /** 고치지 못하게 막을 경로예요. */
   locked: readonly string[];
-  /** 앞서 만든 것에서 고칠 것이에요. 처음이면 없어요. */
-  rework?: { session: string; problem: string };
+  /** 만들던 것에서 고칠 것이에요. 처음이면 없어요. `session`이 없으면 만들던 에이전트가 아니라 새로 시작한 에이전트예요. */
+  rework?: { session?: string; problem: string };
 }
 
 /** PRD를 보고 코드와 테스트를 쓰는 에이전트예요. */

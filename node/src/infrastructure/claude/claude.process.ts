@@ -75,5 +75,6 @@ export const COMMON = [
   'stream-json',
   '--include-partial-messages',
   '--strict-mcp-config',
+  '--no-chrome',
 ];
 const READ_ONLY = ['--restricted', '--permission-mode', 'dontAsk'];

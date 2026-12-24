@@ -35,7 +35,7 @@ export class CodexBuildAgent extends BuildAgent {
     const { answer, session } = await runCodex(
       {
         folder,
-        prompt: rework ? reworkPrompt(rework.problem, '고친 뒤') : buildPrompt(turn, WAYS),
+        prompt: rework?.session ? reworkPrompt(rework.problem, '고친 뒤') : buildPrompt(turn, WAYS),
         schema,
         options: settings({ default_permissions: PROFILE, ...confined('write', [SKILLS, history]) }),
         session: rework?.session,

@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { BuildStep } from '../../features/request-build/entities/request-build.entity.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
+import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { ClaudeBuildAgent } from './claude-build.agent.js';
 
-const RESULT = { type: 'result', is_error: false, session_id: 's', structured_output: { covered: [] } };
+const RESULT = { type: 'result', is_error: false, session_id: 's', structured_output: { counted: [] } };
 
 describe('Claude가 만드는 앱', () => {
   const { signal } = new AbortController();
@@ -17,7 +18,7 @@ describe('Claude가 만드는 앱', () => {
   };
   const turn = (rest: Partial<BuildTurn> = {}): BuildTurn => ({
     folder,
-    requestId: 'a',
+    prd: { can: '사진을 보낼 수 있어요.' } as Prd,
     policies: [],
     locked: ['mise.toml', 'product/prd/**'],
     ...rest,
@@ -34,10 +35,10 @@ describe('Claude가 만드는 앱', () => {
     rmSync(folder, { recursive: true });
   });
 
-  it('사본에서 PRD를 가리켜 시키고, 앱의 설정과 플러그인만 쓰게 해요', async () => {
+  it('PRD를 알려 주고, 앱의 설정과 플러그인만 쓰게 해요', async () => {
     const built = await new ClaudeBuildAgent().build(turn(), { type: 'object' }, () => {}, signal);
-    expect(built).toEqual({ outcome: { covered: [] }, session: 's' });
-    expect(received('stdin')).toContain('product/prd/a.json');
+    expect(built).toEqual({ outcome: { counted: [] }, session: 's' });
+    expect(received('stdin')).toContain('사진을 보낼 수 있어요.');
     expect(received('args')).toContain('--setting-sources project');
     expect(received('args')).not.toContain('--resume');
   });
@@ -83,7 +84,7 @@ describe('Claude가 만드는 앱', () => {
       use('Edit', { file_path: path, old_string: 'a', new_string: 'b\nc' }),
       use('Bash', { command: 'mise run check' }),
       returned([{ type: 'text', text: '테스트가 실패했어요' }], true),
-      use('StructuredOutput', { covered: [] }),
+      use('StructuredOutput', { counted: [] }),
       RESULT,
     ]);
     const steps: Omit<BuildStep, 'at'>[] = [];

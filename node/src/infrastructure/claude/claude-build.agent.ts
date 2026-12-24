@@ -16,10 +16,15 @@ const DENIED = ['Bash(mise run deploy *)', 'Bash(mise run start *)'];
 const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
 const WAYS = [
-  '파일은 Write와 Edit로 써요. 셸로 쓰는 명령은 막혀 있어요.',
-  '병합 충돌을 풀었으면 `mise run generate`를 돌려요.',
+  '파일은 Write와 Edit로 쓰고 `rm`으로 지워요. 그 밖에 셸로 쓰는 명령은 막혀 있어요.',
+  '여러 파일은 `tail -n +1 <파일>…`로 한 번에 읽어요. 셸 변수나 `find -exec`가 든 명령은 막혀 있어요.',
+  '앱의 도구는 `mise run <태스크>`로만 돌려요. 포맷과 린트는 `mise run lint`예요.',
+  '병합 충돌을 풀었거나 기능 폴더를 더했으면 `mise run generate`를 돌려요.',
   '`mise run check`가 통과하면 마쳐요.',
 ];
+
+/** 쓰지 않는 도구와 스킬도 설명이 차례마다 다시 읽혀서, 쓰는 것만 줘요. */
+const TOOLS = 'Bash,Edit,Read,Write,Skill';
 
 /** 사본 안에서 파일을 고치고 앱의 mise 태스크를 돌릴 수 있어요. 앱에 깐 플러그인과 훅만 쓰고 이 컴퓨터의 개인 설정은 읽지 않아요. */
 export class ClaudeBuildAgent extends BuildAgent {
@@ -38,6 +43,10 @@ export class ClaudeBuildAgent extends BuildAgent {
       ...COMMON,
       '--setting-sources',
       'project',
+      '--settings',
+      JSON.stringify({ disableBundledSkills: true }),
+      '--tools',
+      TOOLS,
       '--permission-mode',
       'acceptEdits',
       '--allowedTools',
@@ -46,13 +55,15 @@ export class ClaudeBuildAgent extends BuildAgent {
       [...locked.map((path) => `Edit(${path})`), ...DENIED].join(','),
       '--json-schema',
       JSON.stringify(schema),
-      ...(rework ? ['--resume', rework.session] : []),
+      ...(rework?.session ? ['--resume', rework.session] : []),
     ];
     const ended = AbortSignal.any([signal, AbortSignal.timeout(BUILD_MS)]);
     const child = spawnGroup('claude', options, folder, ended);
     const { structured_output, session_id } = await talkTo(
       child,
-      rework ? reworkPrompt(rework.problem, '고치고 `mise run check`가 통과하면') : buildPrompt(turn, WAYS),
+      rework?.session
+        ? reworkPrompt(rework.problem, '고치고 `mise run check`가 통과하면')
+        : buildPrompt(turn, WAYS),
       (said) => stepsOf(said, folder).forEach(onStep),
     );
     return { outcome: structured_output, session: session_id };

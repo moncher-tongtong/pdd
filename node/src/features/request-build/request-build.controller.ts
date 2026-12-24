@@ -1,5 +1,5 @@
-import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Delete, Get, Param, Post, StreamableFile, UseGuards } from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { BuildChangesDto, BuildStepDto, RequestBuildDto } from './dto/request-build.dto.js';
 import type { BuildStep } from './entities/request-build.entity.js';
@@ -34,6 +34,15 @@ export class RequestBuildController {
   @ApiOkResponse({ type: BuildChangesDto })
   getBuildChanges(@Param('id') id: string): Promise<BuildChanges> {
     return this.requestBuildService.changes(id);
+  }
+
+  /** GET /api/requests/:id/build/shots/:rule 로 화면으로 확인할 규칙의 이미지를 내줘요. */
+  @Get('shots/:rule')
+  @ApiOperation({ operationId: 'getBuildShot', summary: '화면으로 확인할 규칙이 보이는 이미지를 내놓아요.' })
+  @ApiProduces('image/png')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getBuildShot(@Param('id') id: string, @Param('rule') rule: string): Promise<StreamableFile> {
+    return new StreamableFile(await this.requestBuildService.shot(id, rule), { type: 'image/png' });
   }
 
   /** POST /api/requests/:id/build 로 만들기 시작하거나 멈춘 것을 이어서 만들어요. */

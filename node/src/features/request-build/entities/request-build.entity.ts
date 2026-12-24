@@ -16,6 +16,8 @@ export interface Build {
   held?: string;
   /** `main`에 합쳤는지예요. */
   merged: boolean;
+  /** 에이전트에게 고치라고 했지만 아직 검사를 통과하지 못한 까닭이에요. 이어서 만드는 에이전트가 먼저 고쳐요. */
+  unfixed?: string;
   /** 만들면서 바뀐 범위예요. 검사를 통과해야 생겨요. */
   range?: ChangeRange;
 }
@@ -50,8 +52,6 @@ export interface BuildStep {
 
 /** 에이전트가 일을 마치고 내놓는 것이에요. */
 export interface BuildOutcome {
-  /** PRD의 규칙마다 그것을 확인하는 테스트예요. 이름은 스캐너가 읽은 그대로예요. */
-  covered: { rule: string; tests: string[] }[];
   /** PRD의 셀 행동마다 그것을 남기는 이벤트예요. 키는 원격에서 쓰는 이름이에요. */
   counted: { event: string; key: string }[];
   /** 사람이 정해야만 이어 갈 수 있는 물음이에요. */

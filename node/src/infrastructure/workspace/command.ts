@@ -2,13 +2,13 @@ import { spawnGroup } from '../process/group.process.js';
 
 const TIMEOUT_MS = 60 * 60_000;
 
-/** 까닭으로 보여 줄 만큼만 남기는 출력의 끝부분이에요. */
-const TAIL = 4000;
+/** 까닭으로 보여 줄 만큼만 남기는 출력의 끝부분이에요. 앱의 검사는 여러 가지가 한꺼번에 걸려서 4000자로는 앞의 것이 잘려요. */
+const TAIL = 12_000;
 
 interface Ran {
   ok: boolean;
   stdout: string;
-  /** stdout과 stderr를 나온 순서대로 이은 것의 끝부분이에요. */
+  /** stdout과 stderr를 나온 순서대로 이은 것의 끝부분이에요. 돌린 폴더 안의 경로는 짧게 적어요. */
   tail: string;
 }
 
@@ -29,7 +29,7 @@ export async function run([command, ...args]: string[], cwd: string, signal: Abo
   return {
     ok: code === 0,
     stdout: Buffer.concat(stdout).toString(),
-    tail: Buffer.concat(all).toString().slice(-TAIL).trim(),
+    tail: Buffer.concat(all).toString().replaceAll(`${cwd}/`, '').slice(-TAIL).trim(),
   };
 }
 

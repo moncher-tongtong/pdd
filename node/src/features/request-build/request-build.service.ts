@@ -1,21 +1,23 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
-import { jsonSchema, shapeErrors } from '../../utils/shape.util.js';
+import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AgentService } from '../agent/agent.service.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
+import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
+import type { Prd, PrdAsk, PrdRule } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { heldBy, TeamService } from '../team/team.service.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, LOCKED_PATHS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type { Build, BuildOutcome, BuildStep, ChangeRange } from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
-import type { BuildAgent, BuildTurn } from './interfaces/build-agent.interface.js';
+import type { MappedCopy } from './interfaces/app-workspace.interface.js';
+import type { BuildAgent } from './interfaces/build-agent.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type { BuildChanges, RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 
@@ -41,6 +43,7 @@ interface Running {
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
   merging: boolean;
+  unfixed: Build['unfixed'];
   doing?: Doing;
   abort: AbortController;
 }
@@ -116,6 +119,17 @@ export class RequestBuildService implements OnModuleDestroy {
     };
   }
 
+  /** 화면으로 확인할 규칙이 보이는 이미지예요. */
+  async shot(requestId: string, rule: string): Promise<Buffer> {
+    this.featureRequestService.find(requestId);
+    const { prd } = this.requestPrdRepository.latest(requestId) ?? {};
+    const isAsked = prd !== undefined && screens(prd).some(({ id }) => id === rule);
+    const image = isAsked ? await this.appWorkspace.shot(requestId, rule) : undefined;
+    if (!image)
+      throw new NotFoundException('이 규칙이 보이는 화면을 찍은 이미지가 없어요. 브랜치를 띄워서 봐요.');
+    return image;
+  }
+
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */
   start(requestId: string): RequestBuildResponse {
     const { state } = this.unlocked(requestId);
@@ -170,14 +184,15 @@ export class RequestBuildService implements OnModuleDestroy {
     const build = this.requestBuildRepository.latest(requestId);
     const { version, prd } = this.requestPrdRepository.latest(requestId)!;
     if (build?.prdVersion !== version) return { state: 'ready' };
-    if (!build.finishedAt) return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
+    if (!build.finishedAt && !build.range)
+      return { state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged' };
     return {
       state: 'built',
-      held: build.held,
+      held: build.finishedAt ? build.held : '합치는 동안 서버가 꺼졌어요.',
       branch: this.appWorkspace.branch(requestId),
-      toSee: prd.rules.filter(({ check }) => check === 'screen').map(({ text }) => text),
+      toSee: screens(prd).map(({ id, text }) => ({ id, text })),
     };
   }
 
@@ -198,8 +213,10 @@ export class RequestBuildService implements OnModuleDestroy {
       // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면, 막혀서 물은 것은 답하면 다시 들어와요.
       if (this.taskService.prdStage(requestId) !== 'settled' || this.asked(requestId)) continue;
       const { version, prd } = this.requestPrdRepository.latest(requestId)!;
-      const made = looked ? this.requestBuildRepository.latest(requestId)?.range : undefined;
-      const id = this.requestBuildRepository.start(requestId, version);
+      const last = this.requestBuildRepository.latest(requestId);
+      const made = looked ? last?.range : undefined;
+      const unfixed = last?.prdVersion === version ? last.unfixed : undefined;
+      const id = this.requestBuildRepository.start(requestId, version, { range: made, unfixed });
       const abort = new AbortController();
       this.running = {
         id,
@@ -209,10 +226,11 @@ export class RequestBuildService implements OnModuleDestroy {
         startedAt: now(),
         state: 'building',
         merging: looked,
+        unfixed,
         abort,
       };
       try {
-        const range = made ?? (await this.build(this.running, prd, looked));
+        const range = made ?? (await this.build(this.running, prd, false));
         this.requestBuildRepository.finish(id, await this.land(this.running, prd, looked, range));
       } catch (error) {
         if (isShutDown(abort.signal)) return;
@@ -229,47 +247,59 @@ export class RequestBuildService implements OnModuleDestroy {
   /**
    * 만들어서 바뀐 범위를 돌려줘요. 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
    *
-   * `made`면 이미 만든 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요.
+   * `made`면 이미 검사를 통과한 것이라 검사부터 하고, 걸릴 때만 에이전트에게 시켜요. 고치다 멈춘 것이 있으면 `made`라도
+   * 에이전트가 마저 고쳐요.
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<ChangeRange> {
     const { requestId, agent, abort } = running;
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
+    const locked = [...LOCKED_PATHS, ...(await this.appWorkspace.locked())];
     const prepare = (copy: string): Promise<void> => agent.prepare(copy, abort.signal);
-    const folder = await this.appWorkspace.open(requestId, prd, LOCKED_PATHS, prepare, abort.signal);
-    if (made) {
-      const problem = await this.check(running);
-      if (!problem) return this.appWorkspace.range(requestId, abort.signal);
-      this.note(running, 'failed', problem);
+    const { folder, clashed } = await this.appWorkspace.open(requestId, prd, locked, prepare, abort.signal);
+    const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
+    if (clash) this.leave(running, clash);
+    if (made && !running.unfixed) {
+      this.leave(running, await this.check(running));
+      if (!running.unfixed) return this.appWorkspace.range(requestId, abort.signal);
     }
-    let rework: BuildTurn['rework'];
+    if (running.unfixed) this.note(running, 'failed', running.unfixed);
+    let session: string | undefined;
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
+      const rework = running.unfixed ? { session, problem: running.unfixed } : undefined;
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
-      const { outcome, session } = await agent.build(
-        { folder, requestId, policies: this.teamService.find().policies, locked: LOCKED_PATHS, rework },
+      const answer = await agent.build(
+        { folder, prd, policies: this.teamService.find().policies, locked, rework },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
       );
-      const restored = await this.appWorkspace.restore(requestId, LOCKED_PATHS, abort.signal);
+      session = answer.session;
+      const restored = await this.appWorkspace.restore(requestId, locked, abort.signal);
       await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
       this.assertSettled(running);
-      const { covered, counted, ask } = checked(outcome);
-      if (ask) {
-        this.taskService.askFromBuild(requestId, ask);
-        throw new Error(`막혀서 결정할 일에 물었어요: ${ask.question}`);
+      const said = tidied(answer.outcome) as BuildOutcome;
+      const errors = shapeErrors(said, BUILD_SPECS, 'outcome', '$');
+      if (!errors.length && said.ask) {
+        this.taskService.askFromBuild(requestId, said.ask);
+        throw new Error(`막혀서 결정할 일에 물었어요: ${said.ask.question}`);
       }
       // 고친 것을 되돌렸으면 나머지도 거기에 기대고 있을 수 있어서, 검사하지 않고 다시 고치게 해요.
-      const problem = restored.length
-        ? `고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\n${restored.join('\n')}`
-        : await this.check(running, (structure) =>
-            [...uncovered(prd, covered, structure), ...unsent(prd, counted, structure)].join('\n'),
-          );
+      const refusal =
+        refused('고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.', restored) ||
+        refused('답이 규격에 맞지 않아요.', errors);
+      const problem =
+        refusal ||
+        (await this.check(running, async ({ definition, structure }) => [
+          ...uncovered(prd, definition as ProductDefinition, structure),
+          ...unsent(prd, said.counted, structure),
+          ...(await this.unseen(requestId, prd)),
+        ]));
+      this.leave(running, problem);
       if (!problem) return this.appWorkspace.range(requestId, abort.signal);
       if (!left) throw new Error(problem);
       this.note(running, 'failed', problem);
-      rework = { session, problem };
     }
   }
 
@@ -283,14 +313,21 @@ export class RequestBuildService implements OnModuleDestroy {
   /** 앱의 검사를 돌리고 걸린 까닭을 돌려줘요. 통과하면 `more`로 더 볼 것을 봐요. */
   private async check(
     running: Running,
-    more: (structure: CodeStructure) => string = () => '',
+    more: (copy: MappedCopy) => Promise<string[]> = async () => [],
   ): Promise<string> {
     running.state = 'checking';
     this.note(running, 'stage', '서버가 앱의 검사를 다시 돌려요.');
     const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
-    const problem = 'problem' in result ? result.problem : more(result);
+    const problem = 'problem' in result ? result.problem : (await more(result)).join('\n');
     if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');
     return problem;
+  }
+
+  /** 화면으로 확인할 규칙인데 검사가 이미지를 남기지 않은 것이에요. 사람이 볼 것이 없어요. */
+  private async unseen(requestId: string, prd: Prd): Promise<string[]> {
+    const rules = screens(prd).map(({ id }) => id);
+    const unseen = await this.appWorkspace.unseen(requestId, rules);
+    return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
   }
 
   /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 합치지 않았으면 까닭을 `held`로 돌려줘요. */
@@ -332,6 +369,12 @@ export class RequestBuildService implements OnModuleDestroy {
     return { merged: true, range };
   }
 
+  /** 서버가 꺼져도 다음 에이전트가 이어받게 적어 둬요. */
+  private leave(running: Running, unfixed: string): void {
+    this.requestBuildRepository.leave(running.id, unfixed);
+    running.unfixed = unfixed;
+  }
+
   private note(running: Running, kind: 'stage' | 'failed', text: string): void {
     this.keep(running, { kind, text });
   }
@@ -344,24 +387,22 @@ export class RequestBuildService implements OnModuleDestroy {
 
 const isShutDown = ({ aborted, reason }: AbortSignal): boolean => aborted && reason !== CANCELED;
 
-function checked(outcome: unknown): BuildOutcome {
-  const errors = shapeErrors(outcome, BUILD_SPECS, 'outcome', '$');
-  if (errors.length) throw new Error(`만든 결과가 규격에 맞지 않아요.\n${errors.join('\n')}`);
-  return outcome as BuildOutcome;
-}
+const refused = (why: string, wrong: string[]): string => (wrong.length ? [why, ...wrong].join('\n') : '');
 
-/** 에이전트의 말만 믿지 않고, 테스트로 확인할 규칙마다 방금 돌려서 통과한 테스트가 있는지 봐요. */
-function uncovered({ rules }: Prd, covered: BuildOutcome['covered'], { results }: CodeStructure): string[] {
-  return rules
-    .filter(({ check }) => check === 'test')
-    .flatMap(({ id, text }) => {
-      const tests = covered.filter(({ rule }) => rule === id).flatMap((cover) => cover.tests);
-      if (!tests.length) return [`규칙(${id})을 확인하는 테스트가 없어요: ${text}`];
-      return tests
-        .filter((test) => results?.outcomes[test] !== 'passed')
-        .map((test) => `규칙(${id})의 테스트가 통과한 기록이 없어요: ${test}`);
-    });
-}
+const screens = ({ rules }: Prd): PrdRule[] => rules.filter(({ check }) => check === 'screen');
+
+/** 에이전트의 말만 믿지 않고, 맵에 PRD의 규칙이 그대로 있고 테스트로 확인할 규칙마다 방금 통과한 테스트가 있는지 봐요. */
+const uncovered = ({ rules }: Prd, definition: ProductDefinition, { results }: CodeStructure): string[] =>
+  rules.flatMap(({ id, text, check }) => {
+    const rule = definition.rules?.find((found) => found.id === id);
+    if (!rule) return [`맵에 규칙(${id})이 없어요: ${text}`];
+    if (rule.text !== text) return [`맵에 적은 규칙(${id})의 문장이 PRD와 달라요: ${text}`];
+    if (check !== 'test') return [];
+    if (!rule.tests?.length) return [`맵의 규칙(${id})에 확인하는 테스트가 없어요: ${text}`];
+    return rule.tests
+      .filter((test) => results?.outcomes[test] !== 'passed')
+      .map((test) => `규칙(${id})의 테스트가 통과한 기록이 없어요: ${test}`);
+  });
 
 /** 셀 행동마다 앱 코드가 정말 부르는 이벤트가 있는지 봐요. */
 function unsent({ events }: Prd, counted: BuildOutcome['counted'], structure: CodeStructure): string[] {

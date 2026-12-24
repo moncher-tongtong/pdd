@@ -194,7 +194,7 @@ PRD는 이렇게 결정해요.
 
 1. **사본 만들기**: `~/.pdd` 아래 프로젝트 폴더의 `builds/<요청 id>`에 git 워크트리를 만들고 PRD를 `product/prd/<요청 id>.json`에 적어요. 브랜치는 `request/<요청 id>`예요.
 2. **만들기**: 에이전트가 `pdd-swift` 플러그인의 순서대로 코드와 테스트를 써요. 검사에 쓰는 설정이나 PRD를 고치면 서버가 커밋하기 전에 되돌리고 다시 만들게 해요.
-3. **검사하기**: 서버가 `mise run check`를 다시 돌리고, 테스트로 확인할 규칙마다 통과한 테스트가 있는지 봐요. 걸리면 까닭을 에이전트에게 돌려줘서 두 번까지 고치게 해요.
+3. **검사하기**: 서버가 `mise run check`를 다시 돌려요. PRD의 규칙이 그대로 맵에 있는지, 테스트로 확인할 규칙마다 통과한 테스트가 있는지, 화면으로 확인할 규칙마다 이미지가 있는지도 봐요. 걸리면 까닭을 에이전트에게 돌려줘서 두 번까지 고치게 해요.
 4. **합치기**: 앱 저장소의 `main`에 합치고 테스트 결과를 앱 폴더로 옮겨요. 앱 폴더에서 `main`을 보고 있으면 파일도 바뀌어서, 스캐너를 띄워 두었으면 맵에 바로 나와요. 만드는 사이에 `main`이 바뀌었으면 먼저 합쳐 보고 다시 검사해요. 원격 저장소에는 올리지 않아요.
 
 **과정 보기**를 누르면 에이전트가 한 말과 읽고 고친 파일, 돌린 명령, 막힌 까닭이 옆에 차례로 나와요. 고친 파일을 누르면 적은 내용이 펼쳐져요. Codex는 고친 파일의 이름만 알려 줘요. 다 만든 뒤에도 볼 수 있어요.
@@ -203,7 +203,7 @@ PRD는 이렇게 결정해요.
 
 다음 때는 저절로 합치지 않고 `request/<요청 id>` 브랜치에 두고 기다려요. **main에 합치기**를 누르면 합쳐요.
 
-- 화면으로 확인할 규칙이 있어요. 아직 저절로 확인하지 못하니 브랜치를 띄워서 직접 봐요.
+- 화면으로 확인할 규칙이 있어요. **main에 합치기**를 누르면 규칙마다 검사하면서 찍은 화면이 나와요. 화면을 찍지 않는 앱이면 그 브랜치를 띄워서 봐요.
 - 앱 폴더에서 커밋하지 않은 변경과 겹쳐요. 그 변경을 커밋하거나 되돌려요.
 
 만들지 못하면 까닭을 적고 멈춰요. 만드는 사이에 PRD가 바뀌었을 때도 멈추고, 바뀐 PRD를 확정하면 이어서 만들어요. **이어서 만들기**를 누르면 그때까지 만든 것과 그사이 바뀐 `main`을 합쳐 이어 가요. 서버를 꺼도 멈추고, 다시 띄워도 저절로 이어 가지 않아요.
@@ -215,12 +215,15 @@ PRD는 이렇게 결정해요.
 DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 ```
 
-0.0.4까지의 `pdd init`으로 만든 앱은 다음을 한 번 고쳐요.
+### 0.0.4까지의 앱 고치기
 
-1. [템플릿의 `mise.toml.tmpl`](template/swift/mise.toml.tmpl)에서 `structure`와 `map` 태스크를 옮겨 적어요.
+0.0.4까지의 `pdd init`으로 만든 앱은 다음을 한 번 고쳐요. 시뮬레이터를 고를 때는 `DESTINATION` 대신 `SIMULATOR = "iPhone 18 Pro"`로 적어요.
+
+1. [템플릿의 `mise.toml.tmpl`](template/swift/mise.toml.tmpl)에서 `structure`, `map`, `docs` 태스크를 옮겨 적고, `[env]`에 `TEST_RESULTS = ".build/dd-test/Logs/Test"`와 `SDK = "iphonesimulator"`를 더해요.
 2. `[tools]`의 `http:codemap`을 `http:pdd`로 바꿔요. 적는 법은 [명령](#명령)에 있어요.
-3. `package.json`, `package-lock.json`, `.npmrc`를 지워요.
+3. `package.json`, `package-lock.json`, `.npmrc`와 `map:live` 태스크를 지우고, `start` 태스크에는 `tuist generate`만 남겨요.
 4. `.gitignore`에 `mise.local.toml`을 더해요.
+5. `.claude/settings.json`에서 마켓플레이스 `pdd`의 `ref`를 `v0.0.5`처럼 지금 쓰는 `pdd`의 태그로 바꿔요. 만들기가 쓰는 스킬이 여기서 와요.
 
 ## 일을 맡길 에이전트 고르기
 
@@ -486,6 +489,7 @@ node/src/
 | `GET /api/requests/:id/build` | 확정한 PRD를 어디까지 만들었는지 내놓아요 |
 | `GET /api/requests/:id/build/steps` | 만들면서 한 일을 차례로 내놓아요 |
 | `GET /api/requests/:id/build/changes` | 만들면서 바뀐 파일과, 모두 몇 줄을 더하고 지웠는지 내놓아요 |
+| `GET /api/requests/:id/build/shots/:rule` | 화면으로 확인할 규칙이 보이는 이미지를 내놓아요 |
 | `POST /api/requests/:id/build` | 만들기 시작하거나 멈춘 것을 이어서 만들어요 |
 | `POST /api/requests/:id/build/merge` | 저절로 합치지 않은 것을 사람이 보고 `main`에 합쳐요 |
 | `PUT /api/requests/:id/deploy` | 승인을 기다리지 않고 배포할지 골라요 |

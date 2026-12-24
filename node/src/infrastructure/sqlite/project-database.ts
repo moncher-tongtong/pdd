@@ -86,7 +86,8 @@ export const PROJECT_TABLES = `
     held TEXT,
     merged_at REAL,
     base TEXT,
-    head TEXT
+    head TEXT,
+    unfixed TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS build_step (
     id INTEGER PRIMARY KEY,
@@ -130,6 +131,7 @@ const ADDED = [
   ['build', 'merged_at', 'REAL'],
   ['build', 'base', 'TEXT'],
   ['build', 'head', 'TEXT'],
+  ['build', 'unfixed', 'TEXT'],
   ['idea_opinion', 'dropped', 'INTEGER NOT NULL DEFAULT 0'],
   ['feature_request', 'direct', 'INTEGER NOT NULL DEFAULT 0'],
   ['feature_request', 'author', "TEXT NOT NULL DEFAULT 'owner'"],
