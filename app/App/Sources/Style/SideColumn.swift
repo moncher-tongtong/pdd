@@ -24,26 +24,18 @@ struct SideColumn<Column: View>: ViewModifier {
     }
     .animation(.snappy(duration: 0.2), value: isOpen)
     .sheet(isPresented: arrangement == .tabs ? $isOpen : .constant(false)) {
-      column
-        .safeAreaBar(edge: .top) { head }
-        .presentationDragIndicator(.visible)
-        .touchDefaults()
-    }
-  }
-
-  private var head: some View {
-    Text(title)
-      .font(.headline)
-      .frame(maxWidth: .infinity, minHeight: Device.hitSize)
-      .overlay(alignment: .leading) {
-        Button("닫기", systemImage: "xmark") { isOpen = false }
-          .labelStyle(.iconOnly)
-          .buttonStyle(.touch(.glass))
-          .buttonBorderShape(.circle)
+      NavigationStack {
+        column
+          .navigationTitle(title)
+          .toolbarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("닫기", systemImage: "xmark") { isOpen = false }
+            }
+          }
       }
-      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-      .padding(.horizontal, 16)
-      .padding(.top, 16)
-      .padding(.bottom, 4)
+      .presentationDragIndicator(.visible)
+      .touchDefaults()
+    }
   }
 }
