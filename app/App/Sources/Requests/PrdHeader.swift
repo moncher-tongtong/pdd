@@ -34,17 +34,18 @@ struct PrdHeader: View {
         }
       }
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        StatusGlyph(request.phase.value1).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+        StatusGlyph(request.phase.value1, label: request.phaseLabel)
+          .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
         if let note {
           RequestNote(note: note)
         } else {
-          Text(request.phase.value1.label).foregroundStyle(.secondary)
+          Text(request.phaseLabel).foregroundStyle(.secondary)
         }
       }
       if let blocked = edit?.blocked {
         Text(blocked).font(.callout).foregroundStyle(.secondary)
       }
-      if let place = desk.feed.value?.place?.value1 {
+      if let place = desk.feed.value?.prd?.value1.place?.value1 {
         Button { window.open(place.kind.value1.key(of: place.id), on: .map) } label: {
           Chip(text: place.label, symbol: Page.map.symbol)
         }

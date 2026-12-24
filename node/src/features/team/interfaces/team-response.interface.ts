@@ -1,8 +1,14 @@
 import type { Person } from '../../account/entities/account.entity.js';
 import type { AccountResponse } from '../../account/interfaces/account-response.interface.js';
-import type { Member, Newcomer, Team } from '../entities/team.entity.js';
+import type { Member, Newcomer, Role, Team } from '../entities/team.entity.js';
+
+export interface RoleResponse extends Role {
+  /** 맡은 사람의 이름이에요. */
+  holders: string[];
+}
 
 export interface TeamResponse extends Team {
+  roles: RoleResponse[];
   /** 지금 쓰고 있는 사람의 id예요. */
   me: string;
   /** 내가 바꿀 수 없는 까닭이에요. */

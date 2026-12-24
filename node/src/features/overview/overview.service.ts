@@ -74,12 +74,6 @@ export class OverviewService {
       projects.map(({ id, name }) => ({ id, name, workspace })),
     );
     const { answers, problem } = await this.gathered(projects, (app) => app.get(NoticeService).find());
-    const waiting = workspaces.map(({ id }) => ({
-      id,
-      waiting: answers
-        .filter(({ project }) => project.workspace === id)
-        .reduce((sum, { answer }) => sum + answer.count, 0),
-    }));
     return {
       cursor,
       notices: answers
@@ -93,8 +87,12 @@ export class OverviewService {
         )
         .filter(({ at }) => since <= at && at < cursor)
         .toSorted((a, b) => a.at - b.at),
-      waiting: waiting.reduce((sum, workspace) => sum + workspace.waiting, 0),
-      workspaces: waiting,
+      workspaces: workspaces.map(({ id }) => ({
+        id,
+        waiting: answers
+          .filter(({ project }) => project.workspace === id)
+          .reduce((sum, { answer }) => sum + answer.count, 0),
+      })),
       problem,
     };
   }

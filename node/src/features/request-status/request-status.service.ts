@@ -11,7 +11,7 @@ import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
 import { nameOf, notAuthor, TeamService } from '../team/team.service.js';
-import { GROUP_LABELS, GROUPS } from './constants/request-status.constant.js';
+import { GROUP_LABELS, GROUPS, PHASE_LABELS } from './constants/request-status.constant.js';
 import type { Group, Phase } from './entities/request-status.entity.js';
 import type {
   RequestStatusResponse,
@@ -78,6 +78,7 @@ export class RequestStatusService {
       mine: author === team.me,
       joined: participants.includes(team.me),
       phase,
+      phaseLabel: PHASE_LABELS[phase],
       note: working(this.requestChatService.find(id)) ?? noteOn(phase, build, prd),
       actions: this.actions(request, team, phase, build, prd),
     };

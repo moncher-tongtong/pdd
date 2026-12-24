@@ -126,8 +126,8 @@ struct MainWindowTests {
   func `돌려보내는 까닭을 적다가 ⌘Return을 누르면 적은 까닭을 보내요`() async throws {
     try fake.answer(tasks: [Components.Schemas.TaskDto.fixture()])
     let desk = windowDesk.desk
-    await desk.queue.refresh()
-    windowDesk.open("a", on: .decisions)
+    await desk.queue.list.refresh()
+    windowDesk.open(.init("a"))
     let window = try await open()
     desk.isGivingBack = true
     try await Task.sleep(for: .seconds(1))

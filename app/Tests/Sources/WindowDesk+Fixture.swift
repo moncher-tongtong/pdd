@@ -7,11 +7,12 @@ extension WindowDesk {
     _ fake: FakeServer,
     session: Session? = nil,
     workspace: Components.Schemas.WorkspaceDto = .fixture([.fixture()]),
+    project: String = FakeServer.project,
   ) {
     self.init(
       session: session ?? Session(server: fake.server),
       workspace: workspace,
-      project: FakeServer.project,
+      project: project,
     )
   }
 }

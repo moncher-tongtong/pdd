@@ -22,8 +22,8 @@ struct RequestProperties: View {
         }
         VStack(alignment: .leading, spacing: 24) {
           PropertyGroup(title: "속성") {
-            PropertyLine(title: "단계", value: request.phase.value1.label) {
-              StatusGlyph(request.phase.value1)
+            PropertyLine(title: "단계", value: request.phaseLabel) {
+              StatusGlyph(request.phase.value1, label: request.phaseLabel)
             }
             PropertyLine(
               title: "시작한 사람",

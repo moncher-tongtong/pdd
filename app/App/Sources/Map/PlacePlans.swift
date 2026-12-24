@@ -27,7 +27,10 @@ struct PlacePlans: View {
         window.composing = Composing(kind: .work, place: place)
       } content: {
         ForEach(plan?.works ?? []) { work in
-          PlanRow(title: work.label, status: StatusGlyph(work.phase.value1)) {
+          PlanRow(
+            title: work.label,
+            status: StatusGlyph(work.phase.value1, label: work.phaseLabel),
+          ) {
             window.open(work.id, on: .requests)
           }
         }

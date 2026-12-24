@@ -14,7 +14,8 @@ final class Live {
   }
 
   private struct Follower {
-    let topics: Set<String>
+    let topics: Set<Topic>
+    /// 없으면 어느 프로젝트의 것이든 들어요.
     let project: String?
     let continuation: AsyncStream<Void>.Continuation
   }
@@ -45,9 +46,9 @@ final class Live {
             Components.Schemas.OverviewChangeDto.self,
             from: Data((event.data ?? "").utf8),
           )
-          if let change {
+          if let change, let topic = Topic(rawValue: change.topic.value1.rawValue) {
             tell {
-              $0.project == change.project && $0.topics.contains(change.topic.value1.rawValue)
+              $0.topics.contains(topic) && ($0.project ?? change.project) == change.project
             }
           }
         }
@@ -63,8 +64,8 @@ final class Live {
     }
   }
 
-  /// 다시 받을 때마다 알려요. 받는 동안 여러 번 바뀌면 한 번으로 묶어요. 어느 프로젝트의 것도 아닌 주제면 `project`가 없어요.
-  func changes(of topics: Set<String>, in project: String?) -> AsyncStream<Void> {
+  /// 다시 받을 때마다 알려요. 받는 동안 여러 번 바뀌면 한 번으로 묶어요. 프로젝트를 주지 않으면 어느 프로젝트의 것이든 알려요.
+  func changes(of topics: Set<Topic>, in project: String? = nil) -> AsyncStream<Void> {
     let id = UUID()
     let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     continuation.onTermination = { _ in
@@ -79,7 +80,7 @@ final class Live {
 
   /// 들어간 워크스페이스와 프로젝트, 거기에 있는 사람이 바뀔 때마다 알려요.
   func directoryChanges() -> AsyncStream<Void> {
-    changes(of: [Components.Schemas.OverviewTopic.directory.rawValue], in: nil)
+    changes(of: [.directory])
   }
 
   private func tell(_ isFollowing: (Follower) -> Bool) {

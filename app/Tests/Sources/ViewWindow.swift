@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Testing
 
 /// 화면에 내놓지 않는 창에 뷰를 띄우고, 앱이 받는 것처럼 키를 눌러요.
 @MainActor
@@ -78,6 +79,17 @@ struct ViewWindow {
       }
     }
     try await settle()
+  }
+
+  /// 되묻는 창에서 이름이 같은 버튼을 눌러요.
+  func answer(_ title: String) async throws {
+    let panel = try #require(window.attachedSheet?.contentView)
+    try #require(buttons(in: panel).first { $0.title == title }).performClick(nil)
+    try await settle()
+  }
+
+  private func buttons(in view: NSView) -> [NSButton] {
+    [view as? NSButton].compactMap(\.self) + view.subviews.flatMap(buttons)
   }
 
   /// 지금 누른 키예요.

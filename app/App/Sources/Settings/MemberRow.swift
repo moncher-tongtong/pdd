@@ -9,7 +9,6 @@ struct MemberRow: View {
   let session: Session
   @State private var isRemoving = false
   @State private var isSteppingDown = false
-  @Environment(\.openedPlace) private var place
 
   private var isMe: Bool {
     person.id == team.me
@@ -88,11 +87,10 @@ struct MemberRow: View {
     Task { await desk.edit(person, change) }
   }
 
-  /// 목록을 먼저 다시 받아야 나온 프로젝트가 목록에 남아 있지 않아요.
+  /// 나온 프로젝트가 목록에서 빠지면 창이 스스로 남은 프로젝트로 가요.
   private func leave() async {
     if await desk.leave(as: person.id) {
       await session.directory.refresh()
-      place.wrappedValue?.project = nil
     }
   }
 }

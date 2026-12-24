@@ -35,6 +35,8 @@ struct PaletteCommand: Identifiable {
   var detail = ""
   let glyph: Glyph
   var shortcut: String?
+  /// 거기서 나를 기다리는 결정의 수예요.
+  var waiting = 0
   let run: @MainActor () -> Void
 }
 

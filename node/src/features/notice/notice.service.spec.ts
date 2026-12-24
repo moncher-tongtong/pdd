@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
+import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
+import { Place } from '../../place.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -12,6 +14,18 @@ import { NoticeService } from './notice.service.js';
 
 const stub = <Service>(service: object): Service => service as Service;
 
+let mutes: SqliteMuteRepository;
+beforeEach(() => {
+  const database = new SharedDatabase(':memory:');
+  database.run("INSERT INTO person (id, created_at, name) VALUES ('owner', 1, '나')");
+  const directory = new SqliteDirectoryRepository(database);
+  directory.keepOrganization({ id: 'maker' });
+  directory.keepWorkspace({ id: 'apps', organization: 'maker', members: [] });
+  for (const id of ['shop', 'cafe'])
+    directory.keepProject({ id, workspace: 'apps', name: id, folder: `/${id}`, dataName: id, private: true });
+  mutes = new SqliteMuteRepository(database);
+});
+
 /** 요청 하나에서 에이전트가 답을 마치거나 멈춘 때와 올라온 결정이 이럴 때의 알림이에요. */
 function noticing({
   participants = ['owner'],
@@ -20,6 +34,7 @@ function noticing({
   prdStopped,
   tasks = [],
   joined = 0,
+  project = 'shop',
 }: {
   participants?: string[];
   answered?: number;
@@ -27,6 +42,7 @@ function noticing({
   prdStopped?: number;
   tasks?: Partial<TaskResponse>[];
   joined?: number;
+  project?: string;
 }): NoticeService {
   const members = [
     { id: 'owner', manages: true },
@@ -39,7 +55,8 @@ function noticing({
     stub<RequestPrdService>({ stoppedAt: () => prdStopped }),
     stub<TaskService>({ list: () => tasks }),
     stub<TeamService>({ find: () => ({ me: 'owner', members }), joinedAt: () => joined }),
-    new SqliteMuteRepository(new ProjectDatabase(':memory:')),
+    mutes,
+    new Place(project, `/${project}`, '/home'),
   );
 }
 const TASK = { requestId: 'a', label: '공유', createdAt: 3, votes: [] };
@@ -93,14 +110,12 @@ describe('알릴 일', () => {
     expect(service.find().notices).toHaveLength(2);
     service.mute({ muted: true });
     service.mute({ muted: true });
-    expect([service.isMuted(), service.find()]).toEqual([true, { count: 1, notices: [] }]);
+    expect(service.find()).toEqual({ count: 1, notices: [] });
+    expect(noticing({ answered: 4, tasks, project: 'cafe' }).find().notices).toHaveLength(2);
     service.mute({ muted: false });
     vi.setSystemTime(5000);
     service.mute({ muted: false });
-    expect([service.isMuted(), service.find()]).toMatchObject([
-      false,
-      { count: 1, notices: [{ kind: 'answered' }] },
-    ]);
+    expect(service.find()).toMatchObject({ count: 1, notices: [{ kind: 'answered' }] });
     expect(() => service.mute({})).toThrow(BadRequestException);
   });
 });

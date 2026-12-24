@@ -3,13 +3,8 @@ import SwiftUI
 
 /// 이 요청에서 사람이 정해야 다음으로 가는 결정이에요. 다른 사람이 정할 물음은 누구를 기다리는지 알려요. 누르면 그 결정을 열어요.
 struct WaitingDecisions: View {
-  let requestId: String
+  let decisions: [WaitingDecision]
   let window: WindowDesk
-
-  private var decisions: [Decision] {
-    (window.desk.queue.decisions ?? [])
-      .filter { $0.requestId == requestId && $0.state == .waiting && ($0.mine || $0.ask != nil) }
-  }
 
   var body: some View {
     ForEach(decisions) { decision in
@@ -19,9 +14,8 @@ struct WaitingDecisions: View {
             .foregroundStyle(Theme.waiting)
             .accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 2) {
-            Text(decision.mine ? "내 결정을 기다려요" : "\(waited(in: decision))의 결정을 기다려요")
-              .fontWeight(.medium)
-            Text(decision.ask?.question ?? decision.topic)
+            Text(title(of: decision)).fontWeight(.medium)
+            Text(decision.ask?.value1.question ?? decision.topic)
               .font(.callout)
               .foregroundStyle(.secondary)
               .multilineTextAlignment(.leading)
@@ -49,8 +43,11 @@ struct WaitingDecisions: View {
     }
   }
 
-  /// 아직 결정하지 않은 역할이나 사람이에요.
-  private func waited(in decision: Decision) -> String {
-    decision.needs.filter { $0.done < $0.count }.map(\.label).joined(separator: ", ")
+  private func title(of decision: WaitingDecision) -> String {
+    if !decision.mine, let waited = decision.waited {
+      "\(waited)의 결정을 기다려요"
+    } else {
+      "내 결정을 기다려요"
+    }
   }
 }

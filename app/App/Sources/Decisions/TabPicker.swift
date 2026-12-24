@@ -11,7 +11,7 @@ struct TabPicker: View {
         Button { desk.open(tab) } label: {
           HStack(spacing: 5) {
             Text(tab.label)
-            if desk.queue.decisions != nil {
+            if desk.queue.list.value != nil {
               Text(desk.decisions(in: tab).count, format: .number)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

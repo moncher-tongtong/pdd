@@ -80,10 +80,16 @@ export class PrdDto extends PrdWrittenDto implements Pick<PrdResponse, keyof Prd
   @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
   @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
   @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
-  @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음과 구현하다 막혀서 물은 것이에요.' })
-  asks!: PrdAskDto[];
-  @ApiPropertyOptional({ type: [PrdDecisionDto], description: '`asks` 가운데 사람이 답한 것이에요.' })
-  answered?: PrdDecisionDto[];
+  @ApiPropertyOptional({
+    type: NamedMapPlaceDto,
+    description: '기능이 들어갈 제품이에요. 아직 정하지 않았으면 없어요.',
+  })
+  place?: NamedMapPlaceDto;
+  @ApiProperty({
+    type: [PrdDecisionDto],
+    description: '역할에게 넘긴 물음과 구현하다 막혀서 물은 것 가운데 사람이 답한 것이에요.',
+  })
+  answered!: PrdDecisionDto[];
 }
 
 export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {
@@ -96,11 +102,6 @@ export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdD
     description: '마지막으로 적은 것이에요. 다시 적는 동안에도 내놓아요.',
   })
   prd?: PrdDto;
-  @ApiPropertyOptional({
-    type: NamedMapPlaceDto,
-    description: '기능이 들어갈 제품이에요. 아직 정하지 않았으면 없어요.',
-  })
-  place?: NamedMapPlaceDto;
   @ApiPropertyOptional({ description: '내놓은 PRD를 가리켜요. 내용이 바뀌면 달라져요.' }) version?: number;
   @ApiPropertyOptional({ description: '지금 내가 바로 고칠 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({ type: [String], description: '만들기 전에 이야기해서 정해야 하는 것이에요.' })

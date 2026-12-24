@@ -14,10 +14,13 @@ struct WindowDeskTests {
     try fake.answer("getIdeas", with: [IdeaGroup.fixture(ideas)])
     try fake.answer("getStatuses", with: [RequestGroup.fixture(requests)])
     let window = WindowDesk(fake)
-    await window.desk.queue.refresh()
+    await window.desk.queue.list.refresh()
     await window.project.ideas.refresh()
     await window.project.requests.refresh()
-    window.desk.selectFirstIfNeeded()
+    window.desk.settle()
+    if let selection = window.desk.selection {
+      await window.desk.queue.feed(of: selection).refresh()
+    }
     return window
   }
 
@@ -44,15 +47,20 @@ struct WindowDeskTests {
     window.open("closed", on: .decisions)
     window.choose(.decisions)
     #expect(window.desk.tab == .mine)
-    #expect(window.desk.selection == "a")
+    #expect(window.desk.selection == .init("a"))
   }
 
   @Test
   func `물음의 말로 결정을 찾아요`() async throws {
-    let ask = Decision.Ask(id: "ask", question: "몇 번부터 바꿀까요?", why: "", suggestion: "5번")
+    let ask = Components.Schemas.PrdAskDto(
+      id: "ask",
+      question: "몇 번부터 바꿀까요?",
+      why: "",
+      suggestion: "5번",
+    )
     let window = try await window([.fixture(id: "a"), .fixture(id: "b", ask: ask)])
-    #expect(ids(window, matching: "몇 번부터") == ["decision b"])
-    #expect(!ids(window, matching: "").contains("decision b"))
+    #expect(ids(window, matching: "몇 번부터") == ["decision shop b"])
+    #expect(!ids(window, matching: "").contains("decision shop b"))
   }
 
   @Test
@@ -64,11 +72,11 @@ struct WindowDeskTests {
     )
     window.go(to: .map)
     #expect(ids(window, matching: "인사") == [
-      "decision open",
+      "decision shop open",
       "idea open",
       "request open",
       "idea closed",
-      "decision closed",
+      "decision shop closed",
       "request closed",
     ])
   }
@@ -85,7 +93,7 @@ struct WindowDeskTests {
       "idea same",
       "idea leading",
       "idea loose",
-      "decision a",
+      "decision shop a",
     ])
   }
 

@@ -9,9 +9,8 @@ struct SpotStack<Tools: ToolbarContent>: View {
   /// 맨 아래 화면의 도구 막대에 더 놓는 것이에요.
   @ContentBuilder let tools: Tools
 
-  /// 프로젝트를 오가는 사람에게만 어느 프로젝트인지 알려요.
   private var projectName: String? {
-    window.workspace.showsProjects ? window.projectName : nil
+    window.shownName(of: window.current)
   }
 
   var body: some View {

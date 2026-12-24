@@ -69,10 +69,12 @@ final class RequestDesk {
     builds[id] = nil
   }
 
-  /// 연 요청의 PRD와 구현을 서버가 바뀔 때마다 다시 받아요.
+  /// 연 요청의 PRD와 기다리는 결정, 구현을 서버가 바뀔 때마다 다시 받아요.
   func follow(_ id: Request.ID, on live: ProjectLive) async {
-    async let prd: Void = prd(of: id).feed.follow(live)
+    let desk = prd(of: id)
+    async let prd: Void = desk.feed.follow(live)
+    async let decisions: Void = desk.decisions.follow(live)
     async let build: Void = build(of: id).build.follow(live)
-    _ = await (prd, build)
+    _ = await (prd, decisions, build)
   }
 }

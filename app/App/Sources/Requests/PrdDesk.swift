@@ -2,6 +2,8 @@ import Observation
 import PDDApi
 
 typealias RequestPrd = Components.Schemas.RequestPrdDto
+/// 요청 하나에서 사람이 정하기를 기다리는 결정이에요.
+typealias WaitingDecision = Components.Schemas.TaskDto
 
 /// 요청 하나의 PRD를 받아 보여 주고, 고친 것을 보내요.
 @MainActor
@@ -13,6 +15,7 @@ final class PrdDesk {
   }
 
   let feed: Feed<RequestPrd>
+  let decisions: Feed<[WaitingDecision]>
   let errand: Errand<Job> = .init()
   /// 고치고 있지 않으면 없어요. 다른 화면에 다녀와도 적던 것이 남아 있어요.
   var editing: PrdEditing?
@@ -26,6 +29,9 @@ final class PrdDesk {
     self.toaster = toaster
     feed = Feed([.prd, .request, .team]) {
       try await client.getPrd(path: .init(id: id)).ok.body.json
+    }
+    decisions = Feed([.task, .request, .chat, .prd, .team]) {
+      try await client.getTasks(query: .init(requestId: id)).ok.body.json
     }
   }
 

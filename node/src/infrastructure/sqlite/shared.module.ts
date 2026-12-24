@@ -3,11 +3,13 @@ import { Module } from '@nestjs/common';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
+import { MuteRepository } from '../../features/notice/interfaces/mute-repository.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { Root } from '../../place.js';
 import { SharedDatabase } from './shared-database.js';
 import { SqliteAccountRepository } from './sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from './sqlite-directory.repository.js';
+import { SqliteMuteRepository } from './sqlite-mute.repository.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 /** 모든 프로젝트가 함께 쓰는 사람과 조직을 둬요. */
@@ -33,8 +35,13 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       inject: [SharedDatabase],
       useFactory: (database: SharedDatabase) => new SqliteDirectoryRepository(database),
     },
+    {
+      provide: MuteRepository,
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteMuteRepository(database),
+    },
   ],
-  exports: [SharedDatabase, AccountRepository, TeamRepository, DirectoryRepository],
+  exports: [SharedDatabase, AccountRepository, TeamRepository, DirectoryRepository, MuteRepository],
 })
 export class SharedModule implements OnApplicationShutdown {
   constructor(private readonly database: SharedDatabase) {}

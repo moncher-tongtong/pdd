@@ -7,11 +7,12 @@ extension Notice {
     id: String = "a",
     of request: String = "request",
     in project: String = FakeServer.project,
+    workspace: String = "a",
   ) -> Self {
     .init(
       id: id,
       project: .init(name: project, id: project),
-      workspace: "a",
+      workspace: workspace,
       kind: .init(value1: kind),
       requestId: request,
       taskId: kind == .task ? id : nil,

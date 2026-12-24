@@ -35,7 +35,7 @@ struct BuildButton: View {
         Button {} label: {
           HStack(spacing: 6) {
             ProgressView().controlSize(.mini)
-            Text(request.phase.value1.label)
+            Text(request.phaseLabel)
           }
         }
         .disabled(true)

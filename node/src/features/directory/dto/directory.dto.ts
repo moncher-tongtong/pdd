@@ -46,6 +46,7 @@ export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, 
     description: '내가 이 프로젝트를 옮길 수 있는 다른 워크스페이스예요. 없으면 비어 있어요.',
   })
   destinations!: DestinationDto[];
+  @ApiProperty({ description: '내가 이 프로젝트의 알림을 껐는지예요.' }) muted!: boolean;
   @ApiPropertyOptional({ description: '지금 이 프로젝트로 일할 수 없는 까닭이에요.' }) problem?: string;
 }
 

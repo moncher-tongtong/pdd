@@ -1,4 +1,3 @@
-import PDDApi
 import SwiftUI
 
 /// 한 사람이 내린 결정이에요. 적은 말이 있으면 아래에 붙여요.

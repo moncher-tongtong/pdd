@@ -1,24 +1,5 @@
 import PDDApi
 
-extension Components.Schemas.RequestPhase {
-  var label: String {
-    switch self {
-    case .drafting: "PRD 작성 중"
-    case .deciding: "확정 대기"
-    case .ready: "구현 전"
-    case .queued: "구현 대기"
-    case .building: "구현 중"
-    case .checking: "검사 중"
-    case .asking: "답 기다림"
-    case .built: "합치기 전"
-    case .merging: "합치는 중"
-    case .merged: "합침"
-    case .canceling: "취소하는 중"
-    case .stopped: "구현 멈춤"
-    }
-  }
-}
-
 extension Request {
   /// 멈춘 것은 하던 데서 이어서 만들어요.
   var buildTitle: String {

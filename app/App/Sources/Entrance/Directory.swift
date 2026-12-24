@@ -9,6 +9,11 @@ extension Directory {
     workspaces.lazy.flatMap(\.projects).first { $0.id == id }
   }
 
+  /// 내가 이 프로젝트의 알림을 껐는지예요.
+  func isMuted(_ project: String) -> Bool {
+    self.project(project)?.muted ?? false
+  }
+
   func workspace(of project: String) -> Components.Schemas.WorkspaceDto? {
     workspaces.first { $0.projects.contains { $0.id == project } }
   }

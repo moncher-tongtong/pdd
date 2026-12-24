@@ -50,10 +50,11 @@ extension WindowDesk {
     }
   }
 
-  /// 그 프로젝트의 자리 가운데 이 탭에서 마지막으로 보던 자리예요.
+  /// 그 프로젝트의 자리 가운데 이 탭에서 마지막으로 보던 자리예요. 결정할 일은 모든 프로젝트의 것을 모아서, 연 결정이 어느 프로젝트의 것이든 봐요.
   func spot(under tab: Page, in project: String) -> Spot {
     trail.latest.first {
-      WindowTab($0.page) == .page(tab) && ($0.project ?? project) == project
+      WindowTab($0.page) == .page(tab)
+        && (tab == .decisions || ($0.project ?? project) == project)
     } ?? Spot(page: tab, project: project)
   }
 

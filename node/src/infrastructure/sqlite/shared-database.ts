@@ -55,6 +55,12 @@ export const SHARED_TABLES = `
     author TEXT NOT NULL REFERENCES person (id),
     body TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS mute (
+    project_id TEXT NOT NULL REFERENCES project (id),
+    person TEXT NOT NULL REFERENCES person (id),
+    removed_at REAL,
+    PRIMARY KEY (project_id, person)
+  ) STRICT;
   CREATE INDEX IF NOT EXISTS team_project ON team (project_id);
   CREATE INDEX IF NOT EXISTS session_person ON session (person);
 `;

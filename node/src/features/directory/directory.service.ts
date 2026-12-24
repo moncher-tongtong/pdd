@@ -16,6 +16,7 @@ import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
 import { OWNER } from '../account/constants/account.constant.js';
+import { MuteRepository } from '../notice/interfaces/mute-repository.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
@@ -42,6 +43,7 @@ export class DirectoryService {
     private readonly directoryRepository: DirectoryRepository,
     private readonly teamRepository: TeamRepository,
     private readonly accountRepository: AccountRepository,
+    private readonly muteRepository: MuteRepository,
     private readonly root: Root,
   ) {}
 
@@ -238,6 +240,7 @@ export class DirectoryService {
         id: workspace.id,
         title: this.title(workspace),
       })),
+      muted: this.muteRepository.has(id, person),
       problem: existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.',
     };
   }

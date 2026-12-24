@@ -9,6 +9,7 @@ struct ProjectRows: View {
     SidebarHeading(title: "프로젝트")
     ForEach(window.workspace.projects, id: \.id) { project in
       let isCurrent = project.id == window.current
+      let desk = window.project(project.id)
       Button { window.choose(project: project.id) } label: {
         HStack(spacing: 8) {
           Image(systemName: "chevron.right")
@@ -26,11 +27,12 @@ struct ProjectRows: View {
       }
       .buttonStyle(.quietRow(isSelected: false))
       .accessibilityValue(isCurrent ? "펼침" : "접힘")
+      .contextMenu { MuteMenu(mute: desk.mute, toaster: window.toaster) }
       if isCurrent {
         Group {
           PageRow(page: .ideas, window: window)
           PageRow(page: .requests, window: window)
-          ProductPages(window: window, project: window.project)
+          ProductPages(window: window, project: desk)
         }
         .padding(.leading, 16)
       }

@@ -21,6 +21,7 @@ extension Components.Schemas.RequestStatusDto {
       mine: true,
       joined: true,
       phase: .init(value1: phase),
+      phaseLabel: "구현을 기다려요",
       actions: actions.map { .init(kind: .init(value1: $0)) }
         + blocked.map { .init(kind: .init(value1: $0), blocked: "참여자만 할 수 있어요.") },
     )

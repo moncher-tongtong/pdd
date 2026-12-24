@@ -25,7 +25,7 @@ struct ViewMenu: Commands {
         window?.toggleChat()
       })
       .keyboardShortcut(KeyEquivalent(SidePanel.Kind.chat.letter))
-      .disabled(window?.openedRequestId == nil)
+      .disabled(window?.openedChat == nil)
       Divider()
     }
   }

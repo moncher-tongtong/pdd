@@ -7,6 +7,21 @@ export const PHASES = [
   ...BUILD_STATES.filter((state) => state !== 'none'),
 ] as const;
 
+export const PHASE_LABELS: Record<(typeof PHASES)[number], string> = {
+  drafting: 'PRD 작성 중',
+  deciding: '확정 대기',
+  ready: '구현 전',
+  queued: '구현 대기',
+  building: '구현 중',
+  checking: '검사 중',
+  asking: '답 기다림',
+  canceling: '취소하는 중',
+  stopped: '구현 멈춤',
+  built: '합치기 전',
+  merging: '합치는 중',
+  merged: '합침',
+};
+
 /**
  * 목록에서 함께 보여 줄 묶음이에요. 먼저 보여 줄 것부터예요.
  *

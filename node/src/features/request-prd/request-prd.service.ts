@@ -52,7 +52,6 @@ export class RequestPrdService {
     const waiting = prd ? handedIn(prd) : [];
     const told = {
       prd: prd && shown(prd),
-      place: prd && placeOf(prd),
       version,
       locked: this.locked(requestId),
       left,
@@ -200,13 +199,13 @@ function handed(prd: Prd, kept: PrdAsk[], policies: Policy[]): Prd {
   return { ...prd, asks: [...kept, ...added.filter(known)], open: [...prd.open, ...unknown] };
 }
 
-function shown(prd: Prd): PrdResponse {
-  const answered = prd.asks.flatMap(({ question, answer }) => (answer ? [{ question, answer }] : []));
-  return answered.length ? { ...prd, answered } : prd;
+function shown({ asks, ...prd }: Prd): PrdResponse {
+  const answered = asks.flatMap(({ question, answer }) => (answer ? [{ question, answer }] : []));
+  return { ...prd, place: placeOf(prd), answered };
 }
 
 /** 새로 만들 제품일 수도 있어서 맵이 아니라 PRD에 적은 이름을 써요. */
-function placeOf({ line, product }: Prd): NamedPlace | undefined {
+function placeOf({ line, product }: Pick<Prd, 'line' | 'product'>): NamedPlace | undefined {
   if (!product) return undefined;
   const label = line ? `${line.label} › ${product.label}` : product.label;
   return { kind: 'product', id: product.id, label };

@@ -38,7 +38,7 @@ struct RemoveRequestTests {
       decided: [],
       open: [],
       rules: [],
-      asks: [],
+      answered: [],
     )
     let prd = RequestPrd(
       state: .init(value1: .open),

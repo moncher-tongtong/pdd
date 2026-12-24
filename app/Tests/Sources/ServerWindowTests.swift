@@ -154,6 +154,38 @@ struct ServerWindowTests {
   }
 
   @Test
+  func `설정에서 스스로 나가도 창은 그대로라서 다른 프로젝트에 적던 글이 남아요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture(), cafe]))
+    let window = try await open("shop")
+    let first = try #require(reach.window)
+    first.project("cafe").ideaDesk.write("적던 것", on: "a")
+    let row = MemberRow(
+      person: .fixture(),
+      team: .fixture(),
+      desk: TeamDesk(first.project),
+      session: session,
+    )
+    let settings = try await ViewWindow(
+      row.frame(width: 640).environment(\.openedPlace, Binding {
+        WindowPlace(server: .thisMac, project: opened.project)
+      } set: { opened.project = $0?.project })
+    )
+    try fake.answer("deleteMember", with: Team.fixture())
+    try fake.answer("getDirectory", with: Directory.fixture([cafe]))
+    let height = try #require(settings.window.contentView).bounds.height
+    for y in stride(from: height, to: 0, by: -10) where settings.window.attachedSheet == nil {
+      try await settings.click(CGPoint(x: 600, y: y))
+    }
+    try await settings.answer("나가기")
+    try await window.settle()
+    #expect(reach.window === first)
+    #expect(opened.project == "cafe")
+    #expect(first.project.ideaDesk.opinion(on: "a") == "적던 것")
+    settings.window.close()
+    window.window.close()
+  }
+
+  @Test
   func `폴더가 없어진 프로젝트가 있어도 창은 그대로 떠 있어요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     let window = try await open("shop")

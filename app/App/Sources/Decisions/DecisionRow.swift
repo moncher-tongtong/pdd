@@ -1,8 +1,9 @@
-import PDDApi
 import SwiftUI
 
 struct DecisionRow: View {
   let decision: Decision
+  /// 프로젝트를 여럿 오갈 때만 있어요.
+  let projectName: String?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -18,7 +19,10 @@ struct DecisionRow: View {
             when
           }
         }
-        Group {
+        NameRow {
+          if let projectName {
+            Text(projectName).foregroundStyle(.secondary)
+          }
           if let doing = decision.doing {
             BusyNote(text: doing)
           } else {

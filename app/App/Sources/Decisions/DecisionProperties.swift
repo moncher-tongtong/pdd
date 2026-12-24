@@ -7,11 +7,6 @@ struct DecisionProperties: View {
   let window: WindowDesk
   let project: ProjectDesk
 
-  private var product: String? {
-    guard let prd = decision.prd, let product = prd.product else { return nil }
-    return [prd.line?.label, product.label].compactMap(\.self).joined(separator: " › ")
-  }
-
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
@@ -23,8 +18,8 @@ struct DecisionProperties: View {
               .accessibilityHidden(true)
           }
           PropertyDate(title: "올라온 때", date: decision.createdAt)
-          if let product {
-            PropertyLine(title: "제품", value: product) {
+          if let place = decision.prd?.place?.value1 {
+            PropertyLine(title: "제품", value: place.label) {
               Image(systemName: Page.features.symbol).accessibilityHidden(true)
             }
           }

@@ -20,14 +20,14 @@ struct PageView: View {
         screen(of: window.project(id))
       }
     }
-    // 화면이 들고 있던 것과 지켜보던 것까지 그 프로젝트의 것으로 새로 시작해요.
-    .id(id)
+    // 화면이 들고 있던 것과 지켜보던 것까지 그 프로젝트의 것으로 새로 시작해요. 결정할 일은 모든 프로젝트의 것을 모아서 그대로 둬요.
+    .id(spot.page == .decisions ? nil : id)
   }
 
   @ContentBuilder
   private func screen(of project: ProjectDesk) -> some View {
     switch spot.page {
-    case .decisions: DecisionsScreen(window: window, project: project, opened: spot.item)
+    case .decisions: DecisionsScreen(window: window, opened: spot.decision)
     case .ideas: IdeasScreen(window: window, project: project, opened: spot.item)
     case .requests: RequestsScreen(window: window, project: project, opened: spot.item)
     case .features: FeaturesScreen(window: window, project: project, productId: spot.item)

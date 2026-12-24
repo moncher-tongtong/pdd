@@ -31,7 +31,7 @@ struct StepsTimeline: View {
           } content: {
             HStack(spacing: 6) {
               // 만들고 있을 때 방금 한 일은 바로 위에 있어서, 지금이 어느 단계인지를 알려요.
-              Text(build.state.value1 == .queued ? doing.text : request.phase.value1.label)
+              Text(build.state.value1 == .queued ? doing.text : request.phaseLabel)
               if let since = build.startedAt {
                 ElapsedTime(since: since)
               }
@@ -40,10 +40,10 @@ struct StepsTimeline: View {
           }
         } else {
           StepThread(top: 20, isLast: true) {
-            StatusGlyph(request.phase.value1)
+            StatusGlyph(request.phase.value1, label: request.phaseLabel)
           } content: {
             VStack(alignment: .leading, spacing: 10) {
-              Text(request.phase.value1.label).fontWeight(.semibold)
+              Text(request.phaseLabel).fontWeight(.semibold)
               BuildOutcome(build: build, window: window, above: steps.last?.text)
             }
           }

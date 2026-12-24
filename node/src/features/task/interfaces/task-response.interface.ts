@@ -1,4 +1,4 @@
-import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
+import type { PrdResponse } from '../../request-prd/interfaces/request-prd-response.interface.js';
 import type { Task } from '../entities/task.entity.js';
 
 export interface TaskResponse extends Task {
@@ -19,7 +19,7 @@ export interface TaskResponse extends Task {
   /** 지금 내가 결정할 수 없는 까닭이에요. */
   blocked?: string;
   /** 기다리는 동안 보고 결정할 PRD예요. */
-  prd?: Prd;
+  prd?: PrdResponse;
   /** 에이전트가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
   doing?: string;
 }

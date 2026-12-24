@@ -1,28 +1,28 @@
 import { MuteRepository } from '../../features/notice/interfaces/mute-repository.interface.js';
-import type { ProjectDatabase } from './project-database.js';
+import type { SharedDatabase } from './shared-database.js';
 
 export class SqliteMuteRepository extends MuteRepository {
-  constructor(private readonly database: ProjectDatabase) {
+  constructor(private readonly database: SharedDatabase) {
     super();
   }
 
-  has(member: string): boolean {
-    const sql = 'SELECT 1 FROM mute WHERE member = ? AND removed_at IS NULL';
-    return this.database.all(sql, member).length > 0;
+  has(project: string, person: string): boolean {
+    const sql = 'SELECT 1 FROM mute WHERE project_id = ? AND person = ? AND removed_at IS NULL';
+    return this.database.all(sql, project, person).length > 0;
   }
 
-  removedAt(member: string): number | undefined {
-    const sql = 'SELECT removed_at FROM mute WHERE member = ? AND removed_at IS NOT NULL';
-    const [row] = this.database.all(sql, member);
+  removedAt(project: string, person: string): number | undefined {
+    const sql = 'SELECT removed_at FROM mute WHERE project_id = ? AND person = ? AND removed_at IS NOT NULL';
+    const [row] = this.database.all(sql, project, person);
     return row?.removed_at as number | undefined;
   }
 
-  add(member: string): void {
-    this.database.run('INSERT OR REPLACE INTO mute (member) VALUES (?)', member);
+  add(project: string, person: string): void {
+    this.database.run('INSERT OR REPLACE INTO mute (project_id, person) VALUES (?, ?)', project, person);
   }
 
-  remove(member: string): void {
-    const sql = 'UPDATE mute SET removed_at = ? WHERE member = ? AND removed_at IS NULL';
-    this.database.run(sql, Date.now() / 1000, member);
+  remove(project: string, person: string): void {
+    const sql = 'UPDATE mute SET removed_at = ? WHERE project_id = ? AND person = ? AND removed_at IS NULL';
+    this.database.run(sql, Date.now() / 1000, project, person);
   }
 }

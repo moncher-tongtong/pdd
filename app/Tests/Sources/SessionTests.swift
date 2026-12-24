@@ -113,6 +113,39 @@ struct SessionTests {
   }
 
   @Test
+  func `로그아웃하면 알림을 어디까지 받았는지 잊고, 다음에 들어온 사람은 처음부터 이어 받아요`() async throws {
+    try answer(.signedIn, to: "postSession", status: 201, member: "minji")
+    await session.signIn(email: "", password: "")
+    try fake.answer(notices: [], at: 1, waiting: 2)
+    _ = await session.notices.receive()
+    #expect(session.notices.waiting(in: "a") == 2)
+    try fake.answer("deleteSession", status: 204, with: "")
+    try answer(.signedOut, to: "getSession")
+    await session.signOut()
+    #expect(session.notices.waiting(in: "a") == 0)
+    try answer(.signedIn, to: "postSession", status: 201, member: "harin")
+    await session.signIn(email: "", password: "")
+    _ = await session.notices.receive()
+    #expect(fake.query(of: "getNotices") == nil)
+  }
+
+  @Test
+  func `잇는 동안 로그아웃하면 그만 잇고, 다시 들어오면 이어요`() async throws {
+    try answer(.signedIn, to: "getSession", member: "minji")
+    await session.enter()
+    async let _: Void = session.follow()
+    await wait { session.live.status == .connected }
+    try fake.answer("deleteSession", status: 204, with: "")
+    try answer(.signedOut, to: "getSession")
+    await session.signOut()
+    await wait { session.live.status == .connecting }
+    try answer(.signedIn, to: "postSession", status: 201, member: "minji")
+    await session.signIn(email: "", password: "")
+    await wait { session.live.status == .connected }
+    #expect(fake.receivedCount(of: "getLive") == 2)
+  }
+
+  @Test
   func `로그인이 풀렸다가 같은 사람이 돌아오면 목록을 그대로 두고, 다른 사람이면 새로 받아요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     await session.directory.refresh()

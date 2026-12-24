@@ -21,7 +21,7 @@ struct PrdPane: View {
               PrdSaveBar(desk: desk)
             }
           } else {
-            WaitingDecisions(requestId: request.id, window: window)
+            WaitingDecisions(decisions: desk.decisions.value ?? [], window: window)
             PrdReader(prd: prd, request: request, desk: desk, project: project)
               .textSelection(.enabled)
           }

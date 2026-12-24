@@ -6,7 +6,7 @@ struct RequestRow: View {
 
   var body: some View {
     ListLine {
-      StatusGlyph(request.phase.value1)
+      StatusGlyph(request.phase.value1, label: request.phaseLabel)
     } title: {
       Text(request.label)
     } note: {

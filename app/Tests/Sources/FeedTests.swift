@@ -66,4 +66,17 @@ struct FeedTests {
     await third.value
     #expect(feed.value == "고친 것")
   }
+
+  @Test
+  func `보여 주는 것만 고쳤으면 받고 있던 답이 그것을 바꿔요`() async {
+    let feed = Feed([]) { [desk] in await desk.ask() }
+    feed.replace(with: "받은 것")
+    let next = Task { await feed.refresh() }
+    await desk.wait(untilAsked: 1)
+    feed.revise { "\($0)에서 뺀 것" }
+    #expect(feed.value == "받은 것에서 뺀 것")
+    await desk.answer(0, with: "새로 받은 것")
+    await next.value
+    #expect(feed.value == "새로 받은 것")
+  }
 }

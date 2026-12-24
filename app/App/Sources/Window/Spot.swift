@@ -13,6 +13,12 @@ struct Spot: Hashable {
     self.item = item
   }
 
+  /// 탭 배치에서 연 결정이에요.
+  var decision: Decision.ID? {
+    guard page == .decisions, let project, let item else { return nil }
+    return Decision.ID(project: project, id: item)
+  }
+
   /// 탭 배치에서 목록 위로 밀려 들어오는 자리인지예요. 기능 화면은 같은 목록을 추려 볼 뿐이에요.
   var isPushed: Bool {
     item != nil && page != .features

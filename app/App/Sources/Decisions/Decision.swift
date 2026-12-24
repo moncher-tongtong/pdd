@@ -3,15 +3,48 @@ import PDDApi
 
 typealias Prd = Components.Schemas.PrdDto
 
-/// 사람이 결정해야 에이전트가 다음으로 가는 일 하나예요. 서버는 task라고 불러요.
+/// 사람이 결정해야 에이전트가 다음으로 가는 일 하나예요. 서버는 task라고 불러요. 워크스페이스에서 모아 받은 것과 프로젝트에서 하나씩 받은 것을 함께 다뤄요.
 struct Decision: Identifiable, Equatable {
-  typealias Kind = Components.Schemas.TaskKind
-  typealias State = Components.Schemas.TaskState
-  typealias Ask = Components.Schemas.PrdAskDto
-  typealias Vote = Components.Schemas.VoteDto
-  typealias Need = Components.Schemas.NeedProgressDto
+  /// 결정의 id는 프로젝트마다 따로 붙어서, 다른 프로젝트의 것과 겹칠 수 있어요.
+  struct ID: Hashable {
+    let project: String
+    let id: String
+  }
 
-  let id: String
+  enum Kind {
+    case ask
+    case prd
+  }
+
+  enum State {
+    case waiting
+    case approved
+    case returned
+    /// PRD가 바뀌어 서버가 거뒀어요.
+    case withdrawn
+  }
+
+  struct Ask: Equatable {
+    let question: String
+    let why: String
+  }
+
+  struct Vote: Equatable {
+    let member: String
+    let name: String
+    let approve: Bool
+    let note: String?
+    /// 1970년부터 센 초예요.
+    let createdAt: Double
+  }
+
+  struct Need: Equatable {
+    let label: String
+    let count: Double
+    let done: Double
+  }
+
+  let id: ID
   let kind: Kind
   let state: State
   let requestId: String
@@ -23,35 +56,14 @@ struct Decision: Identifiable, Equatable {
   let ask: Ask?
   let votes: [Vote]
   let needs: [Need]
-  /// 내가 결정할 차례인지예요.
-  let mine: Bool
+  /// 기다리는 동안 필요한 결정 가운데 모인 몫이에요. 0부터 1까지예요.
+  let progress: Double?
+  /// 답 칸에 미리 적어 둘 답이에요.
+  let proposed: String?
   /// 지금 내가 결정할 수 없는 까닭이에요.
   let blocked: String?
-  let prd: Prd?
   /// AI가 이 결정을 받아 지금 하는 일이에요.
   let doing: String?
-}
-
-extension Decision {
-  init(_ task: Components.Schemas.TaskDto) {
-    id = task.id
-    kind = task.kind.value1
-    state = task.state.value1
-    requestId = task.requestId
-    label = task.label
-    topic = task.topic
-    createdAt = Date(timeIntervalSince1970: task.createdAt)
-    ask = task.ask?.value1
-    votes = task.votes
-    needs = task.needs
-    mine = task.mine
-    blocked = task.blocked
-    prd = task.prd?.value1
-    doing = task.doing
-  }
-
-  /// 답 칸에 미리 적어 둘 말이에요. 먼저 답한 사람이 있으면 그 답을, 없으면 AI가 추천한 답을 써요.
-  var proposedAnswer: String {
-    votes.last?.note ?? ask?.suggestion ?? ""
-  }
+  /// 모아 받은 것에는 없어요.
+  let prd: Prd?
 }

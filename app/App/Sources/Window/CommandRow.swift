@@ -19,6 +19,10 @@ struct CommandRow: View {
         Text(command.detail).foregroundStyle(.secondary)
       }
       Spacer()
+      if command.waiting > 0 {
+        RowCount(count: command.waiting)
+          .accessibilityLabel("결정할 일 \(command.waiting)개")
+      }
       if let shortcut = command.shortcut {
         KeyHint(keys: shortcut)
       }

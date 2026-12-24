@@ -1,4 +1,3 @@
-import PDDApi
 import SwiftUI
 
 extension StatusGlyph {
@@ -6,7 +5,7 @@ extension StatusGlyph {
   init(_ decision: Decision) {
     switch decision.state {
     case .waiting:
-      self.init(form: .pie(decision.progress), color: Theme.waiting, label: "기다림")
+      self.init(form: .pie(decision.progress ?? 0), color: Theme.waiting, label: "기다림")
     case .approved:
       self.init(form: .mark("checkmark"), color: Theme.accent, label: "확정함")
     case .returned:

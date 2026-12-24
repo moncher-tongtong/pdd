@@ -45,8 +45,6 @@ export interface OverviewNoticesResponse {
   cursor: number;
   /** 지난번에 물은 뒤로 새로 생긴 일이에요. 먼저 일어난 것부터예요. */
   notices: OverviewNotice[];
-  /** 내가 결정할 차례인 것을 모두 센 수예요. */
-  waiting: number;
   workspaces: WorkspaceWaiting[];
   /** 읽지 못해서 빠진 프로젝트가 있으면 알리는 말이에요. */
   problem?: string;

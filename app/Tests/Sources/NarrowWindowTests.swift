@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import PDDApi
 import SwiftUI
 import Testing
@@ -73,7 +74,7 @@ struct NarrowWindowTests {
         text: "가장 큰 크기에서도 글자가 잘리지 않아요.",
         check: .init(value1: .screen),
       )],
-      asks: [],
+      answered: [.init(question: "모든 버튼의 색을 초록으로 바꿀까요?", answer: "주요 버튼만 바꿔요.")],
     )),
     version: 1,
     left: ["글자 크기마다 붙일 이름"],
@@ -92,23 +93,26 @@ struct NarrowWindowTests {
     try answerRequest()
     try answerPeople()
     await session.directory.refresh()
-    await window.desk.queue.refresh()
+    await window.desk.queue.list.refresh()
     await window.project.ideas.refresh()
     await window.project.requests.refresh()
     await window.project.team.refresh()
     await window.project.map.feed.refresh()
-    window.desk.selectFirstIfNeeded()
+    window.desk.settle()
+    try await window.desk.queue.feed(of: #require(window.desk.selection)).refresh()
   }
 
   private func answerLists() throws {
-    var ask = Components.Schemas.TaskDto.fixture(ask: .init(
-      id: "a",
-      question: "모든 버튼의 색을 초록으로 바꿀까요?",
-      why: "모든 화면의 버튼에 걸려서 디자인이 정해야 해요.",
-      suggestion: "주요 버튼만 바꿔요.",
-    ))
-    ask.prd = Self.prd.prd.map { .init(value1: $0.value1) }
-    try fake.answer(tasks: [ask])
+    let ask = Components.Schemas.TaskDto.fixture(
+      ask: .init(
+        id: "a",
+        question: "모든 버튼의 색을 초록으로 바꿀까요?",
+        why: "모든 화면의 버튼에 걸려서 디자인이 정해야 해요.",
+        suggestion: "주요 버튼만 바꿔요.",
+      ),
+      prd: Self.prd.prd?.value1,
+    )
+    try fake.answer(tasks: [ask], problem: "읽지 못한 프로젝트가 있어요: 동네 카페의 주문 앱")
     try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(
       opinions: [.init(text: "달력처럼 보여 줘요.", id: 0, author: "하린", createdAt: 0, dropped: false)],
       actions: [.confirm, .opine, .leave].map { .init(kind: .init(value1: $0)) },
@@ -118,7 +122,7 @@ struct NarrowWindowTests {
       map: .init(value1: .fixture(features: ["a", "b"])),
     ))
     try fake.answer("getTeam", with: Team(
-      roles: [.init(label: "디자인", id: "design")],
+      roles: [.init(label: "디자인", id: "design", holders: ["민지"])],
       members: [.init(
         id: "a",
         name: "민지",
@@ -186,6 +190,9 @@ struct NarrowWindowTests {
       actions: [.edit, .deploy, .leave, .merge, .remove],
     )])])
     try fake.answer("getPrd", with: Self.prd)
+    var waiting = Components.Schemas.TaskDto.fixture()
+    waiting.waited = "디자인, 개인정보를 맡은 사람"
+    try fake.answer("getTasks", with: [waiting])
     try fake.answer("getBuild", with: RequestBuild(
       state: .init(value1: .built),
       cancelable: false,
@@ -216,11 +223,12 @@ struct NarrowWindowTests {
     _ view: some View,
     offered: Double,
     after asks: [String] = [],
+    servers: PDD.Servers? = nil,
   ) async throws -> (width: Double, cut: [String]) {
     let live = Task { await session.live.run() }
     defer { live.cancel() }
     let defaults = try #require(UserDefaults(suiteName: "NarrowWindowTests"))
-    let controller = NSHostingController(rootView: view.appEnvironment(defaults))
+    let controller = NSHostingController(rootView: view.appEnvironment(defaults, servers: servers))
     let window = NSWindow(contentViewController: controller)
     window.isReleasedWhenClosed = false
     window.setContentSize(CGSize(width: offered, height: 560))
@@ -307,19 +315,45 @@ struct NarrowWindowTests {
     }
   }
 
+  @Test
+  func `프로젝트의 이름이 길어도 사이드바와 결정의 목록이 제 폭을 넘지 않아요`() async throws {
+    let window = WindowDesk(fake, session: session, workspace: .crowded)
+    try fake.answer("getWorkspaceWorks", with: [Work.fixture(since: 0)])
+    await window.works.refresh()
+    await window.desk.queue.list.refresh()
+    let sidebar = Sidebar(session: session, window: window, project: window.project)
+    #expect(try await measure(sidebar, offered: 200).width <= 200)
+    #expect(try await measure(DecisionList(window: window), offered: 280).width <= 280)
+  }
+
   @Test(.timeLimit(.minutes(1)), arguments: [DynamicTypeSize.large, .accessibility5])
   func `iPhone에서 이름이 긴 프로젝트를 오가도 화면이 옆으로 넘치지 않아요`(typeSize: DynamicTypeSize) async throws {
     try fake.answer("getDirectory", with: Directory.crowded)
+    try fake.answer(notices: [], at: 1, waiting: 128, in: "b")
+    let suite = "NarrowWindowTests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let servers = PDD.Servers(defaults: defaults, transport: fake)
+    let url = try #require(URL(string: "http://127.0.0.1:3000"))
+    let place = WindowPlace(server: .remote(url), project: FakeServer.project)
+    servers.remember(place)
+    let session = servers.session(at: url)
     await session.directory.refresh()
+    _ = await session.notices.receive()
     let window = WindowDesk(fake, session: session, workspace: .crowded)
+    await window.desk.queue.list.refresh()
+    let decision = try #require(window.desk.decisions(in: .mine).first)
     let screens: [(name: String, view: any View)] = [
+      ("결정할 일의 목록", DecisionList(window: window)),
+      ("결정", DecisionDetail(decision: decision, window: window, project: window.project)),
       ("프로젝트와 워크스페이스 고르기", PlacesSheet(session: session, window: window)),
       ("제목 아래의 이름", SpotBar(projectName: window.projectName, status: session.live.status)),
       ("만들기", ComposeSheet(composing: Composing(kind: .work), window: window)),
     ]
     for (name, view) in screens {
       let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
-      let width = try await measure(screen, offered: 375).width
+        .environment(\.openedPlace, .constant(place))
+      let width = try await measure(screen, offered: 375, servers: servers).width
       #expect(width <= 375, "\(name)")
     }
   }

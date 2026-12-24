@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { AccountDto, PersonDto } from '../../account/dto/account.dto.js';
 import { NEWCOMERS } from '../constants/team.constant.js';
-import type { Member, Need, Newcomer, Policy, Role } from '../entities/team.entity.js';
+import type { Member, Need, Newcomer, Policy } from '../entities/team.entity.js';
 import type {
   NewMemberResponse,
+  RoleResponse,
   TeamPeopleResponse,
   TeamPersonResponse,
   TeamResponse,
@@ -13,8 +14,9 @@ export class RoleFormDto {
   @ApiProperty() label!: string;
 }
 
-export class RoleDto extends RoleFormDto implements Pick<Role, keyof RoleDto> {
+export class RoleDto extends RoleFormDto implements Pick<RoleResponse, keyof RoleDto> {
   @ApiProperty() id!: string;
+  @ApiProperty({ type: [String], description: '맡은 사람의 이름이에요.' }) holders!: string[];
 }
 
 export class SeatFormDto {
@@ -103,7 +105,7 @@ export class NewMemberDto implements Pick<NewMemberResponse, keyof NewMemberDto>
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
-  Covers<RoleDto, Role>,
+  Covers<RoleDto, RoleResponse>,
   Covers<MemberDto, Member>,
   Covers<NeedDto, Need>,
   Covers<PolicyDto, Policy>,

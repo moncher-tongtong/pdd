@@ -1,8 +1,8 @@
-/** 이 프로젝트의 알림을 끈 사람이에요. */
+/** 프로젝트마다 알림을 끈 사람이에요. */
 export abstract class MuteRepository {
-  abstract has(member: string): boolean;
+  abstract has(project: string, person: string): boolean;
   /** 껐던 알림을 다시 켠 때예요. */
-  abstract removedAt(member: string): number | undefined;
-  abstract add(member: string): void;
-  abstract remove(member: string): void;
+  abstract removedAt(project: string, person: string): number | undefined;
+  abstract add(project: string, person: string): void;
+  abstract remove(project: string, person: string): void;
 }

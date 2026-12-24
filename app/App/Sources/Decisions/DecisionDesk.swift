@@ -1,8 +1,6 @@
-import Foundation
 import Observation
-import PDDApi
 
-/// 창 하나에서 무엇을 보고 있고 무엇을 적고 있는지를 들고 있어요.
+/// 창 하나에서 어느 결정을 보고 있고 무엇을 적고 있는지를 들고 있어요.
 @MainActor
 @Observable
 final class DecisionDesk {
@@ -15,8 +13,6 @@ final class DecisionDesk {
   let queue: DecisionQueue
   private(set) var tab: Tab = .mine
   private(set) var selection: Decision.ID?
-  /// 마지막으로 읽은 결정이에요. 서버가 거두어 목록에서 빠져도 남아요.
-  private(set) var lastRead: Decision?
   let panel: SidePanel = .init()
   var isGivingBack = false
   /// 보내고 나서 다음 결정으로 막 넘어왔어요. 두 번 누른 ⌘↩가 읽지 않은 결정까지 보내지 않게 잠깐 막아요.
@@ -42,9 +38,14 @@ final class DecisionDesk {
     shown.firstIndex { $0.id == selection }
   }
 
-  /// 고른 결정을 지금 내가 보낼 수 있는지예요.
+  /// 고른 결정을 지금 내가 보낼 수 있는지예요. 목록에 있는 것만 보고 보내지 않게, 하나를 따로 받을 때까지 기다려요.
   var canDecide: Bool {
-    guard let current, queue.sending == nil, !isArriving else { return false }
+    guard
+      let current,
+      queue.feed(of: current.id).value != nil,
+      queue.sending == nil,
+      !isArriving
+    else { return false }
     return current.state == .waiting && current.blocked == nil
   }
 
@@ -54,17 +55,16 @@ final class DecisionDesk {
   }
 
   func decisions(in tab: Tab) -> [Decision] {
-    (queue.decisions ?? []).filter { decision in
-      switch tab {
-      case .mine: decision.mine
-      case .others: decision.state == .waiting && !decision.mine
-      case .closed: decision.state != .waiting
-      }
+    guard let list = queue.list.value else { return [] }
+    return switch tab {
+    case .mine: list.mine
+    case .others: list.others
+    case .closed: list.closed
     }
   }
 
   func answer(to decision: Decision) -> String {
-    drafts[decision.id] ?? decision.proposedAnswer
+    drafts[decision.id] ?? decision.proposed ?? ""
   }
 
   func write(_ answer: String, to id: Decision.ID) {
@@ -78,37 +78,36 @@ final class DecisionDesk {
 
   /// 결정이 들어 있는 묶음을 열고 그 결정을 골라요.
   func show(_ id: Decision.ID) {
-    if let tab = Tab.allCases.first(where: { decisions(in: $0).contains { $0.id == id } }) {
+    select(id)
+    if let tab = Tab.allCases.first(where: { decisions(in: $0).contains { $0.id == selection } }) {
       self.tab = tab
     }
-    select(id)
   }
 
+  /// 서버가 거둔 결정이면 새로 올라온 것을 골라요.
   func select(_ id: Decision.ID?) {
-    selection = id
-    lastRead = current
+    selection = id.map(queue.latest)
     isGivingBack = false
   }
 
-  /// 아직 고른 것이 없으면 맨 위의 것을 골라요. 이미 읽고 있는 것은 바꾸지 않아요.
-  func selectFirstIfNeeded() {
-    if current == nil {
+  /// 더 볼 수 없는 프로젝트의 결정을 잊어요. 고른 것이었으면 남은 것 가운데 맨 위의 것을 골라요.
+  func forget(_ projects: Set<String>) {
+    queue.forget(projects)
+    if let selection, projects.contains(selection.project) {
       select(shown.first?.id)
     }
   }
 
-  /// 이야기하다 PRD가 바뀌면 서버가 결정을 거두고, 다 정하면 새로 올려요. 새로 올라온 것이 있으면 그것으로 이어 봐요.
-  func followRenewal() {
-    if
-      current == nil,
-      let lastRead,
-      let renewed = queue.decisions?.first(where: {
-        $0.requestId == lastRead.requestId && $0.state == .waiting
-      })
-    {
-      show(renewed.id)
+  /// 고른 것이 서버가 준 것과 맞게 해요. 서버가 거둔 결정이면 새로 올라온 것으로 이어 보고, 고른 것이 없거나 지워졌으면 맨 위의 것을 골라요.
+  func settle() {
+    if let current {
+      if current.id != selection {
+        queue.feed(of: current.id).replace(with: current)
+        show(current.id)
+      }
+    } else if selection.map({ queue.feed(of: $0).value != nil }) ?? true {
+      select(shown.first?.id)
     }
-    lastRead = current ?? lastRead
   }
 
   func move(by offset: Int) {
@@ -143,7 +142,7 @@ final class DecisionDesk {
     toaster.show(
       ballot.done,
       detail: decision.label,
-      at: Spot(page: .decisions, project: queue.project, item: decision.id),
+      at: Spot(page: .decisions, project: decision.id.project, item: decision.id.id),
     )
     guard let place, position == nil, selection == decision.id else { return }
     let next = shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id

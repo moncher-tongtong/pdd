@@ -20,10 +20,14 @@ final class Feed<Value: Equatable & Sendable> {
     self.fetch = fetch
   }
 
+  /// 프로젝트 하나에서 받는 것이에요.
   func follow(_ live: ProjectLive) async {
-    for await _ in live.changes(of: topics) {
-      await refresh()
-    }
+    await follow(live.changes(of: topics))
+  }
+
+  /// 여러 프로젝트에서 모아 받는 것이에요. 어느 프로젝트가 바뀌어도 다시 받아요.
+  func follow(_ live: Live) async {
+    await follow(live.changes(of: topics))
   }
 
   /// 끝나면 부른 때나 그 뒤의 것을 보여 줘요. 받는 동안 또 불러도 기다리지 않고 자기 답을 받아요.
@@ -51,5 +55,16 @@ final class Feed<Value: Equatable & Sendable> {
     asked += 1
     answered = asked
     self.value = value
+  }
+
+  /// 서버가 다시 답하기 전에 지금 보여 주는 것만 고쳐요. 받고 있는 답은 그대로 받아요.
+  func revise(_ change: (Value) -> Value) {
+    value = value.map(change)
+  }
+
+  private func follow(_ changes: AsyncStream<Void>) async {
+    for await _ in changes {
+      await refresh()
+    }
   }
 }

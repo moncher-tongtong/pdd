@@ -5,13 +5,13 @@ import SwiftUI
 /// 탭 배치에서는 목록만 보이고, 고른 결정이 그 위로 밀려 들어와요.
 struct DecisionsScreen: View {
   let window: WindowDesk
-  let project: ProjectDesk
   /// 탭 배치에서 목록 위로 연 결정이에요.
   let opened: Decision.ID?
 
   var body: some View {
     let desk = window.desk
     let isListOnly = window.arrangement == .tabs && opened == nil
+    let selection = isListOnly ? nil : desk.selection
     Group {
       if isListOnly {
         DecisionList(window: window)
@@ -20,7 +20,8 @@ struct DecisionsScreen: View {
               NoDecision(window: window)
             }
           }
-      } else if let decision = window.openedDecision {
+      } else if let decision = desk.current {
+        let project = window.project(decision.id.project)
         DecisionColumns(decision: decision, window: window, project: project)
           .modifier(SidePanelView(
             requestId: decision.requestId,
@@ -40,11 +41,20 @@ struct DecisionsScreen: View {
             DecisionList(window: window).frame(width: 360)
             Theme.hairline.frame(width: 1).ignoresSafeArea()
           }
-          NoDecision(window: window)
+          if let selection {
+            FeedNotice(problem: desk.queue.feed(of: selection).problem)
+          } else {
+            NoDecision(window: window)
+          }
         }
       }
     }
     .navigationTitle(Page.decisions.title)
+    .task(id: selection) {
+      if let selection {
+        await window.follow(selection)
+      }
+    }
     .onKey { key in
       guard !isListOnly else { return false }
       switch key {
@@ -52,7 +62,7 @@ struct DecisionsScreen: View {
            .downArrow: desk.move(by: 1)
       case "k",
            .upArrow: desk.move(by: -1)
-      case .return: window.openRequest(of: window.openedDecision)
+      case .return: window.openRequest(of: desk.current)
       default: return false
       }
       return true

@@ -114,16 +114,13 @@ describe('여러 프로젝트의 것', () => {
     expect(new Set(notices.map(({ id }) => id)).size).toBe(2);
   });
 
-  it('내가 결정할 차례인 것을 워크스페이스마다 세고 모두 더해요', async () => {
+  it('내가 결정할 차례인 것을 워크스페이스마다 세요', async () => {
     const count = (count: number): Waiting => ({ count, notices: [] });
     const service = gathering({ Shop: count(2), Cafe: count(1) });
-    expect(await service.notices('owner')).toMatchObject({
-      waiting: 3,
-      workspaces: [
-        { id: 'apps', waiting: 3 },
-        { id: 'lab', waiting: 0 },
-      ],
-    });
+    expect((await service.notices('owner')).workspaces).toEqual([
+      { id: 'apps', waiting: 3 },
+      { id: 'lab', waiting: 0 },
+    ]);
   });
 
   it('한 프로젝트를 읽지 못해도 나머지를 내놓고, 무엇이 빠졌는지 알려요', async () => {

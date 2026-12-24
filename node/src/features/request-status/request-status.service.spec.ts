@@ -56,12 +56,19 @@ describe('요청의 상태', () => {
       asking: { stage: 'settled', build: { state: 'asking', problem: '답을 기다려요' } },
       built: { stage: 'settled', build: { state: 'built', held: '보고 합쳐요' } },
     });
-    expect(shown.map(({ label, requests: [{ phase, note }] }) => [label, phase, note?.tone])).toEqual([
-      ['보고 합칠 것', 'built', 'waiting'],
-      ['구현', 'asking', 'waiting'],
-      ['확정 대기', 'deciding', 'waiting'],
-      ['PRD 작성 중', 'drafting', 'waiting'],
-      ['합침', 'merged', undefined],
+    expect(
+      shown.map(({ label, requests: [{ phase, phaseLabel, note }] }) => [
+        label,
+        phase,
+        phaseLabel,
+        note?.tone,
+      ]),
+    ).toEqual([
+      ['보고 합칠 것', 'built', '합치기 전', 'waiting'],
+      ['구현', 'asking', '답 기다림', 'waiting'],
+      ['확정 대기', 'deciding', '확정 대기', 'waiting'],
+      ['PRD 작성 중', 'drafting', 'PRD 작성 중', 'waiting'],
+      ['합침', 'merged', '합침', undefined],
     ]);
   });
 

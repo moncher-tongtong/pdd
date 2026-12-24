@@ -66,7 +66,7 @@ struct RequestCommandsTests {
       decided: [],
       open: [],
       rules: [],
-      asks: [],
+      answered: [],
     )
     try fake.answer("getPrd", with: RequestPrd(
       state: .init(value1: .open),

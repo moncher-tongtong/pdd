@@ -10,14 +10,7 @@ struct TeamSettingsTests {
   private let fake: FakeServer = .init()
   private let session: Session
   private let project: ProjectDesk
-  private let team: Team = .init(
-    roles: [],
-    members: [],
-    policies: [],
-    ideaQuorum: 1,
-    me: "minji",
-    short: [],
-  )
+  private let team: Team = .fixture()
 
   init() {
     session = Session(server: fake.server)
@@ -55,17 +48,9 @@ struct TeamSettingsTests {
 
   @Test
   func `스스로 관리자에서 내려올 때는 묻고 나서 바꿔요`() async throws {
-    let me = TeamPerson(
-      id: "minji",
-      name: "민지",
-      roles: [],
-      manages: true,
-      opened: true,
-      guest: false,
-    )
     try fake.answer("putMember", with: team)
     let window = try await ViewWindow(
-      MemberRow(person: me, team: team, desk: TeamDesk(project), session: session)
+      MemberRow(person: .fixture(), team: team, desk: TeamDesk(project), session: session)
         .frame(width: 640)
     )
     try await clickDown(window, at: 80)

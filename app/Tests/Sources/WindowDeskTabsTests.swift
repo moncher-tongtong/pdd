@@ -11,9 +11,17 @@ struct WindowDeskTabsTests {
   private func window(_ tasks: [Task] = []) async throws -> WindowDesk {
     try fake.answer(tasks: tasks)
     let window = WindowDesk(fake)
-    await window.desk.queue.refresh()
-    window.desk.selectFirstIfNeeded()
+    await window.desk.queue.list.refresh()
+    window.desk.settle()
     return window
+  }
+
+  /// 화면은 고른 결정을 하나 따로 받고, 받을 때마다 맞춰요.
+  private func receive(_ window: WindowDesk) async throws {
+    await window.desk.queue.list.refresh()
+    try await window.desk.queue.feed(of: #require(window.desk.selection)).refresh()
+    window.desk.settle()
+    window.followSelection()
   }
 
   @Test
@@ -45,7 +53,7 @@ struct WindowDeskTabsTests {
     window.open("b", on: .decisions)
     #expect(window.tab == .page(.decisions))
     #expect(window.path(in: .decisions) == [Spot(page: .decisions, item: "b")])
-    #expect(window.desk.current?.id == "b")
+    #expect(window.desk.current?.id == .init("b"))
   }
 
   @Test
@@ -58,6 +66,9 @@ struct WindowDeskTabsTests {
     #expect(window.project.requestDesk.panel.isShowing(.chat))
     window.tab = .search
     #expect(!window.project.requestDesk.panel.isOpen)
+    window.placeSheet = .places
+    window.openChat(of: "r")
+    #expect(window.placeSheet == nil)
   }
 
   @Test
@@ -110,7 +121,9 @@ struct WindowDeskTabsTests {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     window.arrange(.tabs)
     for (id, next) in [("a", "b"), ("b", nil)] {
+      try await receive(window)
       try fake.answer("postVote", status: 201, with: Task.fixture(id: id, state: .approved))
+      try fake.answer(tasks: next.map { [.fixture(id: $0)] } ?? [])
       await window.desk.approve()
       window.followSelection()
       #expect(window.trail.current == Spot(page: .decisions, item: next))
@@ -123,14 +136,19 @@ struct WindowDeskTabsTests {
     let window = try await window([other, .fixture(id: "b")])
     window.arrange(.tabs)
     window.open("b", on: .decisions)
-    for tasks in [[other], [other, Task.fixture(id: "c")]] {
+    let renewed = Task.fixture(id: "c")
+    for (tasks, opened) in [
+      ([other], Task.fixture(id: "b", state: .withdrawn)),
+      ([other, renewed], renewed),
+    ] {
       try fake.answer(tasks: tasks)
-      await window.desk.queue.refresh()
-      window.selectFirstDecision()
-      window.followOpenDecision()
-      #expect(window.openedRequestId == "request")
+      try fake.answer("getTask", in: FakeServer.project, of: "b", with: opened)
+      try await receive(window)
+      #expect(window.trail.current == Spot(page: .decisions, item: opened.id))
+      #expect(window.desk.current?.requestId == "request")
     }
-    #expect(window.desk.current?.id == "c")
+    window.open("b", on: .decisions)
+    #expect(window.trail.current == Spot(page: .decisions, item: "c"))
   }
 
   @Test
@@ -151,7 +169,7 @@ struct WindowDeskTabsTests {
     #expect(!window.desk.panel.isOpen)
     window.arrange(.sidebar)
     #expect(window.trail.current == Spot(page: .decisions))
-    #expect(window.desk.current?.id == "b")
+    #expect(window.desk.current?.id == .init("b"))
     #expect(window.desk.panel.isOpen)
   }
 }

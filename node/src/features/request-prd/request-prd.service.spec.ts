@@ -28,6 +28,9 @@ const SETTLED: Prd = {
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
   events: ['친구에게 보내기'],
 };
+const { asks: _asks, ...WRITTEN } = SETTLED;
+/** `SETTLED`를 화면에 보인 것이에요. */
+const SHOWN = { ...WRITTEN, place: { kind: 'product', id: 'share', label: '사진 › 공유' }, answered: [] };
 
 const ASK = {
   id: 'price',
@@ -91,7 +94,7 @@ describe('요청의 PRD', () => {
     expect(prds.find(id)).toMatchObject({ state: 'new', prd: undefined, left: [] });
     expect(prds.rewrite(id)).toMatchObject({ state: 'writing', writingSince: expect.any(Number) });
     writer.calls[0].finish(SETTLED);
-    await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SETTLED, left: [] }));
+    await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SHOWN, left: [] }));
     prds.rewrite(id);
     expect(writer.calls[1].source).toMatchObject({
       messages: [{ author: 'person', text: '친구에게요' }],
@@ -99,22 +102,25 @@ describe('요청의 PRD', () => {
       products: [{ id: 'share' }],
       prd: SETTLED,
     });
-    expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SETTLED });
+    expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SHOWN });
   });
 
   it('들어갈 제품의 이름을 제품군부터 이어 적어요', async () => {
     await written(EMPTY);
-    expect(prds.find(id).place).toBeUndefined();
+    expect(prds.find(id).prd!.place).toBeUndefined();
     await written({ ...EMPTY, product: PRODUCT });
-    expect(prds.find(id).place).toEqual({ kind: 'product', id: 'share', label: '공유' });
+    expect(prds.find(id).prd!.place).toEqual({ kind: 'product', id: 'share', label: '공유' });
     await written(SETTLED);
-    expect(prds.find(id).place!.label).toBe('사진 › 공유');
+    expect(prds.find(id).prd!.place!.label).toBe('사진 › 공유');
   });
 
-  it('답한 물음은 모아서 보여 주고, 에이전트에게 줄 것에는 붙이지 않아요', async () => {
+  it('화면에는 넘긴 물음 가운데 답한 것만 모아서 보여 주고, 에이전트에게는 적은 그대로 줘요', async () => {
     await written({ ...SETTLED, asks: [ASK, { ...ASK, id: 'refund', question: '환불하나요?' }] });
+    expect(prds.find(id).prd!.answered).toEqual([]);
     prds.settle(id, 'price', '무료로 시작해요.');
     expect(prds.find(id).prd!.answered).toEqual([{ question: '돈을 받나요?', answer: '무료로 시작해요.' }]);
+    expect(prds.find(id).prd).not.toHaveProperty('asks');
+    expect(prds.latest(id)).toMatchObject({ asks: [{ id: 'price' }, { id: 'refund' }] });
     expect(prds.latest(id)).not.toHaveProperty('answered');
   });
 
@@ -150,7 +156,7 @@ describe('요청의 PRD', () => {
   it('규격에 맞지 않으면 받지 않고 앞의 것을 남겨요', async () => {
     await written(SETTLED);
     await written({ ...SETTLED, rules: [{ id: 'a', text: '보내요.' }] });
-    expect(prds.find(id)).toMatchObject({ state: 'stopped', prd: SETTLED });
+    expect(prds.find(id)).toMatchObject({ state: 'stopped', prd: SHOWN });
     expect(prds.find(id).problem).toContain('$.rules[0].check: 꼭 적어야 해요');
     await written({ ...SETTLED, rules: [SETTLED.rules[0], SETTLED.rules[0]] });
     expect(prds.find(id).problem).toContain('one-friend');
@@ -164,11 +170,11 @@ describe('요청의 PRD', () => {
     expect(heard).toMatchObject([{ settled: false, asks: [ASK] }]);
     await written({ ...SETTLED, asks: [{ ...ASK, question: '무료인가요?' }] });
     await written(SETTLED);
-    expect(prds.find(id).prd?.asks).toEqual([ASK]);
+    expect(prds.latest(id)?.asks).toEqual([ASK]);
     prds.settle(id, 'price', '무료로 시작해요.');
     await written(SETTLED);
     expect(prds.find(id)).toMatchObject({ state: 'settled', left: [], waiting: [] });
-    expect(prds.find(id).prd?.asks).toEqual([{ ...ASK, answer: '무료로 시작해요.' }]);
+    expect(prds.latest(id)?.asks).toEqual([{ ...ASK, answer: '무료로 시작해요.' }]);
   });
 
   it('역할이 돌려보낸 물음과 맡을 역할이 없는 물음은 대화에서 정해요', async () => {
@@ -176,9 +182,9 @@ describe('요청의 PRD', () => {
       ...SETTLED,
       asks: [ASK, { ...ASK, id: 'font', topic: 'design', question: '글꼴은요?' }],
     });
-    expect(prds.find(id).prd).toMatchObject({ asks: [ASK], open: ['글꼴은요?'] });
+    expect(prds.latest(id)).toMatchObject({ asks: [ASK], open: ['글꼴은요?'] });
     prds.settle(id, 'price');
-    expect(prds.find(id).prd).toMatchObject({ asks: [], open: ['글꼴은요?', '돈을 받나요?'] });
+    expect(prds.latest(id)).toMatchObject({ asks: [], open: ['글꼴은요?', '돈을 받나요?'] });
   });
 
   it('사람이 바로 고치면 비운 칸은 지우고, 새 규칙에는 id를 지어요', async () => {
@@ -186,13 +192,13 @@ describe('요청의 PRD', () => {
     await written({ ...SETTLED, asks: [ASK] });
     prds.written.subscribe((version) => heard.push(version));
     const { version } = prds.find(id);
-    const { can: _can, line: _line, product: _product, asks: _asks, ...form } = SETTLED;
+    const { can: _can, line: _line, product: _product, ...form } = WRITTEN;
     const rules = [
       { ...SETTLED.rules[0], text: ' 두 명까지 보내요. ' },
       { id: '', text: '하루에 한 번만 보내요.', check: 'test' },
     ];
     const edited = prds.edit(id, { ...form, can: ' ', rules, excluded: ['영상', ' ', ''], version });
-    expect(edited.prd).toEqual({
+    expect(prds.latest(id)).toEqual({
       ...SETTLED,
       can: undefined,
       excluded: ['영상'],
@@ -234,7 +240,7 @@ describe('요청의 PRD', () => {
     await vi.waitFor(() => expect(prds.find(id).state).toBe('settled'));
     writer.calls[0].finish(EMPTY);
     await Promise.resolve();
-    expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SETTLED });
+    expect(prds.find(id)).toMatchObject({ state: 'settled', prd: SHOWN });
   });
 
   it('적지 못하면 까닭을 남기고, 서버를 다시 켜도 다시 적을 때까지 멈춘 것으로 둬요', async () => {
@@ -260,7 +266,7 @@ describe('요청의 PRD', () => {
     prds.rewrite(id);
     prds = started();
     const problem = '이야기를 PRD에 다 옮겨 적지 못했어요.';
-    expect(prds.find(id)).toMatchObject({ state: 'stopped', problem, prd: SETTLED, locked: undefined });
+    expect(prds.find(id)).toMatchObject({ state: 'stopped', problem, prd: SHOWN, locked: undefined });
     await written(SETTLED);
     prds = started();
     expect(prds.find(id).state).toBe('settled');

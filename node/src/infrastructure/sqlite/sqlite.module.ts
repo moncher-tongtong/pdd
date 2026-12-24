@@ -87,8 +87,8 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     },
     {
       provide: MuteRepository,
-      inject: [ProjectDatabase],
-      useFactory: (database: ProjectDatabase) => new SqliteMuteRepository(database),
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteMuteRepository(database),
     },
   ],
   exports: [

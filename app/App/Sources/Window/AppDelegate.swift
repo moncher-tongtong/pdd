@@ -14,6 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     UNUserNotificationCenter.current().delegate = notifier
     Appearance.saved.apply()
     Task { await notifier.followBadge() }
+    Task {
+      await notifier.follow { [servers, local] in
+        var sessions = servers.remoteSessions
+        sessions[.thisMac] = local.server.map { servers.session(at: $0.url) }
+        return sessions
+      }
+    }
     // 이 Mac의 폴더를 연 적이 없으면 다른 곳의 서버만 쓰는 사람일 수 있어서 띄우지 않아요.
     if servers.recent.contains(where: { $0.server == .thisMac }) {
       local.start()

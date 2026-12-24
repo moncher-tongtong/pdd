@@ -15,17 +15,20 @@ struct MainWindow: View {
     let showsPalette = arrangement == .sidebar && window.showsCommands
     Group {
       if window.arrangement == arrangement {
-        switch arrangement {
-        case .sidebar: SidebarWindow(session: session, window: window)
-        case .tabs: TabWindow(session: session, window: window)
+        Group {
+          switch arrangement {
+          case .sidebar: SidebarWindow(session: session, window: window)
+          case .tabs: TabWindow(session: session, window: window)
+          }
         }
+        // 배치가 바뀌면 연 것을 닫아서, 누른 알림은 배치를 정한 뒤에 열어요.
+        .modifier(TakesNotices(window: window))
       } else {
         // `arrange`가 펼친 것을 거두기 전에 탭 배치가 뜨면, 올라오다 만 빈 시트가 남아요.
         Theme.surface.ignoresSafeArea()
       }
     }
     .modifier(WindowKeys(window: window))
-    .modifier(FollowsNotices(window: window, server: session.server))
     .disabled(showsPalette)
     .overlay(alignment: .top) {
       if showsPalette {
@@ -41,10 +44,11 @@ struct MainWindow: View {
     .onTakingKeys { takesKeys = $0 }
     .focusedSceneValue(takesKeys && !window.showsCommands ? window : nil)
     .focusedSceneValue(\.showsCommands, takesKeys ? $window.showsCommands : nil)
-    .task(id: [window.workspace.id, window.current]) { await window.follow() }
+    .task(id: window.workspace.id) { await window.follow() }
+    .task(id: window.current) { await window.project.follow() }
     .onChange(of: arrangement, initial: true) { window.arrange(arrangement) }
-    .onChange(of: window.desk.shown.first?.id) { window.selectFirstDecision() }
-    .onChange(of: window.desk.queue.decisions) { window.followOpenDecision() }
+    .onChange(of: window.desk.shown.first?.id) { window.desk.settle() }
+    .onChange(of: window.desk.current?.id) { window.desk.settle() }
     .onChange(of: window.desk.selection) { window.followSelection() }
   }
 }

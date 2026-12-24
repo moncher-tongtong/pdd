@@ -31,6 +31,7 @@ struct SettingsPane: View {
           if let project = directory?.project(project.live.project) {
             ProjectSettings(project: project, session: session)
           }
+          MuteSettings(mute: project.mute)
 
         case .people: TeamSettings(project: project) {
             PeopleSettings(team: $0, desk: $1, project: project, session: session)

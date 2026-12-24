@@ -1,6 +1,9 @@
 import Observation
 import PDDServerApi
 
+/// 에이전트가 지금 하고 있는 일이에요.
+typealias Work = Components.Schemas.OverviewWorkDto
+
 /// 창 하나에서 어느 워크스페이스의 무엇을 보고 있는지를 들고 있어요.
 @MainActor
 @Observable
@@ -13,9 +16,12 @@ final class WindowDesk {
     didSet { arrive() }
   }
 
+  let session: Session
   let desk: DecisionDesk
   let composer: Composer
   let toaster: Toaster
+  /// 워크스페이스의 모든 프로젝트에서 모은 것이에요.
+  private(set) var works: Feed<[Work]>
   private(set) var arrangement: Arrangement = .sidebar
   /// 새로 올리려고 적고 있는 것이에요.
   var composing: Composing?
@@ -35,7 +41,6 @@ final class WindowDesk {
     }
   }
 
-  @ObservationIgnored private let session: Session
   @ObservationIgnored private var projects: [String: ProjectDesk]
 
   init(session: Session, workspace: Components.Schemas.WorkspaceDto, project id: String) {
@@ -47,9 +52,10 @@ final class WindowDesk {
     current = id
     projects = [id: project]
     desk = DecisionDesk(
-      queue: DecisionQueue(server: session.server, workspace: workspace.id, project: id),
+      queue: DecisionQueue(server: session.server, workspace: workspace.id),
       toaster: toaster,
     )
+    works = Self.works(in: workspace.id, on: session.server)
     composer = Composer(project: project, toaster: toaster)
     // 열 수 없는 프로젝트면 까닭이 나오는 화면부터 보여요.
     let isTroubled = workspace.project(id)?.problem != nil
@@ -81,12 +87,21 @@ final class WindowDesk {
     return project
   }
 
-  /// 창이 떠 있는 동안 지금의 프로젝트에서 바뀐 것을 다시 받아요.
+  /// 창이 떠 있는 동안 워크스페이스의 프로젝트에서 모은 것을 바뀔 때마다 다시 받아요.
   func follow() async {
-    let project = project
-    async let received: Void = project.follow()
-    async let decisions: Void = desk.queue.follow(project.live, in: workspace.id)
-    _ = await (received, decisions)
+    async let decisions: Void = desk.queue.list.follow(session.live)
+    async let works: Void = works.follow(session.live)
+    _ = await (decisions, works)
+  }
+
+  /// 연 결정을 바뀔 때마다 다시 받아요. 그 요청이 어디까지 왔는지도 함께 보여서, 지금의 프로젝트가 아니면 요청까지 받아요.
+  func follow(_ id: Decision.ID) async {
+    let project = project(id.project)
+    async let decision: Void = desk.queue.feed(of: id).follow(project.live)
+    if id.project != current {
+      await project.requests.follow(project.live)
+    }
+    await decision
   }
 
   /// 이 창에서 보는 워크스페이스의 프로젝트인지예요. 막 들어간 프로젝트도 알아봐요.
@@ -94,26 +109,40 @@ final class WindowDesk {
     session.directory.value?.workspace(of: project)?.id == workspace.id
   }
 
-  /// 더 볼 수 없는 프로젝트의 자리를 지워요. 지금의 프로젝트였으면 무엇이 빠졌는지 알리고 다른 프로젝트로 가요. 볼 프로젝트가 하나도 남지 않으면 거짓이에요.
+  /// 더 볼 수 없는 프로젝트의 것을 지워요. 지금의 프로젝트였으면 다른 프로젝트로 가고, 거기에 올릴 글을 적고 있었으면 만들기 창을 닫고 글만 남겨요. 어느 쪽이든 무엇이 빠졌는지 알려요. 볼 프로젝트가 하나도 남지 않으면 거짓이에요.
   func keepUp(with directory: Directory) -> Bool {
     let next = directory.workspace(of: current)
       ?? directory.workspaces.first { $0.id == workspace.id }
     guard let next, let first = next.projects.first else { return false }
-    let lost = workspace.projects.filter { next.project($0.id) == nil }
+    let former = workspace
+    if next.id != former.id {
+      desk.queue.move(to: next.id)
+      works = Self.works(in: next.id, on: session.server)
+    }
     workspace = next
+    let lost = Set(former.projects.map(\.id) + [current]).filter { next.project($0) == nil }
     guard !lost.isEmpty else { return true }
-    let ids = Set(lost.map(\.id))
-    trail.forget(ids, leavingTo: Spot(page: .decisions, project: first.id))
-    for id in ids {
+    desk.forget(lost)
+    trail.forget(lost, leavingTo: Spot(page: .decisions, project: first.id))
+    for id in lost {
       projects[id] = nil
     }
-    if let missing = lost.first(where: { $0.id == current }) {
+    var missing: String?
+    if lost.contains(current) {
+      missing = current
       current = trail.latest.lazy.filter { $0.page != .decisions }.compactMap(\.project).first
         ?? first.id
-      toaster.warn("이 프로젝트를 볼 수 없어요", detail: missing.name)
     }
-    if ids.contains(composer.project.live.project) {
+    let target = composer.project.live.project
+    if lost.contains(target) {
+      if composing != nil {
+        missing = target
+        composing = nil
+      }
       composer.project = project
+    }
+    if let missing {
+      warnMissing(former.project(missing)?.name ?? "")
     }
     return true
   }
@@ -128,24 +157,6 @@ final class WindowDesk {
     }
   }
 
-  /// 탭 배치에서 목록 위로 결정을 열어 두었는지예요. 그 위에 대화까지 펼치고 있을 수 있어서 저절로 다른 결정으로 바꾸지 않아요.
-  private var hasDecisionOpen: Bool {
-    arrangement == .tabs && !path(in: .decisions).isEmpty
-  }
-
-  /// 맨 위의 결정이 바뀌었을 때 고른 것이 없으면 그것을 골라요.
-  func selectFirstDecision() {
-    if !hasDecisionOpen {
-      desk.selectFirstIfNeeded()
-    }
-  }
-
-  func followOpenDecision() {
-    if hasDecisionOpen {
-      desk.followRenewal()
-    }
-  }
-
   /// 탭 배치에서 보던 결정을 끝내거나 넘기면 자리도 새로 고른 결정으로 옮겨요.
   func followSelection() {
     if arrangement == .tabs, page == .decisions, trail.current.isPushed {
@@ -156,8 +167,8 @@ final class WindowDesk {
   private func swapDecision(to id: Decision.ID?) {
     trail.swap(to: Spot(
       page: .decisions,
-      project: current,
-      item: arrangement == .tabs ? id : nil,
+      project: id?.project ?? current,
+      item: arrangement == .tabs ? id?.id : nil,
     ))
   }
 
@@ -187,6 +198,7 @@ final class WindowDesk {
       setPanels(open: false)
     }
     trail.go(to: spot)
+    placeSheet = nil
     leaveSearch()
   }
 
@@ -195,8 +207,9 @@ final class WindowDesk {
     let owner = owner ?? current
     switch page {
     case .decisions:
-      desk.show(id)
-      go(to: Spot(page: page, project: owner, item: arrangement == .tabs ? id : nil))
+      desk.show(Decision.ID(project: owner, id: id))
+      let item = arrangement == .tabs ? desk.selection?.id : nil
+      go(to: Spot(page: page, project: owner, item: item))
 
     case .map:
       project(owner).map.pick(.node(id))
@@ -209,6 +222,10 @@ final class WindowDesk {
       project(owner).lastOpened[page] = id
       go(to: Spot(page: page, project: owner, item: id))
     }
+  }
+
+  func open(_ decision: Decision.ID) {
+    open(decision.id, on: .decisions, in: decision.project)
   }
 
   /// 목록에서 지금 연 것의 앞이나 뒤에 있는 것으로 바꿔요.
@@ -224,9 +241,13 @@ final class WindowDesk {
   }
 
   /// 요청을 열고 그 안에서 볼 것까지 골라요.
-  func openRequest(_ id: String, showing section: RequestDesk.Section) {
-    project.requestDesk.section = section
-    open(id, on: .requests)
+  func openRequest(
+    _ id: String,
+    showing section: RequestDesk.Section,
+    in owner: String? = nil,
+  ) {
+    project(owner ?? current).requestDesk.section = section
+    open(id, on: .requests, in: owner)
   }
 
   func openChat(of id: String, in owner: String? = nil) {
@@ -264,8 +285,8 @@ final class WindowDesk {
 
   private func settle() {
     leaveSearch()
-    if page == .decisions, let id = trail.current.item {
-      desk.show(id)
+    if let decision = trail.current.decision {
+      desk.show(decision)
     }
   }
 
@@ -273,6 +294,12 @@ final class WindowDesk {
   private func leaveSearch() {
     if arrangement == .tabs {
       showsCommands = false
+    }
+  }
+
+  private static func works(in workspace: String, on server: Server) -> Feed<[Work]> {
+    Feed([.idea, .request, .chat, .prd, .build, .directory]) {
+      try await server.client.getWorkspaceWorks(path: .init(id: workspace)).ok.body.json
     }
   }
 }

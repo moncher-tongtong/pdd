@@ -21,17 +21,24 @@ final class Session {
   /// 아직 서버에 묻지 못했으면 없어요.
   private(set) var visit: Visit? {
     didSet {
-      guard let member = visit?.member else { return }
-      if let owner, owner != member {
-        directory = Self.directory(of: server)
+      if let left = oldValue?.member, left != visit?.member {
+        notices = NoticeWatch(client: server.client)
       }
-      owner = member
+      if let member = visit?.member {
+        if let owner, owner != member {
+          directory = Self.directory(of: server)
+        }
+        owner = member
+      }
+      connect()
     }
   }
 
   private(set) var problem: String?
   /// 들어간 프로젝트의 목록이에요. 로그인이 풀려도 남아 있다가, 다른 사람이 들어오면 새로 만들어요. 창은 이것이 새것이면 적던 것까지 새로 시작해요.
   private(set) var directory: Feed<Directory>
+  /// 나를 기다리는 일이에요. 로그아웃하거나 다른 사람이 들어오면 새로 만들어요.
+  private(set) var notices: NoticeWatch
   /// 계정을 만들지 않고 둘러보기로 했어요.
   var postponesAccount = false
   let server: Server
@@ -40,7 +47,11 @@ final class Session {
 
   /// `directory`를 보던 사람이에요. 계정이 없이 둘러보고 있으면 없어요.
   @ObservationIgnored private var owner: String?
-  @ObservationIgnored private var followers = 0
+  @ObservationIgnored private var followers = 0 {
+    didSet { connect() }
+  }
+
+  @ObservationIgnored private var isConnecting = false
   @ObservationIgnored private var following: Task<Void, Never>?
 
   init(server: (_ onSignedOut: @escaping @Sendable () -> Void) -> Server) {
@@ -49,6 +60,7 @@ final class Session {
     self.server = server { continuation.yield() }
     live = Live(server: self.server)
     directory = Self.directory(of: self.server)
+    notices = NoticeWatch(client: self.server.client)
     Task { [weak self] in
       for await _ in signedOut {
         await self?.refresh()
@@ -66,25 +78,12 @@ final class Session {
     }
   }
 
-  /// 들어와 있는 동안 서버와 이어 두고 프로젝트의 목록을 따라가요. 여러 창에서 불러도 한 번만 이어요.
+  /// 취소될 때까지 서버와 이어 두고 프로젝트의 목록을 따라가요. 여러 곳에서 불러도 한 번만 잇고, 로그인이 풀리면 멈췄다가 들어오면 다시 이어요.
   func follow() async {
     followers += 1
-    if followers == 1 {
-      following = Task { [following] in
-        // 앞서 잇던 것이 끝나면서 새로 이은 것의 상태를 되돌리지 않게 기다려요.
-        await following?.value
-        async let live: Void = live.run()
-        async let directory: Void = followDirectory()
-        _ = await (live, directory)
-      }
-    }
-    // 창이 닫히거나 로그인이 풀려서 취소될 때까지 기다려요.
     let (cancelled, _) = AsyncStream<Void>.makeStream()
     for await _ in cancelled {}
     followers -= 1
-    if followers == 0 {
-      following?.cancel()
-    }
   }
 
   func signIn(email: String, password: String) async {
@@ -134,6 +133,23 @@ final class Session {
     return acceptance
   }
 
+  private func connect() {
+    let isNeeded = followers > 0 && visit?.state.value1 != .signedOut
+    guard isNeeded != isConnecting else { return }
+    isConnecting = isNeeded
+    guard isNeeded else {
+      following?.cancel()
+      return
+    }
+    following = Task { [following] in
+      // 앞서 잇던 것이 끝나면서 새로 이은 것의 상태를 되돌리지 않게 기다려요.
+      await following?.value
+      async let live: Void = live.run()
+      async let directory: Void = followDirectory()
+      _ = await (live, directory)
+    }
+  }
+
   private func followDirectory() async {
     for await _ in live.directoryChanges() {
       await directory.refresh()
@@ -154,7 +170,7 @@ final class Session {
   }
 
   private static func directory(of server: Server) -> Feed<Directory> {
-    // 프로젝트의 주제가 아니라서 `followDirectory`가 따로 들어요.
+    // 다른 사람이 들어오면 이 `Feed`가 바뀌어서, 그때그때의 것을 `followDirectory`가 다시 받아요.
     Feed([]) { try await server.client.getDirectory().ok.body.json }
   }
 }

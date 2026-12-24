@@ -57,6 +57,7 @@ extension Components.Schemas.ProjectDto {
   static func fixture(
     id: String = FakeServer.project,
     name: String = "Shop",
+    muted: Bool = false,
     problem: String? = nil,
   ) -> Self {
     .init(
@@ -65,6 +66,7 @@ extension Components.Schemas.ProjectDto {
       id: id,
       archivable: true,
       destinations: [],
+      muted: muted,
       problem: problem,
     )
   }

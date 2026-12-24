@@ -1,16 +1,8 @@
-import PDDApi
-
 extension WindowDesk {
   var decisionCommands: [PaletteCommand] {
-    let open = (desk.queue.decisions ?? []).map { decision in
-      PaletteCommand(
-        id: "decision \(decision.id)",
-        section: decision.state == .waiting ? .decisions : .closedDecisions,
-        title: decision.label,
-        detail: decision.ask?.question ?? decision.topic,
-        glyph: .status(StatusGlyph(decision)),
-      ) { self.open(decision.id, on: .decisions) }
-    }
+    let open = (desk.decisions(in: .mine) + desk.decisions(in: .others)).map {
+      openCommand($0, in: .decisions)
+    } + desk.decisions(in: .closed).map { openCommand($0, in: .closedDecisions) }
     guard let visibleDesk else { return open }
     var now = [PaletteCommand]()
     if visibleDesk.canApprove {
@@ -55,7 +47,20 @@ extension WindowDesk {
 
   func openRequest(of decision: Decision?) {
     if let decision {
-      openRequest(decision.requestId, showing: .prd)
+      openRequest(decision.requestId, showing: .prd, in: decision.id.project)
     }
+  }
+
+  private func openCommand(
+    _ decision: Decision,
+    in section: PaletteCommand.Section,
+  ) -> PaletteCommand {
+    PaletteCommand(
+      id: "decision \(decision.id.project) \(decision.id.id)",
+      section: section,
+      title: decision.label,
+      detail: decision.ask?.question ?? decision.topic,
+      glyph: .status(StatusGlyph(decision)),
+    ) { self.open(decision.id) }
   }
 }

@@ -5,48 +5,35 @@ import Testing
 @MainActor
 struct NoticeWatchTests {
   private let fake: FakeServer = .init()
-  private let window: WindowDesk
-  private let watch: NoticeWatch
-
-  init() {
-    window = WindowDesk(fake)
-    watch = NoticeWatch(window, on: fake.server)
-    window.go(to: .map)
-  }
 
   @Test
-  func `앞서 받은 뒤에 지금의 프로젝트에 생긴 일만 받아요`() async throws {
-    let here = Notice.fixture(id: "here")
+  func `처음에는 어디까지 받았는지만 묻고, 그 뒤로는 새로 생긴 일만 받아요`() async throws {
+    let watch = NoticeWatch(client: fake.server.client)
     try fake.answer("getNotices", with: Components.Schemas.OverviewNoticesDto(
       cursor: 7.5,
-      notices: [here, .fixture(id: "there", in: "cafe")],
-      waiting: 0,
-      workspaces: [],
+      notices: [],
+      workspaces: [.init(id: "a", waiting: 2), .init(id: "b", waiting: 1)],
     ))
-    #expect(await watch.receive() == [here])
+    #expect(await watch.receive().isEmpty)
     #expect(fake.query(of: "getNotices") == nil)
-    _ = await watch.receive()
+    #expect(watch.waiting(in: "b") == 1)
+    #expect(watch.waiting(in: "other") == 0)
+    let new = Notice.fixture()
+    try fake.answer(notices: [new], at: 8)
+    #expect(await watch.receive() == [new])
     #expect(fake.query(of: "getNotices") == "after=7.5")
   }
 
   @Test
-  func `결정할 일 화면이어도 창이 뒤에 있으면 새 결정을 보고 있는 것이 아니에요`() {
-    let task = Notice.fixture(id: "1")
-    window.go(to: .decisions)
-    watch.isFront = true
-    #expect(watch.isShowing(task))
-    watch.isFront = false
-    #expect(!watch.isShowing(task))
-  }
-
-  @Test
-  func `그 요청의 대화를 펼쳐 두었을 때만 AI가 답한 것을 보고 있어요`() {
-    watch.isFront = true
-    window.openChat(of: "open")
-    let here = Notice.fixture(.answered, id: "1", of: "open")
-    #expect(watch.isShowing(here))
-    #expect(!watch.isShowing(.fixture(.answered, id: "2", of: "other")))
-    window.project.requestDesk.panel.toggle(.chat)
-    #expect(!watch.isShowing(here))
+  func `받지 못했으면 다음에 앞서 받은 데서부터 다시 받아요`() async throws {
+    let watch = NoticeWatch(client: fake.server.client)
+    try fake.answer(notices: [], at: 1, waiting: 2)
+    _ = await watch.receive()
+    try fake.refuse("getNotices", status: 500, because: "잠깐 멈췄어요.")
+    #expect(await watch.receive().isEmpty)
+    #expect(watch.waiting(in: "a") == 2)
+    try fake.answer(notices: [.fixture()], at: 2)
+    #expect(await watch.receive().count == 1)
+    #expect(fake.query(of: "getNotices") == "after=1.0")
   }
 }

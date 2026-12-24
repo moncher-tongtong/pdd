@@ -2,35 +2,47 @@ import PDDApi
 @testable import PDD
 
 extension FakeServer {
-  /// 워크스페이스의 결정으로 모아 내놓는 것이에요.
   private struct Gathered: Encodable {
-    private enum Key: String, CodingKey {
-      case project
+    /// 모아 받은 결정에는 어느 프로젝트의 것인지가 붙어요.
+    struct Row: Encodable {
+      private enum Key: String, CodingKey {
+        case project
+      }
+
+      let task: Components.Schemas.TaskDto
+      let project: String
+
+      func encode(to encoder: any Encoder) throws {
+        try task.encode(to: encoder)
+        var container = encoder.container(keyedBy: Key.self)
+        try container.encode(["id": project, "name": project], forKey: .project)
+      }
     }
 
-    let task: Components.Schemas.TaskDto
-
-    func encode(to encoder: any Encoder) throws {
-      try task.encode(to: encoder)
-      var container = encoder.container(keyedBy: Key.self)
-      try container.encode(["id": FakeServer.project, "name": "Shop"], forKey: .project)
-    }
+    let mine: [Row]
+    let others: [Row]
+    let closed: [Row]
+    let problem: String?
   }
 
-  /// 결정은 워크스페이스의 것을 한 번에 받고, 정할 것은 하나씩 다시 받아요.
-  func answer(tasks: [Components.Schemas.TaskDto]) throws {
-    try answer("getWorkspaceTasks", with: [
-      "mine": tasks.filter(\.mine).map(Gathered.init),
-      "others": [],
-      "closed": tasks.filter { !$0.mine }.map(Gathered.init),
-    ])
-    for task in tasks {
-      try answer("getTask", of: task.id, with: task)
+  /// 워크스페이스의 결정이에요. 내 차례인 것과 끝난 것으로 나눠 내놓고, 하나씩 물어도 답해요. 다른 프로젝트의 것은 프로젝트의 id마다 줘요.
+  func answer(
+    tasks: [Components.Schemas.TaskDto],
+    and elsewhere: [String: [Components.Schemas.TaskDto]] = [:],
+    problem: String? = nil,
+  ) throws {
+    let all = elsewhere.merging([Self.project: tasks]) { $1 }.sorted { $0.key > $1.key }
+    let rows = all.flatMap { project, tasks in
+      tasks.map { Gathered.Row(task: $0, project: project) }
     }
-  }
-
-  /// 내가 정할 결정이 이만큼 있어요.
-  func answer(waiting count: Int) throws {
-    try answer(tasks: (0 ..< count).map { .fixture(id: "\($0)") })
+    try answer("getWorkspaceTasks", with: Gathered(
+      mine: rows.filter(\.task.mine),
+      others: [],
+      closed: rows.filter { !$0.task.mine },
+      problem: problem,
+    ))
+    for row in rows {
+      try answer("getTask", in: row.project, of: row.task.id, with: row.task)
+    }
   }
 }

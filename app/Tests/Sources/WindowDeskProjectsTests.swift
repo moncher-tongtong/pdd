@@ -65,6 +65,51 @@ struct WindowDeskProjectsTests {
   }
 
   @Test
+  func `지금 하는 일을 누르면 그 일을 하는 프로젝트에서 열어요`() {
+    window.open(Work.fixture(.building, in: "cafe"))
+    #expect(window.trail.current == Spot(page: .requests, project: "cafe", item: "a"))
+    #expect(window.project.requestDesk.section == .steps)
+    window.open(Work.fixture(.summary))
+    #expect(window.trail.current == Spot(page: .ideas, project: "shop", item: "a"))
+  }
+
+  @Test
+  func `보던 결정의 프로젝트를 볼 수 없게 되면 남은 결정의 맨 위를 봐요`() async throws {
+    try fake.answer(tasks: [.fixture(id: "b")], and: ["cafe": [.fixture()]])
+    let desk = window.desk
+    let there = Decision.ID(project: "cafe", id: "a")
+    await desk.queue.list.refresh()
+    await desk.queue.feed(of: there).refresh()
+    window.open(there)
+    #expect(desk.canDecide)
+    // 모은 결정은 프로젝트의 목록보다 늦게 올 수 있어요.
+    #expect(window.keepUp(with: .fixture([shop])))
+    #expect(desk.selection == .init("b"))
+    #expect(desk.shown.map(\.id) == [.init("b")])
+    #expect(desk.queue.decision(there) == nil)
+  }
+
+  @Test
+  func `글을 올릴 프로젝트를 볼 수 없게 되면 만들기 창을 닫아서 다른 프로젝트에 올리지 않고, 적던 글은 남겨요`() {
+    window.composing = Composing(kind: .idea)
+    window.composer.project = window.project("cafe")
+    window.composer.draft.body = "적던 것"
+    #expect(window.keepUp(with: .fixture([shop])))
+    #expect(window.composing == nil)
+    #expect(window.composer.draft.body == "적던 것")
+    #expect(window.toaster.toast?.detail == "Cafe")
+  }
+
+  @Test
+  func `목록에 없는 프로젝트를 보고 있으면 목록이 그대로여도 다른 프로젝트로 가요`() {
+    window.open("a", on: .ideas, in: "gone")
+    #expect(window.keepUp(with: .fixture([shop, cafe])))
+    #expect(window.current == "shop")
+    #expect(window.page == .decisions)
+    #expect(window.toaster.toast?.title == "이 프로젝트를 볼 수 없어요")
+  }
+
+  @Test
   func `보던 프로젝트를 볼 수 없게 되면 그 자리를 모두 지우고 결정할 일로 가서 알려요`() {
     window.open("a", on: .ideas)
     window.choose(project: "cafe")
@@ -109,6 +154,7 @@ struct WindowDeskProjectsTests {
     let there = Components.Schemas.WorkspaceDto.fixture(id: "b", title: "연구소", [cafe])
     #expect(window.keepUp(with: .init(workspaces: [.fixture([shop]), there])))
     #expect(window.workspace.id == "b")
+    #expect(window.desk.queue.list.value == nil)
     #expect(window.trail.current == Spot(page: .ideas, project: "cafe"))
     #expect(window.toaster.toast == nil)
   }

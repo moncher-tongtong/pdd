@@ -17,7 +17,9 @@ struct RefusalMiddleware: ClientMiddleware {
     if response.status == .unauthorized {
       onSignedOut()
     }
-    guard response.status.code < 400 else { throw try await ServerRefusal(answer) }
+    guard response.status.code < 400 else {
+      throw try await ServerRefusal(answer, isMissing: response.status == .notFound)
+    }
     return (response, answer)
   }
 }

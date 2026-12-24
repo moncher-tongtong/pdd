@@ -239,8 +239,8 @@ describe('PRD 확정', () => {
     next = () => FASTER;
     await answered();
     expect(states()).toEqual(['waiting', 'returned']);
-    expect(listed().map(({ prd, doing }) => [prd, doing])).toEqual([
-      [FASTER, undefined],
+    expect(listed().map(({ prd, doing }) => [prd?.excluded, doing])).toEqual([
+      [FASTER.excluded, undefined],
       [undefined, undefined],
     ]);
     expect(first().id).not.toBe(before);
@@ -272,7 +272,10 @@ describe('PRD 확정', () => {
     await talked('내일이요');
     expect(first().id).not.toBe(before);
     expect(tasks.find(before)).toEqual(first());
-    expect(tasks.find(before).prd).toEqual(FASTER);
+    expect(tasks.find(before).prd).toMatchObject({
+      excluded: FASTER.excluded,
+      place: { label: '사진 › 공유' },
+    });
     const { id: renewed } = tasks.decide(first().id, { approve: true });
     expect(tasks.find(before)).toMatchObject({ id: renewed, state: 'approved', blocked: undefined });
     expect(() => tasks.find('none')).toThrow(NotFoundException);
@@ -359,7 +362,7 @@ describe('역할에게 넘긴 물음', () => {
     expect(chat.find(id).messages.at(-1)?.text).toBe('비즈니스 결정이 끝났어요.\n\n돈을 받나요?\n→ 무료요');
     await answered();
     expect(listed()).toMatchObject([
-      { kind: 'prd', prd: { asks: [{ ...ASK, answer: '무료요' }] } },
+      { kind: 'prd', prd: { answered: [{ question: ASK.question, answer: '무료요' }] } },
       { kind: 'ask', state: 'approved' },
     ]);
   });

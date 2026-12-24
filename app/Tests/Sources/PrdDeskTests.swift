@@ -27,7 +27,7 @@ struct PrdDeskTests {
         decided: [],
         open: [],
         rules: [.init(id: "kept", text: "다시 켜도 그대로예요.", check: .init(value1: .test))],
-        asks: [],
+        answered: [],
       )),
       version: version,
       left: left,

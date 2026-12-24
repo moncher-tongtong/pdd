@@ -73,7 +73,10 @@ export class OverviewNoticeDto implements Pick<OverviewNotice, keyof OverviewNot
 
 export class WorkspaceWaitingDto implements Pick<WorkspaceWaiting, keyof WorkspaceWaitingDto> {
   @ApiProperty() id!: string;
-  @ApiProperty({ description: '그 워크스페이스에서 내가 결정할 차례인 것의 수예요.' }) waiting!: number;
+  @ApiProperty({
+    description: '그 워크스페이스에서 내가 결정할 차례인 것의 수예요. 알림을 끈 프로젝트의 것도 세요.',
+  })
+  waiting!: number;
 }
 
 export class OverviewNoticesDto implements Pick<OverviewNoticesResponse, keyof OverviewNoticesDto> {
@@ -84,8 +87,6 @@ export class OverviewNoticesDto implements Pick<OverviewNoticesResponse, keyof O
     description: '`after`부터 새로 생긴 일이에요. 먼저 일어난 것부터예요. `after`가 없으면 비어 있어요.',
   })
   notices!: OverviewNoticeDto[];
-  @ApiProperty({ description: '내가 결정할 차례인 것을 모두 센 수예요. 알림을 끈 프로젝트의 것도 세요.' })
-  waiting!: number;
   @ApiProperty({ type: [WorkspaceWaitingDto] }) workspaces!: WorkspaceWaitingDto[];
   @ApiPropertyOptional({ description: PROBLEM }) problem?: string;
 }

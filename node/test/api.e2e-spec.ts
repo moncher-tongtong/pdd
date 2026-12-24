@@ -128,7 +128,6 @@ describe('서버', () => {
         '/api/requests/{id}',
         '/api/requests/statuses',
         '/api/plans',
-        '/api/live',
         '/api/requests/direct',
         '/api/requests/direct/{id}/participants/me',
         '/api/requests/{id}/chat',
@@ -153,7 +152,6 @@ describe('서버', () => {
         '/api/requests/{id}/build/merge',
         '/api/requests/{id}/deploy',
         '/api/mute',
-        '/api/works',
       ]),
     );
     expect(paths['/api/map'].get!.operationId).toBe('getMap');

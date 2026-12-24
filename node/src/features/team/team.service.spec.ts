@@ -33,8 +33,9 @@ describe('팀', () => {
   it('역할을 만들어 맡기고 여럿이 함께 결정하게 해요. 서버를 다시 띄워도 남아요', () => {
     const team = started();
     const [planner, developer] = team.addRole({ label: ' 개발 ' }).roles;
-    expect(developer.label).toBe('개발');
-    team.addMember({ name: '민지', roles: [developer.id], manages: false });
+    expect(developer).toMatchObject({ label: '개발', holders: [] });
+    const { roles } = team.addMember({ name: '민지', roles: [developer.id], manages: false }).team;
+    expect(roles.map(({ holders }) => holders)).toEqual([['나'], ['민지']]);
     const needs = [
       { role: planner.id, count: 1 },
       { role: developer.id, count: 1 },

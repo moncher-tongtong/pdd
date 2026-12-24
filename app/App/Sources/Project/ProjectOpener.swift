@@ -5,7 +5,7 @@ extension EnvironmentValues {
   @Entry var openedPlace: Binding<WindowPlace?> = .constant(nil)
 }
 
-/// 다른 프로젝트를 열어요. 창을 여럿 띄울 수 있으면 새 창에서, 아니면 보던 창에서 열어요. 자리를 주지 않으면 고르게 해요.
+/// 다른 프로젝트를 열어요. 창이 보던 워크스페이스의 프로젝트면 그 창에서 가고, 아니면 창을 여럿 띄울 수 있을 때는 새 창에서, 없을 때는 보던 창에서 열어요. 자리를 주지 않으면 고르게 해요.
 @MainActor
 struct ProjectOpener: DynamicProperty {
   @Environment(\.openedPlace) private var opened
@@ -17,7 +17,7 @@ struct ProjectOpener: DynamicProperty {
     !supportsMultipleWindows
   }
 
-  /// 이 서버의 프로젝트를 열어요. 창이 보던 워크스페이스의 것이면 그 창에서 바로 가요.
+  /// 이 서버의 프로젝트를 열어요.
   func callAsFunction(_ project: String, from window: WindowDesk) {
     if let server = opened.wrappedValue?.server {
       self(WindowPlace(server: server, project: project), from: window)

@@ -39,6 +39,10 @@ export class TeamService {
     const team = this.team();
     return {
       ...team,
+      roles: team.roles.map((role) => ({
+        ...role,
+        holders: holdersOf(role.id, team).map(({ name }) => name),
+      })),
       me,
       locked: notManager({ ...team, me }, '바꿀'),
       short: shortagesIn(team).map(({ told }) => told),
@@ -264,7 +268,11 @@ interface Shortage {
   told: string;
 }
 
-function shortagesIn({ roles, members, policies, ideaQuorum }: Team): Shortage[] {
+const holdersOf = (role: string, { members }: Team): Member[] =>
+  members.filter((member) => member.roles.includes(role));
+
+function shortagesIn(team: Team): Shortage[] {
+  const { roles, members, policies, ideaQuorum } = team;
   const needs = policies.flatMap((policy) => policy.needs);
   return [
     {
@@ -273,7 +281,7 @@ function shortagesIn({ roles, members, policies, ideaQuorum }: Team): Shortage[]
     },
     ...roles.map(({ id, label }) => {
       const need = Math.max(0, ...needs.filter(({ role }) => role === id).map(({ count }) => count));
-      const count = members.filter((member) => member.roles.includes(id)).length;
+      const count = holdersOf(id, team).length;
       return {
         role: id,
         missing: need - count,

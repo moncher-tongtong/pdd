@@ -13,7 +13,7 @@ struct Sidebar: View {
         let decisions = PageRow(
           page: .decisions,
           window: window,
-          count: window.desk.queue.mineCount,
+          count: session.notices.waiting(in: window.workspace.id),
         )
         if window.workspace.showsProjects {
           decisions
@@ -26,7 +26,7 @@ struct Sidebar: View {
           SidebarHeading(title: "제품")
           ProductPages(window: window, project: project)
         }
-        WorkRows(window: window, project: project)
+        WorkRows(window: window)
       }
       .padding(.horizontal, 10)
       .padding(.bottom, 10)

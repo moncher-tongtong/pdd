@@ -1,4 +1,3 @@
-import PDDApi
 import SwiftUI
 
 /// 결정에 필요한 것을 읽고 아래에 떠 있는 막대에서 결정해요.
@@ -8,11 +7,17 @@ struct DecisionDetail: View {
   let project: ProjectDesk
 
   var body: some View {
+    let opened = window.desk.queue.feed(of: decision.id)
     ScrollView {
       VStack(alignment: .leading, spacing: 26) {
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 8) {
-            Text(decision.topic).font(.callout).foregroundStyle(.secondary)
+            Text(
+              [window.shownName(of: decision.id.project), decision.topic].compactMap(\.self)
+                .joined(separator: " · ")
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
             Spacer()
             Button { window.openRequest(of: decision) } label: {
               KeyLabel(title: "PRD 열기", keys: "↩")
@@ -29,6 +34,8 @@ struct DecisionDetail: View {
         }
         if let prd = decision.prd {
           PrdDocument(prd: prd)
+        } else if decision.state == .waiting, opened.value == nil {
+          FeedNotice(problem: opened.problem)
         }
         Activity(createdAt: decision.createdAt, votes: decision.votes)
       }
@@ -36,7 +43,8 @@ struct DecisionDetail: View {
       .readingColumn()
     }
     .safeAreaBar(edge: .bottom) {
-      if decision.state == .waiting {
+      // 거둔 결정은 새로 올라올 때까지 이 자리에서 까닭을 보여 줘요.
+      if decision.state == .waiting || decision.state == .withdrawn {
         DecideBar(decision: decision, desk: window.desk)
       }
     }

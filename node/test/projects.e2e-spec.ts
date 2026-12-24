@@ -11,7 +11,9 @@ import { prepared } from '../src/commands/serve.command.js';
 import { AgentService } from '../src/features/agent/agent.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { DirectoryRepository } from '../src/features/directory/interfaces/directory-repository.interface.js';
+import type { DirectoryResponse } from '../src/features/directory/interfaces/directory-response.interface.js';
 import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
+import type { OverviewNoticesResponse } from '../src/features/overview/interfaces/overview-response.interface.js';
 import { RequestBuildService } from '../src/features/request-build/request-build.service.js';
 import { TOPIC_MILLISECONDS } from '../src/features/live/constants/live.constant.js';
 import { RequestChatRepository } from '../src/features/request-chat/interfaces/request-chat-repository.interface.js';
@@ -190,41 +192,38 @@ describe('프로젝트를 여럿 맡은 서버', () => {
       private: true,
       archivable: true,
       destinations: [],
+      muted: false,
     });
     const works = await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
     expect(works.body).toEqual({ count: 0 });
   });
 
-  it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 그 프로젝트의 줄기를 끊어요', async () => {
+  it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 목록이 바뀐 것만 알려요', async () => {
     const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
     const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
     const url = await listening();
-    const [all, shop] = await Promise.all(
-      ['', on.at].map(async (at) => told(await fetch(`${url}${at}/api/live`, { headers: { Cookie } }))),
-    );
+    const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
     for (const at of [cafe, on.at])
       await request(url).put(`${at}/api/structure`).send(split().structure).expect(204);
     const id = on.at.slice('/projects/'.length);
-    expect(await until(all, 'map')).toEqual({ project: id, topic: 'map' });
-    expect(await until(shop, 'map')).toEqual({ topic: 'map' });
+    expect(await until(live, 'map')).toEqual({ project: id, topic: 'map' });
 
     const { body } = await request(url).get(`${on.at}/api/team`).set({ Cookie: Owner }).expect(200);
     const { id: member } = (body as { members: { id: string }[] }).members.at(-1)!;
     await request(url).delete(`${on.at}/api/team/members/${member}`).set({ Cookie: Owner }).expect(200);
-    await expect(shop.next()).resolves.toMatchObject({ done: true });
-    await expect(all.next()).resolves.toEqual({ value: { topic: 'directory' }, done: false });
+    await expect(live.next()).resolves.toEqual({ value: { topic: 'directory' }, done: false });
   });
 
   it('다른 프로젝트를 모두에게 열면, 새 사람을 손님으로 둘지 고를 수 있게 됐다고 알려요', async () => {
     const [cafe, Cookie] = [on.register('Cafe'), await opened(owner)];
     const url = await listening();
-    const shop = told(await fetch(`${url}${on.at}/api/live`, { headers: { Cookie } }));
+    const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
     const newcomer = async (): Promise<string> =>
       (await request(url).get(`${on.at}/api/team/people`).set({ Cookie }).expect(200)).body.newcomer;
     expect(await newcomer()).toBe('member');
     const form = { name: 'Cafe', private: false };
     await request(url).put(`/api${cafe}`).set({ Cookie }).send(form).expect(200);
-    await expect(shop.next()).resolves.toEqual({ value: { topic: 'team' }, done: false });
+    expect(await until(live, 'team')).toMatchObject({ topic: 'team' });
     expect(await newcomer()).toBe('choice');
   });
 
@@ -241,7 +240,9 @@ describe('프로젝트를 여럿 맡은 서버', () => {
   });
 
   it('바뀐 것을 이어서 알리던 화면이 있어도 바로 꺼져요', async () => {
-    const live = await fetch(`${await listening()}${on.at}/api/live`);
+    const Cookie = await opened(owner);
+    await on.app.listen(0, '127.0.0.1');
+    const live = await fetch(`${await on.app.getUrl()}/api/live`, { headers: { Cookie } });
     const { closed } = live.body!.getReader();
     await Promise.all([expect(closed).rejects.toThrow(), on.app.close()]);
   });
@@ -346,12 +347,16 @@ describe('여러 프로젝트에서 모은 것', () => {
       vi.setSystemTime(Date.now() + 1000);
       const { body } = await ask(`/api/notices${after}`, Cookie).expect(200);
       after = `?after=${body.cursor}`;
-      expect(body.workspaces).toEqual([{ id: workspace, waiting: body.waiting }]);
-      const notices = body.notices as { kind: string; project: { name: string } }[];
-      return [notices.map(({ kind, project }) => `${project.name} ${kind}`), body.waiting];
+      const { notices, workspaces } = body as OverviewNoticesResponse;
+      expect(workspaces.map(({ id }) => id)).toEqual([workspace]);
+      return [notices.map(({ kind, project }) => `${project.name} ${kind}`), workspaces[0].waiting];
     };
-    const mute = (muted: boolean) =>
-      request(on.server).put(`${on.at}/api/mute`).set({ Cookie }).send({ muted }).expect(200);
+    /** 바꾼 뒤에 목록이 알려 주는 것이에요. */
+    const mute = async (muted: boolean): Promise<boolean[]> => {
+      await request(on.server).put(`${on.at}/api/mute`).set({ Cookie }).send({ muted }).expect(204);
+      const { workspaces } = (await ask('/api/directory', Cookie).expect(200)).body as DirectoryResponse;
+      return workspaces.flatMap(({ projects }) => projects.map((project) => project.muted));
+    };
 
     await raised(on.at, [me], 'before');
     expect(await told()).toEqual([[], 1]);
@@ -372,12 +377,12 @@ describe('여러 프로젝트에서 모은 것', () => {
     await answered(cafe);
     expect(await told()).toEqual([['Cafe answered'], 4]);
 
-    expect((await mute(true)).body).toEqual({ muted: true });
+    expect(await mute(true)).toEqual([true, false]);
     await answered(on.at);
     expect(await told()).toEqual([[], 4]);
     await answered(on.at);
     vi.setSystemTime(Date.now() + 1);
-    await mute(false);
+    expect(await mute(false)).toEqual([false, false]);
     expect(await told()).toEqual([[], 4]);
     await answered(on.at);
     expect(await told()).toEqual([['Shop answered'], 4]);
@@ -397,7 +402,7 @@ describe('여러 프로젝트에서 모은 것', () => {
 
     const problem = '읽지 못한 프로젝트가 있어요: Cafe';
     const { body: notices } = await ask('/api/notices', Cookie).expect(200);
-    expect(notices).toMatchObject({ waiting: 2, problem });
+    expect(notices).toMatchObject({ workspaces: [{ waiting: 2 }], problem });
     const workspace = `/api/workspaces/${notices.workspaces[0].id}`;
     const { body: tasks } = await ask(`${workspace}/tasks`, Cookie).expect(200);
     expect(tasks).toMatchObject({
@@ -410,7 +415,7 @@ describe('여러 프로젝트에서 모은 것', () => {
 
     await change('archive', Cookie, cafe).expect(204);
     const { body: left } = await ask('/api/notices', Cookie).expect(200);
-    expect([left.waiting, left.problem]).toEqual([2, undefined]);
+    expect([left.workspaces[0].waiting, left.problem]).toEqual([2, undefined]);
     quiet.mockRestore();
   });
 
@@ -444,23 +449,19 @@ describe('여러 프로젝트에서 모은 것', () => {
 
     const app = await projectAt(on, on.at);
     const url = await listening();
-    const [shop, other] = await Promise.all(
-      [on.at, cafe].map(async (at) =>
-        told(await fetch(`${url}${at}/api/live`, { headers: { Cookie: Owner } })),
-      ),
-    );
+    const live = told(await fetch(`${url}/api/live`, { headers: { Cookie: Owner } }));
     await change('archive', Owner).expect(204);
-    await expect(shop.next()).rejects.toThrow('terminated');
     expect(() => app.get(FeatureRequestService).list()).toThrow('닫은 데이터베이스예요');
 
     await request(on.server).put(`${cafe}/api/structure`).send(split().structure).expect(204);
-    expect(await until(other, 'map')).toEqual({ topic: 'map' });
+    const id = cafe.slice('/projects/'.length);
+    expect(await until(live, 'map')).toEqual({ project: id, topic: 'map' });
     const { body: session } = await ask('/api/session', Cookie).expect(200);
     expect(session.member).toBe(me);
     const { body: tasks } = await ask(`/api/workspaces/${workspace}/tasks`, Owner).expect(200);
     expect(tasks.mine).toMatchObject([{ project: { name: 'Cafe' } }]);
     const { body: notices } = await ask('/api/notices', Cookie).expect(200);
-    expect(notices).toMatchObject({ waiting: 0, workspaces: [] });
+    expect(notices).toMatchObject({ workspaces: [] });
   });
 
   it('들어가지 않은 관리자가 보관하면 무엇의 일이 돌고 있는지는 알리지 않아요', async () => {

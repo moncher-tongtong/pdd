@@ -1,3 +1,4 @@
+import PDDServerApi
 import SwiftUI
 
 /// 탭에서 화면을 고르고, 연 것은 목록 위로 밀려 들어와요. 탭마다 보던 자리가 남아요.
@@ -13,7 +14,7 @@ struct TabWindow: View {
             TabTools(tab: page, session: session, window: window)
           }
         }
-        .badge(page == .decisions ? window.desk.queue.mineCount : 0)
+        .badge(page == .decisions ? session.notices.waiting(in: window.workspace.id) : 0)
       }
       Tab("찾기", systemImage: "magnifyingglass", value: .search, role: .search) {
         SearchPage(window: window)

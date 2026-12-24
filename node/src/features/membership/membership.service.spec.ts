@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
+import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { Root } from '../../place.js';
 import { AccountService, acting } from '../account/account.service.js';
@@ -27,7 +28,8 @@ beforeEach(() => {
   repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
   const at = new Root(join(root, 'home'));
-  directory = new DirectoryService(repository, teams, accounts, at);
+  const mutes = new SqliteMuteRepository(database);
+  directory = new DirectoryService(repository, teams, accounts, mutes, at);
   const accountService = new AccountService(accounts, repository, teams, at);
   membership = new MembershipService(repository, accounts, accountService, directory);
   [shop, cafe] = ['Shop', 'Cafe'].map((name) => {

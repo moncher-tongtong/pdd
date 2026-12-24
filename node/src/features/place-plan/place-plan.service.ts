@@ -25,8 +25,8 @@ export class PlacePlanService {
       if (place) at(place).ideas.push({ id, label, stage, stageLabel });
     }
     for (const { requests } of this.requestStatusService.groups()) {
-      for (const { id, label, phase, place, direct } of requests) {
-        if (direct && place) at(place).works.push({ id, label, phase });
+      for (const { id, label, phase, phaseLabel, place, direct } of requests) {
+        if (direct && place) at(place).works.push({ id, label, phase, phaseLabel });
       }
     }
     return [...plans.values()];

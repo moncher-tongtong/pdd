@@ -1,8 +1,8 @@
-import Foundation
 import Observation
+import OpenAPIRuntime
 import PDDApi
 
-/// 지금의 프로젝트에서 결정할 일의 목록과, 내가 보낸 결정이 어디까지 갔는지를 들고 있어요.
+/// 워크스페이스에서 결정할 일의 목록과 그 가운데 열어 본 것, 내가 보낸 결정이 어디까지 갔는지를 들고 있어요.
 @MainActor
 @Observable
 final class DecisionQueue {
@@ -16,61 +16,68 @@ final class DecisionQueue {
     let reason: String
   }
 
-  private struct Source: Equatable {
-    let workspace: String
-    let project: String
-  }
+  private static let topics: Set<Topic> = [.task, .request, .chat, .prd, .team]
 
   private(set) var sending: Sending?
   /// 마지막으로 보낸 결정을 서버가 받지 않은 까닭이에요.
   private(set) var refusal: Refusal?
+  private(set) var list: Feed<GatheredDecisions>
 
   @ObservationIgnored private let server: Server
-  @ObservationIgnored private var source: Source
-  private var feed: Feed<[Decision]>
+  @ObservationIgnored private var opened: [Decision.ID: Feed<Decision?>] = [:]
 
-  init(server: Server, workspace: String, project: String) {
+  init(server: Server, workspace: String) {
     self.server = server
-    source = Source(workspace: workspace, project: project)
-    feed = Self.feed(from: source, on: server)
+    list = Self.list(of: workspace, on: server)
   }
 
-  var project: String {
-    source.project
+  /// 다른 워크스페이스의 목록을 처음부터 받아요.
+  func move(to workspace: String) {
+    list = Self.list(of: workspace, on: server)
   }
 
-  /// 아직 한 번도 받지 못했으면 없어요.
-  var decisions: [Decision]? {
-    feed.value
+  /// 더 볼 수 없는 프로젝트의 결정을 잊어요. 서버는 이런 결정을 물으면 지워졌다고 하지 않고 받지 않아서, 앞서 받은 것이 저절로 사라지지 않아요.
+  func forget(_ projects: Set<String>) {
+    opened = opened.filter { !projects.contains($0.key.project) }
+    list.revise { $0.without(projects) }
   }
 
-  /// 목록을 받지 못하고 있는 까닭이에요.
-  var problem: String? {
-    feed.problem
-  }
-
-  var mineCount: Int {
-    decisions?.count(where: \.mine) ?? 0
-  }
-
-  func decision(_ id: Decision.ID) -> Decision? {
-    decisions?.first { $0.id == id }
-  }
-
-  /// 다른 프로젝트로 바꾸면 그 프로젝트의 것을 처음부터 받아요.
-  func follow(_ live: ProjectLive, in workspace: String) async {
-    let source = Source(workspace: workspace, project: live.project)
-    if source != self.source {
-      self.source = source
-      feed = Self.feed(from: source, on: server)
+  /// 열어 본 결정이에요. 목록에는 PRD가 없어서 하나씩 따로 받고, 지워졌으면 비어 있어요. 거둔 결정을 물으면 서버가 새로 올라온 것을 줄 수 있어요.
+  func feed(of id: Decision.ID) -> Feed<Decision?> {
+    if let feed = opened[id] {
+      return feed
     }
-    await feed.follow(live)
+    let client = server.client(of: id.project)
+    let feed = Feed<Decision?>(Self.topics) {
+      do {
+        return try await Decision(
+          client.getTask(path: .init(id: id.id)).ok.body.json,
+          in: id.project,
+        )
+      } catch let error as ClientError
+        where (error.underlyingError as? ServerRefusal)?.isMissing == true
+      {
+        return nil
+      }
+    }
+    opened[id] = feed
+    return feed
   }
 
-  func refresh() async {
-    await feed.refresh()
+  /// 아직 열어 보지 못했으면 목록에 있는 것이에요.
+  func decision(_ id: Decision.ID) -> Decision? {
+    feed(of: id).value ?? list.value.flatMap { list in
+      (list.mine + list.others + list.closed).first { $0.id == id }
+    }
   }
 
+  /// 서버가 거두고 새로 올린 것을 앞서 받았으면 새로 올라온 결정이에요.
+  func latest(_ id: Decision.ID) -> Decision.ID {
+    guard let next = opened[id]?.value??.id, next != id else { return id }
+    return latest(next)
+  }
+
+  /// 보낸 것이 목록에서 옮겨 간 뒤에 돌아와요.
   func send(_ ballot: Ballot, to id: Decision.ID) async {
     let form: Components.Schemas.VoteFormDto =
       switch ballot {
@@ -81,27 +88,17 @@ final class DecisionQueue {
     sending = Sending(id: id, ballot: ballot)
     refusal = nil
     do {
-      let decided = try await Decision(
-        server.client(of: source.project).postVote(path: .init(id: id), body: .json(form))
-          .created.body.json
-      )
-      feed.replace(with: (decisions ?? []).map { $0.id == id ? decided : $0 })
+      let decided = try await server.client(of: id.project)
+        .postVote(path: .init(id: id.id), body: .json(form)).created.body.json
+      feed(of: id).replace(with: Decision(decided, in: id.project))
+      await list.refresh()
     } catch {
       refusal = Refusal(id: id, reason: error.reason)
     }
     sending = nil
   }
 
-  /// 모아 받은 결정에는 PRD가 없어서, 읽고 정할 것은 하나씩 다시 받아요.
-  private static func feed(from source: Source, on server: Server) -> Feed<[Decision]> {
-    let client = server.client(of: source.project)
-    return Feed([.task, .request, .chat, .prd, .team]) {
-      let received = try await server.tasks(of: source.project, in: source.workspace)
-      var tasks = try JSONDecoder().decode([Components.Schemas.TaskDto].self, from: received)
-      for index in tasks.indices where tasks[index].state.value1 == .waiting {
-        tasks[index] = try await client.getTask(path: .init(id: tasks[index].id)).ok.body.json
-      }
-      return tasks.map(Decision.init)
-    }
+  private static func list(of workspace: String, on server: Server) -> Feed<GatheredDecisions> {
+    Feed(topics.union([.directory])) { try await server.decisions(in: workspace) }
   }
 }

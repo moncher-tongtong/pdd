@@ -7,8 +7,8 @@ struct NoDecision: View {
   var body: some View {
     let desk = window.desk
     Group {
-      if desk.queue.decisions == nil {
-        FeedNotice(problem: desk.queue.problem)
+      if desk.queue.list.value == nil {
+        FeedNotice(problem: desk.queue.list.problem)
       } else if desk.shown.isEmpty {
         ContentUnavailableView(
           desk.tab.emptyLabel,
@@ -19,11 +19,7 @@ struct NoDecision: View {
         ContentUnavailableView(
           "고른 결정이 없어요",
           systemImage: Page.decisions.symbol,
-          description: Text(
-            window.arrangement == .sidebar
-              ? "왼쪽에서 고르거나 J와 K로 오르내려요."
-              : "PRD가 바뀌어 거둔 결정이에요."
-          ),
+          description: Text("왼쪽에서 고르거나 J와 K로 오르내려요."),
         )
       }
     }

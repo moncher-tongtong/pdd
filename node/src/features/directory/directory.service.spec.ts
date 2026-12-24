@@ -6,6 +6,7 @@ import { BadRequestException } from '@nestjs/common';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
+import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { Root } from '../../place.js';
 import { OWNER } from '../account/constants/account.constant.js';
@@ -27,6 +28,7 @@ const OLD: OldTeam['team'] = {
 let root: string;
 let accounts: SqliteAccountRepository;
 let teams: SqliteTeamRepository;
+let mutes: SqliteMuteRepository;
 let repository: SqliteDirectoryRepository;
 let directory: DirectoryService;
 beforeEach(() => {
@@ -34,8 +36,9 @@ beforeEach(() => {
   const database = new SharedDatabase(join(root, 'home', 'pdd.db'));
   accounts = new SqliteAccountRepository(database);
   teams = new SqliteTeamRepository(database);
+  mutes = new SqliteMuteRepository(database);
   repository = new SqliteDirectoryRepository(database);
-  directory = new DirectoryService(repository, teams, accounts, new Root(join(root, 'home')));
+  directory = new DirectoryService(repository, teams, accounts, mutes, new Root(join(root, 'home')));
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
@@ -158,7 +161,7 @@ describe('내가 들어간 곳', () => {
 
     const cafe = directory.register(folder('Cafe'));
     expect(directory.find('jimin')).toMatchObject(only);
-    const settled = { private: true, archivable: true, destinations: [] };
+    const settled = { private: true, archivable: true, destinations: [], muted: false };
     expect(directory.find(OWNER)).toEqual({
       newWorkspace: { asksOrganization: true },
       workspaces: [
@@ -189,6 +192,18 @@ describe('내가 들어간 곳', () => {
     const workspace = repository.workspaces().find(({ id }) => id === shop.workspace)!;
     repository.keepWorkspace({ ...workspace, name: '앱 팀' });
     expect(shows('jimin')).toEqual([true]);
+  });
+
+  it('알림을 껐는지는 프로젝트마다 나에게만 알려요', () => {
+    old('Shop', OLD, {});
+    const shop = directory.register(folder('Shop'));
+    directory.register(folder('Cafe'));
+    const muted = (person: string) =>
+      directory.find(person).workspaces.flatMap(({ projects }) => projects.map((each) => each.muted));
+    mutes.add(shop.id, OWNER);
+    expect([muted(OWNER), muted('jimin')]).toEqual([[true, false], [false]]);
+    mutes.remove(shop.id, OWNER);
+    expect(muted(OWNER)).toEqual([false, false]);
   });
 
   it('폴더가 없어진 프로젝트는 왜 일할 수 없는지 알려요', () => {

@@ -29,14 +29,14 @@ describe('맵의 자리에 붙은 것', () => {
       [{ id: 'a', label: '공유', stage: 'deciding', stageLabel: '확정 대기', place }],
       [
         { id: 'a', label: '공유', phase: 'deciding', direct: false, place },
-        { id: 'w', label: '글꼴', phase: 'building', direct: true, place },
+        { id: 'w', label: '글꼴', phase: 'building', phaseLabel: '구현 중', direct: true, place },
       ],
     );
     expect(plan).toEqual({
       kind: 'line',
       id: 'cam',
       ideas: [{ id: 'a', label: '공유', stage: 'deciding', stageLabel: '확정 대기' }],
-      works: [{ id: 'w', label: '글꼴', phase: 'building' }],
+      works: [{ id: 'w', label: '글꼴', phase: 'building', phaseLabel: '구현 중' }],
     });
   });
 });

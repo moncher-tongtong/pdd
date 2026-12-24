@@ -7,8 +7,12 @@ import Testing
 struct SidebarTests {
   private func rows(in workspace: Components.Schemas.WorkspaceDto) async throws -> [String] {
     let fake = FakeServer()
+    try fake.answer(notices: [], at: 1, waiting: 2)
+    try fake.answer("getWorkspaceWorks", with: [Work.fixture()])
     let session = Session(server: fake.server)
+    _ = await session.notices.receive()
     let desk = WindowDesk(fake, session: session, workspace: workspace)
+    await desk.works.refresh()
     let defaults = try #require(UserDefaults(suiteName: "SidebarTests"))
     let sidebar = Sidebar(session: session, window: desk, project: desk.project)
     return try await ViewWindow(sidebar.appEnvironment(defaults)).spoken()
@@ -16,17 +20,20 @@ struct SidebarTests {
 
   @Test
   func `프로젝트가 하나고 워크스페이스에 이름이 없으면 묶지 않고 그 프로젝트의 화면을 늘어놓아요`() async throws {
-    #expect(try await rows(in: .fixture([.fixture()])) == [
+    let rows = try await rows(in: .fixture([.fixture()]))
+    #expect(rows == [
       "Shop",
       "아이디어 올리기",
       "찾기",
       "만드는 일",
-      "결정할 일",
+      "결정할 일, 2",
       "아이디어",
       "PRD",
       "제품",
       "기능",
       "기능 맵",
+      "지금 하는 일",
+      "인사말 바꾸기, 구현하고 있어요",
       "계정 만들기",
     ])
   }
@@ -37,11 +44,12 @@ struct SidebarTests {
       [.fixture(), .fixture(id: "cafe", name: "Cafe")],
       open: 1,
     )
-    #expect(try await rows(in: workspace) == [
+    let rows = try await rows(in: workspace)
+    #expect(rows == [
       workspace.title,
       "아이디어 올리기",
       "찾기",
-      "결정할 일",
+      "결정할 일, 2",
       "프로젝트",
       "Shop",
       "아이디어",
@@ -50,6 +58,8 @@ struct SidebarTests {
       "기능 맵",
       "Cafe",
       "프로젝트 둘러보기",
+      "지금 하는 일",
+      "인사말 바꾸기, Shop, 구현하고 있어요",
       "계정 만들기",
     ])
   }

@@ -1,4 +1,3 @@
-import PDDApi
 import SwiftUI
 
 /// 결정이 올라온 뒤 누가 무엇을 했는지 차례로 보여 줘요.

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { actor } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
@@ -21,6 +22,7 @@ export class NoticeService {
     private readonly taskService: TaskService,
     private readonly teamService: TeamService,
     private readonly muteRepository: MuteRepository,
+    private readonly place: Place,
   ) {}
 
   /**
@@ -30,7 +32,7 @@ export class NoticeService {
    */
   find(): Waiting {
     const tasks = this.taskService.list().filter(({ mine }) => mine);
-    if (this.isMuted()) return { count: tasks.length, notices: [] };
+    if (this.muteRepository.has(this.place.id, actor())) return { count: tasks.length, notices: [] };
     const turns = tasks.map((task): Notice => ({
       kind: 'task',
       requestId: task.requestId,
@@ -39,20 +41,17 @@ export class NoticeService {
       body: NOTICE_BODIES.task,
       at: turnedAt(task, actor()),
     }));
-    const since = Math.max(this.teamService.joinedAt(), this.muteRepository.removedAt(actor()) ?? 0);
+    const unmutedAt = this.muteRepository.removedAt(this.place.id, actor()) ?? 0;
+    const since = Math.max(this.teamService.joinedAt(), unmutedAt);
     const notices = [...turns, ...this.talks()].filter(({ at }) => at >= since);
     return { count: tasks.length, notices };
-  }
-
-  isMuted(): boolean {
-    return this.muteRepository.has(actor());
   }
 
   mute(form: unknown): void {
     const { muted } = (form ?? {}) as { muted?: unknown };
     if (typeof muted !== 'boolean') throw new BadRequestException('알림을 끌지 정해야 해요.');
-    if (muted) this.muteRepository.add(actor());
-    else this.muteRepository.remove(actor());
+    if (muted) this.muteRepository.add(this.place.id, actor());
+    else this.muteRepository.remove(this.place.id, actor());
   }
 
   /** 내가 참여한 요청에서 에이전트가 답을 마쳤거나, 답이나 PRD를 마치지 못하고 멈춘 것이에요. */

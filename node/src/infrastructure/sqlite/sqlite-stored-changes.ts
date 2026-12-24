@@ -5,7 +5,7 @@ import { StoredChanges } from '../../features/live/interfaces/stored-changes.int
 import type { ProjectDatabase } from './project-database.js';
 import type { SharedDatabase } from './shared-database.js';
 
-/** 화면이 보여 주지 않는 표는 비워 둬요. 표를 더하고 여기에 적지 않으면 테스트가 실패해요. */
+/** 프로젝트가 내주지 않는 표는 비워 둬요. 표를 더하고 여기에 적지 않으면 테스트가 실패해요. */
 export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   idea: 'idea',
   idea_opinion: 'idea',
@@ -20,7 +20,6 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build: 'build',
   build_step: 'build',
   agent_choice: 'team',
-  mute: 'mute',
   person: 'team',
   session: undefined,
   invite: 'team',
@@ -29,6 +28,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   workspace_member: 'team',
   project: 'team',
   team: 'team',
+  mute: undefined,
 };
 
 export class SqliteStoredChanges extends StoredChanges {

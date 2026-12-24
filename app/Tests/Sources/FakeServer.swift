@@ -1,7 +1,7 @@
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
-import PDDApi
+import PDDServerApi
 import Synchronization
 @testable import PDD
 
@@ -36,23 +36,20 @@ final class FakeServer: ClientTransport {
     server {}
   }
 
-  var client: Client {
-    server.client(of: Self.project)
-  }
-
   func server(_ onSignedOut: @escaping @Sendable () -> Void) -> Server {
     Server(url: URL(filePath: "/"), transport: self, onSignedOut: onSignedOut)
   }
 
-  /// `id`를 주면 주소가 그 id로 끝날 때만 이 답을 내놓아요.
+  /// `project`를 주면 그 프로젝트에 물을 때만, `id`를 주면 주소가 그 id로 끝날 때만 이 답을 내놓아요.
   func answer(
     _ operation: String,
+    in project: String? = nil,
     of id: String? = nil,
     status: Int = 200,
     with body: some Encodable,
   ) throws {
     let data = try JSONEncoder().encode(body)
-    let key = [operation, id].compactMap(\.self).joined(separator: " ")
+    let key = [operation, project, id].compactMap(\.self).joined(separator: " ")
     state.withLock { $0.answers[key] = .success(status: status, body: data) }
   }
 
@@ -93,7 +90,7 @@ final class FakeServer: ClientTransport {
     state.withLock { $0.received[operation]?.count ?? 0 }
   }
 
-  /// 이어 둔 앱에 프로젝트의 것이 바뀌었다고 알려요.
+  /// 이어 둔 앱에 바뀐 것을 알려요. 프로젝트의 목록은 프로젝트의 것이 아니에요.
   func tell(_ topic: Topic, in project: String = FakeServer.project) {
     tell(#"{"topic":"\#(topic.rawValue)","project":"\#(project)"}"#)
   }
@@ -116,9 +113,11 @@ final class FakeServer: ClientTransport {
     let form = try await Data(collecting: body ?? HTTPBody(), upTo: 1 << 20)
     let received = Received(request: request, baseURL: baseURL, form: form)
     let id = request.path?.split(separator: "/").last ?? ""
+    let project = baseURL.lastPathComponent
     let answer = state.withLock {
       $0.received[operationID, default: []].append(received)
-      return $0.answers["\(operationID) \(id)"] ?? $0.answers[operationID]
+      return $0.answers["\(operationID) \(project) \(id)"] ?? $0.answers["\(operationID) \(id)"]
+        ?? $0.answers[operationID]
     }
     if operationID == Operations.GetLive.id {
       return live()

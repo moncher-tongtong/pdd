@@ -16,6 +16,8 @@ export interface ProjectResponse {
   archivable: boolean;
   /** 내가 이 프로젝트를 옮길 수 있는 다른 워크스페이스예요. */
   destinations: DestinationResponse[];
+  /** 내가 이 프로젝트의 알림을 껐는지예요. */
+  muted: boolean;
   /** 지금 이 프로젝트로 일할 수 없는 까닭이에요. */
   problem?: string;
 }

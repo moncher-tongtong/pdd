@@ -17,6 +17,7 @@ export class PlannedWorkDto implements Pick<PlacePlan['works'][number], keyof Pl
   @ApiProperty() id!: string;
   @ApiProperty() label!: string;
   @ApiProperty({ enum: PHASES, enumName: 'RequestPhase' }) phase!: Phase;
+  @ApiProperty({ description: '단계의 이름이에요.' }) phaseLabel!: string;
 }
 
 export class PlacePlanDto extends MapPlaceDto implements Pick<PlacePlan, keyof PlacePlanDto> {

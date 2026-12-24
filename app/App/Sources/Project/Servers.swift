@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import OpenAPIRuntime
+import OpenAPIURLSession
 
 /// 붙어 본 서버예요. 창이 여럿이어도 서버마다 로그인과 줄기를 하나씩만 두고 함께 써요.
 @MainActor
@@ -11,17 +13,33 @@ final class Servers {
   private(set) var recent: [WindowPlace]
 
   @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let transport: any ClientTransport
   @ObservationIgnored private var sessions: [URL: Session] = [:]
   @ObservationIgnored private var hasResumed = false
 
-  init(defaults: UserDefaults = .standard) {
+  init(
+    defaults: UserDefaults = .standard,
+    transport: any ClientTransport = URLSessionTransport(),
+  ) {
     self.defaults = defaults
+    self.transport = transport
     let data = defaults.data(forKey: Self.key) ?? Data()
     recent = (try? JSONDecoder().decode([WindowPlace].self, from: data)) ?? []
   }
 
+  /// 다른 컴퓨터의 서버마다 있는 세션이에요. 이 Mac의 서버가 어디에 떠 있는지는 `LocalServer`가 알아요.
+  var remoteSessions: [ServerID: Session] {
+    recent.reduce(into: [:]) { sessions, place in
+      if case .remote(let url) = place.server {
+        sessions[place.server] = session(at: url)
+      }
+    }
+  }
+
   func session(at url: URL) -> Session {
-    let session = sessions[url] ?? Session { Server(url: url, onSignedOut: $0) }
+    let session = sessions[url] ?? Session { [transport] in
+      Server(url: url, transport: transport, onSignedOut: $0)
+    }
     sessions[url] = session
     return session
   }

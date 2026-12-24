@@ -8,8 +8,8 @@ extension WindowDesk {
         id: "request \(request.id)",
         section: request.phase.value1 == .merged ? .closedRequests : .requests,
         title: request.label,
-        detail: request.phase.value1.label,
-        glyph: .status(StatusGlyph(request.phase.value1)),
+        detail: request.phaseLabel,
+        glyph: .status(StatusGlyph(request.phase.value1, label: request.phaseLabel)),
       ) { self.open(request.id, on: .requests) }
     }
     guard page == .requests, let request = requests.first(where: { $0.id == trail.current.item })

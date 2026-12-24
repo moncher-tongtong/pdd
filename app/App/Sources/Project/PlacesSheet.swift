@@ -10,7 +10,7 @@ struct PlacesSheet: View {
 
   var body: some View {
     SheetForm(width: 380, padding: 24) {
-      Text(window.workspace.title).font(.title2.weight(.semibold))
+      Text(window.title).font(.title2.weight(.semibold))
       Group {
         projects
         workspaces
@@ -29,10 +29,7 @@ struct PlacesSheet: View {
     VStack(alignment: .leading, spacing: 2) {
       ForEach(window.workspace.projects, id: \.id) { project in
         let isCurrent = project.id == window.current
-        Button {
-          window.placeSheet = nil
-          window.choose(project: project.id)
-        } label: {
+        Button { window.choose(project: project.id) } label: {
           HStack(spacing: 10) {
             ProjectMark(name: project.name)
             Text(project.name).oneLine()
@@ -81,10 +78,7 @@ struct PlacesSheet: View {
         window.placeSheet = nil
         open(nil)
       }
-      EntryRow(title: "설정", symbol: Page.settings.symbol) {
-        window.placeSheet = nil
-        window.go(to: .settings)
-      }
+      EntryRow(title: "설정", symbol: Page.settings.symbol) { window.go(to: .settings) }
     }
   }
 }

@@ -19,15 +19,18 @@ struct SidePanelView<Properties: View>: ViewModifier {
             ? 300 ... 400
             : 280 ... 280,
         ) {
+          // 결정을 오르내리면 프로젝트가 바뀔 수 있고, 요청의 id는 프로젝트마다 따로 붙어요.
+          let owner = project.live.project
           switch panel.kind {
-          case .properties: properties.id(requestId).presentationDetents([.medium, .large])
+          case .properties:
+            properties.id([owner, requestId]).presentationDetents([.medium, .large])
 
           case .chat:
             HStack(spacing: 0) {
               if window.arrangement == .sidebar {
                 Theme.hairline.frame(width: 1).ignoresSafeArea()
               }
-              ChatPane(requestId: requestId, project: project)
+              ChatPane(requestId: requestId, project: project).id(owner)
             }
             .presentationDetents([.large])
           }

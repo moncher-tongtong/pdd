@@ -84,7 +84,7 @@ struct BuildActions: View {
   @ContentBuilder private var progress: some View {
     if let build = desk.build.value, build.doing != nil, request.phase.value1 != .canceling {
       ViewThatFits(in: .horizontal) {
-        BusyNote(text: request.phase.value1.label, since: build.startedAt).font(.callout)
+        BusyNote(text: request.phaseLabel, since: build.startedAt).font(.callout)
         ProgressView().controlSize(.mini)
       }
     }

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   ) -> Bool {
     UNUserNotificationCenter.current().delegate = notifier
     Task { await notifier.followBadge() }
+    Task { await notifier.follow { [servers] in servers.remoteSessions } }
     // 창이 있는 앱에서는 이 일을 델리게이트의 메서드로 알려 주지 않아요.
     NotificationCenter.default.addObserver(
       self,

@@ -30,7 +30,7 @@ struct PrdDocument: View {
       PrdSection(.decided, items: prd.decided) {
         PrdAnswer(question: $0.question, answer: $0.answer, color: Theme.edge)
       }
-      PrdSection(.answered, items: prd.answered ?? []) {
+      PrdSection(.answered, items: prd.answered) {
         PrdAnswer(question: $0.question, answer: $0.answer, color: Theme.accent)
       }
     }

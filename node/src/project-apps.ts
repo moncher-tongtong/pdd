@@ -20,7 +20,7 @@ import { isLocal } from './utils/loopback.util.js';
 
 interface Running {
   app: NestExpressApplication;
-  /** 아직 답하고 있는 것이에요. 닫을 때 이어서 알리던 화면까지 함께 끊어요. */
+  /** 아직 답하고 있는 것이에요. 닫을 때 함께 끊어요. */
   answering: Set<ServerResponse>;
   /** 이 프로젝트에서 바뀐 것을 `changes`로 옮기는 일이에요. */
   telling: Subscription;
@@ -65,7 +65,7 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     question: (app: INestApplicationContext) => Answer,
   ): Promise<Answer> {
     const { app, answering } = await this.opened(this.directoryService.place(project)!);
-    // 머리글은 하던 일을 마쳐야 나가요. 이어서 알리는 응답만 머리글을 먼저 보내요.
+    // 머리글은 하던 일을 마쳐야 나가요.
     while ([...answering].some(({ headersSent }) => !headersSent)) await setTimeout(IDLE_MILLISECONDS);
     return question(app);
   }

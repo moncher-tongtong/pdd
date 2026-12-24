@@ -17,11 +17,13 @@ struct WorkspaceMenu: View {
       ForEach(openWorkspace.known) { server in
         Section(server.name) {
           ForEach(server.workspaces) { workspace in
-            Button(
-              workspace.title,
-              systemImage: workspace.id == window.workspace.id ? "checkmark" : "square.stack",
-            ) {
-              openWorkspace(workspace, on: server, from: window)
+            let isCurrent = workspace.id == window.workspace.id
+            let waiting = server.session.notices.waiting(in: workspace.id)
+            Button { openWorkspace(workspace, on: server, from: window) } label: {
+              Label(workspace.title, systemImage: isCurrent ? "checkmark" : "square.stack")
+              if !isCurrent, waiting > 0 {
+                Text("결정할 일 \(waiting)개")
+              }
             }
           }
         }
@@ -39,10 +41,7 @@ struct WorkspaceMenu: View {
       Button("다른 서버 열기…") { open(nil) }
     } label: {
       HStack(spacing: 6) {
-        // 프로젝트 하나만 쓰는 사람에게는 워크스페이스가 드러나지 않아서 프로젝트의 이름을 보여 줘요.
-        Text(window.workspace.showsProjects ? window.workspace.title : window.projectName)
-          .font(.headline)
-          .lineLimit(1)
+        Text(window.title).font(.headline).lineLimit(1)
         #if os(macOS)
         if folder.running != nil {
           ProgressView().controlSize(.small).accessibilityLabel("폴더를 열고 있어요")
