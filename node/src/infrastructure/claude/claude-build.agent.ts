@@ -10,12 +10,15 @@ import { lockedIn } from '../workspace/locked.js';
 import { COMMON, talkTo } from './claude.process.js';
 import type { ClaudeBlock, ClaudeEvent } from './claude.process.js';
 
+/** 스킬이 가리키는 참고 글은 사본의 밖, 플러그인을 깐 폴더에 있어요. */
+const ALLOWED = ['Skill', 'Bash(mise run *)', 'Bash(mise tasks)', 'Read(~/.claude/plugins/cache/pdd/**)'];
+
 /** 앱을 내보내거나 Xcode를 여는 태스크를 돌리지 못하게 해요. */
 const DENIED = ['Bash(mise run deploy *)', 'Bash(mise run start *)'];
 
 const WAYS = [
   '파일은 Write와 Edit로 쓰고 `rm`으로 지워요. 그 밖에 셸로 쓰는 명령은 막혀 있어요.',
-  '여러 파일은 `tail -n +1 <파일>…`로 한 번에 읽어요. 셸 변수나 `find -exec`가 든 명령은 막혀 있어요.',
+  '여러 파일은 `tail -n +1 <파일>…`로 한 번에 읽어요. 셸 변수, `{a,b}`, `find -exec`가 든 명령은 막혀 있어요.',
   '앱의 도구는 `mise run <태스크>`로만 돌려요. 포맷과 린트는 `mise run lint`예요.',
   '병합 충돌을 풀었거나 기능 폴더를 더했으면 `mise run generate`를 돌려요.',
   '`mise run check`가 통과하면 마쳐요.',
@@ -53,7 +56,7 @@ export class ClaudeBuildAgent extends BuildAgent {
       '--permission-mode',
       'acceptEdits',
       '--allowedTools',
-      'Skill,Bash(mise run *)',
+      ALLOWED.join(','),
       '--disallowedTools',
       [...locked.map((path) => `Edit(${path})`), ...DENIED].join(','),
       '--json-schema',
