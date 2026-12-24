@@ -8,10 +8,27 @@ extension Deriver {
     }
     for trigger in triggers {
       addNode(trigger.hit.anchor, "process", trigger.hit.anchor)
-      addLink(trigger.source, trigger.hit.anchor, "trigger", when: trigger.when)
+      addLink(
+        trigger.source,
+        trigger.hit.anchor,
+        "trigger",
+        when: trigger.when,
+        gates: trigger.gates,
+      )
+    }
+    for call in viewCalls {
+      let met = processes.contains(call.hit)
+        ? [call.hit]
+        : reach(from: call.hit, among: processes).met
+      for process in met {
+        addWay(call.source, process.anchor, gates: call.gates)
+      }
     }
     for start in processes {
-      let members = reach(from: start, among: processes)
+      let (members, met) = reach(from: start, among: processes)
+      for process in met {
+        addLink(start.anchor, process.anchor, "trigger")
+      }
       let written = Set(members.flatMap { item in
         item.value.writes.compactMap { resolve(item.owner, $0) }
           + item.value.uses.compactMap { changedState(item.owner, $0) }
@@ -31,9 +48,13 @@ extension Deriver {
     }
   }
 
-  /// 처리가 부르는 메서드를 따라가 닿는 본문을 모아요. 다른 처리를 만나면 멈추고 그 처리로 잇기만 해요.
-  private func reach(from start: Hit, among processes: [Hit]) -> [Owned<Facts.Member>] {
+  /// 메서드가 부르는 메서드를 따라가 닿는 본문을 모아요. 다른 처리를 만나면 멈추고 그 처리만 따로 모아요.
+  private func reach(
+    from start: Hit,
+    among processes: [Hit],
+  ) -> (members: [(owner: String, value: Facts.Member)], met: [Hit]) {
     var reached = [Hit]()
+    var met = [Hit]()
     var queue = [start]
     while !queue.isEmpty {
       let hit = queue.removeFirst()
@@ -43,13 +64,12 @@ extension Deriver {
       reached.append(hit)
       for callee in bodies(of: hit).flatMap({ calls(hit.type, $0.uses) }) {
         if processes.contains(callee), callee != start {
-          addNode(callee.anchor, "process", callee.anchor)
-          addLink(start.anchor, callee.anchor, "trigger")
+          met.append(callee)
         } else {
           queue.append(callee)
         }
       }
     }
-    return reached.flatMap { hit in bodies(of: hit).map { (hit.type, $0) } }
+    return (reached.flatMap { hit in bodies(of: hit).map { (hit.type, $0) } }, met)
   }
 }

@@ -18,10 +18,10 @@ struct Structure: Encodable {
   struct Node: Encodable {
     /// 코드 위치를 가리키는 이름이에요. `product/map.json`이 `code`에 이 값을 적어 설명을 붙여요.
     let anchor: String
-    /// `entry`, `screen`, `element`, `process`, `external` 가운데 하나예요.
+    /// `entry`, `screen`, `overlay`, `element`, `process`, `external` 가운데 하나예요.
     let kind: String
     let name: String
-    /// 요소가 놓인 화면의 anchor예요.
+    /// 요소가 놓인 화면이나 위에 뜨는 화면의 anchor예요.
     var parent: String?
     /// 이 노드를 끄는 원격 플래그예요.
     var flags: [String]?

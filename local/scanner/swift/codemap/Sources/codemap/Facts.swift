@@ -30,6 +30,13 @@ struct Facts {
     var writes: [[String]] = []
     var views: [ViewUse] = []
     var lifecycle: [Lifecycle] = []
+    var calls: [Call] = []
+  }
+
+  /// 메서드를 부른 곳이에요.
+  struct Call {
+    let chain: [String]
+    let gates: [[String]]
   }
 
   /// `Button(...)`처럼 대문자 이름을 불러 값을 만든 곳이에요.
@@ -41,12 +48,17 @@ struct Facts {
     let actions: [[String]]
     /// 이 값을 보여 줄지 정하는 `if` 조건과 `disabled` 인자 안의 이름 사슬이에요.
     let reads: [[String]]
+    /// 이 자리를 보려면 참이어야 하는 `if` 조건 안의 이름 사슬이에요.
+    let gates: [[String]]
+    /// `sheet`나 `navigationDestination`이 띄우면 그 노드의 종류예요. 그 자리에 바로 놓았으면 `nil`이에요.
+    let opensAs: String?
   }
 
-  /// `onChange`의 클로저나 `Binding`의 `set` 안에서 쓴 이름 사슬이에요.
+  /// 버튼 없이 메서드를 부르는 수정자나 `Binding`의 `set`이에요.
   struct Lifecycle {
-    /// `of:`에 준 식이나 `get`이 돌려주는 식이에요.
-    let subject: String?
+    /// 언제 불리는지를 사람이 읽는 말로 적은 거예요.
+    let when: String
     let uses: [[String]]
+    let gates: [[String]]
   }
 }
