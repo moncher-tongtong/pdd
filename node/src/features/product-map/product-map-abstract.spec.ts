@@ -80,6 +80,15 @@ describe('결합과 의존', () => {
     expect(withdrawProblems(whole.model, whole.made)).toEqual([]);
   });
 
+  it('들어오는 곳이 있는 기능은 원격 플래그가 없어도 돼요', () => {
+    const { model, made } = featureMap((m) => {
+      m.nodes.push({ id: 'widget', kind: 'entry', label: '위젯', feature: 'style', summary: 's' });
+      m.links.push(link('widget', 'styles', 'navigate'));
+    });
+    expect([...made.core]).toEqual([]);
+    expect(withdrawProblems(model, made)).toEqual([]);
+  });
+
   it('제품의 기능을 모두 끄는 플래그는 제품을 거두는 플래그예요', () => {
     const { model, made } = featureMap((m) => {
       for (const part of m.nodes) {

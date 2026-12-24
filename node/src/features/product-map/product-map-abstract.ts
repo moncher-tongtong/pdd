@@ -148,11 +148,17 @@ export function ownSwitches(feature: Feature, fmap: FeatureMap): string[] {
   return fmap.switches.get(feature.id)!.filter((flag) => !whole.includes(flag));
 }
 
-/** 핵심이 아닌 기능은 가설이 틀리면 거둘 수 있게 구성요소가 모두 한 원격 플래그로 꺼져야 해요. */
+/**
+ * 핵심이 아닌 기능은 가설이 틀리면 거둘 수 있게 구성요소가 모두 한 원격 플래그로 꺼져야 해요. 아이콘이나 위젯처럼 앱에
+ * 들어오는 곳은 사용자의 기기에 남아서 원격으로 끌 수 없으니, 그것이 있는 기능은 따지지 않아요.
+ */
 export function withdrawProblems(model: Model, fmap: FeatureMap): string[] {
+  const entered = new Set(
+    model.nodes.filter(({ kind }) => kind === 'entry').map(({ id }) => fmap.areas.get(id)),
+  );
   const problems: string[] = [];
   for (const { id } of model.features) {
-    if (fmap.core.has(id) || fmap.switches.get(id)!.length) continue;
+    if (fmap.core.has(id) || entered.has(id) || fmap.switches.get(id)!.length) continue;
     const stuck = model.nodes
       .filter((node) => fmap.areas.get(node.id) === id && !node.flags)
       .map((node) => node.id);
