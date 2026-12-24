@@ -13,12 +13,11 @@ TEST_SCHEME = "__NAME__-Workspace"
 SIMULATOR = "iPhone 17e"
 TEST_DERIVED_DATA = ".build/dd-test"
 # 맵이 읽는 제품 코드와 테스트 코드예요. 테스트용 가짜는 읽지 않아요. 태스크는 `set -f`로 셸이 `*`를 펼치지 않게 하고
-# codemap이 읽을 때마다 펼쳐요. 그래야 맵을 띄워 둔 동안 새로 만든 기능 폴더도 잡혀요.
+# codemap이 읽을 때마다 펼쳐요. 그래야 앱을 열어 둔 동안 새로 만든 기능 폴더도 잡혀요.
 APP_SOURCES = "App/Sources Core/Sources Features/*/Sources Features/*/Interface"
 TEST_SOURCES = "Features/*/Tests Tests/Sources"
-MAP_PORT = "8765"
 # Firebase의 플래그와 지표를 맵에 보이려면 커밋하지 않는 mise.local.toml의 [env]에 FIREBASE_PROJECT_ID,
-# GA4_PROPERTY_ID를 적어요. 그러면 맵 서버가 Firebase를 읽어요. 방법은 connect-remote 스킬에 있어요.
+# GA4_PROPERTY_ID를 적어요. 그러면 서버가 Firebase를 읽어요. 방법은 connect-remote 스킬에 있어요.
 
 [tools]
 tuist = "4.214.0"
@@ -27,9 +26,9 @@ node = "24.24.0"
 swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
 periphery = "3.8.0"
-# Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
+# 맵을 검사하는 `pdd`와 Swift 코드에서 맵의 구조를 읽는 `codemap`이 함께 들어 있어요. `pdd`는 위의 node로 돌아요.
 # mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
-"http:codemap" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
+"http:pdd" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 
 # ---------------------------------------------------------------------------------------------------
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
@@ -97,28 +96,13 @@ codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$lates
 description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
 run = """
 set -o pipefail
-mise run --quiet structure | npx --no-install pdd check product/map.json
+mise run --quiet structure | pdd check product/map.json
 """
 
 [tasks.start]
-description = "워크스페이스를 만들어 Xcode로 열고, 맵 서버를 띄워 브라우저에 맵을 열어요. `pdd start`가 이 태스크를 불러요."
+description = "워크스페이스를 만들어 Xcode로 열어요."
 depends = ["hooks"]
-run = ["tuist generate", "mise run map:live"]
-
-[tasks."map:live"]
-description = "맵 서버를 http://127.0.0.1:8765 에 띄우고 브라우저에 열어요. Swift 코드나 product/map.json이 바뀔 때마다 다시 보내요. 열린 탭은 알아서 새로 고쳐져요."
-run = """
-set -e
-mkdir -p "$TEST_DERIVED_DATA/Logs/Test"
-npx --no-install pdd serve --port "$MAP_PORT" &
-server=$!
-trap "kill $server" EXIT
-until curl -s -o /dev/null "http://127.0.0.1:$MAP_PORT"; do kill -0 "$server"; sleep 0.2; done
-open "http://127.0.0.1:$MAP_PORT"
-set -f
-codemap --sources $APP_SOURCES --tests $TEST_SOURCES --results "$TEST_DERIVED_DATA/Logs/Test" \
-  --definition product/map.json --send "http://127.0.0.1:$MAP_PORT" --watch
-"""
+run = "tuist generate"
 
 [tasks.check]
 description = "lint, build, dead, test, map을 차례로 돌려요. 푸시할 때 pre-push 훅이 돌려요."

@@ -66,7 +66,7 @@ def main():
     try:
         payload = json.load(sys.stdin)
         path = (payload.get("tool_input") or {}).get("file_path") or ""
-        if not path.endswith((".ts", ".tsx")) or not os.path.isfile(path):
+        if not path.endswith(".ts") or not os.path.isfile(path):
             return 0
         package = package_dir(path)
         if package is None:

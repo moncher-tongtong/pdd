@@ -9,8 +9,8 @@ import { must } from '../workspace/command.js';
 import { COMMON, talkTo } from './claude.process.js';
 import type { ClaudeBlock, ClaudeEvent } from './claude.process.js';
 
-/** 앱을 내보내거나 끝나지 않는 태스크를 돌리지 못하게 해요. */
-const DENIED = ['Bash(mise run deploy *)', 'Bash(mise run start *)', 'Bash(mise run map:live *)'];
+/** 앱을 내보내거나 Xcode를 여는 태스크를 돌리지 못하게 해요. */
+const DENIED = ['Bash(mise run deploy *)', 'Bash(mise run start *)'];
 
 /** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
 const PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];

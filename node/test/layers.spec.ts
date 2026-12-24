@@ -25,10 +25,10 @@ const featureOf = (path: string): string | undefined => /^features\/([^/]+)\//.e
 const FOLDERS = ['constants', 'dto', 'entities', 'interfaces'];
 
 describe('서버의 층', () => {
-  it('기능마다 모듈, 컨트롤러, 서비스가 하나씩 있어요', () => {
+  it('기능마다 모듈과 서비스가 하나씩 있어요', () => {
     for (const name of readdirSync(join(SRC, 'features'))) {
       const files = readdirSync(join(SRC, 'features', name));
-      for (const part of ['module', 'controller', 'service']) expect(files).toContain(`${name}.${part}.ts`);
+      for (const part of ['module', 'service']) expect(files).toContain(`${name}.${part}.ts`);
     }
   });
 

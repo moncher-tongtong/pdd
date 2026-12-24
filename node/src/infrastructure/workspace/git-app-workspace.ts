@@ -11,8 +11,6 @@ const MAIN = 'main';
 const PRDS = 'product/prd';
 const DEFINITION = 'product/map.json';
 
-const INSTALL_PACKAGES = ['mise', 'exec', '--', 'npm', 'ci'];
-
 /** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
 const LOCAL_SETTINGS = 'mise.local.toml';
 
@@ -56,7 +54,6 @@ export class GitAppWorkspace extends AppWorkspace {
     this.bringLocalSettings(copy);
     await must(['mise', 'trust'], copy, signal);
     await must(['mise', 'install'], copy, signal);
-    await must(INSTALL_PACKAGES, copy, signal);
     await prepare(copy);
     // 충돌하면 표시를 남겨 두고 에이전트가 풀어요. 표시가 든 매니페스트로는 워크스페이스를 만들 수 없어요.
     if (merged) await must(['mise', 'run', 'generate'], copy, signal);
@@ -92,7 +89,6 @@ export class GitAppWorkspace extends AppWorkspace {
     const copy = this.copy(requestId);
     // git에 없는 것은 에이전트가 고쳐도 `restore`가 알 수 없어서 검사하기 전에 새로 갖춰요.
     this.bringLocalSettings(copy);
-    await must(INSTALL_PACKAGES, copy, signal);
     for (const task of ['generate', 'check']) {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
       if (!ok) return { problem: `\`mise run ${task}\`가 실패했어요.\n${tail}` };

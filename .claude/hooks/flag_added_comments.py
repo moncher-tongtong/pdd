@@ -96,7 +96,7 @@ def main():
         tool = payload.get("tool_name")
         tool_input = payload.get("tool_input") or {}
         path = tool_input.get("file_path") or ""
-        if not path.endswith((".ts", ".tsx")):
+        if not path.endswith(".ts"):
             return 0
         response = payload.get("tool_response")
         original = None

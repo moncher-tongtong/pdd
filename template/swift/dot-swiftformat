@@ -144,4 +144,4 @@
 --rules singlePropertyPerLine
 
 # exclude
---exclude .build, **/Derived, node_modules
+--exclude .build, **/Derived

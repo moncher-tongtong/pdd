@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Param, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { DeployFormDto, RequestDeployDto } from './dto/request-deploy.dto.js';
@@ -10,13 +10,6 @@ import { RequestDeployService } from './request-deploy.service.js';
 @UseGuards(TeamGuard)
 export class RequestDeployController {
   constructor(private readonly requestDeployService: RequestDeployService) {}
-
-  @Get()
-  @ApiOperation({ operationId: 'getDeploy', summary: '만든 것을 어떻게 배포할지 내놓아요.' })
-  @ApiOkResponse({ type: RequestDeployDto })
-  getDeploy(@Param('id') id: string): RequestDeployResponse {
-    return this.requestDeployService.find(id);
-  }
 
   @Put()
   @ApiOperation({ operationId: 'putDeploy', summary: '승인을 기다리지 않고 배포할지 골라요.' })

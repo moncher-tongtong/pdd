@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { OWN_PACKAGE } from './local.js';
 import * as scaffold from './scaffold.js';
 import { fetchTemplate } from './template.js';
+
+const MANIFEST = join(import.meta.dirname, '..', 'package.json');
 
 export async function init(args: string[]): Promise<number> {
   const { values } = parseArgs({
@@ -27,9 +28,7 @@ export async function init(args: string[]): Promise<number> {
     console.error(`앱 이름으로 쓸 수 없어요: "${name}". --name에 대문자로 시작하는 영문 이름을 줘요.`);
     return 2;
   }
-  const { version } = JSON.parse(await readFile(join(OWN_PACKAGE, 'package.json'), 'utf8')) as {
-    version: string;
-  };
+  const { version } = JSON.parse(await readFile(MANIFEST, 'utf8')) as { version: string };
   const bundle = values.bundle ?? `com.example.${name.toLowerCase()}`;
   const template = values.template ?? fetchTemplate(values.platform, version);
   if (!template) {
@@ -48,6 +47,6 @@ export async function init(args: string[]): Promise<number> {
     console.log(values.install ? '여기서 멈췄어요. 고친 뒤에 이어서 돌려요.' : '이어서 돌려요.');
     for (const command of left) console.log(`  ${command.join(' ')}`);
   }
-  console.log('다 되면 `pdd start`로 Xcode 워크스페이스와 맵을 열어요.');
+  console.log('다 되면 `mise run start`로 Xcode 워크스페이스를 열어요.');
   return values.install && left.length ? 1 : 0;
 }

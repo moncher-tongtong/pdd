@@ -86,14 +86,16 @@ describe('바로 시작하는 작업', () => {
     expect(() => intake.leave(id)).toThrow('그만둘 수 없어요');
     const open = { label: WORK.label, idea: WORK.body, ...FROM_IDEA };
     requests.open({ ...open, id: 'b', direct: true, author: 'minji', participants: ['minji'] });
-    expect(intake.list()[0]).toMatchObject({ id: 'b', mine: false, joined: false });
-    expect(intake.join('b')).toMatchObject({ joined: true, participants: ['나간 사람', expect.any(String)] });
+    expect(intake.join('b')).toMatchObject({
+      mine: false,
+      joined: true,
+      participants: ['나간 사람', expect.any(String)],
+    });
     expect(intake.leave('b')).toMatchObject({ joined: false });
     stage = 'settled';
     expect(() => intake.join('b')).toThrow(ConflictException);
     requests.open({ ...open, id: 'c' });
     expect(() => intake.join('c')).toThrow('컨펌할 때의 참여자가');
-    expect(intake.list().map((work) => work.id)).toEqual(['b', id]);
   });
 
   it('무엇을 할지 적지 않았거나 Figma가 아닌 주소면 시작하지 않아요', () => {

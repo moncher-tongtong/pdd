@@ -17,16 +17,15 @@ export const isLocal = ({ headers, socket }: Request): boolean =>
 const headersOf = (context: ExecutionContext): Request['headers'] =>
   context.switchToHttp().getRequest<Request>().headers;
 
-/** 다른 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 쿠키는 포트를 가리지 않아서 이 컴퓨터의 다른 포트에 뜬 화면도 막아요. */
-function assertOwnOrigin({ host, origin }: Request['headers']): void {
-  if (origin === undefined || URL.parse(origin)?.host === host) return;
-  throw new ForbiddenException('다른 웹사이트에서는 부를 수 없어요.');
+/** 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 앱과 스캐너는 Origin을 보내지 않아요. */
+function assertNoWebsite({ origin }: Request['headers']): void {
+  if (origin !== undefined) throw new ForbiddenException('웹사이트에서는 부를 수 없어요.');
 }
 
 @Injectable()
 export class OriginGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    assertOwnOrigin(headersOf(context));
+    assertNoWebsite(headersOf(context));
     return true;
   }
 }
@@ -35,7 +34,7 @@ export class OriginGuard implements CanActivate {
 @Injectable()
 export class TeamGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    assertOwnOrigin(headersOf(context));
+    assertNoWebsite(headersOf(context));
     if (acting.getStore()?.member) return true;
     throw new UnauthorizedException('로그인해야 해요.');
   }
@@ -45,7 +44,7 @@ export class TeamGuard implements CanActivate {
 @Injectable()
 export class LocalGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    assertOwnOrigin(headersOf(context));
+    assertNoWebsite(headersOf(context));
     if (isLocal(context.switchToHttp().getRequest<Request>())) return true;
     throw new ForbiddenException('서버를 띄운 컴퓨터에서만 할 수 있어요.');
   }

@@ -191,14 +191,14 @@ describe('앱 저장소의 사본', () => {
     expect(git('merge-base', '--is-ancestor', 'main', workspace.branch('a'))).toBe('');
   });
 
-  it('git에 없는 설정과 패키지는 에이전트가 고쳤어도 검사하기 전에 새로 갖춰요', async () => {
+  it('git에 없는 설정은 에이전트가 고쳤어도 검사하기 전에 새로 갖춰요', async () => {
     writeFileSync(join(app, 'mise.local.toml'), '[env]');
     await open();
     put('mise.local.toml', '[tasks.check]');
     const before = calls();
     await workspace.check('a', signal);
     expect(readFileSync(join(copy, 'mise.local.toml'), 'utf8')).toBe('[env]');
-    expect(calls().slice(before.length)).toMatch(/^mise exec -- npm ci\nmise run generate\nmise run check\n/);
+    expect(calls().slice(before.length)).toMatch(/^mise run generate\nmise run check\n/);
     rmSync(join(app, 'mise.local.toml'));
     await workspace.check('a', signal);
     expect(existsSync(join(copy, 'mise.local.toml'))).toBe(false);

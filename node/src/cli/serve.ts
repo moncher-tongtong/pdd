@@ -34,7 +34,7 @@ export async function serve(args: string[]): Promise<number> {
   if (attached) {
     process.stdin.resume().once('end', () => process.kill(process.pid, 'SIGTERM'));
     tell(url);
-  } else console.log(`${url} 에서 맵을 보여 줘요. 끄려면 Ctrl-C를 눌러요.`);
+  } else console.log(`${url} 에 서버를 띄웠어요. 끄려면 Ctrl-C를 눌러요.`);
   return 0;
 }
 

@@ -9,18 +9,29 @@ swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
 
 [tasks.build]
-description = "서버와 화면, Swift 스캐너를 빌드해요. 화면은 서버 패키지 안에 들어가요."
+description = "서버와 Swift 스캐너를 빌드해요."
 run = [
   "npm --prefix node ci",
   "npm --prefix node run build",
-  "npm --prefix client ci",
-  "npm --prefix client run api",
-  "npm --prefix client run build",
   "swift build -c release --package-path local/scanner/swift/codemap --scratch-path .build/codemap -q",
 ]
 
+[tasks.pack]
+description = "앱 저장소가 받을 `pdd`와 `codemap`을 하나로 묶어요. 빌드한 뒤에 돌려요. 만든 것은 .build/pdd-<버전>-macos-arm64.tar.gz 이에요."
+run = """
+set -e
+rm -rf .build/pdd
+mkdir -p .build/pdd/bin
+npm --prefix node run --silent bundle -- --dir ../.build/pdd/node
+cp -R node/dist/infrastructure/skills node/package.json .build/pdd/
+chmod +x .build/pdd/node/main.mjs
+ln -s ../node/main.mjs .build/pdd/bin/pdd
+cp .build/codemap/release/codemap .build/pdd/bin/
+tar -czf ".build/pdd-$(node -p 'require("./node/package.json").version')-macos-arm64.tar.gz" -C .build/pdd .
+"""
+
 [tasks.check]
-description = "서버, 화면, 스캐너의 포맷, 린트, 타입, 테스트와 맥앱의 포맷, 린트, 편집 훅, 플러그인, 앱 템플릿의 테스트를 돌려요. PR과 main 푸시에서 CI가 돌려요."
+description = "서버, 스캐너의 포맷, 린트, 타입, 테스트와 맥앱의 포맷, 린트, 편집 훅, 플러그인, 앱 템플릿의 테스트를 돌려요. PR과 main 푸시에서 CI가 돌려요."
 run = [
   "python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'",
   "python3 -I -m unittest discover -s plugins/tests -p 'test_*.py'",
@@ -29,13 +40,6 @@ run = [
   "npm --prefix node run lint",
   "npm --prefix node exec -- tsc --noEmit -p node/tsconfig.json",
   "npm --prefix node test",
-  # 화면의 API 코드는 서버가 적은 OpenAPI에서 만들어서 서버를 먼저 빌드해요.
-  "npm --prefix node run build",
-  "npm --prefix client run api",
-  "npm --prefix client run lint",
-  "npm --prefix client exec -- tsc --noEmit -p client/tsconfig.json",
-  "npm --prefix client test",
-  "npm --prefix client run build",
   "swiftformat --lint --quiet local/scanner",
   # 앱에 깔릴 때와 같은 설정으로 봐요.
   "swiftformat --lint --quiet --config template/swift/dot-swiftformat template/swift",
@@ -45,14 +49,3 @@ run = [
   "swiftlint lint --quiet --config template/swift/dot-swiftlint.yml --config app/swiftlint.yml app/App app/Tests",
   "swift test --package-path local/scanner/swift/codemap --scratch-path .build/codemap",
 ]
-
-[tasks.dev]
-description = "화면을 고치면서 봐요. 서버는 3000에, 화면은 5173에 떠요. 화면은 고치면 바로 바뀌어요."
-run = """
-set -e
-npm --prefix node run build
-npm --prefix client run api
-node node/dist/main.js serve &
-trap "kill $!" EXIT
-npm --prefix client run dev
-"""

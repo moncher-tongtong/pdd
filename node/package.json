@@ -1,25 +1,11 @@
 {
-  "name": "@moncher-tongtong/pdd",
+  "name": "pdd",
+  "private": true,
   "version": "0.0.4",
   "description": "코드에서 읽은 구조로 제품 맵을 만들어 보여 주고 코드와 맵이 맞는지 검사해요.",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/moncher-tongtong/pdd.git",
-    "directory": "node"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
   "type": "module",
-  "bin": {
-    "pdd": "dist/main.js"
-  },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "nest build && cp -R ../plugins/swift/skills dist/infrastructure/skills",
+    "build": "nest build && cp package.json dist/ && cp -R ../plugins/swift/skills dist/infrastructure/skills",
     "bundle": "rolldown --config",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" && oxlint --type-aware --deny-warnings src/ test/",

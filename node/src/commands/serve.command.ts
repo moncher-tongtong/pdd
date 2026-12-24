@@ -1,5 +1,4 @@
 import { isIP } from 'node:net';
-import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
@@ -29,7 +28,6 @@ export async function serve({ port, host, name, scans }: Serving): Promise<strin
   });
   app.enableShutdownHooks([], { useProcessExit: true });
   protect(app, name);
-  app.useStaticAssets(join(import.meta.dirname, '..', 'client'));
   await app.listen(port, host);
   const { port: opened } = app.getHttpServer().address() as { port: number };
   const url = `http://${EVERYWHERE.includes(host) ? '127.0.0.1' : host}:${opened}`;
@@ -40,8 +38,6 @@ export async function serve({ port, host, name, scans }: Serving): Promise<strin
 /** 누가 불렀는지 알아보기 전에 거를 것을 걸러요. */
 export function protect(app: NestExpressApplication, name?: string): void {
   app.use(({ headers }: Request, response: Response, next: NextFunction) => {
-    // 계정을 만들기 전에는 이 컴퓨터에서 로그인 없이 써서, 다른 웹사이트가 이 화면을 몰래 얹어 누르게 할 수 있어요.
-    response.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
     if (isOwnName(headers.host, name)) return next();
     response.status(403).json({
       message:
@@ -57,7 +53,7 @@ export function protect(app: NestExpressApplication, name?: string): void {
 }
 
 /**
- * 웹사이트가 자기 도메인을 이 서버로 돌려(DNS rebinding) 방문한 사람의 브라우저에서 부르면 Origin과 Host가 같아서 가드를 지나요.
+ * 웹사이트가 자기 도메인을 이 서버로 돌려(DNS rebinding) 방문한 사람의 브라우저에서 읽으면 Origin이 실리지 않아서 가드를 지나요.
  * 그래서 공개 DNS가 돌릴 수 없는 IP 주소, `localhost`처럼 점이 없는 이름, `.local`, 그리고 띄울 때 적은 도메인만 받아요.
  */
 function isOwnName(host: string | undefined, name?: string): boolean {

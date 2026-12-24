@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { RequestStatusDto } from './dto/request-status.dto.js';
@@ -19,12 +19,5 @@ export class RequestStatusController {
   @ApiOkResponse({ type: [RequestStatusDto] })
   getStatuses(): RequestStatusResponse[] {
     return this.requestStatusService.list();
-  }
-
-  @Get(':id/status')
-  @ApiOperation({ operationId: 'getStatus', summary: '요청 하나의 지금 모습을 내놓아요.' })
-  @ApiOkResponse({ type: RequestStatusDto })
-  getStatus(@Param('id') id: string): RequestStatusResponse {
-    return this.requestStatusService.find(id);
   }
 }

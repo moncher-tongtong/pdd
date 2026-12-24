@@ -14,7 +14,7 @@ enum Repository {
       options: .skipsHiddenFiles,
     )
     return (enumerator?.allObjects ?? []).compactMap { $0 as? URL }
-      .filter { $0.pathExtension == "swift" && !$0.pathComponents.contains("node_modules") }
+      .filter { $0.pathExtension == "swift" }
   }
 
   static func relativePath(of file: URL) -> String {

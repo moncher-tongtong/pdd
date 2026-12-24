@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -17,16 +17,6 @@ import { RequestIntakeService } from './request-intake.service.js';
 @UseGuards(TeamGuard)
 export class RequestIntakeController {
   constructor(private readonly requestIntakeService: RequestIntakeService) {}
-
-  @Get('direct')
-  @ApiOperation({
-    operationId: 'getDirectWorks',
-    summary: '바로 시작한 작업을 나중에 시작한 것부터 내놓아요.',
-  })
-  @ApiOkResponse({ type: [DirectWorkDto] })
-  getDirectWorks(): DirectWorkResponse[] {
-    return this.requestIntakeService.list();
-  }
 
   @Post('direct')
   @ApiOperation({ operationId: 'postDirectWork', summary: '아이디어 없이 작업을 바로 시작해요.' })

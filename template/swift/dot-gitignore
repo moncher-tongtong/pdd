@@ -67,9 +67,6 @@ fastlane/test_output
 Derived/
 DerivedData/
 
-# 내려받은 것
-node_modules/
-
 # 이 컴퓨터에서만 쓰는 mise 설정
 mise.local.toml
 
