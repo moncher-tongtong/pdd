@@ -11,8 +11,6 @@ import { json } from 'node:stream/consumers';
 import type { Submission, Upload } from '../../../features/release/interfaces/app-store.interface.js';
 import { AppleAppStore } from './apple-app.store.js';
 
-vi.setConfig({ testTimeout: 30_000 });
-
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const KEY = {
   issuer: '69a6de70-0000-47e3-e053-5b8c7c11a4d1',

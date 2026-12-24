@@ -30,7 +30,6 @@ const PROJECT = 'aaaaaaaa';
 const REQUEST = '0123abcd';
 const SESSION = '01234567-89ab-cdef-0123-456789abcdef';
 const PATIENCE = { timeout: 10_000 };
-vi.setConfig({ testTimeout: 30_000 });
 
 /** 부른 것을 적어 두고, 검사는 `go` 파일이 생겨야 마쳐요. 스캐너는 `codemap`이 하라는 대로 해요. */
 const mise = (env: object): string => `#!/bin/sh
