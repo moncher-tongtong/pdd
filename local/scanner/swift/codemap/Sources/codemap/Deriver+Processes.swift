@@ -12,10 +12,10 @@ extension Deriver {
     }
     for start in processes {
       let members = reach(from: start, among: processes)
-      let written = Set(members.flatMap { item in item.value.writes.compactMap { resolve(
-        item.owner,
-        $0,
-      ) } })
+      let written = Set(members.flatMap { item in
+        item.value.writes.compactMap { resolve(item.owner, $0) }
+          + item.value.uses.compactMap { changedState(item.owner, $0) }
+      })
       let uses = members.flatMap(\.value.uses)
       flags[start.anchor, default: []].formUnion(cases(of: Structure.flagType, in: uses))
       events[start.anchor, default: []].formUnion(cases(of: Structure.eventType, in: uses))

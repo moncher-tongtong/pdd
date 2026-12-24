@@ -12,13 +12,14 @@ public struct HelloButton: View {
   public var body: some View {
     VStack(spacing: 16) {
       Button("인사하기") { Task { await model.sayHello() } }
-        .disabled(model.isSaying)
+        .disabled(model.saying.isRunning)
       if let greeting = model.greeting {
         Text("\(greeting.text) \(greeting.count)번째 인사예요.")
       }
-      if let problem = model.problem {
+      if let problem = model.saying.problem {
         Text(problem).foregroundStyle(.red)
       }
     }
+    .onDisappear { model.saying.problem = nil }
   }
 }

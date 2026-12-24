@@ -25,6 +25,11 @@ CAUGHT = {
         'let a = b.replacing("<", with: "")\n  .replacing(">", with: "")',
     ],
     "empty_catch": ["do { try a() } catch {}", "do { try a() } catch let error {\n}"],
+    "hand_rolled_progress": [
+        "isSaving = true\ndefer { isSaving = false }",
+        "do { try a() } catch { problem = error.message }",
+        "do { try a() } catch { self.problem = error.localizedDescription }",
+    ],
     "one_type_per_file": [
         "struct A {}\n\nenum B {}",
         "/// 설명이에요.\npublic protocol A {}\n\n@MainActor public final class B {}",
@@ -68,6 +73,12 @@ ALLOWED = {
     "abbreviated_name": ["let request = 1", "let image = 1", "let imagined = 1", "// req를 줄이지 않아요"],
     "chained_string_replacement": ['let a = b.replacing(" ", with: "")', "// a.replacing(b).replacing(c)"],
     "empty_catch": ["do { try a() } catch { failure = error }", "do { try a() } catch is CancellationError {}"],
+    "hand_rolled_progress": [
+        "defer { file.close() }",
+        "do { try a() } catch { failure = error }",
+        "if last == error.message { return }",
+        "let reason = error.localizedDescription\nlogger.error(\"\\(reason)\")",
+    ],
     "one_type_per_file": [
         "struct A {\n  enum B {}\n}\n\nprivate struct C {}\n\nextension A {}",
         'struct A {}\n\nlet a = """\nstruct B {}\n"""',

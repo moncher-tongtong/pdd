@@ -73,6 +73,13 @@ struct ReaderTests {
   }
 
   @Test
+  func `서버에서 받은 값과 시킨 일을 읽는 요소도 그것을 바꾸는 처리가 일으켜요`() {
+    #expect(links("HomeModel.count", "HomeView>LeftView", "trigger"))
+    #expect(links("HomeModel.count", "HomeView>Button(Count)", "trigger"))
+    #expect(!links("HomeModel.buy", "HomeView>LeftView", "trigger"))
+  }
+
+  @Test
   func `사진 보관함과 설정 앱은 바깥 노드예요`() {
     #expect(kinds["Photos"] == "external")
     #expect(kinds["Settings"] == "external")

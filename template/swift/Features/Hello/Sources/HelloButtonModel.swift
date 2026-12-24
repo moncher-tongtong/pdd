@@ -7,8 +7,7 @@ public import Observation
 @Observable
 public final class HelloButtonModel {
   public private(set) var greeting: Greeting?
-  public private(set) var problem: String?
-  public private(set) var isSaying = false
+  public let saying: ApiAction = .init()
   @ObservationIgnored private let api: any HelloApi
   @ObservationIgnored private let events: any EventLog
 
@@ -18,14 +17,9 @@ public final class HelloButtonModel {
   }
 
   public func sayHello() async {
-    isSaying = true
-    defer { isSaying = false }
-    do {
+    await saying.run {
       greeting = try await api.sayHello()
-      problem = nil
       events.log(Event.helloSaid)
-    } catch {
-      problem = error.message
     }
   }
 }

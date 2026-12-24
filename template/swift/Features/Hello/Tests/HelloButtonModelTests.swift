@@ -14,7 +14,7 @@ struct HelloButtonModelTests {
     let model = HelloButtonModel(api: api, events: ConsoleEventLog())
     await model.sayHello()
     #expect(model.greeting == Greeting(text: "Hello!", count: 3))
-    #expect(model.problem == nil)
+    #expect(model.saying.problem == nil)
   }
 
   @Test
@@ -25,6 +25,6 @@ struct HelloButtonModelTests {
     let model = HelloButtonModel(api: api, events: ConsoleEventLog())
     await model.sayHello()
     #expect(model.greeting == nil)
-    #expect(model.problem == "서버에 문제가 생겼어요.")
+    #expect(model.saying.problem == "서버에 문제가 생겼어요.")
   }
 }

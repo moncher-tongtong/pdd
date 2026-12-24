@@ -73,7 +73,9 @@ export interface Contract {
 
 /** 만든 코드가 쓰거나, 앱의 다른 코드에서 가려지면 컴파일되지 않는 이름이에요. */
 const TAKEN = new Set(
-  'ApiClient ApiError ApiRequest Bool Data Date Double Error Int Self String Task URL'.split(' '),
+  'ApiAction ApiClient ApiError ApiLoad ApiRequest Bool Data Date Double Error Int Observation Self String Task URL'.split(
+    ' ',
+  ),
 );
 
 /** 옮기지 못한다고 이미 알린 자리예요. */

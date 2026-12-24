@@ -1,5 +1,5 @@
 import type { Contract, Enum, Field, Request, Struct } from './client-contract.js';
-import { API_CLIENT } from './client-runtime.js';
+import { API_ACTION, API_CLIENT, API_LOAD } from './client-runtime.js';
 
 /** 만든 파일은 모두 이렇게 시작해요. 다른 버전이 만든 파일도 알아보게 바꾸지 않아요. */
 export const MARK = '// `pdd client`';
@@ -40,7 +40,9 @@ const foundation = (types: string[]): string[] =>
 /** 계약을 옮긴 Swift 파일들이에요. 열쇠는 내놓을 폴더에서 본 경로예요. */
 export function swiftFiles({ structs, enums, requests }: Contract): Map<string, string> {
   const files = new Map([
+    ['Sources/ApiAction.swift', `${HEADER}\n\n${API_ACTION}`],
     ['Sources/ApiClient.swift', `${HEADER}\n\n${API_CLIENT}`],
+    ['Sources/ApiLoad.swift', `${HEADER}\n\n${API_LOAD}`],
     ['Sources/Schemas.swift', schemas(structs, enums)],
     // 요청이 하나도 없어도 `ApiTesting`이 비어 있으면 앱이 빌드되지 않아요.
     ['Testing/ApiTesting.swift', `${HEADER}\n`],

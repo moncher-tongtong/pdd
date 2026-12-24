@@ -3,7 +3,7 @@ export const API_CLIENT = String.raw`public import Foundation
 import os
 
 /// 요청이 실패한 까닭이에요.
-public struct ApiError: Error, Equatable, Sendable {
+public struct ApiError: LocalizedError, Equatable, Sendable {
   /// 화면을 떠나는 것처럼 태스크가 취소됐을 때 던져요. 사용자에게 알리지 않아도 돼요.
   public static let cancelled = ApiError(status: nil, message: "요청을 취소했어요.")
 
@@ -15,6 +15,15 @@ public struct ApiError: Error, Equatable, Sendable {
   public init(status: Int?, message: String) {
     self.status = status
     self.message = message
+  }
+
+  public var errorDescription: String? {
+    message
+  }
+
+  /// 사용자에게 보여 줄 까닭이에요. 취소한 것은 알리지 않아서 없어요.
+  static func problem(from error: any Error) -> String? {
+    error as? ApiError == .cancelled || error is CancellationError ? nil : error.localizedDescription
   }
 }
 
@@ -126,5 +135,72 @@ struct ApiRequest {
   let path: [String]
   var query: KeyValuePairs<String, String?> = [:]
   var body: (any Encodable & Sendable)?
+}
+`;
+
+/** 앱의 모델이 화면마다 되풀이하지 않게, 받는 중과 하는 중을 다루는 일을 맡아요. */
+export const API_LOAD = String.raw`public import Observation
+
+/// 서버에서 받아 보여 주는 값이에요. 나중에 받기 시작한 답이 먼저 왔으면 늦게 온 옛 답은 버리고, 못 받으면 까닭을 들고 있어요.
+@MainActor
+@Observable
+public final class ApiLoad<Value> {
+  /// 아직 받지 못했으면 nil이에요. 여기에 바로 넣으면 그 전에 받기 시작한 답은 버려요.
+  public var value: Value? {
+    didSet {
+      // 비어 있을 때 값을 옵셔널로 이어 고치면 넣은 것이 없어도 불려요.
+      guard oldValue != nil || value != nil else { return }
+      settledLoad = latestLoad
+      problem = nil
+    }
+  }
+
+  /// 못 받은 까닭이에요. 사용자에게 그대로 보여 줄 수 있어요.
+  public private(set) var problem: String?
+  @ObservationIgnored private var latestLoad = 0
+  /// 답이 온 것 가운데 가장 나중에 받기 시작한 것이에요.
+  @ObservationIgnored private var settledLoad = 0
+
+  public init() {}
+
+  public func load(_ fetch: @MainActor () async throws -> Value) async {
+    latestLoad += 1
+    let thisLoad = latestLoad
+    do {
+      let loaded = try await fetch()
+      guard thisLoad > settledLoad else { return }
+      value = loaded
+    } catch {
+      guard thisLoad > settledLoad, let reason = ApiError.problem(from: error) else { return }
+      problem = reason
+    }
+    settledLoad = thisLoad
+  }
+}
+`;
+
+export const API_ACTION = String.raw`public import Observation
+
+/// 사용자가 시킨 일이에요. 하는 동안 또 시키면 무시하고, 하지 못하면 까닭을 들고 있어요.
+@MainActor
+@Observable
+public final class ApiAction {
+  public private(set) var isRunning = false
+  /// 하지 못한 까닭이에요. 사용자에게 그대로 보여 줄 수 있어요. 화면을 떠날 때 비워요.
+  public var problem: String?
+
+  public init() {}
+
+  public func run(_ work: @MainActor () async throws -> Void) async {
+    guard !isRunning else { return }
+    isRunning = true
+    defer { isRunning = false }
+    do {
+      try await work()
+      problem = nil
+    } catch {
+      problem = ApiError.problem(from: error)
+    }
+  }
 }
 `;

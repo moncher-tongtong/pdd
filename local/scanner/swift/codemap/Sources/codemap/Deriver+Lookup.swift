@@ -1,5 +1,7 @@
 extension Deriver {
   static let viewKinds: Set<String> = ["View", "UIViewRepresentable"]
+  /// `pdd client`가 만드는 타입과 그 값을 바꾸는 메서드예요. 앱의 코드가 아니라서 읽지 않고, 들고 있는 프로퍼티를 상태로 봐요.
+  static let apiStates = ["ApiLoad": "load", "ApiAction": "run"]
 
   /// 이름이 같은 멤버끼리 모으고 처음 나온 순서로 늘어놓아요.
   func members(of type: String) -> [Facts.Member] {
@@ -36,7 +38,8 @@ extension Deriver {
     return Set(item.properties.map(\.name)).union(item.members.map(\.name))
   }
 
-  /// 이름 사슬을 프로퍼티의 타입을 따라가며 풀어 마지막 이름이 어느 타입의 멤버인지 찾아요.
+  /// 이름 사슬을 프로퍼티의 타입을 따라가며 풀어 마지막 이름이 어느 타입의 멤버인지 찾아요. `ApiLoad`와 `ApiAction`은 그것을 든
+  /// 프로퍼티까지만 따라가요.
   func resolve(_ owner: String, _ chain: [String]) -> Hit? {
     var names = chain.first == "self" ? Array(chain.dropFirst()) : chain
     var current = owner
@@ -51,9 +54,20 @@ extension Deriver {
       }
       let property = types[current]?.properties.last { $0.name == name }
       guard let next = property?.type.flatMap(stored) else { return nil }
+      if Self.apiStates[next] != nil {
+        return Hit(type: current, member: name)
+      }
       current = next
     }
     return nil
+  }
+
+  /// 이름 사슬이 `model.list.load`처럼 바꾸는 `ApiLoad`나 `ApiAction` 프로퍼티예요.
+  func changedState(_ owner: String, _ chain: [String]) -> Hit? {
+    guard let hit = resolve(owner, Array(chain.dropLast())) else { return nil }
+    let property = types[hit.type]?.properties.last { $0.name == hit.member }
+    let state = property?.type.flatMap(stored).flatMap { Self.apiStates[$0] }
+    return state != nil && state == chain.last ? hit : nil
   }
 
   /// 이름 사슬이 부르는 뷰 밖 타입의 메서드예요.

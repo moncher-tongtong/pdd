@@ -135,7 +135,9 @@ describe('client', () => {
     const into = mkdtempSync(join(tmpdir(), 'pdd-'));
     expect(await client([openapiFile(NOTES), into])).toBe(0);
     expect(swiftIn(into)).toEqual([
+      'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
+      'Sources/ApiLoad.swift',
       'Sources/NotesApi.swift',
       'Sources/PeopleApi.swift',
       'Sources/Schemas.swift',
@@ -145,7 +147,9 @@ describe('client', () => {
     ]);
     expect(await client([openapiFile(openapi({})), into])).toBe(0);
     expect(swiftIn(into)).toEqual([
+      'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
+      'Sources/ApiLoad.swift',
       'Sources/Schemas.swift',
       'Testing/ApiTesting.swift',
     ]);
@@ -475,6 +479,84 @@ describe('client', () => {
         'nil 테스트가 정하지 않은 함수를 불렀어요: FakeNotesApi.onReadNote',
         '404 없어요.',
         '7',
+      ]);
+    },
+    60_000,
+  );
+
+  it.skipIf(process.platform !== 'darwin')(
+    '늦게 온 옛 답은 버리고, 하는 동안 또 시킨 일은 무시하고, 안 되면 까닭을 알려요',
+    async () => {
+      const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+      await client([openapiFile(NOTES), into]);
+      const main = built(
+        into,
+        String.raw`
+        import Api
+
+        let titles = ApiLoad<[String]>()
+        var answers: [CheckedContinuation<[String], any Error>] = []
+        let load = { await titles.load { try await withCheckedThrowingContinuation { answers.append($0) } } }
+        let early = Task { await load() }
+        await Task.yield()
+        let late = Task { await load() }
+        await Task.yield()
+        answers[1].resume(returning: ["새것"])
+        await late.value
+        answers[0].resume(returning: ["옛것"])
+        await early.value
+        print(titles.value ?? [], titles.problem ?? "nil")
+        let missed = Task { await load() }
+        await Task.yield()
+        answers[2].resume(throwing: ApiError(status: 500, message: "못 받았어요."))
+        await missed.value
+        print(titles.value ?? [], titles.problem ?? "nil")
+        let left = Task { await load() }
+        await Task.yield()
+        titles.value = ["고친 것"]
+        answers[3].resume(throwing: ApiError(status: 500, message: "늦었어요."))
+        await left.value
+        print(titles.value ?? [], titles.problem ?? "nil")
+        await titles.load { throw ApiError.cancelled }
+        await titles.load { throw CancellationError() }
+        print(titles.problem ?? "nil")
+
+        let numbers = ApiLoad<[Int]>()
+        var counts: [CheckedContinuation<[Int], any Error>] = []
+        let count = { await numbers.load { try await withCheckedThrowingContinuation { counts.append($0) } } }
+        let first = Task { await count() }
+        await Task.yield()
+        numbers.value?.append(1)
+        let second = Task { await count() }
+        await Task.yield()
+        counts[1].resume(throwing: ApiError.cancelled)
+        await second.value
+        counts[0].resume(returning: [2])
+        await first.value
+        print(numbers.value ?? [])
+
+        let saving = ApiAction()
+        var saved = 0
+        await saving.run {
+          print(saving.isRunning)
+          await saving.run { saved += 1 }
+          throw ApiError(status: 409, message: "이미 있어요.")
+        }
+        print(saved, saving.isRunning, saving.problem ?? "nil")
+        await saving.run { saved += 1 }
+        print(saved, saving.isRunning, saving.problem ?? "nil")
+        `,
+      );
+      const { stdout } = await promisify(execFile)(main);
+      expect(stdout.trim().split('\n')).toEqual([
+        '["새것"] nil',
+        '["새것"] 못 받았어요.',
+        '["고친 것"] nil',
+        'nil',
+        '[2]',
+        'true',
+        '0 false 이미 있어요.',
+        '1 false nil',
       ]);
     },
     60_000,

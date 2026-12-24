@@ -42,6 +42,14 @@ enum Fixture {
               .accessibilityLabel("Buy")
               .disabled(model.busy)
           }
+          if let left = model.left.value {
+            LeftView(left: left)
+          }
+          Button("Count") { model.count() }
+            .disabled(model.counting.isRunning)
+          if let problem = model.counting.problem {
+            Text(problem)
+          }
         }
         .onChange(of: scenePhase) { model.refresh() }
       }
@@ -109,6 +117,8 @@ enum Fixture {
       let items: ItemModel = .init()
       let failure: ErrorModel = .init()
       private let library: any Saving = Library()
+      let left: ApiLoad<Int> = .init()
+      let counting = ApiAction()
 
       var failed: Bool { failure.error != nil }
       var canBuy: Bool { Flag.checkout.isOn }
@@ -119,6 +129,10 @@ enum Fixture {
 
       private func load() {
         failure.error = nil
+      }
+
+      func count() {
+        counting.run { left.load { api.left() } }
       }
 
       func buy() {

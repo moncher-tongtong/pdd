@@ -61,6 +61,11 @@ custom_rules:
     regex: '\bcatch\s*(?:let\s+\w+\s*)?\{\s*\}'
     excluded_match_kinds: *not_code
     message: "실패를 버리지 않아요. 사용자가 알아야 하면 모델의 상태로 드러내고, 아니면 로그로 남겨요."
+  hand_rolled_progress:
+    regex: '\bdefer\s*\{\s*(?:self\.)?\w+\s*=\s*false\s*\}|(?:^|[{;])\s*[\w.]+\s*=\s*error\.(?:message|localizedDescription)\b'
+    excluded: "Core/"
+    excluded_match_kinds: *not_code
+    message: "하는 중인지와 실패한 까닭을 직접 다루지 않아요. 받아서 보여 주는 값은 `Api`의 `ApiLoad`에, 사용자가 시킨 일은 `ApiAction`에 맡겨요."
   one_type_per_file:
     regex: '\A(?>"""[\s\S]*?"""|/\*[\s\S]*?\*/|[\s\S])*?^(?:@[\w.]+(?:\([^\n]*?\))?[ \t]+)*(?:(?:public|package|internal|open|final|nonisolated|indirect)[ \t]+)*(?:struct|class|enum|actor|protocol)[ \t]+\w(?>"""[\s\S]*?"""|/\*[\s\S]*?\*/|[\s\S])*?^((?:@[\w.]+(?:\([^\n]*?\))?[ \t]+)*(?:(?:public|package|internal|open|final|nonisolated|indirect)[ \t]+)*(?:struct|class|enum|actor|protocol)[ \t]+\w)'
     capture_group: 1
