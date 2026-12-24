@@ -4,7 +4,7 @@ import Testing
 @testable import PDD
 
 @MainActor
-struct BoardScrollerTests {
+final class BoardScrollerTests {
   private let scroller: BoardScroller = .init(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
   private let window: NSWindow
 
@@ -25,6 +25,9 @@ struct BoardScrollerTests {
     scroller.resize(to: CGSize(width: 400, height: 3000))
     scroller.layoutSubtreeIfNeeded()
   }
+
+  /// 기다리지 않는 테스트는 끝난 뒤 다른 스레드에서 해제돼요. 그때 화면이 갱신되면 앱이 꺼져서 창은 메인에서 놓아요.
+  isolated deinit {}
 
   /// 창의 한 자리에 보이는 내용의 자리예요.
   private func content(at point: CGPoint) -> CGPoint {
@@ -76,7 +79,7 @@ struct BoardScrollerTests {
   @Test
   func `보이게 옮긴 곳은 판이 좁아져도 보이고, 고른 것을 풀거나 사람이 판을 옮긴 뒤에는 따라가지 않아요`() async throws {
     let target = CGRect(x: 100, y: 2000, width: 200, height: 60)
-    for release in [{ scroller.reveal(nil) }, { scroller.fit() }] {
+    for release in [{ self.scroller.reveal(nil) }, { self.scroller.fit() }] {
       try await resize(height: 600)
       scroller.reveal(target)
       try await resize(height: 300)
