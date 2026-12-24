@@ -1,34 +1,34 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { userInfo } from 'node:os';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { shapeErrors } from '../../utils/shape.util.js';
+import { AccountService, actor } from '../account/account.service.js';
+import type { Person } from '../account/entities/account.entity.js';
+import type { AccountResponse, InviteResponse } from '../account/interfaces/account-response.interface.js';
 import { FIRST_POLICIES, OWNER, TEAM_SPECS } from './constants/team.constant.js';
-import type { Member, Need, Policy, Role, Team } from './entities/team.entity.js';
+import type { Member, Policy, Role, Team } from './entities/team.entity.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
 
 const newId = (): string => randomUUID().slice(0, 8);
 
-/** 지금 처리하는 요청을 부른 사람이에요. 요청 없이 서버가 스스로 하는 일이면 비어 있고, 서버를 띄운 사람이 한 것으로 봐요. */
-export const acting = new AsyncLocalStorage<{ member?: string }>();
-
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
 export class TeamService {
-  constructor(private readonly teamRepository: TeamRepository) {}
+  constructor(
+    private readonly teamRepository: TeamRepository,
+    private readonly accountService: AccountService,
+    private readonly place: Place,
+  ) {}
 
-  /** 가드를 빠뜨린 자리가 있어도 로그인하지 않은 사람을 주인으로 보지 않아요. */
   find(): TeamResponse {
-    const { member: me } = acting.getStore() ?? { member: OWNER };
-    if (!me) throw new UnauthorizedException('로그인해야 해요.');
+    const me = actor();
     const team = this.team();
     return {
       ...team,
@@ -42,25 +42,13 @@ export class TeamService {
     return this.team().members.find((member) => member.id === id);
   }
 
-  memberWith(email: string): Member | undefined {
-    return this.team().members.find((member) => member.email?.toLowerCase() === email.toLowerCase());
+  accounts(): AccountResponse[] {
+    return this.team().members.map(({ id }) => this.accountService.find(id));
   }
 
-  existing(id: string): Member {
-    const member = this.member(id);
-    if (!member) throw new NotFoundException('이미 지워졌어요.');
-    return member;
-  }
-
-  /** 계정을 만든 사람이 스스로 적은 이름과 이메일이에요. */
-  introduce(id: string, told: Required<Pick<Member, 'name' | 'email'>>): void {
-    const team = this.team();
-    this.keep({ ...team, members: replaced(team.members, { ...this.existing(id), ...told }) }, id);
-  }
-
-  assertOwner(): void {
-    const { locked } = this.find();
-    if (locked) throw new ForbiddenException(locked);
+  invite(id: string): InviteResponse {
+    this.assertOwner();
+    return this.accountService.invite(this.existing(id).id, actor());
   }
 
   addRole(form: unknown): TeamResponse {
@@ -85,14 +73,13 @@ export class TeamService {
   }
 
   addMember(form: unknown): TeamResponse {
-    const member = { ...shaped<Omit<Member, 'id'>>(form, 'member'), id: newId() };
+    const member = { ...shaped<Pick<Member, 'name' | 'roles'>>(form, 'member'), id: newId() };
     return this.save((team) => ({ ...team, members: [...team.members, member] }));
   }
 
   editMember(id: string, form: unknown): TeamResponse {
-    const member = { ...shaped<Omit<Member, 'id'>>(form, 'member'), id };
-    if (this.member(id)?.email && !member.email)
-      throw new BadRequestException('이메일로 로그인해서 비울 수 없어요.');
+    const { roles } = shaped<Pick<Member, 'roles'>>(form, 'seat');
+    const member = { ...this.existing(id), roles };
     return this.save((team) => ({ ...team, members: replaced(team.members, member) }));
   }
 
@@ -101,7 +88,7 @@ export class TeamService {
     this.assertOwner();
     if (id === OWNER) throw new ConflictException('서버를 띄운 사람은 뺄 수 없어요.');
     const team = this.team();
-    this.keep({ ...team, members: without(team.members, id) }, this.find().me);
+    this.keep({ ...team, members: without(team.members, id) });
     return this.find();
   }
 
@@ -130,37 +117,41 @@ export class TeamService {
     const next = change(team);
     const shorter = shorterThan(team, next);
     if (shorter) throw new ConflictException(shorter);
-    this.keep(next, this.find().me);
+    this.keep(next);
     return this.find();
   }
 
-  private team(): Team {
-    const team = { ...alone(), ...this.teamRepository.latest() };
-    return { ...team, policies: handedOver(team) };
+  private existing(id: string): Member {
+    const member = this.member(id);
+    if (!member) throw new NotFoundException('이미 지워졌어요.');
+    return member;
   }
 
-  private keep(team: Team, author: string): void {
+  private assertOwner(): void {
+    const { locked } = this.find();
+    if (locked) throw new ForbiddenException(locked);
+  }
+
+  private team(): Team {
+    return this.teamRepository.latest(this.place.id);
+  }
+
+  private keep(team: Team): void {
     const problem = conflictIn(team);
     if (problem) throw new ConflictException(problem);
-    this.teamRepository.add(team, author);
+    this.teamRepository.add(this.place.id, team, actor());
   }
 }
 
-/** 아직 아무것도 정하지 않았을 때예요. 서버를 띄운 사람이 혼자 모두 결정해요. */
-function alone(): Team {
+/** 새 프로젝트의 팀이에요. 만든 사람이 혼자 모두 결정해요. */
+export function foundedBy(founder: Person): Team {
   const role = { id: 'planner', label: '기획' };
   return {
     roles: [role],
-    members: [{ id: OWNER, name: userInfo().username, roles: [role.id] }],
+    members: [{ ...founder, roles: [role.id] }],
     policies: FIRST_POLICIES.map((policy) => ({ ...policy, needs: [{ role: role.id, count: 1 }] })),
     ideaQuorum: 1,
   };
-}
-
-/** 역할이 PRD를 확정하던 때의 팀이면 그 역할에게 처음 정해 둔 결정을 모두 맡겨요. */
-function handedOver({ policies }: Team): Policy[] {
-  const old = (policies as { kind?: string; needs: Need[] }[]).find(({ kind }) => kind === 'prd');
-  return old ? FIRST_POLICIES.map((policy) => ({ ...policy, needs: old.needs })) : policies;
 }
 
 /** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
@@ -198,8 +189,6 @@ function conflictIn({ roles, members, policies }: Team): string | undefined {
   if (role) return `이름이 같은 역할이 있어요: ${role}`;
   const policy = twice(policies.map(({ label }) => label));
   if (policy) return `이름이 같은 결정이 있어요: ${policy}`;
-  const email = twice(members.flatMap((member) => (member.email ? [member.email.toLowerCase()] : [])));
-  if (email) return `이메일이 같은 사람이 있어요: ${email}`;
   const known = (id: string): boolean => roles.some((item) => item.id === id);
   if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
   for (const { label, needs } of policies) {

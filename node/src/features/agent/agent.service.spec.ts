@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { SqliteAgentRepository } from '../../infrastructure/sqlite/sqlite-agent.repository.js';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { acting, TeamService } from '../team/team.service.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
+import { teamIn } from '../../../test/base.js';
+import { acting } from '../account/account.service.js';
+import type { TeamService } from '../team/team.service.js';
 import { AgentService } from './agent.service.js';
 import type { Agent, Agents } from './interfaces/agents.interface.js';
 
@@ -26,8 +28,8 @@ afterEach(() => {
 });
 
 function started(): AgentService {
-  const database = new SqliteDatabase(join(root, 'pdd.db'));
-  team = new TeamService(new SqliteTeamRepository(database));
+  const database = new ProjectDatabase(join(root, 'pdd.db'));
+  team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   const agents = {
     claude: { name: 'Claude Code', blocked: async () => undefined } as Agent,
     codex: {

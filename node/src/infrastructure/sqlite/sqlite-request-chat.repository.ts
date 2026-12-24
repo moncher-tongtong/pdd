@@ -1,10 +1,10 @@
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { ChatMessage } from '../../features/request-chat/entities/request-chat.entity.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteRequestChatRepository extends RequestChatRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 

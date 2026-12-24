@@ -1,7 +1,8 @@
 import type { Team } from '../entities/team.entity.js';
 
+/** 사람의 이름과 이메일은 사람마다 하나라서 팀과 함께 적지 않고, 꺼낼 때 붙여요. */
 export abstract class TeamRepository {
-  /** 누가 바꿨는지와 함께 쌓아요. 앞의 것은 지우지 않아요. */
-  abstract add(team: Team, author: string): void;
-  abstract latest(): Team | undefined;
+  /** 누가 바꿨는지와 함께 쌓아요. 앞의 것은 지우지 않아요. 처음 보는 사람이면 이 서버의 사람으로도 더해요. */
+  abstract add(project: string, team: Team, author: string): void;
+  abstract latest(project: string): Team;
 }

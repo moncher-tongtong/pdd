@@ -46,13 +46,15 @@ describe('서버의 층', () => {
     const reached = sources
       .filter(({ file }) => inside(file, 'commands') || !file.includes('/'))
       .filter(({ from }) => inside(from, 'features') || inside(from, 'infrastructure'));
-    expect(reached.filter(({ from }) => !/^features\/.*\.(module|service)\.js$/.test(from))).toEqual([]);
+    // 프로젝트마다 띄우는 앱에 넘겨야 해서, 함께 쓰는 파일만은 알아요.
+    const known = /^(features\/.*\.(module|service)|infrastructure\/sqlite\/shared(\.module|-database))\.js$/;
+    expect(reached.filter(({ from }) => !known.test(from))).toEqual([]);
   });
 
-  it('명령은 모두 앱 모듈을 거쳐요', () => {
+  it('명령은 모두 서버 모듈을 거쳐요', () => {
     const commands = readdirSync(join(SRC, 'commands')).filter((file) => !file.endsWith('.spec.ts'));
     const through = sources
-      .filter(({ from }) => from === 'app.module.js')
+      .filter(({ from }) => from === 'server.module.js' || from === 'empty-project.js')
       .map(({ file }) => file.replace(/^commands\//, ''));
     expect(commands.filter((file) => !through.includes(file))).toEqual([]);
   });
@@ -105,11 +107,11 @@ describe('서버의 층', () => {
     expect(reached).toEqual([]);
   });
 
-  it('터미널에서 받는 곳은 Node 내장 모듈과 명령만 알아서 NestJS 없이 시작해요', () => {
+  it('터미널에서 받는 곳은 Node 내장 모듈과 자리, 명령만 알아서 NestJS 없이 시작해요', () => {
     const reached = sources
       .filter(({ file }) => inside(file, 'cli'))
       .filter(({ from }) => !from.startsWith('node:') && !inside(from, 'cli'));
-    expect(reached.filter(({ from }) => !/^commands\/[^/]+\.command\.js$/.test(from))).toEqual([]);
+    expect(reached.filter(({ from }) => !/^(place|commands\/[^/]+\.command)\.js$/.test(from))).toEqual([]);
   });
 
   it('맵의 계산은 NestJS도 두는 곳도 몰라요', () => {

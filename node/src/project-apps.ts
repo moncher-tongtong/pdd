@@ -1,0 +1,90 @@
+import type { ServerResponse } from 'node:http';
+import { Injectable } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Handler } from 'express';
+import { appAt } from './app.module.js';
+import { AccountService, acting } from './features/account/account.service.js';
+import { CodeStructureService } from './features/code-structure/code-structure.service.js';
+import { DirectoryService } from './features/directory/directory.service.js';
+import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
+import type { Place } from './place.js';
+import { isLocal } from './utils/loopback.util.js';
+
+interface Running {
+  app: NestExpressApplication;
+  /** 아직 답하고 있는 것이에요. 닫을 때 이어서 알리던 화면까지 함께 끊어요. */
+  answering: Set<ServerResponse>;
+  isScanned: boolean;
+}
+
+/** 프로젝트마다 앱을 하나씩 띄우고, 그 프로젝트를 부른 것을 넘겨요. */
+@Injectable()
+export class ProjectApps implements OnModuleDestroy {
+  /** 스캐너가 구조를 보낼 주소예요. 알려 주지 않으면 스캐너를 띄우지 않아요. */
+  url?: string;
+
+  private readonly running = new Map<string, Promise<Running>>();
+
+  constructor(
+    private readonly database: SharedDatabase,
+    private readonly accountService: AccountService,
+    private readonly directoryService: DirectoryService,
+  ) {}
+
+  /** 처음 부를 때 띄워요. 띄우지 못하면 다음에 부를 때 다시 해요. */
+  opened(place: Place): Promise<Running> {
+    const kept = this.running.get(place.id);
+    if (kept) return kept;
+    // 부른 사람의 요청 안에서 띄워도, 서버가 스스로 하는 일은 그 사람이 한 것이 되지 않게 해요.
+    const starting = acting.exit(() => this.start(place));
+    this.running.set(place.id, starting);
+    starting.catch(() => this.running.delete(place.id));
+    return starting;
+  }
+
+  /**
+   * `/projects/:id` 아래를 그 프로젝트의 앱에 넘겨요.
+   *
+   * 이 컴퓨터에서 부른 것은 볼 수 없는 사람이어도 까닭과 함께 넘겨요. 로그인하지 않는 스캐너가 구조를 보낼 수 있어야 해요.
+   */
+  readonly handle: Handler = async (request, response, next) => {
+    const id = request.params.id as string;
+    const member = this.accountService.callerOf(request);
+    const refused = this.directoryService.refusal(id, member);
+    const place = this.directoryService.place(id);
+    if (refused && !(place && isLocal(request))) {
+      response.status(refused.getStatus()).json(refused.getResponse());
+      return;
+    }
+    const running = await this.opened(place!);
+    if (!refused) this.scan(id, running);
+    running.answering.add(response);
+    response.once('close', () => running.answering.delete(response));
+    const app = running.app.getHttpAdapter().getInstance() as Handler;
+    acting.run({ member, refused }, () => app(request, response, next));
+  };
+
+  async onModuleDestroy(): Promise<void> {
+    const all = await Promise.all(this.running.values());
+    for (const { answering } of all) for (const response of answering) response.destroy();
+    await Promise.all(all.map(({ app }) => app.close()));
+  }
+
+  private async start(place: Place): Promise<Running> {
+    const app = await NestFactory.create<NestExpressApplication>(
+      appAt(place, this.database, this.accountService),
+      // 글은 바깥에서 이미 읽었고, 한 프로젝트를 띄우지 못해도 서버는 꺼지지 않아요.
+      { bodyParser: false, abortOnError: false },
+    );
+    return { app: await app.init(), answering: new Set(), isScanned: false };
+  }
+
+  /** 아무도 보지 않는 프로젝트의 코드는 읽지 않게, 들어온 사람이 처음 부를 때 띄워요. */
+  private scan(id: string, running: Running): void {
+    if (running.isScanned || !this.url) return;
+    running.isScanned = true;
+    void acting.exit(() => running.app.get(CodeStructureService).scan(`${this.url}/projects/${id}`));
+  }
+}

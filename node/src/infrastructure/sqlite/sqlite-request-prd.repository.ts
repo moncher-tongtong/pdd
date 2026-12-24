@@ -1,9 +1,9 @@
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteRequestPrdRepository extends RequestPrdRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 

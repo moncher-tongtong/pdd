@@ -1,49 +1,41 @@
-import { tmpdir } from 'node:os';
-import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { TestingModuleBuilder } from '@nestjs/testing';
+import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 import { appAt } from '../src/app.module.js';
+import { AccountService, acting } from '../src/features/account/account.service.js';
+import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { ProductMapService } from '../src/features/product-map/product-map.service.js';
 import { CodeStructureRepository } from '../src/features/code-structure/interfaces/code-structure-repository.interface.js';
 import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
-import { SqliteDatabase } from '../src/infrastructure/sqlite/sqlite-database.js';
-import { Place } from '../src/place.js';
-
-/** 홈 폴더의 저장소를 건드리지 않게 메모리에만 적어요. */
-const testing = (): TestingModuleBuilder =>
-  Test.createTestingModule({ imports: [appAt(new Place(tmpdir(), tmpdir()))] })
-    .overrideProvider(SqliteDatabase)
-    .useValue(new SqliteDatabase(':memory:'));
+import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
+import { projectAt, served } from './server.js';
+import type { Served } from './server.js';
 
 describe('서버', () => {
-  let app: INestApplication<App>;
-
+  let on: Served;
   beforeEach(async () => {
-    const module = await testing().compile();
-    app = module.createNestApplication();
-    await app.init();
+    on = await served();
   });
+  afterEach(() => on.close());
 
-  afterEach(async () => {
-    await app.close();
-  });
+  const ask = (method: 'get' | 'post' | 'put', path: string): request.Test =>
+    request(on.server)[method](on.at + path);
 
   it('받은 것이 없으면 무엇을 기다리는지 알려요', async () => {
-    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map).toBeUndefined();
     expect(body.problems).toHaveLength(2);
   });
 
   it('정의와 구조를 받으면 맵을 내놓아요', async () => {
     const { definition, structure } = split();
-    await request(app.getHttpServer()).put('/api/definition').send(definition).expect(204);
-    await request(app.getHttpServer()).put('/api/structure').send(structure).expect(204);
-    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    await ask('put', '/api/definition').send(definition).expect(204);
+    await ask('put', '/api/structure').send(structure).expect(204);
+    const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map.features.map((feature: { id: string }) => feature.id)).toEqual(['shoot', 'style']);
     expect(body.problems).toEqual([
       'features (style): 구성요소를 모두 끄는 원격 플래그가 없어서 거둘 수 없어요 (camera.dial, styles, store)',
@@ -51,23 +43,23 @@ describe('서버', () => {
   });
 
   it('깨진 정의는 받아 두고 문제로 보여 줘요', async () => {
-    await request(app.getHttpServer()).put('/api/definition').send({ title: '맵' }).expect(204);
-    await request(app.getHttpServer()).put('/api/structure').send(split().structure).expect(204);
-    const { body } = await request(app.getHttpServer()).get('/api/map').expect(200);
+    await ask('put', '/api/definition').send({ title: '맵' }).expect(204);
+    await ask('put', '/api/structure').send(split().structure).expect(204);
+    const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map).toBeUndefined();
     expect(body.problems).toContain('$.lines: 꼭 적어야 해요');
   });
 
   it('약속한 모양이 아닌 구조는 받지 않아요', async () => {
-    const { body } = await request(app.getHttpServer()).put('/api/structure').send({ nodes: [] }).expect(400);
+    const { body } = await ask('put', '/api/structure').send({ nodes: [] }).expect(400);
     expect(body.message).toContain('$.links: 꼭 적어야 해요');
   });
 
   it('새로 받을 때마다 열린 화면에 알려요', async () => {
     let told = 0;
-    app.get(ProductMapService).changes.subscribe(() => (told += 1));
-    await request(app.getHttpServer()).put('/api/definition').send(split().definition).expect(204);
-    await request(app.getHttpServer()).put('/api/structure').send(split().structure).expect(204);
+    (await projectAt(on, on.at)).get(ProductMapService).changes.subscribe(() => (told += 1));
+    await ask('put', '/api/definition').send(split().definition).expect(204);
+    await ask('put', '/api/structure').send(split().structure).expect(204);
     expect(told).toBe(2);
   });
 
@@ -76,78 +68,49 @@ describe('서버', () => {
       ...FOUND,
       flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
     };
-    await request(app.getHttpServer()).put('/api/structure').send(structure).expect(204);
-    const { body: flags } = await request(app.getHttpServer()).get('/api/flags').expect(200);
+    await ask('put', '/api/structure').send(structure).expect(204);
+    const { body: flags } = await ask('get', '/api/flags').expect(200);
     expect(flags).toEqual({
       flags: [{ key: 'hello', state: 'unknown' }],
       stale: [],
       notes: ['플래그를 읽을 원격을 잇지 않았어요'],
     });
-    const { body: metrics } = await request(app.getHttpServer()).get('/api/metrics').expect(200);
+    const { body: metrics } = await ask('get', '/api/metrics').expect(200);
     expect(metrics).toEqual({ events: [], notes: ['지표를 읽을 원격을 잇지 않았어요'] });
   });
 
   it('잇는 원격은 바꿔 끼울 수 있어요', async () => {
-    const module = await testing()
-      .overrideProvider(FlagSource)
-      .useValue({ read: async () => ({ hello: 'off' }) })
-      .compile();
-    const other = module.createNestApplication();
-    await other.init();
     const structure = {
       ...FOUND,
       flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
     };
-    await request(other.getHttpServer()).put('/api/structure').send(structure).expect(204);
-    const { body } = await request(other.getHttpServer()).get('/api/flags').expect(200);
-    expect(body.flags).toEqual([{ key: 'hello', state: 'off' }]);
-    await other.close();
+    const flags = await answered('/api/flags', (module) =>
+      module
+        .overrideProvider(FlagSource)
+        .useValue({ read: async () => ({ hello: 'off' }) })
+        .overrideProvider(CodeStructureRepository)
+        .useValue({ find: () => structure }),
+    );
+    expect(flags).toMatchObject({ flags: [{ key: 'hello', state: 'off' }] });
   });
 
   it('웹사이트가 시킨 대화는 받지 않아요', async () => {
     const reply = (headers: Record<string, string>) =>
-      request(app.getHttpServer()).post('/api/requests/none/chat/reply').set(headers);
+      ask('post', '/api/requests/none/chat/reply').set(headers);
     await reply({ Origin: 'https://evil.example' }).expect(403);
-    await reply({ Host: 'evil.example' }).expect(401);
+    await reply({ Host: 'evil' }).expect(401);
     await reply({ Origin: 'http://localhost:3000', Host: 'localhost:3000' }).expect(403);
     await reply({ Host: 'localhost:3000' }).expect(404);
-    const rewrite = request(app.getHttpServer()).post('/api/requests/none/prd');
+    const rewrite = ask('post', '/api/requests/none/prd');
     await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
-    const scan = request(app.getHttpServer()).put('/api/structure').send(split().structure);
-    await scan.set({ Host: 'evil.example' }).expect(403);
+    const scan = ask('put', '/api/structure').send(split().structure);
+    await scan.set({ Host: 'evil' }).expect(401);
   });
 
-  it('첫 계정을 만들면 로그인한 사람만 쓰고, 스캐너는 그대로 보내요', async () => {
-    const server = app.getHttpServer();
-    const account = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
-    await request(server).post('/api/account').set({ Host: 'pdd.example' }).send(account).expect(403);
-    const opened = await request(server).post('/api/account').send(account).expect(201);
-    expect(opened.body).toMatchObject({ state: 'signed-in', name: '민지' });
-    const [cookie] = opened.get('Set-Cookie')!;
-    expect(cookie).toMatch(/^pdd_[0-9a-f]{8}=.+; Max-Age=\d+; .*HttpOnly; SameSite=Strict$/);
-
-    const open = ['/api/session', '/api/account', '/api/definition', '/api/structure'];
-    const guarded = Object.entries(describeApi(app).paths).filter(([path]) => !open.includes(path));
-    for (const [path, methods] of guarded)
-      for (const method of Object.keys(methods) as ('get' | 'post' | 'put' | 'delete')[])
-        await request(server)[method](path).expect(401);
-    await request(server).put('/api/structure').send(split().structure).expect(204);
-    const { body: team } = await request(server).get('/api/team').set({ Cookie: cookie }).expect(200);
-    expect(team.members).toMatchObject([{ id: team.me, name: '민지', email: 'minji@example.com' }]);
-
-    await request(server).delete('/api/session').set({ Cookie: cookie }).expect(204);
-    await request(server).get('/api/team').set({ Cookie: cookie }).expect(401);
-    const { body: session } = await request(server).get('/api/session').expect(200);
-    expect(session).toMatchObject({ state: 'signed-out' });
-  });
-
-  it('맵의 모양을 OpenAPI로 적어요', () => {
-    const { paths, components } = describeApi(app);
+  it('프로젝트 안의 일을 OpenAPI로 적어요', async () => {
+    const { paths, components } = describeApi(await projectAt(on, on.at));
     expect(new Set(Object.keys(paths))).toEqual(
       new Set([
-        '/api/session',
-        '/api/account',
-        '/api/account/password',
         '/api/team/accounts',
         '/api/team/members/{id}/invite',
         '/api/definition',
@@ -217,16 +180,31 @@ describe('서버', () => {
 
   it('맵은 메모리에 둔 정의와 구조를 읽어 계산해요', async () => {
     const { definition, structure } = split();
-    const module = await testing()
-      .overrideProvider(ProductDefinitionRepository)
-      .useValue({ find: () => ({ value: definition }) })
-      .overrideProvider(CodeStructureRepository)
-      .useValue({ find: () => structure })
-      .compile();
-    const other = module.createNestApplication();
-    await other.init();
-    const { body } = await request(other.getHttpServer()).get('/api/map').expect(200);
-    expect(body.map.title).toBe('맵');
-    await other.close();
+    const map = await answered('/api/map', (module) =>
+      module
+        .overrideProvider(ProductDefinitionRepository)
+        .useValue({ find: () => ({ value: definition }) })
+        .overrideProvider(CodeStructureRepository)
+        .useValue({ find: () => structure }),
+    );
+    expect(map).toMatchObject({ map: { title: '맵' } });
   });
+
+  /** 프로젝트의 앱에서 몇 가지를 바꿔 끼우고, 서버를 띄운 사람이 물었을 때의 답이에요. */
+  async function answered(
+    path: string,
+    replaced: (module: TestingModuleBuilder) => TestingModuleBuilder,
+  ): Promise<unknown> {
+    const place = on.app.get(DirectoryService).register(on.folder);
+    const project = appAt(place, on.app.get(SharedDatabase), on.app.get(AccountService));
+    const module = await replaced(Test.createTestingModule({ imports: [project] })).compile();
+    const other = module.createNestApplication();
+    other.use((_request: Request, _response: Response, next: NextFunction) =>
+      acting.run({ member: 'owner' }, next),
+    );
+    await other.init();
+    const { body } = await request(other.getHttpServer()).get(path).expect(200);
+    await other.close();
+    return body as unknown;
+  }
 });

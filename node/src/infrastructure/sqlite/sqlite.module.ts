@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
-import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
+import type { OnApplicationShutdown } from '@nestjs/common';
 import { AgentRepository } from '../../features/agent/interfaces/agent-repository.interface.js';
 import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
 import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
@@ -11,8 +11,8 @@ import { RequestBuildRepository } from '../../features/request-build/interfaces/
 import { StoredChanges } from '../../features/live/interfaces/stored-changes.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import { Place } from '../../place.js';
-import { SqliteDatabase } from './sqlite-database.js';
-import { SqliteAccountRepository } from './sqlite-account.repository.js';
+import { ProjectDatabase } from './project-database.js';
+import { SharedDatabase } from './shared-database.js';
 import { SqliteAgentRepository } from './sqlite-agent.repository.js';
 import { SqliteTaskRepository } from './sqlite-task.repository.js';
 import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
@@ -23,67 +23,62 @@ import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.
 import { SqliteStoredChanges } from './sqlite-stored-changes.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
+/** 프로젝트 하나의 일을 둬요. */
 @Module({
   providers: [
     {
-      provide: SqliteDatabase,
+      provide: ProjectDatabase,
       inject: [Place],
-      useFactory: ({ data }: Place) => new SqliteDatabase(join(data, 'pdd.db')),
+      useFactory: ({ data }: Place) => new ProjectDatabase(join(data, 'pdd.db')),
     },
     {
       provide: StoredChanges,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteStoredChanges(database),
-    },
-    {
-      provide: AccountRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteAccountRepository(database),
+      inject: [ProjectDatabase, SharedDatabase],
+      useFactory: (own: ProjectDatabase, shared: SharedDatabase) => new SqliteStoredChanges(own, shared),
     },
     {
       provide: AgentRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteAgentRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteAgentRepository(database),
     },
     {
       provide: IdeaRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteIdeaRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteIdeaRepository(database),
     },
     {
       provide: FeatureRequestRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteFeatureRequestRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteFeatureRequestRepository(database),
     },
     {
       provide: RequestChatRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteRequestChatRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteRequestChatRepository(database),
     },
     {
       provide: RequestPrdRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteRequestPrdRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteRequestPrdRepository(database),
     },
     {
       provide: RequestBuildRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteRequestBuildRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteRequestBuildRepository(database),
     },
     {
       provide: TeamRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteTeamRepository(database),
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteTeamRepository(database),
     },
     {
       provide: TaskRepository,
-      inject: [SqliteDatabase],
-      useFactory: (database: SqliteDatabase) => new SqliteTaskRepository(database),
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteTaskRepository(database),
     },
   ],
   exports: [
     StoredChanges,
-    AccountRepository,
     AgentRepository,
     TaskRepository,
     IdeaRepository,
@@ -94,4 +89,10 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     TeamRepository,
   ],
 })
-export class SqliteModule {}
+export class SqliteModule implements OnApplicationShutdown {
+  constructor(private readonly database: ProjectDatabase) {}
+
+  onApplicationShutdown(): void {
+    this.database.close();
+  }
+}

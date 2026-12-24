@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import type { Team } from './entities/team.entity.js';
-import { TeamService } from './team.service.js';
+import { teamIn } from '../../../test/base.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
+import { acting } from '../account/account.service.js';
+import type { TeamService } from './team.service.js';
 
 let root: string;
 beforeEach(() => {
@@ -13,8 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
-const started = (): TeamService =>
-  new TeamService(new SqliteTeamRepository(new SqliteDatabase(join(root, 'pdd.db'))));
+const started = (): TeamService => teamIn(new SharedDatabase(join(root, 'pdd.db')));
 
 describe('팀', () => {
   it('처음에는 서버를 띄운 사람이 모두 결정해요', () => {
@@ -30,7 +29,7 @@ describe('팀', () => {
     const team = started();
     const [planner, developer] = team.addRole({ label: ' 개발 ' }).roles;
     expect(developer.label).toBe('개발');
-    team.addMember({ name: '민지', email: 'minji@example.com', roles: [developer.id] });
+    team.addMember({ name: '민지', roles: [developer.id] });
     const needs = [
       { role: planner.id, count: 1 },
       { role: developer.id, count: 1 },
@@ -71,7 +70,7 @@ describe('팀', () => {
     const team = started();
     const { me, roles } = team.find();
     const short = '기획 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
-    expect(() => team.editMember(me, { name: '나', roles: [] })).toThrow(short);
+    expect(() => team.editMember(me, { roles: [] })).toThrow(short);
     expect(() =>
       team.addPolicy({ label: '디자인', when: '색', needs: [{ role: roles[0].id, count: 2 }] }),
     ).toThrow('기획 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
@@ -82,26 +81,23 @@ describe('팀', () => {
     expect(team.find().roles).toEqual(roles);
   });
 
-  it('누구인지 헷갈리는 이름이나 주소는 받지 않아요', () => {
+  it('헷갈리는 이름이나 없는 역할은 받지 않아요', () => {
     const team = started();
     expect(() => team.addRole({ label: '기획' })).toThrow('이름이 같은 역할');
-    team.addMember({ name: '민지', email: 'minji@example.com', roles: [] });
-    expect(() => team.addMember({ name: '지민', email: 'Minji@example.com', roles: [] })).toThrow(
-      '이메일이 같은 사람',
-    );
     expect(() => team.addMember({ name: '지민', roles: ['none'] })).toThrow('없는 역할');
     expect(() => team.addMember({ name: ' ', roles: [] })).toThrow(BadRequestException);
   });
 
-  it('역할이 PRD를 확정하던 때의 팀은 그 역할이 처음 정해 둔 결정을 맡아요', () => {
-    const repository = new SqliteTeamRepository(new SqliteDatabase(join(root, 'pdd.db')));
-    const needs = [{ role: 'planner', count: 1 }];
-    const { me, ...team } = started().find();
-    repository.add({ ...team, policies: [{ kind: 'prd', needs }] as unknown as Team['policies'] }, me);
-    expect(started().find().policies).toMatchObject([
-      { id: 'business', needs },
-      { id: 'tech', needs },
-    ]);
+  it('팀은 주인만 바꾸고, 로그인하지 않은 요청을 주인이 부른 것으로 보지 않아요', () => {
+    const team = started();
+    const { id } = team.addMember({ name: '민지', roles: [] }).members[1];
+    const add = (): unknown => team.addRole({ label: '개발' });
+    acting.run({ member: id }, () => {
+      expect(team.find().locked).toBe('나 님만 팀을 바꿀 수 있어요.');
+      expect(add).toThrow('나 님만 팀을 바꿀 수 있어요.');
+      expect(() => team.invite(id)).toThrow('나 님만 팀을 바꿀 수 있어요.');
+    });
+    expect(() => acting.run({}, add)).toThrow('로그인해야 해요.');
   });
 
   it('역할을 지우면 맡은 사람에게서도 빠져요', () => {

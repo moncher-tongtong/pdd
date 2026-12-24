@@ -1,13 +1,11 @@
+import type { Person } from '../../account/entities/account.entity.js';
+
 export interface Role {
   id: string;
   label: string;
 }
 
-export interface Member {
-  id: string;
-  name: string;
-  /** 이 주소로 로그인해요. */
-  email?: string;
+export interface Member extends Person {
   /** 맡은 역할의 id예요. */
   roles: string[];
 }

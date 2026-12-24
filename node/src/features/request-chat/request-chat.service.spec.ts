@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { choosing, FROM_IDEA } from '../../../test/base.js';
@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true }));
 
 function started(): { requests: FeatureRequestService; chat: RequestChatService } {
-  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  const database = new ProjectDatabase(join(root, 'pdd.db'));
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   return {
     requests,

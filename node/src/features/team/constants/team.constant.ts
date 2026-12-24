@@ -22,7 +22,8 @@ const ids: Field = { type: 'ids', low: 0, required: true };
 
 export const TEAM_SPECS: Specs = {
   role: { label: text },
-  member: { name: text, email: { type: 'text' }, roles: ids },
+  member: { name: text, roles: ids },
+  seat: { roles: ids },
   policy: { label: text, when: text, needs: list('need', 0, true) },
   quorum: { count: { type: 'number', required: true } },
   need: { role: id, count: { type: 'number', required: true } },

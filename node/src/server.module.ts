@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
+import { AccountModule } from './features/account/account.module.js';
+import { DirectoryModule } from './features/directory/directory.module.js';
+import { SharedModule } from './infrastructure/sqlite/shared.module.js';
+import { Root } from './place.js';
+import { ProjectApps } from './project-apps.js';
+
+@Module({ imports: [SharedModule, AccountModule, DirectoryModule], providers: [ProjectApps] })
+class ServerModule {}
+
+/** 모든 프로젝트를 맡은 서버예요. 사람과 프로젝트의 목록만 알고, 프로젝트 안의 일은 프로젝트마다 따로 띄운 앱이 해요. */
+export const serverAt = (root: Root): DynamicModule => ({
+  module: ServerModule,
+  global: true,
+  providers: [{ provide: Root, useValue: root }],
+  exports: [Root],
+});

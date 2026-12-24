@@ -2,15 +2,15 @@ import type { SessionState } from '../entities/account.entity.js';
 
 export interface SessionResponse {
   state: SessionState;
-  /** 서버가 맡은 앱 저장소의 폴더 이름이에요. 로그인하기 전에도 어디에 들어가는지 보여 줘요. */
-  project: string;
+  /** 서버가 떠 있는 컴퓨터의 이름이에요. 로그인하기 전에도 어디에 들어가는지 보여 줘요. */
+  server: string;
   /** 로그인한 사람의 id예요. 이름과 이메일은 바뀔 수 있어서, 돌아온 사람이 같은 사람인지는 이것으로 봐요. */
   member?: string;
   name?: string;
   email?: string;
 }
 
-/** 팀의 한 사람이 계정을 만들었는지예요. */
+/** 그 사람이 계정을 만들었는지예요. */
 export interface AccountResponse {
   /** 사람의 id예요. */
   member: string;

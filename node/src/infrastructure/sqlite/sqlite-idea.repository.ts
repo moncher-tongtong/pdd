@@ -6,10 +6,10 @@ import type {
   Opinion,
 } from '../../features/idea/entities/idea.entity.js';
 import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteIdeaRepository extends IdeaRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 

@@ -2,19 +2,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
-import { FROM_IDEA } from '../../../test/base.js';
+import { FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { TaskService } from '../task/task.service.js';
-import { TeamService } from '../team/team.service.js';
+import type { TeamService } from '../team/team.service.js';
 import { RequestIntakeService } from './request-intake.service.js';
 
 const WORK = { label: '색 고치기', body: '어두운 화면에서 버튼이 안 보여요.' };
@@ -35,7 +35,7 @@ let stage: 'drafting' | 'settled';
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-intake-'));
-  const database = new SqliteDatabase(join(root, 'pdd.db'));
+  const database = new ProjectDatabase(join(root, 'pdd.db'));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   ideas = new SqliteIdeaRepository(database);
   chats = new SqliteRequestChatRepository(database);
@@ -52,7 +52,7 @@ beforeEach(() => {
   const tasks = { prdStage: () => stage } as unknown as TaskService;
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({ lines: [{ id: 'photo', label: '사진' }] });
-  team = new TeamService(new SqliteTeamRepository(database));
+  team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   intake = new RequestIntakeService(requests, ideas, definitions, builds, chat, tasks, team);
 });
 afterEach(() => rmSync(root, { recursive: true }));

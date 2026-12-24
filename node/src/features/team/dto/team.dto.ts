@@ -10,14 +10,17 @@ export class RoleDto extends RoleFormDto implements Pick<Role, keyof RoleDto> {
   @ApiProperty() id!: string;
 }
 
-export class MemberFormDto {
-  @ApiProperty() name!: string;
-  @ApiPropertyOptional({ description: '이 주소로 로그인해요.' }) email?: string;
+export class SeatFormDto {
   @ApiProperty({ type: [String], description: '맡은 역할의 id예요.' }) roles!: string[];
+}
+
+export class MemberFormDto extends SeatFormDto {
+  @ApiProperty({ description: '계정을 만들 때 본인이 다시 적어요.' }) name!: string;
 }
 
 export class MemberDto extends MemberFormDto implements Pick<Member, keyof MemberDto> {
   @ApiProperty() id!: string;
+  @ApiPropertyOptional({ description: '이 주소로 로그인해요. 계정을 만들기 전이면 없어요.' }) email?: string;
 }
 
 export class NeedDto implements Pick<Need, keyof NeedDto> {

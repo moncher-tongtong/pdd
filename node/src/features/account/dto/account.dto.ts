@@ -18,6 +18,15 @@ export class AccountFormDto extends LoginFormDto implements Pick<AccountForm, ke
   invite?: string;
 }
 
+export class PersonFormDto {
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+}
+
+export class CodeFormDto {
+  @ApiProperty({ description: '받은 초대 코드예요.' }) code!: string;
+}
+
 export class PasswordFormDto {
   @ApiProperty() current!: string;
   @ApiProperty() next!: string;
@@ -25,7 +34,7 @@ export class PasswordFormDto {
 
 export class SessionDto implements Pick<SessionResponse, keyof SessionDto> {
   @ApiProperty({ enum: SESSION_STATES, enumName: 'SessionState' }) state!: SessionState;
-  @ApiProperty({ description: '서버가 맡은 앱 저장소의 폴더 이름이에요.' }) project!: string;
+  @ApiProperty({ description: '서버가 떠 있는 컴퓨터의 이름이에요.' }) server!: string;
   @ApiPropertyOptional({ description: '로그인한 사람의 id예요.' }) member?: string;
   @ApiPropertyOptional({ description: '로그인한 사람의 이름이에요.' }) name?: string;
   @ApiPropertyOptional({ description: '로그인한 사람의 이메일이에요.' }) email?: string;

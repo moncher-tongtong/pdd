@@ -1,6 +1,15 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { MemberFormDto, PolicyFormDto, QuorumFormDto, RoleFormDto, TeamDto } from './dto/team.dto.js';
+import { AccountDto, InviteDto } from '../account/dto/account.dto.js';
+import type { AccountResponse, InviteResponse } from '../account/interfaces/account-response.interface.js';
+import {
+  MemberFormDto,
+  PolicyFormDto,
+  QuorumFormDto,
+  RoleFormDto,
+  SeatFormDto,
+  TeamDto,
+} from './dto/team.dto.js';
 import type { TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
 import { TeamService } from './team.service.js';
@@ -51,8 +60,8 @@ export class TeamController {
   }
 
   @Put('members/:id')
-  @ApiOperation({ operationId: 'putMember', summary: '사람의 이름과 역할을 바꿔요.' })
-  @ApiBody({ type: MemberFormDto })
+  @ApiOperation({ operationId: 'putMember', summary: '사람이 맡은 역할을 바꿔요.' })
+  @ApiBody({ type: SeatFormDto })
   @ApiOkResponse({ type: TeamDto })
   putMember(@Param('id') id: string, @Body() body: unknown): TeamResponse {
     return this.teamService.editMember(id, body);
@@ -63,6 +72,23 @@ export class TeamController {
   @ApiOkResponse({ type: TeamDto })
   deleteMember(@Param('id') id: string): TeamResponse {
     return this.teamService.removeMember(id);
+  }
+
+  @Get('accounts')
+  @ApiOperation({
+    operationId: 'getAccounts',
+    summary: '팀의 누가 계정을 만들었고 누구를 초대해 뒀는지 내놓아요.',
+  })
+  @ApiOkResponse({ type: [AccountDto] })
+  getAccounts(): AccountResponse[] {
+    return this.teamService.accounts();
+  }
+
+  @Post('members/:id/invite')
+  @ApiOperation({ operationId: 'postInvite', summary: '팀에 더한 사람이 계정을 만들 초대 코드를 만들어요.' })
+  @ApiCreatedResponse({ type: InviteDto })
+  postInvite(@Param('id') id: string): InviteResponse {
+    return this.teamService.invite(id);
   }
 
   @Post('policies')

@@ -3,15 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { choosing, FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
-import { TeamService } from '../team/team.service.js';
 import type { Prd, PrdVersion } from './entities/request-prd.entity.js';
 import { PrdWriter } from './interfaces/prd-writer.interface.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
@@ -56,12 +55,12 @@ let prds: RequestPrdService;
 /** 같은 파일로 서버를 새로 켠 것이에요. */
 let started: () => RequestPrdService;
 let requests: FeatureRequestService;
-let database: SqliteDatabase;
+let database: ProjectDatabase;
 let id: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-prd-'));
   writer = new FakeWriter();
-  database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new ProjectDatabase(join(root, 'pdd.db'));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const definitions = new ProductDefinitionService(new MemoryProductDefinitionRepository());
   definitions.receive({ lines: [LINE], products: [{ ...PRODUCT, line: 'photo' }] });
@@ -70,7 +69,7 @@ beforeEach(() => {
     new RequestPrdService(
       requests,
       definitions,
-      new TeamService(new SqliteTeamRepository(database)),
+      teamIn(new SharedDatabase(join(root, 'shared.db'))),
       chats,
       new SqliteRequestPrdRepository(database),
       choosing(() => ({ id: 'claude', prd: writer })),
@@ -203,7 +202,7 @@ describe('요청의 PRD', () => {
     expect(() => prds.edit(id, {})).toThrow(ConflictException);
     writer.calls.at(-1)!.finish(SETTLED);
     await vi.waitFor(() => expect(prds.find(id).locked).toBeUndefined());
-    const [, { id: other }] = new TeamService(new SqliteTeamRepository(database)).addMember({
+    const [, { id: other }] = teamIn(new SharedDatabase(join(root, 'shared.db'))).addMember({
       name: '민지',
       roles: [],
     }).members;

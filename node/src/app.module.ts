@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
-import { AccountModule } from './features/account/account.module.js';
+import { AccountService } from './features/account/account.service.js';
 import { AgentModule } from './features/agent/agent.module.js';
 import { CodeStructureModule } from './features/code-structure/code-structure.module.js';
 import { TaskModule } from './features/task/task.module.js';
@@ -20,11 +20,11 @@ import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 import { RequestStatusModule } from './features/request-status/request-status.module.js';
 import { TeamModule } from './features/team/team.module.js';
 import { WorkModule } from './features/work/work.module.js';
+import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
 import { Place } from './place.js';
 
 @Module({
   imports: [
-    AccountModule,
     AgentModule,
     LiveModule,
     ProductDefinitionModule,
@@ -48,10 +48,18 @@ import { Place } from './place.js';
 })
 class AppModule {}
 
-/** 앱 저장소 하나를 맡은 서버예요. */
-export const appAt = (place: Place): DynamicModule => ({
+/** 프로젝트 하나를 맡은 앱이에요. 사람과 팀은 다른 프로젝트와 함께 써요. */
+export const appAt = (
+  place: Place,
+  database: SharedDatabase,
+  accountService: AccountService,
+): DynamicModule => ({
   module: AppModule,
   global: true,
-  providers: [{ provide: Place, useValue: place }],
-  exports: [Place],
+  providers: [
+    { provide: Place, useValue: place },
+    { provide: SharedDatabase, useValue: database },
+    { provide: AccountService, useValue: accountService },
+  ],
+  exports: [Place, SharedDatabase, AccountService],
 });

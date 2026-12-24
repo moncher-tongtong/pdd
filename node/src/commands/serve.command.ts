@@ -2,41 +2,51 @@ import { isIP } from 'node:net';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
-import { appAt } from '../app.module.js';
-import { CodeStructureService } from '../features/code-structure/code-structure.service.js';
+import { DirectoryService } from '../features/directory/directory.service.js';
+import { home } from '../place.js';
+import type { Root } from '../place.js';
+import { ProjectApps } from '../project-apps.js';
+import { serverAt } from '../server.module.js';
 import { isLoopback } from '../utils/loopback.util.js';
-import { here } from '../place.js';
 
 interface Serving {
   port: number;
   host: string;
   /** IP 주소와 `.local`이 아닌 이름으로 열 때의 도메인이에요. */
   name?: string;
-  /** 앱의 코드를 읽는 스캐너도 함께 띄워요. */
-  scans: boolean;
 }
 
 /** 모든 주소에서 듣는다는 뜻이라 붙을 수 있는 주소가 아니에요. */
 const EVERYWHERE = ['0.0.0.0', '::'];
 
-/** 이 컴퓨터에서 붙을 주소를 돌려줘요. */
-export async function serve({ port, host, name, scans }: Serving): Promise<string> {
-  const app = await NestFactory.create<NestExpressApplication>(appAt(here()), {
+/** `folder`를 맡고, 이 컴퓨터에서 그 프로젝트를 열 주소를 돌려줘요. */
+export async function serve(folder: string, { port, host, name }: Serving): Promise<string> {
+  // 프로젝트 하나에서 놓친 실패가 다른 프로젝트까지 끄지 않게 해요.
+  process.on('unhandledRejection', (reason) => console.error(reason));
+  const app = await prepared(home(), name);
+  app.enableShutdownHooks([], { useProcessExit: true });
+  const { id } = app.get(DirectoryService).register(folder);
+  await app.listen(port, host);
+  const { port: opened } = app.getHttpServer().address() as { port: number };
+  const url = `http://${EVERYWHERE.includes(host) ? '127.0.0.1' : host}:${opened}`;
+  app.get(ProjectApps).url = url;
+  return `${url}/projects/${id}/`;
+}
+
+/** 아직 듣지 않는 서버예요. */
+export async function prepared(root: Root, name?: string): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(serverAt(root), {
     // 맵의 변경을 기다리는 화면이 붙어 있어도 바로 꺼져요.
     forceCloseConnections: true,
     logger: ['fatal', 'error', 'warn'],
   });
-  app.enableShutdownHooks([], { useProcessExit: true });
   protect(app, name);
-  await app.listen(port, host);
-  const { port: opened } = app.getHttpServer().address() as { port: number };
-  const url = `http://${EVERYWHERE.includes(host) ? '127.0.0.1' : host}:${opened}`;
-  if (scans) void app.get(CodeStructureService).scan(url);
-  return url;
+  app.use('/projects/:id', app.get(ProjectApps).handle);
+  return app.init();
 }
 
 /** 누가 불렀는지 알아보기 전에 거를 것을 걸러요. */
-export function protect(app: NestExpressApplication, name?: string): void {
+function protect(app: NestExpressApplication, name?: string): void {
   app.use(({ headers }: Request, response: Response, next: NextFunction) => {
     if (isOwnName(headers.host, name)) return next();
     response.status(403).json({

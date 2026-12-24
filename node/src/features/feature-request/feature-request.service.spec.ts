@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { FROM_IDEA } from '../../../test/base.js';
 import { FeatureRequestService } from './feature-request.service.js';
@@ -17,7 +17,7 @@ afterEach(() => {
 
 const started = (): FeatureRequestService =>
   new FeatureRequestService(
-    new SqliteFeatureRequestRepository(new SqliteDatabase(join(root, 'app', 'pdd.db'))),
+    new SqliteFeatureRequestRepository(new ProjectDatabase(join(root, 'app', 'pdd.db'))),
   );
 
 describe('기능 요청', () => {

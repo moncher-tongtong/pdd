@@ -1,9 +1,9 @@
 import type { Task, TaskState } from '../../features/task/entities/task.entity.js';
 import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteTaskRepository extends TaskRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 
@@ -32,7 +32,7 @@ export class SqliteTaskRepository extends TaskRepository {
   }
 }
 
-const taskIn = (row: ReturnType<SqliteDatabase['all']>[number]): Task => ({
+const taskIn = (row: ReturnType<ProjectDatabase['all']>[number]): Task => ({
   id: row.id as string,
   kind: row.kind as Task['kind'],
   requestId: row.request_id as string,

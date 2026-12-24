@@ -1,18 +1,8 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import { isLoopback } from '../../utils/loopback.util.js';
-import { acting } from './team.service.js';
-
-const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
-
-/**
- * 서버를 띄운 컴퓨터에서 부른 것이에요.
- *
- * Host는 부르는 쪽이 적는 값이라 그것만 믿지 않아요. 자기 도메인을 이 컴퓨터로 돌려 부르는 웹사이트를 막는 데 써요.
- */
-export const isLocal = ({ headers, socket }: Request): boolean =>
-  LOOPBACK.includes(URL.parse(`http://${headers.host}`)?.hostname ?? '') && isLoopback(socket);
+import { isLocal } from '../../utils/loopback.util.js';
+import { acting } from '../account/account.service.js';
 
 const headersOf = (context: ExecutionContext): Request['headers'] =>
   context.switchToHttp().getRequest<Request>().headers;
@@ -35,7 +25,9 @@ export class OriginGuard implements CanActivate {
 export class TeamGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     assertNoWebsite(headersOf(context));
-    if (acting.getStore()?.member) return true;
+    const { member, refused } = acting.getStore() ?? {};
+    if (refused) throw refused;
+    if (member) return true;
     throw new UnauthorizedException('로그인해야 해요.');
   }
 }

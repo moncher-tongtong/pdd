@@ -1,16 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Put,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -20,25 +8,19 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
-import { isLocal, OriginGuard, TeamGuard } from '../team/team.guard.js';
-import { acting } from '../team/team.service.js';
-import { tokenIn } from './account.middleware.js';
-import { AccountService } from './account.service.js';
+import { isLocal } from '../../utils/loopback.util.js';
+import { OriginGuard, TeamGuard } from '../team/team.guard.js';
+import { AccountService, acting, actor, tokenIn } from './account.service.js';
 import { SESSION_SECONDS } from './constants/account.constant.js';
 import {
-  AccountDto,
   AccountFormDto,
-  InviteDto,
+  CodeFormDto,
   LoginFormDto,
   PasswordFormDto,
+  PersonFormDto,
   SessionDto,
 } from './dto/account.dto.js';
-import type {
-  AccountResponse,
-  InviteResponse,
-  SessionResponse,
-  SignedIn,
-} from './interfaces/account-response.interface.js';
+import type { SessionResponse, SignedIn } from './interfaces/account-response.interface.js';
 
 @ApiTags('account')
 @Controller('api')
@@ -90,6 +72,15 @@ export class AccountController {
     );
   }
 
+  @Put('account')
+  @UseGuards(TeamGuard)
+  @ApiOperation({ operationId: 'putAccount', summary: '내 이름과 이메일을 바꿔요.' })
+  @ApiBody({ type: PersonFormDto })
+  @ApiOkResponse({ type: SessionDto })
+  putAccount(@Body() body: unknown): SessionResponse {
+    return this.accountService.introduce(body, actor());
+  }
+
   @Put('account/password')
   @UseGuards(TeamGuard)
   @ApiOperation({ operationId: 'putPassword', summary: '비밀번호를 바꾸고 다른 곳의 로그인을 모두 풀어요.' })
@@ -100,26 +91,20 @@ export class AccountController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionResponse> {
-    return this.kept(await this.accountService.changePassword(body), request, response);
+    return this.kept(await this.accountService.changePassword(body, actor()), request, response);
   }
 
-  @Get('team/accounts')
+  @Post('invites/accept')
+  @HttpCode(204)
   @UseGuards(TeamGuard)
   @ApiOperation({
-    operationId: 'getAccounts',
-    summary: '팀의 누가 계정을 만들었고 누구를 초대해 뒀는지 내놓아요.',
+    operationId: 'postAcceptance',
+    summary: '초대받은 자리에 지금 로그인한 계정으로 들어가요.',
   })
-  @ApiOkResponse({ type: [AccountDto] })
-  getAccounts(): AccountResponse[] {
-    return this.accountService.list();
-  }
-
-  @Post('team/members/:id/invite')
-  @UseGuards(TeamGuard)
-  @ApiOperation({ operationId: 'postInvite', summary: '팀에 더한 사람이 계정을 만들 초대 코드를 만들어요.' })
-  @ApiCreatedResponse({ type: InviteDto })
-  postInvite(@Param('id') id: string): InviteResponse {
-    return this.accountService.invite(id);
+  @ApiBody({ type: CodeFormDto })
+  @ApiNoContentResponse()
+  postAcceptance(@Body() body: unknown, @Req() request: Request): void {
+    this.accountService.accept(body, actor(), addressOf(request));
   }
 
   private kept({ token, session }: SignedIn, request: Request, response: Response): SessionResponse {

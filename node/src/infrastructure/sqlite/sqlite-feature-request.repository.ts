@@ -1,9 +1,9 @@
 import type { FeatureRequest } from '../../features/feature-request/entities/feature-request.entity.js';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 
@@ -60,7 +60,7 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
   }
 }
 
-const requestIn = (row: ReturnType<SqliteDatabase['all']>[number]): FeatureRequest => ({
+const requestIn = (row: ReturnType<ProjectDatabase['all']>[number]): FeatureRequest => ({
   id: row.id as string,
   createdAt: row.created_at as number,
   label: row.label as string,

@@ -1,3 +1,4 @@
+import { AccountService } from '../src/features/account/account.service.js';
 import type { AgentService } from '../src/features/agent/agent.service.js';
 import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
 import type { Agent } from '../src/features/agent/interfaces/agents.interface.js';
@@ -9,6 +10,13 @@ import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
+import { OWNER } from '../src/features/team/constants/team.constant.js';
+import { foundedBy, TeamService } from '../src/features/team/team.service.js';
+import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
+import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
+import { SqliteDirectoryRepository } from '../src/infrastructure/sqlite/sqlite-directory.repository.js';
+import { SqliteTeamRepository } from '../src/infrastructure/sqlite/sqlite-team.repository.js';
+import { Place, Root } from '../src/place.js';
 import { mapView } from '../src/features/product-map/product-map-view.js';
 import type {
   LinkKind,
@@ -127,4 +135,29 @@ export function split(mutate?: Mutate): { definition: ProductDefinition; structu
       tests: ['StoreTests/keeps order'],
     },
   };
+}
+
+/** 서버를 띄운 사람이 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
+export function teamIn(database: SharedDatabase): TeamService {
+  const accounts = new SqliteAccountRepository(database);
+  const directory = new SqliteDirectoryRepository(database, '');
+  const teams = new SqliteTeamRepository(database);
+  const place = new Place('shop', '/Shop', '/data/Shop');
+  if (!accounts.person(OWNER)) {
+    const founder = { id: OWNER, name: '나' };
+    accounts.add(founder);
+    directory.addOrganization({ id: 'maker' });
+    const members = [{ id: OWNER, manages: true }];
+    directory.addWorkspace({ id: 'apps', organization: 'maker', members });
+    directory.keepProject({
+      id: place.id,
+      workspace: 'apps',
+      name: 'Shop',
+      folder: place.folder,
+      data: 'Shop',
+      private: true,
+    });
+    teams.add(place.id, foundedBy(founder), OWNER);
+  }
+  return new TeamService(teams, new AccountService(accounts, directory, new Root('/data')), place);
 }

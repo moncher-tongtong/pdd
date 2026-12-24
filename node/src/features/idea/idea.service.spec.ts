@@ -8,16 +8,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { choosing, FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { TaskService } from '../task/task.service.js';
-import { TeamService } from '../team/team.service.js';
+import type { TeamService } from '../team/team.service.js';
 import type { IdeaSummary } from './entities/idea.entity.js';
 import { IdeaService } from './idea.service.js';
 import type { IdeaResponse } from './interfaces/idea-response.interface.js';
@@ -33,7 +33,7 @@ const NOT_FIGMA = expect.objectContaining({
 const PROPOSAL = { label: '공유', body: '사진을 보내고 싶어요.' };
 
 let root: string;
-let database: SqliteDatabase;
+let database: ProjectDatabase;
 let repository: SqliteIdeaRepository;
 let team: TeamService;
 let requests: FeatureRequestService;
@@ -45,9 +45,9 @@ let asked: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-idea-'));
-  database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new ProjectDatabase(join(root, 'pdd.db'));
   repository = new SqliteIdeaRepository(database);
-  team = new TeamService(new SqliteTeamRepository(database));
+  team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   writings = [];
   asked = [];

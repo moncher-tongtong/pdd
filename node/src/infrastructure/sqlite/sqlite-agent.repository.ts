@@ -1,9 +1,9 @@
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import { AgentRepository } from '../../features/agent/interfaces/agent-repository.interface.js';
-import type { SqliteDatabase } from './sqlite-database.js';
+import type { ProjectDatabase } from './project-database.js';
 
 export class SqliteAgentRepository extends AgentRepository {
-  constructor(private readonly database: SqliteDatabase) {
+  constructor(private readonly database: ProjectDatabase) {
     super();
   }
 

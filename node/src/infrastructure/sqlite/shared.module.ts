@@ -1,0 +1,45 @@
+import { join } from 'node:path';
+import { Module } from '@nestjs/common';
+import type { OnApplicationShutdown } from '@nestjs/common';
+import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
+import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
+import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
+import { Root } from '../../place.js';
+import { SharedDatabase } from './shared-database.js';
+import { SqliteAccountRepository } from './sqlite-account.repository.js';
+import { SqliteDirectoryRepository } from './sqlite-directory.repository.js';
+import { SqliteTeamRepository } from './sqlite-team.repository.js';
+
+/** 모든 프로젝트가 함께 쓰는 사람과 조직을 둬요. */
+@Module({
+  providers: [
+    {
+      provide: SharedDatabase,
+      inject: [Root],
+      useFactory: ({ path }: Root) => new SharedDatabase(join(path, 'pdd.db')),
+    },
+    {
+      provide: AccountRepository,
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteAccountRepository(database),
+    },
+    {
+      provide: TeamRepository,
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteTeamRepository(database),
+    },
+    {
+      provide: DirectoryRepository,
+      inject: [SharedDatabase, Root],
+      useFactory: (database: SharedDatabase, { path }: Root) => new SqliteDirectoryRepository(database, path),
+    },
+  ],
+  exports: [SharedDatabase, AccountRepository, TeamRepository, DirectoryRepository],
+})
+export class SharedModule implements OnApplicationShutdown {
+  constructor(private readonly database: SharedDatabase) {}
+
+  onApplicationShutdown(): void {
+    this.database.close();
+  }
+}

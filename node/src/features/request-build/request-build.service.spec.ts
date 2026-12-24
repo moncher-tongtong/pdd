@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Subject } from 'rxjs';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestBuildRepository } from '../../infrastructure/sqlite/sqlite-request-build.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
@@ -45,7 +45,7 @@ const passing = (outcome = 'passed'): CodeStructure => ({
 });
 
 let root: string;
-let database: SqliteDatabase;
+let database: ProjectDatabase;
 let prds: SqliteRequestPrdRepository;
 let settled: Subject<string>;
 let stage: PrdStage;
@@ -75,7 +75,7 @@ let discarded: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-build-'));
-  database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new ProjectDatabase(join(root, 'pdd.db'));
   prds = new SqliteRequestPrdRepository(database);
   stage = 'settled';
   member = 'owner';

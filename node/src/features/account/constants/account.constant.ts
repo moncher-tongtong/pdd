@@ -2,7 +2,7 @@ import { text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
 /**
- * - `new`: 아직 아무도 계정을 만들지 않았어요. 서버를 띄운 컴퓨터에서는 로그인하지 않고 써요.
+ * - `new`: 서버를 띄운 사람이 아직 계정을 만들지 않았어요. 그 컴퓨터에서는 로그인하지 않고 써요.
  * - `signed-out`: 로그인해야 쓸 수 있어요.
  * - `signed-in`: 로그인했어요.
  */
@@ -25,4 +25,6 @@ export const ACCOUNT_SPECS: Specs = {
   account: { name: text, email: text, password: text, invite: { type: 'text' } },
   login: { email: text, password: text },
   password: { current: text, next: text },
+  person: { name: text, email: text },
+  code: { code: text },
 };

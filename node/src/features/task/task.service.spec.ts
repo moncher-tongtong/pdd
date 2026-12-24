@@ -3,20 +3,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
-import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { choosing, FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { BuildAsk, Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestDeployService } from '../request-deploy/request-deploy.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
-import { TeamService } from '../team/team.service.js';
+import type { TeamService } from '../team/team.service.js';
 import { TaskService } from './task.service.js';
 import type { TaskResponse } from './interfaces/task-response.interface.js';
 
@@ -48,7 +48,7 @@ let next: () => Prd | Promise<Prd>;
 /** 에이전트가 답을 마치게 해요. */
 let answer: () => void;
 let team: TeamService;
-let database: SqliteDatabase;
+let database: ProjectDatabase;
 let repository: SqliteTaskRepository;
 let chat: RequestChatService;
 let tasks: TaskService;
@@ -57,10 +57,10 @@ let id: string;
 
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'pdd-task-'));
-  database = new SqliteDatabase(join(root, 'pdd.db'));
+  database = new ProjectDatabase(join(root, 'pdd.db'));
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
-  team = new TeamService(new SqliteTeamRepository(database));
+  team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   const reply = () =>
     new Promise<{ text: string; session: string }>((resolve) => {
       answer = () => resolve({ text: '네', session: 's' });
@@ -119,10 +119,10 @@ const me = (): string => team.find().members[0].name;
 describe('PRD 확정', () => {
   it('셀 행동을 꼭 정하게 하기 전에 확정한 PRD는 확정한 그대로 둬요', () => {
     tasks.decide(first().id, { approve: true });
-    const file = new SqliteDatabase(join(root, 'pdd.db'));
+    const file = new ProjectDatabase(join(root, 'pdd.db'));
     file.run("UPDATE prd SET body = json_set(body, '$.events', json('[]'))");
     expect(tasks.prdStage(id)).toBe('drafting');
-    new SqliteDatabase(join(root, 'pdd.db')).all('SELECT 1');
+    new ProjectDatabase(join(root, 'pdd.db')).all('SELECT 1');
     expect(tasks.prdStage(id)).toBe('settled');
   });
 
