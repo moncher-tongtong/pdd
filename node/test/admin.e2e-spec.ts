@@ -47,6 +47,8 @@ const MARK = '고객만 아는 말';
 /** 운영자가 적은 까닭이에요. */
 const REASON = '약관을 어겼어요';
 const SUSPENDED = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
+const SEATED =
+  '아직 조직에 있는 사람이에요. 그 조직의 관리자가 내보내거나, 혼자 관리하던 조직이면 조직부터 지워요: 민지네';
 
 let on: Served;
 let admin: INestApplication;
@@ -497,7 +499,7 @@ describe('운영자', () => {
     await operate('post', `${target}/deletion`, deletion).expect(409);
     await suspend(target);
     const { body: seated } = await operate('post', `${target}/deletion`, deletion).expect(409);
-    expect(seated.message).toBe('아직 조직에 있는 사람이에요. 조직에서 먼저 내보내야 해요: 민지네');
+    expect(seated.message).toBe(SEATED);
     await ask(minji, 'delete', `/api/organizations/${organization}/people/${harin.id}`).expect(200);
     await operate('post', `${target}/deletion`, { ...deletion, login: 'hari' }).expect(400);
     expect(isAnywhere('하린') && isAnywhere('harin')).toBe(true);
@@ -509,6 +511,17 @@ describe('운영자', () => {
     const { body: people } = await operate('get', '/api/people').expect(200);
     expect(people).toMatchObject([{ login: 'minji' }]);
     expect(await idOf(await signedIn(on, 'harin'))).not.toBe(harin.id);
+  });
+
+  it('조직을 혼자 관리하던 사람도 그 조직부터 지우면 지울 수 있어요', async () => {
+    const [target, own] = [`/api/people/${on.person}`, `/api/organizations/${organization}`];
+    await suspend(target);
+    const deletion = { login: 'minji', reason: REASON };
+    const { body: seated } = await operate('post', `${target}/deletion`, deletion).expect(409);
+    expect(seated.message).toBe(SEATED);
+    await suspend(own);
+    await operate('post', `${own}/deletion`, { name: '민지네', reason: REASON }).expect(204);
+    await operate('post', `${target}/deletion`, deletion).expect(204);
   });
 
   it('바꾼 일은 모두 누가 왜 했는지 남아요', async () => {

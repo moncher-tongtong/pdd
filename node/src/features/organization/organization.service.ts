@@ -16,7 +16,7 @@ import type {
   OrganizationSeatResponse,
 } from './interfaces/organization-response.interface.js';
 
-const LAST_MANAGER = '조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요.';
+const LAST_MANAGER = '지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.';
 
 /** 조직을 만들고, 조직의 이름과 모든 워크스페이스에 있는 사람을 다뤄요. 만드는 것 말고는 조직의 관리자만 써요. */
 @Injectable()
@@ -116,10 +116,13 @@ export class OrganizationService {
         const rank = seat ? (seat.manages ? 'manager' : 'member') : 'guest';
         return [{ id, title: name, rank, projects: inside.map(({ name }) => name) }];
       });
-    // 아직 들어오지 않은 관리자만 남으면 조직을 다룰 사람이 없어요.
+    // 아직 들어오지 않았거나 이용이 멈춘 관리자만 남으면 조직을 다룰 사람이 없어요.
     const isLast = (person: string): boolean =>
       managers.includes(person) &&
-      !without(managers, person).some((manager) => this.accountService.person(manager).login);
+      !without(managers, person).some(
+        (manager) =>
+          this.accountService.person(manager).login && !this.accountRepository.isSuspended(manager),
+      );
     return {
       id,
       name,

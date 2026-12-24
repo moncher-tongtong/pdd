@@ -106,7 +106,8 @@ export class AccountService {
     const invite = this.accountRepository.invite(hashOf(code));
     if (!invite || !this.isAcceptable(invite))
       throw new ForbiddenException('쓸 수 없는 초대 코드예요. 새로 받아요.');
-    const [project] = this.directoryRepository.projectsOf(invite.person);
+    const projects = this.directoryRepository.projectsOf(invite.person);
+    const project = projects.find(({ archivedAt }) => !archivedAt) ?? projects.at(0);
     this.directoryRepository.handOver(invite.person, person);
     return { project: project?.id };
   }

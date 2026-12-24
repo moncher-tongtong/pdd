@@ -22,7 +22,7 @@ export interface InviteResponse {
 }
 
 export interface AcceptanceResponse {
-  /** 들어간 프로젝트예요. 여럿이면 처음 것이고, 워크스페이스에만 들어갔으면 없어요. */
+  /** 들어간 프로젝트예요. 여럿이면 보관하지 않은 것부터 고르고, 워크스페이스에만 들어갔으면 없어요. */
   project?: string;
 }
 

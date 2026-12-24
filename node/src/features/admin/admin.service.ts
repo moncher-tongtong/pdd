@@ -70,7 +70,7 @@ export class AdminService {
     return this.person(id);
   }
 
-  /** 조직에 남은 사람을 지우면 그 조직이 관리자를 잃을 수 있어서, 고객이 먼저 내보내야 해요. */
+  /** 조직에 남은 사람을 지우면 그 조직이 관리자를 잃을 수 있어서 지우지 않아요. */
   deletePerson(id: string, form: unknown, operator: Operator): void {
     const { login, reason } = shaped<{ login: string; reason: string }>(form, 'personDeletion');
     const { login: label, suspended, organizations } = this.person(id);
@@ -78,7 +78,9 @@ export class AdminService {
     if (login !== label) throw new BadRequestException('적은 이름이 GitHub에서 쓰는 이름과 달라요.');
     if (organizations.length) {
       const names = organizations.map(({ name }) => name).join(', ');
-      throw new ConflictException(`아직 조직에 있는 사람이에요. 조직에서 먼저 내보내야 해요: ${names}`);
+      throw new ConflictException(
+        `아직 조직에 있는 사람이에요. 그 조직의 관리자가 내보내거나, 혼자 관리하던 조직이면 조직부터 지워요: ${names}`,
+      );
     }
     this.adminRepository.deletePerson({ operator, target: id, label, reason });
   }

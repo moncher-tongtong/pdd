@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { act, MANAGER, teamIn } from '../../../test/base.js';
+import { act, MANAGER, projectIn, teamIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteAdminRepository } from '../../infrastructure/sqlite/sqlite-admin.repository.js';
@@ -21,13 +21,14 @@ let database: SharedDatabase;
 let admin: SqliteAdminRepository;
 let team: TeamService;
 let directory: SqliteDirectoryRepository;
+let teams: SqliteTeamRepository;
 let accounts: AccountService;
 beforeEach(() => {
   database = new SharedDatabase(':memory:');
   admin = new SqliteAdminRepository(database);
   team = teamIn(database);
   directory = new SqliteDirectoryRepository(database);
-  const teams = new SqliteTeamRepository(database);
+  teams = new SqliteTeamRepository(database);
   accounts = new AccountService(new SqliteAccountRepository(database), directory, teams);
 });
 afterEach(() => void vi.useRealTimers());
@@ -83,6 +84,18 @@ describe('계정', () => {
       { id, name: '지민', login: 'jimin', roles: [developer], manages: true },
     ]);
     expect(() => accounts.accept({ code }, id)).toThrow('쓸 수 없는 초대 코드');
+  });
+
+  it('초대받은 프로젝트가 여럿이면 보관하지 않은 것을 열게 하고, 보관한 것뿐이면 그것을 알려요', () => {
+    const { id: empty, code } = seat('지민');
+    const second = projectIn(database, 'apps', 'Second');
+    const team = teams.latest(second.id);
+    const members = [...team.members, { id: empty, name: '지민', roles: [], manages: false }];
+    teams.add(second.id, { ...team, members }, MANAGER);
+    const guest = seat('민지');
+    directory.keepProject({ ...directory.project('shop')!, archivedAt: 1 });
+    expect(accounts.accept({ code }, signIn(jimin).id)).toEqual({ project: second.id });
+    expect(accounts.accept({ code: guest.code }, signIn(minji).id)).toEqual({ project: 'shop' });
   });
 
   it('초대 코드로 들어온 사람은 그 자리만 이어받아요', () => {

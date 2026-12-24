@@ -327,6 +327,10 @@ export class TaskService {
     const short = task.ask ? 0 : this.short(task.requestId, seats.length);
     if (short > 0) return `참여자가 ${short}명 더 있어야 확정할 수 있어요.`;
     if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
+    // 답을 다시 받으면 PRD도 다시 적어서, 둘 다 멈췄으면 답부터 받게 해요.
+    if (!task.ask && this.requestChatService.find(task.requestId).state === 'stopped') {
+      return '마지막 이야기에 AI가 답하지 못했어요. 대화에서 답을 다시 받으면 결정할 수 있어요.';
+    }
     if (!task.ask && this.requestPrdService.find(task.requestId).state === 'stopped') {
       return '마지막 이야기를 PRD에 옮겨 적지 못했어요. PRD에서 다시 정리하면 결정할 수 있어요.';
     }

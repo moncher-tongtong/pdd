@@ -92,7 +92,8 @@ export class RequestStatusService {
       joined: participants.includes(team.me),
       phase,
       phaseLabel: PHASE_LABELS[phase],
-      note: working(this.requestChatService.find(id)) ?? releasing(release) ?? noteOn(phase, build, prd),
+      note:
+        working(phase, this.requestChatService.find(id)) ?? releasing(release) ?? noteOn(phase, build, prd),
       actions: this.actions(request, team, phase, build, prd, release),
     };
   }
@@ -111,7 +112,7 @@ export class RequestStatusService {
     release: RequestRelease | undefined,
   ): StatusAction[] {
     const { me } = team;
-    const joining = direct && author !== me && (phase === 'drafting' || phase === 'deciding');
+    const joining = direct && author !== me && isUnsettled(phase);
     const { locked } = build;
     const blocked = locked ?? this.featureSwitchService.blocked('build', this.place.organization);
     return [
@@ -129,15 +130,17 @@ export class RequestStatusService {
   }
 }
 
-function working({
-  replyingSince,
-  writingPrdSince,
-  state,
-  problem,
-}: RequestChatResponse): StatusNote | undefined {
+const isUnsettled = (phase: Phase): boolean => phase === 'drafting' || phase === 'deciding';
+
+function working(
+  phase: Phase,
+  { replyingSince, writingPrdSince, state, problem }: RequestChatResponse,
+): StatusNote | undefined {
   if (replyingSince) return { tone: 'busy', text: 'AI가 답하고 있어요.', since: replyingSince };
   if (writingPrdSince) return { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: writingPrdSince };
-  return state === 'stopped' ? { tone: 'stuck', text: problem ?? '답을 받다가 멈췄어요.' } : undefined;
+  return isUnsettled(phase) && state !== 'ready'
+    ? { tone: 'stuck', text: problem ?? '답을 받다가 멈췄어요.' }
+    : undefined;
 }
 
 function releasing(release: RequestRelease | undefined): StatusNote | undefined {
@@ -153,7 +156,7 @@ function noteOn(
 ): StatusNote | undefined {
   if (doing) return { tone: 'busy', text: doing.text, since: startedAt };
   if (problem) return { tone: phase === 'asking' ? 'waiting' : 'stuck', text: problem };
-  if (prd.problem) return { tone: 'stuck', text: prd.problem };
+  if (isUnsettled(phase) && prd.problem) return { tone: 'stuck', text: prd.problem };
   if (phase === 'drafting')
     return { tone: 'waiting', text: `정할 것이 ${prd.left.length + prd.waiting.length}개 남았어요.` };
   if (phase === 'deciding') return { tone: 'waiting', text: '참여자의 확정을 기다려요.' };

@@ -1,6 +1,7 @@
-import { founded, MANAGER, NO_MAC, projectIn, settingsIn } from '../../../test/base.js';
+import { act, founded, MANAGER, NO_MAC, projectIn, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
+import { SqliteAdminRepository } from '../../infrastructure/sqlite/sqlite-admin.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
@@ -14,6 +15,7 @@ import { OrganizationService } from './organization.service.js';
 const NEEDS = [{ role: 'planner', count: 1 }];
 
 let accountRepository: SqliteAccountRepository;
+let admin: SqliteAdminRepository;
 let repository: SqliteDirectoryRepository;
 let teams: SqliteTeamRepository;
 let accounts: AccountService;
@@ -27,6 +29,7 @@ let lab: string;
 beforeEach(() => {
   const database = new SharedDatabase(':memory:');
   accountRepository = new SqliteAccountRepository(database);
+  admin = new SqliteAdminRepository(database);
   repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
   accounts = new AccountService(accountRepository, repository, teams);
@@ -98,7 +101,7 @@ describe('조직', () => {
         { id: lab, title: '연구소', rank: 'manager', projects: ['Cafe (보관)'] },
       ],
       manages: true,
-      kept: '조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요.',
+      kept: '지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.',
     });
     expect(person).toMatchObject({
       id: minji,
@@ -170,7 +173,7 @@ describe('조직', () => {
   it('조직의 마지막 관리자는 그만둘 수 없어요', () => {
     const minji = planner();
     open(MANAGER);
-    const refused = '조직에 하나뿐인 관리자예요.';
+    const refused = '지금 들어올 수 있는 관리자가 하나뿐이에요.';
     const leaving = [
       () => organizations.regrade(id, MANAGER, { manages: false }),
       () => organizations.remove(id, MANAGER),
@@ -191,5 +194,17 @@ describe('조직', () => {
     expect(leaving[1]().people.map((person) => person.id)).toEqual([minji]);
     expect(() => organizations.find(id)).toThrow('없는 조직이에요.');
     expect(directory.find(MANAGER)).toEqual({ organizations: [] });
+  });
+
+  it('이용이 멈춘 관리자만 남기고 나갈 수 없지만, 멈춘 관리자는 내보낼 수 있어요', () => {
+    const minji = planner();
+    open(MANAGER);
+    open(minji);
+    organizations.regrade(id, minji, { manages: true });
+    admin.suspendPerson(act(minji));
+    const refused = '지금 들어올 수 있는 관리자가 하나뿐이에요.';
+    expect(() => organizations.regrade(id, MANAGER, { manages: false })).toThrow(refused);
+    expect(() => organizations.remove(id, MANAGER)).toThrow(refused);
+    expect(organizations.remove(id, minji).people.map((person) => person.id)).toEqual([MANAGER]);
   });
 });

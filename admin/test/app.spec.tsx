@@ -48,7 +48,8 @@ const BUILD: AdminSwitchDto = {
 };
 
 const NO_REASON = '$.reason: 꼭 적어야 해요';
-const STILL_SEATED = '아직 조직에 있는 사람이에요. 조직에서 먼저 내보내야 해요: 항구';
+const STILL_SEATED =
+  '아직 조직에 있는 사람이에요. 그 조직의 관리자가 내보내거나, 혼자 관리하던 조직이면 조직부터 지워요: 항구';
 
 /** 운영자 서버가 들고 있는 것이에요. */
 let on: {

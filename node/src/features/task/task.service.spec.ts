@@ -57,6 +57,8 @@ let root: string;
 let next: () => Prd | Promise<Prd>;
 /** 에이전트가 답을 마치게 해요. */
 let answer: () => void;
+/** 에이전트가 답하다 멈추게 해요. */
+let stop: () => void;
 let team: TeamService;
 let database: ProjectDatabase;
 let repository: SqliteTaskRepository;
@@ -72,8 +74,9 @@ beforeEach(async () => {
   const chats = new SqliteRequestChatRepository(database);
   team = teamIn(new SharedDatabase(join(root, 'shared.db')));
   const reply = () =>
-    new Promise<{ text: string; session: string }>((resolve) => {
+    new Promise<{ text: string; session: string }>((resolve, reject) => {
       answer = () => resolve({ text: '네', session: 's' });
+      stop = () => reject(new Error('한도를 다 썼어요'));
     });
   const agents = choosing(() => ({ id: 'claude', chat: { reply }, prd: { write: async () => next() } }));
   const prds = new RequestPrdService(
@@ -333,6 +336,41 @@ describe('PRD 확정', () => {
       blocked: expect.stringContaining('AI가 이야기를 PRD에 반영하고 있어요'),
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
+    await answered();
+    expect(first().blocked).toBeUndefined();
+  });
+
+  it('마지막 말에 답을 받지 못했으면 PRD를 확정할 수 없고, 답을 다시 받으면 확정할 수 있어요', async () => {
+    const member = minji();
+    acting.run({ member }, () => {
+      tasks.decide(first().id, { approve: true });
+      chat.say(id, { text: '이건 만들지 말아 주세요' });
+    });
+    const blocked = '마지막 이야기에 AI가 답하지 못했어요. 대화에서 답을 다시 받으면 결정할 수 있어요.';
+    const refused = (): void => {
+      expect(first()).toMatchObject({ mine: true, blocked });
+      expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ConflictException(blocked));
+    };
+    stop();
+    await vi.waitFor(() => expect(chat.find(id).state).toBe('stopped'));
+    refused();
+    chat.ask(id);
+    chat.cancel(id);
+    refused();
+    chat.ask(id);
+    await answered();
+    expect(tasks.decide(first().id, { approve: true }).state).toBe('approved');
+  });
+
+  it('PRD와 답이 모두 멈췄으면 답부터 다시 받게 하고, 답을 받으면 둘 다 풀려요', async () => {
+    next = () => Promise.reject(new Error('로그인해요'));
+    await talked('여러 명에게 보내기는 빼요');
+    await vi.waitFor(() => expect(first().blocked).toContain('PRD에서 다시 정리하면'));
+    chat.say(id, { text: '아니에요' });
+    stop();
+    await vi.waitFor(() => expect(first().blocked).toContain('대화에서 답을 다시 받으면'));
+    next = () => PRD;
+    chat.ask(id);
     await answered();
     expect(first().blocked).toBeUndefined();
   });

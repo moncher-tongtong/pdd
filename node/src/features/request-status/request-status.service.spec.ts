@@ -125,6 +125,41 @@ describe('요청의 상태', () => {
     });
   });
 
+  it('첫 답을 받지 못했으면 남은 것을 세지 않고 멈춘 까닭을 알려요', () => {
+    const problem = 'Mac이 꺼져 있어요';
+    const [failed, lost] = told({
+      failed: { chat: { state: 'new', problem } },
+      lost: { chat: { state: 'new' } },
+    });
+    expect(failed.note).toEqual({ tone: 'stuck', text: problem });
+    expect(lost.note).toEqual({ tone: 'stuck', text: '답을 받다가 멈췄어요.' });
+  });
+
+  it.each([
+    ['대화', { chat: { state: 'stopped', problem: '멈췄어요' } }],
+    ['PRD 정리', { prd: { state: 'stopped', problem: '멈췄어요' } }],
+  ])(
+    '멈춘 %s는 PRD를 확정할 때까지만 알리고, 그 뒤에는 구현과 배포가 어디까지 왔는지 알려요',
+    (_, stopped) => {
+      const settled = { ...stopped, stage: 'settled' };
+      const merged = { state: 'merged' };
+      const notes = told({
+        deciding: { ...stopped, stage: 'deciding' },
+        building: { ...settled, build: { state: 'building', doing: { text: '검사해요' }, startedAt: 5 } },
+        built: { ...settled, build: { state: 'built', held: '보고 합쳐요' } },
+        merged: { ...settled, build: merged },
+        releasing: { ...settled, build: merged, release: { text: '심사 중', since: 7 } },
+      }).map(({ id, note }) => [id, note]);
+      expect(Object.fromEntries(notes)).toEqual({
+        deciding: { tone: 'stuck', text: '멈췄어요' },
+        building: { tone: 'busy', text: '검사해요', since: 5 },
+        built: { tone: 'waiting', text: '보고 합쳐요' },
+        merged: undefined,
+        releasing: { tone: 'busy', text: '심사 중', since: 7 },
+      });
+    },
+  );
+
   it('할 수 있는 일을 차례대로, 막혀 있으면 까닭과 함께 내놓아요', () => {
     const [mine] = told({ a: { stage: 'settled', prd: { prd: {} }, build: { state: 'built' } } });
     expect(kinds(mine)).toEqual(['merge', 'edit', 'deploy', 'remove']);
