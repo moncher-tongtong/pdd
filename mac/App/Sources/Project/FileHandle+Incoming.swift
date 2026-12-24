@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 extension FileHandle {
@@ -17,3 +18,4 @@ extension FileHandle {
     return stream
   }
 }
+#endif

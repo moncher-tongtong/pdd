@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// 이 컴퓨터에 있는 프로젝트예요. 서버가 뜰 때까지 기다려요.
@@ -22,3 +23,4 @@ struct LocalProject: View {
     }
   }
 }
+#endif

@@ -77,6 +77,7 @@ struct NearbySettings: View {
     .confirmationDialog(
       "AI가 하고 있는 일 \(workCount)개가 멈춰요",
       isPresented: isAsking,
+      titleVisibility: .visible,
       presenting: asked,
     ) { isOn in
       Button(isOn ? "멈추고 열기" : "멈추고 닫기") { host.open(nearby: isOn) }

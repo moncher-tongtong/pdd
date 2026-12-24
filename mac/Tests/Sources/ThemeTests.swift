@@ -8,7 +8,7 @@ struct ThemeTests {
   private func luminance(of view: some View, in scheme: ColorScheme) throws -> Double {
     let renderer = ImageRenderer(
       content: view
-        .font(.system(size: 60))
+        .font(.largeTitle)
         .frame(width: 20, height: 20)
         .environment(\.colorScheme, scheme)
     )

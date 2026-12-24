@@ -1,0 +1,29 @@
+import SwiftUI
+
+extension EnvironmentValues {
+  /// 이 창이 열고 있는 프로젝트를 바꾸는 자리예요.
+  @Entry var openedProject: Binding<Project?> = .constant(nil)
+}
+
+/// 다른 프로젝트를 열어요. 창을 여럿 띄울 수 있으면 새 창에서, 아니면 보던 창에서 열어요. 프로젝트를 주지 않으면 고르게 해요.
+@MainActor
+struct ProjectOpener: DynamicProperty {
+  @Environment(\.openedProject) private var opened
+  @Environment(\.openWindow) private var openWindow
+  @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+
+  /// 보던 창에서 열어요. 메뉴 막대로 새 창을 열 수도 없어서 화면에 나갈 길을 둬야 해요.
+  var replacesWindow: Bool {
+    !supportsMultipleWindows
+  }
+
+  func callAsFunction(_ project: Project?) {
+    if replacesWindow {
+      opened.wrappedValue = project
+    } else if let project {
+      openWindow(value: project)
+    } else {
+      openWindow(id: PDDApp.projectWindow)
+    }
+  }
+}

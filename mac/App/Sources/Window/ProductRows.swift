@@ -13,7 +13,7 @@ struct ProductRows: View {
         Image(systemName: "chevron.right")
           .font(.caption2.weight(.semibold))
           .rotationEffect(.degrees(isOpen ? 90 : 0))
-          .frame(width: 16)
+          .glyphColumn()
           .accessibilityHidden(true)
         Text(line.label).lineLimit(1)
       }
@@ -25,7 +25,7 @@ struct ProductRows: View {
       ForEach(workspace.map.map?.products.filter { $0.line == line.id } ?? []) { product in
         Button { workspace.open(product.id, on: .features) } label: {
           HStack(spacing: 8) {
-            RuleGlyph(state: product.state.value1).frame(width: 16)
+            RuleGlyph(state: product.state.value1).glyphColumn()
             Text(product.label).lineLimit(1)
             Spacer()
             RowCount(count: workspace.map.map?.features.count { $0.product == product.id } ?? 0)

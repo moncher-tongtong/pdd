@@ -4,6 +4,15 @@ import Testing
 
 @MainActor
 struct ProjectTests {
+  private let name = "ProjectTests-\(UUID())"
+  private let defaults: UserDefaults
+
+  init() throws {
+    defaults = try #require(UserDefaults(suiteName: name))
+    // 테스트를 돌릴 때 주는 실행 인자가 여기에 남긴 최근 프로젝트까지 가려서 비워요.
+    defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
+  }
+
   @Test(arguments: [
     ("127.0.0.1:3000", "http://127.0.0.1:3000"),
     ("https://pdd.example.com", "https://pdd.example.com"),
@@ -20,9 +29,7 @@ struct ProjectTests {
   }
 
   @Test
-  func `같은 폴더를 다시 열면 하나로 보고 맨 앞에 둬요`() throws {
-    let name = "ProjectTests-\(UUID())"
-    let defaults = try #require(UserDefaults(suiteName: name))
+  func `같은 폴더를 다시 열면 하나로 보고 맨 앞에 둬요`() {
     defer { defaults.removePersistentDomain(forName: name) }
     let projects = Projects(defaults: defaults)
     let shop = Project(folder: URL(filePath: "/tmp/Shop"))
@@ -35,9 +42,7 @@ struct ProjectTests {
   }
 
   @Test
-  func `끝에 빗금을 붙여 열었던 서버와 떼고 열었던 서버는 하나로 봐요`() throws {
-    let name = "ProjectTests-\(UUID())"
-    let defaults = try #require(UserDefaults(suiteName: name))
+  func `끝에 빗금을 붙여 열었던 서버와 떼고 열었던 서버는 하나로 봐요`() {
     defer { defaults.removePersistentDomain(forName: name) }
     defaults.set(
       ["http://127.0.0.1:3000", "file:///tmp/Shop/", "http://127.0.0.1:3000/"],

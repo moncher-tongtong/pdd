@@ -50,17 +50,18 @@ private struct NearbyRow: View {
   var body: some View {
     HStack(spacing: 10) {
       Image(systemName: "macbook")
-        .frame(width: 18)
+        .glyphColumn(width: 18)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
-      Text(project.name)
-      Spacer()
-      Text(project.mac).font(.callout).foregroundStyle(.secondary)
+      NameRow {
+        Text(project.name).frame(maxWidth: .infinity, alignment: .leading)
+        Text(project.mac).font(.callout).foregroundStyle(.secondary)
+      }
       if isOpening {
         ProgressView().controlSize(.mini)
       }
     }
-    .lineLimit(1)
+    .oneLine()
     .padding(.vertical, 3)
   }
 }

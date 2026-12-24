@@ -5,15 +5,15 @@ extension EnvironmentValues {
   @Entry var project: Project?
 }
 
-/// 알림을 누르면 그 알림이 온 프로젝트의 창이 열리게 해요.
+/// 알림을 누르면 그 알림이 온 프로젝트가 열리게 해요.
 struct OpensFromNotices: ViewModifier {
   let project: Project?
   @Environment(Notifier.self) private var notifier
-  @Environment(\.openWindow) private var openWindow
+  private let open: ProjectOpener = .init()
 
   func body(content: Content) -> some View {
     content
       .environment(\.project, project)
-      .onAppear { notifier.raise = { openWindow(value: $0) } }
+      .onAppear { notifier.raise = { open($0) } }
   }
 }

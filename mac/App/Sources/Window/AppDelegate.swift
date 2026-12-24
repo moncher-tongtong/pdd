@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import UserNotifications
 
@@ -36,3 +37,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return alert.runModal() == .alertFirstButtonReturn
   }
 }
+#endif

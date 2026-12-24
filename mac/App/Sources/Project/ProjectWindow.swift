@@ -3,13 +3,15 @@ import SwiftUI
 /// 프로젝트를 고르고, 고른 프로젝트의 서버에 붙어요.
 struct ProjectWindow: View {
   @Binding var project: Project?
-  let servers: LocalServers
+  let delegate: AppDelegate
   @Environment(Projects.self) private var projects
 
   var body: some View {
     Group {
       if let project, project.isFolder {
-        LocalProject(server: servers.server(for: project.url), name: project.name)
+        #if os(macOS)
+        LocalProject(server: delegate.servers.server(for: project.url), name: project.name)
+        #endif
       } else if let project {
         Entrance(url: project.url)
       } else {
@@ -17,9 +19,9 @@ struct ProjectWindow: View {
       }
     }
     .id(project)
-    .frame(minWidth: 900, minHeight: 560)
-    .containerBackground(Theme.surface, for: .window)
+    .windowSurface()
     .modifier(OpensFromNotices(project: project))
+    .environment(\.openedProject, $project)
     .onAppear { project = project ?? projects.resumed() }
     .onChange(of: project, initial: true) {
       if let project {

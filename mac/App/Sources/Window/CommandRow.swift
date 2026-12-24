@@ -13,15 +13,17 @@ struct CommandRow: View {
         }
       }
       .foregroundStyle(.secondary)
-      .frame(width: 16)
-      Text(command.title)
-      Text(command.detail).foregroundStyle(.secondary)
+      .glyphColumn()
+      NameRow {
+        Text(command.title)
+        Text(command.detail).foregroundStyle(.secondary)
+      }
       Spacer()
       if let shortcut = command.shortcut {
         KeyHint(keys: shortcut)
       }
     }
-    .lineLimit(1)
+    .oneLine()
     .padding(.vertical, 2)
   }
 }

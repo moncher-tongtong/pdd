@@ -14,7 +14,7 @@ struct PageRow: View {
       workspace.go(to: page)
     } label: {
       HStack(spacing: 8) {
-        Image(systemName: page.symbol).frame(width: 16).foregroundStyle(.secondary)
+        Image(systemName: page.symbol).glyphColumn().foregroundStyle(.secondary)
           .accessibilityHidden(true)
         Text(page.title)
         Spacer()

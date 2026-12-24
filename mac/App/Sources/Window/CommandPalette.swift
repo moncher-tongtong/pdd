@@ -27,21 +27,7 @@ struct CommandPalette: View {
       Divider().overlay(Theme.hairline)
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 1) {
-            ForEach(groups) { group in
-              Text(group.title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
-                .padding(.bottom, 2)
-              ForEach(group.items) { command in
-                Button { run(command) } label: { CommandRow(command: command) }
-                  .buttonStyle(.quietRow(isSelected: command.id == current?.id))
-              }
-            }
-          }
-          .padding(8)
+          CommandList(groups: groups, highlighted: current?.id, run: run)
         }
         .onChange(of: highlighted) { _, id in proxy.scrollTo(id) }
       }

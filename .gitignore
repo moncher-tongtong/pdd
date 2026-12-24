@@ -1,6 +1,7 @@
 # 빌드한 것
 .build/
 dist/
+DerivedData/
 *.tsbuildinfo
 
 # 내려받은 것

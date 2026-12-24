@@ -11,21 +11,12 @@ struct Entrance: View {
 
   var body: some View {
     Group {
-      if let visit = session.visit {
-        switch visit.state.value1 {
-        case .signedIn: window
-        case .new where session.postponesAccount: window
-        case .new: AccountForm(session: session, purpose: .first)
-        case .signedOut: AccountForm(session: session, purpose: .signIn)
-        }
-      } else if let problem = session.problem {
-        ContentUnavailableView(
-          "연결 안 됨",
-          systemImage: "wifi.exclamationmark",
-          description: Text(problem),
-        )
-      } else {
-        ProgressView().controlSize(.small)
+      switch session.visit?.state.value1 {
+      case .signedIn: window
+      case .new where session.postponesAccount: window
+      case .new: AccountForm(session: session, purpose: .first).modifier(ProjectExit())
+      case .signedOut: AccountForm(session: session, purpose: .signIn).modifier(ProjectExit())
+      case nil: waiting.modifier(ProjectExit())
       }
     }
     .task { await session.follow() }
@@ -35,5 +26,18 @@ struct Entrance: View {
     // 다른 사람이 들어오면 지켜보던 것까지 새로 시작해요.
     MainWindow(session: session, workspace: session.workspace)
       .id(ObjectIdentifier(session.workspace))
+  }
+
+  @ContentBuilder
+  private var waiting: some View {
+    if let problem = session.problem {
+      ContentUnavailableView(
+        "연결 안 됨",
+        systemImage: "wifi.exclamationmark",
+        description: Text(problem),
+      )
+    } else {
+      ProgressView().controlSize(.small)
+    }
   }
 }

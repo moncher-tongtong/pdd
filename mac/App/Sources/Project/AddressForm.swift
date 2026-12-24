@@ -4,23 +4,27 @@ import SwiftUI
 struct AddressForm: View {
   let open: (Project) -> Void
   @State private var address = ""
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   private var project: Project? {
     Project(address: address)
   }
 
   var body: some View {
-    HStack(spacing: 8) {
+    let row = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+      : AnyLayout(HStackLayout(spacing: 8))
+    row {
       TextField("서버 주소", text: $address, prompt: Text(verbatim: "https://pdd.example.com"))
+        .field(for: .address)
         .textFieldStyle(.plain)
         .fieldBox()
-        .frame(width: 260)
+        .frame(idealWidth: 260)
         .onSubmit(connect)
       Button("연결", action: connect)
-        .buttonStyle(.borderedProminent)
+        .mainButton()
         .disabled(project == nil)
     }
-    .padding(14)
   }
 
   private func connect() {

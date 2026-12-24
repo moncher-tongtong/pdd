@@ -7,6 +7,11 @@ on:
     branches: [main]
   pull_request:
 
+# PR에 새 커밋을 올리면 앞 커밋의 검사는 멈춰요. main에서는 커밋마다 끝까지 돌려요.
+concurrency:
+  group: check-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     # SwiftLint가 쓰는 libxml2.so.2가 26.04부터 없어요.
@@ -53,3 +58,7 @@ jobs:
       - name: 테스트해요
         working-directory: mac
         run: mise run test
+
+      - name: iPhone과 iPad용으로 빌드해요
+        working-directory: mac
+        run: mise run ios

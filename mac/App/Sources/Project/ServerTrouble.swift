@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// 서버를 띄우지 못한 까닭을 보여 주고 다시 띄우게 해요.
@@ -27,3 +28,4 @@ struct ServerTrouble: View {
     .navigationTitle(name)
   }
 }
+#endif

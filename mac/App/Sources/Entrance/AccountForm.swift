@@ -11,6 +11,7 @@ struct AccountForm: View {
   }
 
   private enum Field {
+    case invite
     case name
     case email
     case password
@@ -29,25 +30,33 @@ struct AccountForm: View {
     _purpose = State(initialValue: purpose)
   }
 
-  private var isReady: Bool {
-    let needed =
-      switch purpose {
-      case .signIn: [email, password]
-      case .first: [name, email, password]
-      case .invited: [name, email, password, invite]
-      }
-    return needed.allSatisfy { !$0.isBlank }
+  /// 아직 적지 않은 칸 가운데 맨 위의 것이에요.
+  private var blank: Field? {
+    if purpose == .invited, invite.isBlank {
+      .invite
+    } else if purpose != .signIn, name.isBlank {
+      .name
+    } else if email.isBlank {
+      .email
+    } else if password.isBlank {
+      .password
+    } else {
+      nil
+    }
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 20) {
+    CenteredForm(width: 340, spacing: 20) {
       VStack(alignment: .leading, spacing: 6) {
         Text(purpose.title).font(.title.weight(.semibold))
         Text(purpose.guide(to: session.visit?.project ?? "")).foregroundStyle(.secondary)
       }
       VStack(spacing: 10) {
         if purpose == .invited {
-          TextField("초대 코드", text: $invite).fieldBox()
+          TextField("초대 코드", text: $invite)
+            .field(for: .code)
+            .focused($focused, equals: .invite)
+            .fieldBox()
         }
         if purpose != .signIn {
           TextField("이름", text: $name)
@@ -57,6 +66,7 @@ struct AccountForm: View {
         }
         TextField("이메일", text: $email)
           .textContentType(.username)
+          .field(for: .email)
           .focused($focused, equals: .email)
           .fieldBox()
         SecureField("비밀번호", text: $password)
@@ -67,34 +77,47 @@ struct AccountForm: View {
       .textFieldStyle(.plain)
       .onSubmit(send)
       RefusalLabel(reason: session.errand.refusal)
-      HStack {
-        Button(action: send) {
-          BusyLabel(title: purpose.verb, isBusy: session.errand.running != nil)
-            .padding(.horizontal, 10)
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          main
+          Spacer()
+          otherwise
         }
-        .buttonStyle(.borderedProminent)
-        .disabled(!isReady || session.errand.running != nil)
-        Spacer()
-        Button(purpose.otherwise) {
-          session.errand.dismissRefusal()
-          switch purpose {
-          case .signIn: purpose = .invited
-          case .first: session.postponesAccount = true
-          case .invited: purpose = .signIn
-          }
+        VStack(alignment: .leading, spacing: 20) {
+          main
+          otherwise
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
       }
       .controlSize(.large)
     }
-    .frame(width: 340)
     .navigationTitle(session.visit?.project ?? "")
     .onAppear { focused = purpose == .signIn ? .email : .name }
   }
 
+  private var main: some View {
+    Button(action: send) {
+      BusyLabel(title: purpose.verb, isBusy: session.errand.running != nil)
+        .padding(.horizontal, 10)
+    }
+    .buttonStyle(.borderedProminent)
+    .disabled(blank != nil || session.errand.running != nil)
+  }
+
+  private var otherwise: some View {
+    Button(purpose.otherwise) {
+      session.errand.dismissRefusal()
+      switch purpose {
+      case .signIn: purpose = .invited
+      case .first: session.postponesAccount = true
+      case .invited: purpose = .signIn
+      }
+    }
+    .buttonStyle(.touch(.plain))
+    .foregroundStyle(.secondary)
+  }
+
   private func send() {
-    guard isReady else { return }
+    guard blank == nil else { return focused = blank }
     Task {
       switch purpose {
       case .signIn:

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Darwin
 import Foundation
 import Observation
@@ -188,3 +189,4 @@ final class LocalServer: NearbyHost {
     ]
   }
 }
+#endif

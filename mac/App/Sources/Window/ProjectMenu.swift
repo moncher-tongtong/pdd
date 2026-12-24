@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// 보고 있는 프로젝트의 이름이에요. 누르면 다른 프로젝트를 새 창에서 열어요.
+/// 보고 있는 프로젝트의 이름이에요. 누르면 다른 프로젝트를 열어요.
 struct ProjectMenu: View {
   let name: String
   @Environment(Projects.self) private var projects
-  @Environment(\.openWindow) private var openWindow
+  private var open: ProjectOpener = .init()
 
   var body: some View {
     Menu {
       ForEach(projects.recent, id: \.self) { project in
         Button(project.name, systemImage: project.isFolder ? "folder" : "network") {
-          openWindow(value: project)
+          open(project)
         }
       }
       Divider()
-      Button("다른 프로젝트 열기…") { openWindow(id: PDDApp.projectWindow) }
+      Button("다른 프로젝트 열기…") { open(nil) }
     } label: {
       HStack(spacing: 6) {
         Text(name).font(.headline).lineLimit(1)

@@ -1,0 +1,19 @@
+# 손가락으로 누르는 기기에서만 드러나서 맥에서 화면을 만들 때 놓치기 쉬운 것을 잡아요. 앱 템플릿의 설정에 더해서 써요.
+strict: true
+
+custom_rules:
+  fixed_font_size:
+    regex: '\bsystem\(size:\s*\d'
+    excluded: '/Font\+\w+\.swift$'
+    excluded_match_kinds: &not_code [comment, doccomment, string]
+    message: "숫자로 적은 글자 크기는 시스템의 글자 크기 설정을 따르지 않아요. `Font+Sizes`의 이름을 쓰거나 `@Fitted`로 받은 크기를 넣어요."
+  hidden_dialog_title:
+    regex: '\.confirmationDialog\((?![^{]*\btitleVisibility:\s*\.visible)'
+    excluded_match_kinds: *not_code
+    message: "iOS는 `titleVisibility: .visible`이 없으면 무엇을 묻는지 보여 주지 않아요."
+  small_touch_target:
+    regex: '\.buttonStyle\(\.(?:plain|borderless)\)'
+    # 맵의 카드는 스스로 충분히 크고, 나머지 둘은 누르는 자리를 넓히는 곳이에요.
+    excluded: '/(?:Map/\w*Board\w*|Style/FieldRoom|Style/TouchStyle)\.swift$'
+    excluded_match_kinds: *not_code
+    message: "글자나 그림만 한 버튼은 손가락으로 맞히기 어려워요. `.buttonStyle(.touch(.plain))`처럼 `touch`로 감싸요."

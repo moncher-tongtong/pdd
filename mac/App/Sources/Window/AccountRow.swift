@@ -25,7 +25,7 @@ struct AccountRow: View {
     } else {
       Button { session.postponesAccount = false } label: {
         HStack(spacing: 8) {
-          Image(systemName: "person.crop.circle.badge.plus").frame(width: 16)
+          Image(systemName: "person.crop.circle.badge.plus").glyphColumn()
             .accessibilityHidden(true)
           Text("계정 만들기")
         }

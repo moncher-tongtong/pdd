@@ -37,14 +37,14 @@ struct Sidebar: View {
             workspace.composing = Composing(kind: .idea)
           }
           .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
+          .buttonStyle(.touch(.borderless))
           .help("아이디어 올리기", keys: "C")
           .padding(.trailing, 8)
         }
         Button { workspace.showsCommands = true } label: {
           HStack(spacing: 8) {
             Group {
-              Image(systemName: "magnifyingglass").frame(width: 16).accessibilityHidden(true)
+              Image(systemName: "magnifyingglass").glyphColumn().accessibilityHidden(true)
               Text("찾기")
             }
             .foregroundStyle(.secondary)

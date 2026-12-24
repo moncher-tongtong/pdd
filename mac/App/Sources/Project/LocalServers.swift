@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PDDApi
 
@@ -29,3 +30,4 @@ final class LocalServers {
     return server
   }
 }
+#endif

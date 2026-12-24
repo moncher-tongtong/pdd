@@ -9,7 +9,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
 | `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `client/` | 서버가 계산한 맵을 그리는 React 화면이에요. 빌드하면 `node/` 패키지 안에 들어가서 서버가 같이 내보내요 | 브라우저 |
-| `mac/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. SwiftUI로 만들었고 macOS 26부터 돌아요 | 쓰는 사람의 Mac |
+| `mac/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. iPhone과 iPad에서도 돌고, 그때는 Mac에 뜬 서버에 붙어요. SwiftUI로 만들었고 macOS 26과 iOS 26부터 돌아요 | 쓰는 사람의 Mac, iPhone, iPad |
 | `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code와 서버가 부르는 Codex |
@@ -103,6 +103,8 @@ npx pdd serve
 [GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 `PDD-<버전>-macos-arm64.dmg`를 받아 `PDD.app`을 응용 프로그램 폴더로 옮겨요. macOS 26과 Apple silicon이 필요해요. 서버와 Node가 앱에 들어 있어서 따로 깔지 않아요.
 
 아직 Apple의 공증을 받지 않아서 처음 열 때 macOS가 막아요. 시스템 설정의 **개인정보 보호 및 보안** 아래쪽에서 **그래도 열기**를 한 번 눌러요.
+
+iPhone과 iPad용은 아직 내려받을 수 없어서 [직접 빌드해서](#맥앱-1) 깔아요.
 
 ## 빌드하기
 
@@ -303,7 +305,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 mise run check
 ```
 
-PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트를 돌려요.
+PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트와 iPhone, iPad용 빌드를 돌려요.
 
 에이전트가 따를 지침은 `CLAUDE.md`와 `.claude/rules/`에 있어요. `.claude/hooks/`의 훅은 에이전트가 TypeScript 파일을 고칠 때마다 린트 위반과 새로 늘어난 주석을 알려 줘요.
 
@@ -497,6 +499,8 @@ open ../.build/mac/Build/Products/Release/PDD.app
 - 터미널에서 `pdd serve`로 먼저 띄웠으면 그 서버에 붙어요. 다른 컴퓨터에 띄운 서버에는 주소로 붙어요.
 - 테스트는 `mise run test`로 돌려요.
 - `mise run dmg`는 앱을 빌드해서 `.build/dmg`에 dmg로 묶어요.
+- iPhone과 iPad에 깔려면 `mac/PDD.xcworkspace`를 Xcode로 열어요. PDD 타깃의 **Signing & Capabilities**에서 팀을 고르고 기기를 골라 실행해요. 프로젝트를 다시 만들면 팀도 다시 골라요.
+- iPhone과 iPad용으로 빌드되는지는 `mise run ios`로 봐요.
 
 ## 내보내기
 

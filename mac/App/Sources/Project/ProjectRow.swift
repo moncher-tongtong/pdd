@@ -6,7 +6,7 @@ struct ProjectRow: View {
   var body: some View {
     HStack(spacing: 10) {
       Image(systemName: project.isFolder ? "folder" : "network")
-        .frame(width: 18)
+        .glyphColumn(width: 18)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
       Text(project.name)
@@ -16,7 +16,7 @@ struct ProjectRow: View {
         .foregroundStyle(.secondary)
         .truncationMode(.middle)
     }
-    .lineLimit(1)
+    .oneLine()
     .padding(.vertical, 3)
   }
 }

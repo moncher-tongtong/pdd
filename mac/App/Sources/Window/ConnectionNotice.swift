@@ -7,7 +7,7 @@ struct ConnectionNotice: View {
   var body: some View {
     if case .lost(let reason) = status {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        ProgressView().controlSize(.mini).frame(width: 16)
+        BusyMark().glyphColumn()
         VStack(alignment: .leading, spacing: 2) {
           Text("다시 잇고 있어요")
           Text(reason).font(.caption)

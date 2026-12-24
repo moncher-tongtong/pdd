@@ -61,3 +61,11 @@ set -o pipefail
 xcodebuild test -workspace PDD.xcworkspace -scheme PDD \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath ../.build/mac-test 2>&1 | xcsift --warnings --Werror
 """
+
+[tasks.ios]
+description = "iPhone과 iPad용으로 빌드해요. 테스트는 맥에서만 돌려요. 만든 앱은 .build/ios/Build/Products/Debug-iphonesimulator/PDD.app 이에요."
+run = """
+set -o pipefail
+xcodebuild build -workspace PDD.xcworkspace -scheme PDD \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath ../.build/ios 2>&1 | xcsift --warnings --Werror
+"""

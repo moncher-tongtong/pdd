@@ -25,6 +25,7 @@ run = [
   "python3 -I -m unittest discover -s .claude/hooks -p 'test_*.py'",
   "python3 -I -m unittest discover -s plugins/tests -p 'test_*.py'",
   "python3 -I -m unittest discover -s template/tests -p 'test_*.py'",
+  "python3 -I -m unittest discover -s mac/Tests -p 'test_*.py'",
   "npm --prefix node run lint",
   "npm --prefix node exec -- tsc --noEmit -p node/tsconfig.json",
   "npm --prefix node test",
@@ -41,7 +42,7 @@ run = [
   "swiftlint lint --quiet --config template/swift/dot-swiftlint.yml template/swift",
   # 맥앱의 빌드와 테스트는 macOS에서만 돌아서 `mac/mise.toml`에 있어요.
   "swiftformat --lint --quiet --config template/swift/dot-swiftformat mac/App mac/Tests mac/Project.swift",
-  "swiftlint lint --quiet --config template/swift/dot-swiftlint.yml mac/App mac/Tests",
+  "swiftlint lint --quiet --config template/swift/dot-swiftlint.yml --config mac/swiftlint.yml mac/App mac/Tests",
   "swift test --package-path local/scanner/swift/codemap --scratch-path .build/codemap",
 ]
 
