@@ -1,0 +1,41 @@
+import PDDApi
+import SwiftUI
+
+/// PRD를 정말 지울지 물어요. 탭 배치에서 속성 시트가 떠 있으면 본문에서는 물을 수 없어서, 본문과 속성에 모두 붙이고 보이는 쪽에서 물어요.
+struct RemovalDialog: ViewModifier {
+  let request: Request
+  let workspace: Workspace
+  let isInProperties: Bool
+
+  private var isAsking: Binding<Bool> {
+    let desk = workspace.requestDesk
+    let isCovered = workspace.arrangement == .tabs && desk.panel.isShowing(.properties)
+    return Binding { desk.removing == request.id && isCovered == isInProperties } set: { isAsking in
+      if !isAsking {
+        desk.removing = nil
+      }
+    }
+  }
+
+  private var warning: String {
+    let gone = "PRD와 AI와 나눈 이야기, 만들던 코드가 사라지고 되살릴 수 없어요."
+    return request.direct ? gone : "\(gone) 아이디어와 의견은 남아서 다듬은 뒤 다시 컨펌할 수 있어요."
+  }
+
+  func body(content: Content) -> some View {
+    content.confirmationDialog(
+      "‘\(request.label)’ PRD를 지울까요?",
+      isPresented: isAsking,
+      titleVisibility: .visible,
+    ) {
+      Button("지우기", role: .destructive) {
+        Task {
+          await workspace.requestDesk.errand(on: request.id).remove(request, from: workspace)
+        }
+      }
+      Button("취소", role: .cancel) {}
+    } message: {
+      Text(warning)
+    }
+  }
+}

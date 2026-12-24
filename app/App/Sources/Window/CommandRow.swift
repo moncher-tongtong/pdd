@@ -1,0 +1,29 @@
+import SwiftUI
+
+struct CommandRow: View {
+  let command: PaletteCommand
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Group {
+        switch command.glyph {
+        case .symbol(let symbol): Image(systemName: symbol).accessibilityHidden(true)
+        case .status(let glyph): glyph
+        case .rule(let state): RuleGlyph(state: state)
+        }
+      }
+      .foregroundStyle(.secondary)
+      .glyphColumn()
+      NameRow {
+        Text(command.title)
+        Text(command.detail).foregroundStyle(.secondary)
+      }
+      Spacer()
+      if let shortcut = command.shortcut {
+        KeyHint(keys: shortcut)
+      }
+    }
+    .oneLine()
+    .padding(.vertical, 2)
+  }
+}

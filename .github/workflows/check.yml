@@ -7,6 +7,11 @@ on:
     branches: [main]
   pull_request:
 
+# PR에 새 커밋을 올리면 앞 커밋의 검사는 멈춰요. main에서는 커밋마다 끝까지 돌려요.
+concurrency:
+  group: check-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     # SwiftLint가 쓰는 libxml2.so.2가 26.04부터 없어요.
@@ -35,7 +40,7 @@ jobs:
 
       - uses: jdx/mise-action@v2
         with:
-          working_directory: mac
+          working_directory: app
 
       # 앱의 API 코드는 서버가 적은 OpenAPI에서 만들고, 서버와 화면은 앱에 들어가요.
       - name: 서버와 화면을 빌드해요
@@ -47,9 +52,13 @@ jobs:
           npm --prefix client run build
 
       - name: 워크스페이스를 만들어요
-        working-directory: mac
+        working-directory: app
         run: mise run generate
 
       - name: 테스트해요
-        working-directory: mac
+        working-directory: app
         run: mise run test
+
+      - name: iPhone과 iPad용으로 빌드해요
+        working-directory: app
+        run: mise run ios
