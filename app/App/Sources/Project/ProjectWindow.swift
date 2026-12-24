@@ -25,6 +25,8 @@ struct ProjectWindow: View {
         }
       }
       .onChange(of: place) { notifier.places[id] = place }
+      // 다른 사람이 들어오면 앞사람이 보던 자리가 아니라 그 사람의 목록에서 시작해요.
+      .onChange(of: ObjectIdentifier(session.directory)) { place = nil }
       .onDisappear { notifier.places[id] = nil }
   }
 }

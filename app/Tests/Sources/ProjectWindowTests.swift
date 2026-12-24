@@ -9,13 +9,13 @@ import Testing
 final class ProjectWindowTests {
   private let name = "ProjectWindowTests-\(UUID())"
   private let defaults: UserDefaults
+  private let fake: FakeServer = .init()
   private let session: Session
   private let notifier: Notifier
   private let opened: Opened = .init()
 
   init() throws {
     defaults = try #require(UserDefaults(suiteName: name))
-    let fake = FakeServer()
     session = Session(server: fake.server)
     notifier = Notifier(session: session, defaults: defaults)
     try fake.answer("getSession", with: Session.Visit.fixture("minji"))
@@ -57,6 +57,23 @@ final class ProjectWindowTests {
     opened.place = nil
     try await window.settle()
     #expect(LastPlace(defaults: defaults).resumed() == nil)
+    window.window.close()
+  }
+
+  @Test
+  func `다른 사람이 들어오면 앞사람이 보던 프로젝트가 아니라 목록에서 시작해요`() async throws {
+    LastPlace(defaults: defaults).remember(WindowPlace(project: "shop"))
+    let window = try await ViewWindow(
+      OpenedWindow(opened: opened).appEnvironment(defaults, session: session, notifier: notifier)
+    )
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
+    try await window.settle()
+    #expect(opened.place == WindowPlace(project: "shop"))
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("harin"))
+    await session.signIn()
+    try await window.settle()
+    #expect(opened.place == nil)
     window.window.close()
   }
 }
