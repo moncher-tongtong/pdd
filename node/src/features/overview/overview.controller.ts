@@ -5,6 +5,7 @@ import {
   Param,
   ParseFloatPipe,
   Query,
+  Req,
   Sse,
   UseGuards,
 } from '@nestjs/common';
@@ -17,9 +18,10 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { interval, map, merge } from 'rxjs';
+import type { Request } from 'express';
+import { interval, map, merge, takeWhile } from 'rxjs';
 import type { Observable } from 'rxjs';
-import { actor } from '../account/account.service.js';
+import { AccountService, actor } from '../account/account.service.js';
 import { BEAT_MILLISECONDS } from '../live/constants/live.constant.js';
 import { TeamGuard } from '../team/team.guard.js';
 import {
@@ -44,7 +46,10 @@ const AFTER = new ParseFloatPipe({
 @ApiTags('overview')
 @Controller('api')
 export class OverviewController {
-  constructor(private readonly overviewService: OverviewService) {}
+  constructor(
+    private readonly overviewService: OverviewService,
+    private readonly accountService: AccountService,
+  ) {}
 
   @Sse('live')
   @UseGuards(TeamGuard)
@@ -56,11 +61,11 @@ export class OverviewController {
   @ApiOkResponse({
     content: { 'text/event-stream': { schema: { $ref: getSchemaPath(OverviewChangeDto) } } },
   })
-  streamChanges(): Observable<MessageEvent> {
+  streamChanges(@Req() request: Request): Observable<MessageEvent> {
     return merge(
       this.overviewService.changes(actor()).pipe(map((data) => ({ data }))),
       interval(BEAT_MILLISECONDS).pipe(map(() => ({ type: 'beat', data: '' }))),
-    );
+    ).pipe(takeWhile(() => this.accountService.callerOf(request) !== undefined));
   }
 
   @Get('workspaces/:id/tasks')

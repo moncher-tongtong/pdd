@@ -14,6 +14,12 @@ export interface Pass {
   expiresAt: number;
 }
 
+/** 로그인한 곳이에요. */
+export interface SessionPass extends Pass {
+  /** 이 사람이 마지막으로 쓴 때예요. 1970년부터 센 초이고, 처음이면 없어요. */
+  seenAt?: number;
+}
+
 /** 초대 코드예요. 만든 사람이 지금도 그 자리에 초대할 수 있을 때만 받아요. */
 export interface InvitePass extends Pass {
   inviter: string;

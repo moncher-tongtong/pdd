@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 /** 서버를 띄우는 프로그램이 정해 주는 것이에요. */
 export class Settings {
   constructor(
@@ -12,5 +14,12 @@ export class Settings {
       readonly web: string;
       readonly api: string;
     },
+    /** `url`은 운영자가 브라우저로 여는 주소이고, `operators`는 거기에 들어올 수 있는 사람의 GitHub id예요. */
+    readonly admin: { readonly url: string; readonly operators: readonly number[] },
   ) {}
+
+  /** 프로젝트 하나의 데이터만 두는 폴더예요. */
+  dataOf(project: string): string {
+    return join(this.data, 'projects', project);
+  }
 }

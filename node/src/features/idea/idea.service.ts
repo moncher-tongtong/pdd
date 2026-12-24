@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { WatchedMap } from '../../utils/watched-map.util.js';
@@ -27,7 +28,7 @@ const now = (): number => Date.now() / 1000;
 
 /** 의견을 모아 다듬고, 올린 사람이 컨펌하면 PRD를 쓰기 시작해요. 컨펌하기 전에는 아무에게도 결정을 맡기지 않아요. */
 @Injectable()
-export class IdeaService {
+export class IdeaService implements OnModuleDestroy {
   /** 정리를 시작하거나 마치면 알려요. */
   readonly changes = new Subject<void>();
 
@@ -35,6 +36,7 @@ export class IdeaService {
   private readonly writings = new WatchedMap<string, { startedAt: number; problem?: string }>(() =>
     this.changes.next(),
   );
+  private readonly closed = new AbortController();
 
   constructor(
     private readonly ideaRepository: IdeaRepository,
@@ -133,18 +135,23 @@ export class IdeaService {
     const blocked = this.blocked(idea, team);
     if (blocked) throw new ConflictException(blocked);
     const { label, figma, author, participants } = idea;
-    const brief = this.brief(idea, team);
+    const brief = this.brief(idea);
     this.featureRequestService.open({ id, label, figma, idea: brief, author, participants, direct: false });
     this.ideaRepository.confirm(id, { member: team.me, createdAt: now() });
     this.requestChatService.ask(id);
     return this.one(id);
   }
 
+  onModuleDestroy(): void {
+    this.closed.abort();
+  }
+
   private async write({ id, label, body, figma, place }: Idea): Promise<void> {
     const writing = { startedAt: now() };
     this.writings.set(id, writing);
     try {
-      const summary = await this.agentService.chosen().idea.write({ label, body, figma, place }, SCHEMA);
+      const writer = this.agentService.chosen().idea;
+      const summary = await writer.write({ label, body, figma, place }, SCHEMA, this.closed.signal);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
       if (errors.length) throw new Error(`정리한 모양이 맞지 않아요.\n${errors.join('\n')}`);
@@ -157,7 +164,7 @@ export class IdeaService {
   }
 
   /** PRD를 쓰는 에이전트는 아이디어를 보지 않아서 처음 적은 말과 정리, 올린 사람이 남긴 의견을 옮겨 줘요. */
-  private brief({ id, body, place, opinions }: Idea, team: TeamResponse): string {
+  private brief({ id, body, place, opinions }: Idea): string {
     const { problem, proposal, effect } = this.ideaRepository.latestSummary(id)!;
     const kept = opinions.filter(({ dropped }) => !dropped);
     const lines = (title: string, items: string[]): string[] =>
@@ -172,7 +179,7 @@ export class IdeaService {
       ]),
       ...lines(
         '의견',
-        kept.map(({ author, text }) => `${nameOf(author, team)}: ${text}`),
+        kept.map(({ text }) => text),
       ),
     ].join('\n\n');
   }

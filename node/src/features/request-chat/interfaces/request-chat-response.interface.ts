@@ -1,6 +1,6 @@
-import type { ChatMessage, ChatState } from '../entities/request-chat.entity.js';
+import type { ChatState, NamedMessage } from '../entities/request-chat.entity.js';
 
-export interface ChatMessageResponse extends Omit<ChatMessage, 'member'> {
+export interface ChatMessageResponse extends Omit<NamedMessage, 'member'> {
   /** 부른 사람이 한 말인지예요. */
   mine: boolean;
 }

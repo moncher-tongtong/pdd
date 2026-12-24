@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -34,6 +33,8 @@ import type {
 const NOWHERE = '없는 프로젝트예요.';
 const LOCKED = '관리자만 프로젝트를 바꿀 수 있어요.';
 const ARCHIVED = '보관한 프로젝트예요. 관리자가 되살리면 다시 쓸 수 있어요.';
+/** 까닭은 운영자끼리만 봐요. */
+const SUSPENDED = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
 
 /** 서버가 어떤 프로젝트를 맡고, 누가 어디에 들어가는지 정해요. */
 @Injectable()
@@ -75,6 +76,7 @@ export class DirectoryService {
     const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
     const organizations = this.directoryRepository.organizationsOf(person).map((organization) => ({
       ...organization,
+      problem: this.directoryRepository.isSuspended(organization.id) ? SUSPENDED : undefined,
       visible: this.directoryRepository
         .workspacesIn(organization.id)
         .filter(
@@ -82,7 +84,9 @@ export class DirectoryService {
             isIn(members) || [...all, ...restorable].some(({ project }) => project.workspace === id),
         ),
     }));
-    const isAlone = all.length === 1 && organizations.flatMap(({ visible }) => visible).length === 1;
+    const open = organizations.filter(({ problem }) => !problem).flatMap(({ visible }) => visible);
+    const reachable = all.filter(({ project }) => open.some(({ id }) => id === project.workspace));
+    const isAlone = reachable.length === 1 && open.length === 1;
     const told = (workspace: Workspace): WorkspaceResponse => {
       const isHere = ({ project }: KnownProject): boolean => project.workspace === workspace.id;
       const known = all.filter(isHere);
@@ -99,15 +103,16 @@ export class DirectoryService {
         guest,
       };
     };
-    const mine = all.filter(({ standing }) => standing.project);
+    const mine = reachable.filter(({ standing }) => standing.project);
     return {
       organizations: organizations
         .filter(({ visible }) => visible.length)
-        .map(({ id, name, managers, visible }): DirectoryOrganizationResponse => ({
+        .map(({ id, name, managers, visible, problem }): DirectoryOrganizationResponse => ({
           id,
           title: name,
           manages: managers.includes(person),
-          workspaces: visible.map(told),
+          workspaces: problem ? [] : visible.map(told),
+          problem,
         })),
       only: isAlone ? mine[0]?.project.id : undefined,
     };
@@ -117,6 +122,7 @@ export class DirectoryService {
   managedOrganization(id: string, person: string): Organization {
     const organization = this.directoryRepository.organizationsOf(person).find((item) => item.id === id);
     if (!organization) throw new NotFoundException('없는 조직이에요.');
+    this.assertOpen(id);
     if (!organization.managers.includes(person))
       throw new ForbiddenException('조직의 관리자만 할 수 있어요.');
     return organization;
@@ -130,12 +136,29 @@ export class DirectoryService {
       .flatMap((project) => this.knownAs(project, person) ?? []);
   }
 
-  /** 보관한 프로젝트는 띄우지 않아서 자리가 없어요. */
+  /** 멈춘 조직의 것이면 던져요. 있는 줄 아는 사람에게만 알리게, 볼 수 있는지는 부르는 쪽이 먼저 봐요. */
+  assertOpen(organization: string): void {
+    if (this.directoryRepository.isSuspended(organization)) throw new ForbiddenException(SUSPENDED);
+  }
+
+  /** `find`에 나오지 않는 워크스페이스를 볼 수 없는 까닭이에요. 멈춘 조직의 것인지는 거기 있는 사람에게만 알려요. */
+  workspaceRefusal(workspace: string, person: string): HttpException {
+    const known = this.directoryRepository.workspace(workspace);
+    const isInside =
+      this.directoryRepository.workspacesOf(person).some(({ id }) => id === workspace) ||
+      this.directoryRepository.projectsOf(person).some((project) => project.workspace === workspace);
+    return known && isInside && this.directoryRepository.isSuspended(known.organization)
+      ? new ForbiddenException(SUSPENDED)
+      : new NotFoundException('없는 워크스페이스예요.');
+  }
+
+  /** 지금 열 수 있는 프로젝트의 자리예요. 보관했거나 조직이 멈춘 프로젝트는 띄우지도 일을 시키지도 않아서 없어요. */
   place(id: string): Place | undefined {
     const project = this.directoryRepository.project(id);
     if (!project || project.archivedAt) return undefined;
     const { organization } = this.directoryRepository.workspaceOf(id);
-    return new Place(id, organization, join(this.settings.data, 'projects', id));
+    if (this.directoryRepository.isSuspended(organization)) return undefined;
+    return new Place(id, organization, this.settings.dataOf(id));
   }
 
   isInside(project: string, person: string): boolean {
@@ -147,6 +170,7 @@ export class DirectoryService {
     if (!person) return new UnauthorizedException('로그인해야 해요.');
     const known = this.knownBy(person, project);
     if (!known) return new NotFoundException(NOWHERE);
+    if (this.isSuspended(project)) return new ForbiddenException(SUSPENDED);
     if (known.project.archivedAt) return new ConflictException(ARCHIVED);
     return known.standing.project ? undefined : new ForbiddenException('프로젝트에 들어가야 볼 수 있어요.');
   }
@@ -222,9 +246,10 @@ export class DirectoryService {
 
   /** Mac의 주인이 관리하고, 초대한 사람만 아는 프로젝트를 만들어요. 손님에게는 없는 워크스페이스와 똑같이 답해요. */
   create(workspace: string, name: string, { person, id }: Runner): ProjectResponse {
-    const members = this.directoryRepository.workspace(workspace)?.members;
-    if (!members?.some((member) => member.id === person))
+    const place = this.directoryRepository.workspace(workspace);
+    if (!place?.members.some((member) => member.id === person))
       throw new NotFoundException('없는 워크스페이스예요.');
+    this.assertOpen(place.organization);
     if (this.known(workspace, person).some(({ project }) => project.name === name))
       throw new ConflictException(
         '같은 이름의 프로젝트가 이미 있어요. 다른 이름을 적거나 그 프로젝트에 이어요.',
@@ -328,10 +353,15 @@ export class DirectoryService {
     return project && this.knownAs(project, person);
   }
 
+  private isSuspended(project: string): boolean {
+    return this.directoryRepository.isSuspended(this.directoryRepository.workspaceOf(project).organization);
+  }
+
   /** 보관한 것까지예요. */
   private found(id: string, person: string): KnownProject {
     const known = this.knownBy(person, id);
     if (!known) throw new NotFoundException(NOWHERE);
+    if (this.isSuspended(id)) throw new ForbiddenException(SUSPENDED);
     return known;
   }
 

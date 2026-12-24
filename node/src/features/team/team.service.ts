@@ -58,6 +58,16 @@ export class TeamService {
     return this.team().members.find((member) => member.id === id);
   }
 
+  /** 이 사람의 지금 이름이에요. 나간 사람의 것도 있어요. */
+  name(id: string): string {
+    return this.accountService.person(id).name;
+  }
+
+  /** 사람이 한 말마다 그 사람의 지금 이름을 붙여요. */
+  named<Said extends { member?: string }>(messages: Said[]): (Said & { name?: string })[] {
+    return messages.map((said) => ({ ...said, name: said.member && this.name(said.member) }));
+  }
+
   /** 내가 이 프로젝트에 들어온 때예요. */
   joinedAt(): number {
     return this.teamRepository.joinedAt(this.place.id, actor());

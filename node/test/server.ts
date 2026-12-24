@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
-import { FakeGitHub } from '../src/dev/fake-github.js';
+import { FakeGitHub, fakeId } from '../src/dev/fake-github.js';
 import { admitted, seeded } from '../src/dev/seed.js';
 import type { Seed } from '../src/dev/seed.js';
 import { CodeStructureService } from '../src/features/code-structure/code-structure.service.js';
@@ -61,7 +61,12 @@ export async function served({ url = 'http://127.0.0.1' }: { url?: string } = {}
   const gitHub = new FakeGitHub();
   await once(gitHub.server.listen(0, '127.0.0.1'), 'listening');
   const web = `http://127.0.0.1:${(gitHub.server.address() as AddressInfo).port}`;
-  const settings = new Settings(join(root, 'home'), url, { id: 'pdd', secret: 'secret', web, api: web });
+  const settings = new Settings(
+    join(root, 'home'),
+    url,
+    { id: 'pdd', secret: 'secret', web, api: web },
+    { url: 'http://127.0.0.1', operators: [fakeId('operator')] },
+  );
   const app = await prepared(settings);
   const minji = seeded(app);
   const macs = new Map<string, string>();

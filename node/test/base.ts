@@ -1,5 +1,6 @@
 import { NEVER } from 'rxjs';
 import { AccountService, acting } from '../src/features/account/account.service.js';
+import type { Act } from '../src/features/admin/entities/admin.entity.js';
 import type { AgentService } from '../src/features/agent/agent.service.js';
 import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
 import type { Agent } from '../src/features/agent/interfaces/agents.interface.js';
@@ -161,7 +162,20 @@ export function split(mutate?: Mutate): { definition: ProductDefinition; structu
 
 /** 로그인하지 않는 테스트에서 `data`를 데이터 폴더로 쓰는 설정이에요. */
 export const settingsIn = (data: string): Settings =>
-  new Settings(data, 'http://127.0.0.1', { id: '', secret: '', web: '', api: '' });
+  new Settings(
+    data,
+    'http://127.0.0.1',
+    { id: '', secret: '', web: '', api: '' },
+    { url: 'http://127.0.0.1', operators: [] },
+  );
+
+/** 운영자가 이 조직이나 사람에게 하는 일이에요. */
+export const act = (target: string): Act => ({
+  operator: { id: 9, login: 'operator' },
+  target,
+  label: target,
+  reason: '약관을 어겼어요',
+});
 
 /** 관리자가 혼자 있는 조직과, 아직 프로젝트가 없는 그 워크스페이스예요. */
 export function founded(database: SharedDatabase): Workspace {

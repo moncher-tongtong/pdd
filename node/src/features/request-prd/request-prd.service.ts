@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
@@ -31,7 +32,7 @@ import type { PrdResponse, RequestPrdResponse } from './interfaces/request-prd-r
 const SCHEMA = jsonSchema(PRD_SPECS, 'prd');
 
 @Injectable()
-export class RequestPrdService {
+export class RequestPrdService implements OnModuleDestroy {
   /** 대화를 옮겨 적을 때마다 알려요. 바뀐 것이 없어도 알려요. */
   readonly written = new Subject<PrdVersion>();
 
@@ -43,6 +44,7 @@ export class RequestPrdService {
     string,
     { startedAt: number; problem?: string; stoppedAt?: number }
   >(() => this.changes.next());
+  private readonly closed = new AbortController();
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -100,7 +102,7 @@ export class RequestPrdService {
   /** `rewrite`와 같지만 누가 보는지 묻지 않아요. 서버가 대화의 답을 마치고 스스로 불러요. */
   begin(requestId: string): void {
     const request = this.featureRequestService.find(requestId);
-    const messages = this.requestChatRepository.messages(requestId);
+    const messages = this.teamService.named(this.requestChatRepository.messages(requestId));
     if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
     const {
       lines = [],
@@ -152,13 +154,18 @@ export class RequestPrdService {
     this.writings.delete(requestId);
   }
 
+  onModuleDestroy(): void {
+    this.closed.abort();
+  }
+
   private async write(source: PrdSource): Promise<void> {
     const { id } = source.request;
     const writing = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
     this.requestPrdRepository.beginWriting(id);
     try {
-      const prd = checked(tidied(await this.agentService.chosen().prd.write(source, SCHEMA)));
+      const writer = this.agentService.chosen().prd;
+      const prd = checked(tidied(await writer.write(source, SCHEMA, this.closed.signal)));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);
       this.requestPrdRepository.endWriting(id);

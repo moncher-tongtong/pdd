@@ -93,7 +93,7 @@ export class TaskService {
     if (blocked) throw new ConflictException(blocked);
 
     const roles = team.roles.filter((role) => me.roles.includes(role.id)).map(({ label }) => label);
-    const vote: Vote = { member: me.id, name: me.name, roles, approve, note, createdAt: now() };
+    const vote: Vote = { member: me.id, roles, approve, note, createdAt: now() };
     const votes = [...task.votes.filter(({ member }) => member !== me.id), vote];
     const done = isFull({ ...task, votes }, seats);
     const state: TaskState = !approve ? 'returned' : done ? 'approved' : 'waiting';
@@ -218,11 +218,12 @@ export class TaskService {
     const { label } = this.featureRequestService.find(task.requestId);
     const team = this.teamService.find();
     const topic = topicOf(task, team);
+    const votes = task.votes.map((vote) => ({ ...vote, name: this.teamService.name(vote.member) }));
     if (task.state !== 'waiting') {
       const doing = this.isMoving(task) ? this.doing(task) : undefined;
       const blocked =
         task.state === 'withdrawn' ? 'PRD가 바뀌고 있어요. 다 정하면 다시 올라와요.' : undefined;
-      return { ...task, label, topic, needs: [], mine: false, blocked, doing };
+      return { ...task, label, topic, votes, needs: [], mine: false, blocked, doing };
     }
     const me = team.members.find((member) => member.id === team.me)!;
     const seats = this.seats(task, team);
@@ -233,6 +234,7 @@ export class TaskService {
       ...task,
       label,
       topic,
+      votes,
       needs,
       waited: (left.length ? left : needs).map((need) => need.label).join(', '),
       progress: progressOf(needs),

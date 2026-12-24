@@ -11,7 +11,7 @@ import { FeatureRequestService } from '../feature-request/feature-request.servic
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
-import type { TeamService } from '../team/team.service.js';
+import { TeamService } from '../team/team.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import type { ChatTurn } from './interfaces/chat-agent.interface.js';
 import { RequestChatService } from './request-chat.service.js';
@@ -43,8 +43,10 @@ let rewritten: string[];
 let prd: Partial<RequestPrdResponse>;
 /** 에이전트에게 보여 줄, 적은 그대로의 PRD예요. */
 let latest: Prd | undefined;
-/** 지금 서버를 부른 사람과 그때의 이름이에요. */
-let caller: { me: string; name: string };
+/** 지금 서버를 부른 사람이에요. */
+let me: string;
+/** 사람마다 지금 쓰는 이름이에요. */
+let names: Record<string, string>;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
@@ -52,7 +54,8 @@ beforeEach(() => {
   rewritten = [];
   prd = { state: 'new', left: [], waiting: [] };
   latest = undefined;
-  caller = { me: MANAGER, name: '나' };
+  me = MANAGER;
+  names = { [MANAGER]: '나', harin: '나' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
@@ -72,10 +75,11 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
         latest: () => latest,
         forget: () => {},
       } as unknown as RequestPrdService,
-      {
-        find: () => ({ me: caller.me, members: [{ id: caller.me, name: caller.name }] }),
+      Object.assign(Object.create(TeamService.prototype) as TeamService, {
+        find: () => ({ me }),
+        name: (id: string) => names[id],
         team: () => ({ policies: [] }),
-      } as unknown as TeamService,
+      }),
     ),
   };
 }
@@ -118,16 +122,19 @@ describe('요청을 두고 나누는 대화', () => {
     expect(agent.turns[1]).toMatchObject({ request: { id, label: '공유' }, messages, session: 'first' });
   });
 
-  it('이름을 바꿔도 내가 한 말을 알아보고, 이름이 같은 다른 사람의 말과 섞지 않아요', async () => {
+  it('이름을 바꾸면 앞서 한 말에도 새 이름이 나오고, 이름이 같은 다른 사람의 말과 섞지 않아요', async () => {
     const { id, chat } = requested();
     chat.say(id, { text: '친구요' });
     agent.finish('몇 명이요?');
     await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
     const mine = (): boolean[] => chat.find(id).messages.map((message) => message.mine);
-    caller.name = '폴';
+    names[MANAGER] = '폴';
     expect(mine()).toEqual([true, false]);
-    caller = { me: 'harin', name: '나' };
+    me = 'harin';
     expect(mine()).toEqual([false, false]);
+    expect(chat.find(id).messages.map(({ name }) => name)).toEqual(['폴', undefined]);
+    chat.say(id, { text: '한 명이요' });
+    expect(agent.turns[1].messages).toMatchObject([{ name: '폴' }, { author: 'agent' }, { name: '나' }]);
   });
 
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {

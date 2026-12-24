@@ -12,8 +12,14 @@ export class MacAgents extends Agents {
     super();
     const agentOf = (agent: AgentId, name: string): Agent => ({
       name,
-      idea: { write: (source, schema) => mac.call(project, 'idea.write', { agent, source, schema }) },
-      prd: { write: (source, schema) => mac.call(project, 'prd.write', { agent, source, schema }) },
+      idea: {
+        write: (source, schema, signal) =>
+          mac.call(project, 'idea.write', { agent, source, schema }, { signal }),
+      },
+      prd: {
+        write: (source, schema, signal) =>
+          mac.call(project, 'prd.write', { agent, source, schema }, { signal }),
+      },
       chat: {
         reply: (turn, onTold, signal) => mac.call(project, 'chat.reply', { agent, turn }, { onTold, signal }),
       },

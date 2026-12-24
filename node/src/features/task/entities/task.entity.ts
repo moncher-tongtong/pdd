@@ -32,11 +32,9 @@ export interface BuildDecision {
   note?: string;
 }
 
-/** 이름과 역할은 나중에 바뀌어도 알 수 있게 결정할 때의 것을 적어요. */
 export interface Vote {
   member: string;
-  name: string;
-  /** 맡고 있던 역할의 이름이에요. */
+  /** 맡고 있던 역할의 이름이에요. 나중에 바뀌어도 알 수 있게 결정할 때의 것을 적어요. */
   roles: string[];
   approve: boolean;
   /** 물음에 정한 답이나 돌려보내는 까닭이에요. */

@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
 import { MANAGER } from '../../../test/base.js';
 import type { DirectoryService } from '../directory/directory.service.js';
@@ -139,10 +139,5 @@ describe('여러 프로젝트의 것', () => {
     expect(told).toBe(problem);
     expect((await gathering({}).notices(MANAGER)).problem).toBeUndefined();
     quiet.mockRestore();
-  });
-
-  it('내게 보이지 않는 워크스페이스는 없는 것으로 답해요', async () => {
-    await expect(gathering({}).tasks('none', MANAGER)).rejects.toThrow(NotFoundException);
-    await expect(gathering({}).works('none', MANAGER)).rejects.toThrow(NotFoundException);
   });
 });

@@ -51,7 +51,6 @@ export const PROJECT_TABLES = `
     request_id TEXT NOT NULL REFERENCES feature_request (id),
     created_at REAL NOT NULL,
     author TEXT NOT NULL,
-    name TEXT,
     member TEXT,
     text TEXT NOT NULL
   ) STRICT;

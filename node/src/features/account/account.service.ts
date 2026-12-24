@@ -13,6 +13,7 @@ import {
   ACCOUNT_SPECS,
   CODE_SECONDS,
   INVITE_SECONDS,
+  SEEN_SECONDS,
   SESSION_COOKIE,
   SESSION_SECONDS,
 } from './constants/account.constant.js';
@@ -25,6 +26,9 @@ import type {
   SessionResponse,
   SignedIn,
 } from './interfaces/account-response.interface.js';
+
+/** 까닭은 운영자끼리만 봐요. */
+const SUSPENDED = '이용이 멈춘 계정이에요. 서비스 운영자에게 문의해요.';
 
 const now = (): number => Date.now() / 1000;
 /** 열쇠와 코드는 원문을 남기지 않고 이것만 둬요. */
@@ -57,7 +61,9 @@ export class AccountService {
   sessionOf(request: Request): Pass | undefined {
     const token = cookieIn(request, SESSION_COOKIE);
     const session = token ? this.accountRepository.session(hashOf(token)) : undefined;
-    return session && session.expiresAt >= now() ? session : undefined;
+    if (!session || session.expiresAt < now()) return undefined;
+    if (now() - (session.seenAt ?? 0) >= SEEN_SECONDS) this.accountRepository.see(session.person);
+    return session;
   }
 
   session(person: string | undefined): SessionResponse {
@@ -66,15 +72,16 @@ export class AccountService {
   }
 
   /** GitHub이 확인한 사람을 찾거나 더하고, 로그인을 시작한 앱만 로그인으로 바꿀 코드를 만들어요. */
-  welcome({ id, login, name }: GitHubUser, challenge: string): string {
+  welcome({ id, login, name }: GitHubUser, challenge: string): { code: string } | { problem: string } {
     const known = this.accountRepository.personWith(id);
+    if (known && this.accountRepository.isSuspended(known.id)) return { problem: SUSPENDED };
     const person = known?.id ?? newId();
     // 이름은 본인이 앱에서 바꿀 수 있어서 처음에만 GitHub의 것을 써요.
     this.accountRepository.keep({ id: person, name: known?.name ?? name ?? login, login }, id);
     const code = secret();
     const expiresAt = now() + CODE_SECONDS;
     this.accountRepository.addSignIn({ hash: hashOf(code), person, challenge, expiresAt });
-    return code;
+    return { code };
   }
 
   /** 앱이 GitHub에서 돌아올 때 받은 코드를 로그인으로 바꿔요. */
@@ -133,11 +140,14 @@ export class AccountService {
     return { code, expiresAt };
   }
 
-  /** 코드를 만든 뒤에 그 자리가 높아지거나 만든 사람이 물러날 수 있어서, 받을 때 다시 봐요. */
+  /** 코드를 만든 뒤에 그 자리가 높아지거나 만든 사람이 물러나거나 조직이 멈출 수 있어서, 받을 때 다시 봐요. */
   private isAcceptable({ person, inviter, expiresAt }: InvitePass): boolean {
     return (
       expiresAt >= now() &&
       this.directoryRepository.isSeated(person) &&
+      !this.directoryRepository
+        .organizationsOf(person)
+        .some(({ id }) => this.directoryRepository.isSuspended(id)) &&
       this.uninvitable(person, inviter) === undefined
     );
   }

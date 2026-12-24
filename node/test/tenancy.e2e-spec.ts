@@ -1,4 +1,3 @@
-import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import type { Seed } from '../src/dev/seed.js';
@@ -8,31 +7,10 @@ import { RequestBuildRepository } from '../src/features/request-build/interfaces
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { TeamRepository } from '../src/features/team/interfaces/team-repository.interface.js';
+import { addressed, callsOf } from './calls.js';
+import type { Call, Method } from './calls.js';
 import { listening, PRD, projectAt, served, signedIn, told } from './server.js';
 import type { Served } from './server.js';
-
-type Method = 'get' | 'post' | 'put' | 'delete';
-
-/** 주소에서 id 바로 앞에 오는 말마다 그 id예요. */
-type Ids = Record<string, string>;
-
-/** 문서가 글의 모양을 적는 칸 가운데 여기서 보는 것이에요. */
-interface Schema {
-  $ref?: string;
-  allOf?: Schema[];
-  enum?: string[];
-  type?: string;
-  properties?: Record<string, Schema>;
-  required?: string[];
-  items?: Schema;
-}
-
-interface Call {
-  method: Method;
-  /** `/api/ideas/{id}`처럼 id의 자리를 비워 둔 주소예요. */
-  path: string;
-  body?: object;
-}
 
 /** 조직 하나를 혼자 관리하는 사람이에요. */
 interface Party extends Seed {
@@ -41,6 +19,9 @@ interface Party extends Seed {
   at: string;
   Cookie: string;
 }
+
+/** 주소에서 id 바로 앞에 오는 말마다 그 id예요. */
+type Ids = Record<string, string>;
 
 /** 어디에도 없는 id예요. 의견의 번호가 될 수 있게 숫자로 적어요. */
 const NONE = '999';
@@ -116,55 +97,23 @@ async function filled({ organization, workspace, person, at }: Party, id: string
   };
 }
 
-/** 꼭 적어야 하는 칸을 모두 채운 글이에요. 글이 모자라서가 아니라 id 때문에 받지 않는지 보게 해요. */
-function sample(schema: Schema, schemas: Record<string, Schema>): unknown {
-  const named = schema.$ref ? schemas[schema.$ref.split('/').at(-1)!] : schema.allOf?.[0];
-  if (named) return sample(named, schemas);
-  if (schema.enum) return schema.enum[0];
-  if (schema.type === 'array') return [sample(schema.items!, schemas)];
-  if (schema.type === 'object')
-    return Object.fromEntries(
-      (schema.required ?? []).map((name) => [name, sample(schema.properties![name], schemas)]),
-    );
-  return { string: 'x', number: 1, boolean: true }[schema.type!];
-}
-
-/** 문서에 적힌 모든 요청이에요. 주소 뒤에 꼭 붙여야 하는 값도 id로 봐요. */
-const callsOf = ({ paths, components }: OpenAPIObject, at = ''): Call[] =>
-  Object.entries(paths).flatMap(([path, { get, post, put, delete: remove }]) =>
-    Object.entries({ get, post, put, delete: remove }).flatMap(([method, operation]) => {
-      if (!operation) return [];
-      const parameters = (operation.parameters ?? []) as { in: string; name: string; required?: boolean }[];
-      const asked = parameters.filter((parameter) => parameter.in === 'query' && parameter.required);
-      const form = operation.requestBody as { content: Record<string, { schema: Schema }> } | undefined;
-      const schema = form?.content['application/json'].schema;
-      return {
-        method: method as Method,
-        path: [at + path, ...asked.map(({ name }) => `${name}={${name}}`)].join('?'),
-        body: schema && (sample(schema, components!.schemas as Record<string, Schema>) as object),
-      };
-    }),
-  );
-
 const everyCall = async (): Promise<Call[]> => [
   ...callsOf(describeApi(on.app)),
   ...callsOf(describeApi(await projectAt(on, on.at)), '/projects/{project}'),
 ];
 
 /** 주소에 비워 둔 자리를 `ids`로 채워요. 몇 번째 자리냐에 따라 다른 것으로 채울 수 있어요. */
-function addressed(path: string, ids: (index: number) => Ids): string {
-  let index = 0;
-  return path.replace(/(\w+)([/=])\{\w+\}/g, (_, before: string, sign: string) => {
-    const known = ids(index++);
+const withIds = (path: string, ids: (index: number) => Ids): string =>
+  addressed(path, (before, index) => {
+    const known = ids(index);
     expect(Object.keys(known), `${path}: ${before} 뒤에 오는 id를 filled에 더해요.`).toContain(before);
-    return before + sign + known[before];
+    return known[before];
   });
-}
 
 /** 비워 둔 자리 가운데 한 군데 넘게 `foreign`으로, 나머지는 `mine`으로 채운 모든 주소예요. */
 const mixed = (path: string, mine: Ids, foreign: Ids): string[] =>
   Array.from({ length: 2 ** (path.split('{').length - 1) - 1 }, (_, chosen) =>
-    addressed(path, (index) => (((chosen + 1) >> index) & 1 ? foreign : mine)),
+    withIds(path, (index) => (((chosen + 1) >> index) & 1 ? foreign : mine)),
   );
 
 describe('서로 볼 수 없는 조직', () => {
@@ -188,7 +137,7 @@ describe('서로 볼 수 없는 조직', () => {
       const hidden = await answers(theirs);
       expect([method, path, hidden]).toEqual([method, path, await answers(none)]);
       for (const answer of hidden) expect(answer, `${method} ${path}`).toMatch(/^40[349] /);
-      const own = addressed(path, () => theirs);
+      const own = withIds(path, () => theirs);
       if (method === 'get' && own !== path) await ask(minji, method, own).expect(200);
     }
   });
@@ -247,7 +196,7 @@ describe('서로 볼 수 없는 조직', () => {
     for (const { method, path } of await everyCall()) {
       // 이어서 알리는 것은 끝나지 않아요. 다음 테스트에서 따로 봐요.
       if (method !== 'get' || path === '/api/live') continue;
-      const address = addressed(path, () => mine);
+      const address = withIds(path, () => mine);
       const { body: answer } = await ask(harin, method, address).expect(200);
       const leaked = secrets.filter((secret) => JSON.stringify(answer).includes(secret));
       expect([path, leaked]).toEqual([path, []]);

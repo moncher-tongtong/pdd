@@ -1,7 +1,8 @@
 import type { Request } from 'express';
-import { MANAGER, teamIn } from '../../../test/base.js';
+import { act, MANAGER, teamIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
+import { SqliteAdminRepository } from '../../infrastructure/sqlite/sqlite-admin.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import type { GitHubUser } from '../sign-in/interfaces/github.interface.js';
@@ -13,13 +14,17 @@ import { SESSION_COOKIE } from './constants/account.constant.js';
 const minji = { id: 1, login: 'minji', name: '민지' };
 const jimin = { id: 2, login: 'jimin', name: '지민' };
 
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
 
+let database: SharedDatabase;
+let admin: SqliteAdminRepository;
 let team: TeamService;
 let directory: SqliteDirectoryRepository;
 let accounts: AccountService;
 beforeEach(() => {
-  const database = new SharedDatabase(':memory:');
+  database = new SharedDatabase(':memory:');
+  admin = new SqliteAdminRepository(database);
   team = teamIn(database);
   directory = new SqliteDirectoryRepository(database);
   const teams = new SqliteTeamRepository(database);
@@ -32,7 +37,7 @@ const later = (milliseconds: number): void =>
 
 /** GitHub에서 돌아온 앱이 로그인하고 받은 토큰과 그 사람의 id예요. */
 function signIn(user: GitHubUser): { token: string; id: string } {
-  const code = accounts.welcome(user, challengeOf('verifier'));
+  const { code } = accounts.welcome(user, challengeOf('verifier')) as { code: string };
   const { token, session } = accounts.signIn({ code, verifier: 'verifier' });
   return { token, id: session.me!.id };
 }
@@ -173,5 +178,42 @@ describe('계정', () => {
     later(91 * DAY);
     expect(caller(token)).toBeUndefined();
     expect(() => accounts.accept({ code: late.code }, id)).toThrow('쓸 수 없는 초대 코드');
+  });
+
+  it('마지막으로 쓴 때를 한 시간에 한 번만 적고, 바뀌었다고 알리지 않아요', () => {
+    later(0);
+    const { id, token } = signIn(minji);
+    const told = vi.fn();
+    database.changes.subscribe(told);
+    const seenAt = (): number | undefined => {
+      caller(token);
+      return admin.person(id)!.lastSeenAt;
+    };
+    const first = seenAt();
+    expect(first).toBe(Date.now() / 1000);
+    later(59 * MINUTE);
+    expect(seenAt()).toBe(first);
+    later(MINUTE);
+    expect(seenAt()).toBe(Date.now() / 1000);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('멈춘 사람은 로그인하지 못하고, 그 사람이 만든 초대와 멈춘 조직의 초대도 받지 않아요', () => {
+    const { id } = signIn(jimin);
+    const { id: empty, code } = seat('새 사람');
+    admin.suspendPerson(act(MANAGER));
+    expect(() => accounts.accept({ code }, id)).toThrow('쓸 수 없는 초대 코드');
+    admin.restorePerson(act(MANAGER));
+
+    const again = accounts.invite(empty, MANAGER).code;
+    admin.suspendOrganization(act('maker'));
+    expect(() => accounts.accept({ code: again }, id)).toThrow('쓸 수 없는 초대 코드');
+    admin.restoreOrganization(act('maker'));
+    expect(accounts.accept({ code: again }, id)).toEqual({ project: 'shop' });
+
+    admin.suspendPerson(act(id));
+    expect(accounts.welcome(jimin, challengeOf('verifier'))).toEqual({
+      problem: '이용이 멈춘 계정이에요. 서비스 운영자에게 문의해요.',
+    });
   });
 });

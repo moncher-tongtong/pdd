@@ -3,9 +3,10 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
 import { Settings } from '../../settings.js';
 import { cookieIn } from '../../utils/cookie.util.js';
+import { SIGN_IN_SECONDS } from '../sign-in/constants/sign-in.constant.js';
 import { SignInService } from '../sign-in/sign-in.service.js';
 import { AccountService } from './account.service.js';
-import { SIGN_IN_COOKIE, SIGN_IN_SECONDS } from './constants/account.constant.js';
+import { SIGN_IN_COOKIE } from './constants/account.constant.js';
 
 /**
  * 앱이 연 브라우저를 GitHub에 보냈다가 앱으로 돌려보내요.
@@ -45,10 +46,9 @@ export class AccountSignInController {
     response.clearCookie(SIGN_IN_COOKIE, this.cookie);
     const cookie = cookieIn(request, SIGN_IN_COOKIE);
     const finished = await this.signInService.finish(this.settings.url, { ...query, cookie });
-    const [key, value] =
-      'problem' in finished
-        ? ['problem', finished.problem]
-        : ['code', this.accountService.welcome(finished.user, finished.carry)];
+    const answer =
+      'problem' in finished ? finished : this.accountService.welcome(finished.user, finished.carry);
+    const [[key, value]] = Object.entries(answer);
     response.redirect(`pdd://signed-in?${key}=${encodeURIComponent(value)}`);
   }
 }

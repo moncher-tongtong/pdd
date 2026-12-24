@@ -48,12 +48,13 @@ describe('서버의 층', () => {
       .filter(({ from }) => inside(from, 'features') || inside(from, 'infrastructure'));
     const known = [
       /^features\/.*\.(module|service)\.js$/,
-      // 프로젝트마다 앱을 띄우는 곳이라, 앱에 넘길 것과 띄운 앱을 기능에 내주는 약속은 알아요.
+      // 프로젝트마다 앱을 띄우는 곳이라, 앱에 넘길 것과 띄운 앱을 기능과 운영자에게 내주는 약속은 알아요.
       /^infrastructure\/sqlite\/shared(\.module|-database)\.js$/,
       /^features\/directory\/interfaces\/running-projects\.interface\.js$/,
       /^features\/runner\/interfaces\/mac\.interface\.js$/,
       // 큰 글을 읽기 전에 러너를 알아봐야 해서, 기능의 모듈이 아니라 서버가 달아요.
       /^features\/runner\/runner\.middleware\.js$/,
+      /^features\/admin\/interfaces\/project-data\.interface\.js$/,
     ];
     expect(reached.filter(({ from }) => !known.some((path) => path.test(from)))).toEqual([]);
   });

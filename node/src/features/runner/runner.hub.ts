@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as rest } from 'node:timers/promises';
 import { Injectable } from '@nestjs/common';
-import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import type { Call, CallKind, CallReport, Calls, Turn, TurnReport } from '../../runner/runner.contract.js';
 import { ANSWERS } from './constants/runner-answer.constant.js';
@@ -44,7 +43,7 @@ const keyOf = ({ person, id }: Runner): string => `${person} ${id}`;
 
 /** 프로젝트가 시킨 일을 이은 Mac이 물으러 올 때 넘겨주고, 돌아온 진행과 답을 시킨 곳에 전해요. */
 @Injectable()
-export class RunnerHub extends Mac implements OnModuleDestroy {
+export class RunnerHub extends Mac {
   readonly changes = new Subject<string>();
   private readonly stations = new Map<string, Station>();
   private readonly pending = new Map<string, Pending>();
@@ -157,7 +156,8 @@ export class RunnerHub extends Mac implements OnModuleDestroy {
     this.changes.next(project);
   }
 
-  onModuleDestroy(): void {
+  /** 붙잡고 있는 물음을 모두 놓고 더 알리지 않아요. */
+  end(): void {
     this.changes.complete();
     for (const key of this.stations.keys()) this.forget(key);
   }

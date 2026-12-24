@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
 import { setTimeout } from 'node:timers/promises';
 import { Injectable } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { Subject } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import { appAt } from './app.module.js';
 import { AccountService, acting } from './features/account/account.service.js';
+import type { ProjectData } from './features/admin/interfaces/project-data.interface.js';
 import { DirectoryService } from './features/directory/directory.service.js';
 import { RunningProjects } from './features/directory/interfaces/running-projects.interface.js';
 import type { ProjectChange } from './features/directory/interfaces/running-projects.interface.js';
@@ -16,6 +18,7 @@ import { LiveService } from './features/live/live.service.js';
 import { Mac } from './features/runner/interfaces/mac.interface.js';
 import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
 import type { Place } from './place.js';
+import { Settings } from './settings.js';
 
 interface Running {
   app: NestExpressApplication;
@@ -30,7 +33,7 @@ const IDLE_MILLISECONDS = 10;
 
 /** 프로젝트마다 앱을 하나씩 띄우고, 그 프로젝트를 부른 것을 넘겨요. */
 @Injectable()
-export class ProjectApps extends RunningProjects implements OnModuleDestroy {
+export class ProjectApps extends RunningProjects implements ProjectData, OnModuleDestroy {
   readonly changes = new Subject<ProjectChange>();
 
   private readonly running = new Map<string, Promise<Running>>();
@@ -39,6 +42,7 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     private readonly database: SharedDatabase,
     private readonly accountService: AccountService,
     private readonly directoryService: DirectoryService,
+    private readonly settings: Settings,
     private readonly mac: Mac,
   ) {
     super();
@@ -89,10 +93,16 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
   };
 
   async close(project: string): Promise<void> {
-    const starting = this.running.get(project)!;
+    const starting = this.running.get(project);
+    if (!starting) return;
     // 닫는 사이에 되살려서 부르면 새로 띄워요.
     this.running.delete(project);
     await closed(await starting);
+  }
+
+  async erase(project: string): Promise<void> {
+    await this.close(project);
+    await rm(this.settings.dataOf(project), { recursive: true, force: true });
   }
 
   async onModuleDestroy(): Promise<void> {

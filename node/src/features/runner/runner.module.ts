@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { SharedModule } from '../../infrastructure/sqlite/shared.module.js';
 import { AccountModule } from '../account/account.module.js';
 import { DirectoryModule } from '../directory/directory.module.js';
@@ -17,4 +18,11 @@ import { RunnerService } from './runner.service.js';
   providers: [RunnerHub, { provide: Mac, useExisting: RunnerHub }, RunnerService, RunnerMiddleware],
   exports: [Mac],
 })
-export class RunnerModule {}
+export class RunnerModule implements OnModuleDestroy {
+  constructor(private readonly runnerHub: RunnerHub) {}
+
+  /** 프로젝트의 앱도 같은 `Mac`을 받아 써요. `RunnerHub`에 두면 프로젝트 하나를 닫을 때도 Nest가 불러요. */
+  onModuleDestroy(): void {
+    this.runnerHub.end();
+  }
+}

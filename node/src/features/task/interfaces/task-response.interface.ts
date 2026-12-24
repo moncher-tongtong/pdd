@@ -1,8 +1,14 @@
 import type { ScreenRule } from '../../request-prd/entities/request-prd.entity.js';
 import type { PrdResponse } from '../../request-prd/interfaces/request-prd-response.interface.js';
-import type { Task } from '../entities/task.entity.js';
+import type { Task, Vote } from '../entities/task.entity.js';
+
+export interface VoteResponse extends Vote {
+  /** 결정한 사람의 지금 이름이에요. */
+  name: string;
+}
 
 export interface TaskResponse extends Task {
+  votes: VoteResponse[];
   /** 어느 요청의 결정인지예요. */
   label: string;
   /** 무엇을 결정하는지예요. */

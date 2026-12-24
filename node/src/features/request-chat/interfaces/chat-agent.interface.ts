@@ -1,11 +1,11 @@
 import type { FeatureRequest } from '../../feature-request/entities/feature-request.entity.js';
 import type { Prd } from '../../request-prd/entities/request-prd.entity.js';
 import type { Policy } from '../../team/entities/team.entity.js';
-import type { ChatMessage } from '../entities/request-chat.entity.js';
+import type { NamedMessage } from '../entities/request-chat.entity.js';
 
 export interface ChatTurn {
   request: FeatureRequest;
-  messages: ChatMessage[];
+  messages: NamedMessage[];
   session?: string;
   /** 지금까지 옮겨 적은 PRD예요. 사람이 옆에서 보고 있어서 에이전트도 같은 것을 봐야 말이 어긋나지 않아요. */
   prd?: Prd;

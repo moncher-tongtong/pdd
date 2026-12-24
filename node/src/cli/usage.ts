@@ -4,8 +4,9 @@ const USAGE = `쓰는 법:
                                                맥앱이에요. 템플릿은 이 버전의 태그에서 받고, --template을 주면 그
                                                폴더의 것을 써요
   pdd check <제품 정의> [구조]                 코드와 맵이 맞는지 봐요. 구조를 주지 않으면 표준 입력에서 읽어요
-  pdd openapi [--server]                       프로젝트가 받고 내놓는 것을 OpenAPI로 적어 내놓아요. --server를 주면
-                                               로그인과 프로젝트의 목록처럼 서버 전체의 것을 적어요
+  pdd openapi [--server|--admin]               프로젝트가 받고 내놓는 것을 OpenAPI로 적어 내놓아요. --server를 주면
+                                               로그인과 프로젝트의 목록처럼 서버 전체의 것을, --admin을 주면
+                                               서비스를 운영하는 사람이 쓰는 것을 적어요
   pdd client <OpenAPI 파일> <폴더>             앱의 서버가 적은 규격에서 앱이 부를 Swift 코드를 만들어요
   pdd docs <이름이나 경로> [--sdk macosx]      이 컴퓨터의 SDK에서 API의 모양과 쓸 수 있는 버전을 찾아요. 찾은 문서의
                                                경로를 주면 Apple 문서를 읽어요

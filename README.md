@@ -420,10 +420,11 @@ node/src/
 ├── cli/                               명령마다 파일 하나. 인자를 읽고 끝날 코드를 돌려줘요. check와 openapi만 서버 모듈을 불러요
 ├── dev/                               개발용 서버의 진입점과 가짜 GitHub, 처음에 넣어 두는 사람과 조직. 맥앱 대신 러너도 띄워요. 내보내는 묶음에는 들어가지 않아요
 ├── runner/                            이은 Mac에서 도는 러너. 서버는 여기서 runner.contract.ts만 봐요
-├── settings.ts                        서버를 띄우는 쪽이 정하는 데이터 폴더, 주소, GitHub의 클라이언트
+├── settings.ts                        서버를 띄우는 쪽이 정하는 데이터 폴더, 고객과 운영자의 주소, 운영자, GitHub의 클라이언트
 ├── prepared.ts                        진입점마다 똑같이 쓰는 서버. 다른 이름으로 온 요청과 오래된 앱, 너무 큰 글을 먼저 걸러요
 ├── server.module.ts                   서버 전체의 루트 모듈
 ├── app.module.ts                      프로젝트 하나를 맡는 루트 모듈
+├── admin.module.ts                    운영자의 서버의 루트 모듈. 공용 데이터베이스와, 프로젝트를 닫고 지우는 것만 받아요
 ├── project-apps.ts                    프로젝트마다 앱을 띄우고, 들어간 사람이 부른 것만 넘겨요
 ├── empty-project.ts                   프로젝트 없이 물어도 되는 명령에 빌려줄 빈 서버와 빈 프로젝트
 ├── place.ts                           프로젝트가 어느 조직의 것이고 데이터를 어디에 두는지
@@ -431,6 +432,7 @@ node/src/
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .service.ts와 HTTP로 받는 .controller.ts
 │   ├── directory/                     /api/directory, /api/projects  누가 어느 프로젝트에 들어가는지 정해요
 │   ├── runner/                        /api/runners, /api/projects/:id/runner, /runner  Mac을 프로젝트에 잇고, 코드가 있어야 하는 일을 Mac 포트로 시켜요
+│   ├── admin/                         운영자의 서버에서 /api/operator, /api/organizations, /api/people, /api/audit  조직과 사람을 멈추고 되살리고 지우고, 바꾼 일을 모두 남겨요
 │   ├── archive/                       /api/projects/:id/archive  하고 있는 일이 없는 프로젝트를 보관하고 그 앱을 닫아요
 │   ├── membership/                    /api/workspaces  워크스페이스를 만들고, 누가 있고 어떤 프로젝트가 있는지 보여 주고, 사람을 들이고 내보내요
 │   ├── organization/                  /api/organizations  조직을 만들고, 조직의 모든 사람을 한자리에서 보고 관리자로 올리고 내보내요

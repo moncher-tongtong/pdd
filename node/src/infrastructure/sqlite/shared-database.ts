@@ -6,6 +6,10 @@ import { SqliteDatabase } from './sqlite-database.js';
  * `team`에는 팀을 바꿀 때마다 한 줄씩 쌓고, 가장 나중 것이 지금의 팀이에요.
  *
  * `project_member`는 지금의 팀에 있는 사람이에요. 팀을 쌓을 때마다 다시 적어서, 사람으로 프로젝트를 바로 찾아요.
+ *
+ * `seat`은 사람이 다루거나, 워크스페이스나 프로젝트에 들어가 있는 조직이에요. 한 조직이 여러 번 나올 수 있어요.
+ *
+ * `audit`은 운영자가 바꾼 일이에요. 지운 것도 남아서 다른 표를 가리키지 않아요.
  */
 const SHARED_TABLES = `
   CREATE TABLE IF NOT EXISTS person (
@@ -14,7 +18,11 @@ const SHARED_TABLES = `
     github_id INTEGER UNIQUE,
     login TEXT,
     name TEXT NOT NULL,
-    CHECK ((github_id IS NULL) = (login IS NULL))
+    seen_at REAL,
+    suspended_at REAL,
+    suspended_reason TEXT,
+    CHECK ((github_id IS NULL) = (login IS NULL)),
+    CHECK ((suspended_at IS NULL) = (suspended_reason IS NULL))
   ) STRICT;
   CREATE TABLE IF NOT EXISTS sign_in (
     hash TEXT PRIMARY KEY,
@@ -36,7 +44,10 @@ const SHARED_TABLES = `
   CREATE TABLE IF NOT EXISTS organization (
     id TEXT PRIMARY KEY,
     created_at REAL NOT NULL,
-    name TEXT NOT NULL
+    name TEXT NOT NULL,
+    suspended_at REAL,
+    suspended_reason TEXT,
+    CHECK ((suspended_at IS NULL) = (suspended_reason IS NULL))
   ) STRICT;
   CREATE TABLE IF NOT EXISTS organization_manager (
     organization_id TEXT NOT NULL REFERENCES organization (id),
@@ -93,6 +104,21 @@ const SHARED_TABLES = `
     removed_at REAL,
     PRIMARY KEY (project_id, person)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS audit (
+    id INTEGER PRIMARY KEY,
+    at REAL NOT NULL,
+    operator_id INTEGER NOT NULL,
+    operator_login TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    label TEXT NOT NULL,
+    reason TEXT NOT NULL
+  ) STRICT;
+  CREATE VIEW IF NOT EXISTS seat AS
+    SELECT organization_id, person FROM organization_manager
+    UNION ALL SELECT organization_id, person FROM workspace JOIN workspace_member ON workspace_id = workspace.id
+    UNION ALL SELECT organization_id, person FROM workspace JOIN project ON workspace_id = workspace.id
+      JOIN project_member ON project_id = project.id;
   CREATE INDEX IF NOT EXISTS team_project ON team (project_id);
   CREATE INDEX IF NOT EXISTS session_person ON session (person);
   CREATE INDEX IF NOT EXISTS workspace_organization ON workspace (organization_id);
@@ -114,15 +140,8 @@ export class SharedDatabase extends SqliteDatabase {
   /** 이 사람이 다루거나, 워크스페이스나 프로젝트에 들어가 있는 조직의 id예요. */
   organizationsOf(person: string): string[] {
     return this.all(
-      `SELECT id FROM organization WHERE id IN (
-         SELECT organization_id FROM organization_manager WHERE person = ?
-         UNION SELECT organization_id FROM workspace JOIN workspace_member ON workspace_id = workspace.id
-           WHERE person = ?
-         UNION SELECT organization_id FROM workspace JOIN project ON workspace_id = workspace.id
-           JOIN project_member ON project_id = project.id WHERE person = ?
-       ) ORDER BY created_at, rowid`,
-      person,
-      person,
+      `SELECT id FROM organization WHERE id IN (SELECT organization_id FROM seat WHERE person = ?)
+         ORDER BY created_at, rowid`,
       person,
     ).map(({ id }) => id as string);
   }
@@ -141,7 +160,14 @@ export class SharedDatabase extends SqliteDatabase {
     for (const organization of this.organizationsOf(person)) this.changes.next(organization);
   }
 
+  /** 지우기 전의 것이 로그(WAL)에 남아 있어요. 지운 사람과 조직의 이름이 파일에 남지 않게 비워요. */
+  clearLog(): void {
+    this.all('PRAGMA wal_checkpoint(TRUNCATE)');
+  }
+
   protected prepare(connection: DatabaseSync): void {
+    // 지운 자리를 0으로 덮어써요.
+    connection.exec('PRAGMA secure_delete = ON');
     connection.exec(SHARED_TABLES);
   }
 }

@@ -17,6 +17,6 @@ export abstract class RunningProjects {
     project: string,
     question: (app: INestApplicationContext) => Answer,
   ): Promise<Answer>;
-  /** 그 프로젝트의 앱을 닫아요. 이어서 알리던 응답과 데이터베이스까지 놓아요. */
+  /** 떠 있으면 그 프로젝트의 앱을 닫아요. 이어서 알리던 응답과 데이터베이스까지 놓아요. */
   abstract close(project: string): Promise<void>;
 }

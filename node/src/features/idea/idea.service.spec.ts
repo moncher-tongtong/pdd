@@ -255,6 +255,7 @@ describe('아이디어', () => {
     for (const told of [PROPOSAL.body, '친구에게만요', '문제: 혼자만 봐요.']) {
       expect(request.idea).toContain(told);
     }
+    expect(request.idea).not.toContain(team.find().members[0].name);
     expect(asked).toEqual([id]);
     for (const late of [
       () => ideas.addOpinion(id, { text: '잠깐요' }),

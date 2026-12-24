@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
 import { filter, map, merge, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -100,10 +100,10 @@ export class OverviewService {
     };
   }
 
-  /** 이 사람이 그 워크스페이스에서 들어간 프로젝트예요. 있는 줄 몰라야 하는 곳은 없는 곳과 똑같이 답해요. */
+  /** 이 사람이 그 워크스페이스에서 들어간 프로젝트예요. */
   private projectsIn(workspace: string, person: string): OverviewProject[] {
     const known = this.workspacesOf(person).find(({ id }) => id === workspace);
-    if (!known) throw new NotFoundException('없는 워크스페이스예요.');
+    if (!known) throw this.directoryService.workspaceRefusal(workspace, person);
     return known.projects.map(({ id, name }) => ({ id, name }));
   }
 

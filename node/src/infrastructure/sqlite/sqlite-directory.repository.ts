@@ -76,6 +76,11 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
     );
   }
 
+  isSuspended(organization: string): boolean {
+    const sql = 'SELECT 1 FROM organization WHERE id = ? AND suspended_at IS NOT NULL';
+    return this.database.all(sql, organization).length > 0;
+  }
+
   organizationsOf(person: string): Organization[] {
     return this.database.organizationsOf(person).map((id) => this.organization(id)!);
   }

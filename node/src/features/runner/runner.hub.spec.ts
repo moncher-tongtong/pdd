@@ -34,7 +34,7 @@ beforeEach(() => {
   hub.changes.subscribe((project) => changed.push(project));
 });
 afterEach(() => {
-  hub.onModuleDestroy();
+  hub.end();
   vi.useRealTimers();
 });
 

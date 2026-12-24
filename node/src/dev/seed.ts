@@ -23,7 +23,7 @@ export function seeded(app: INestApplicationContext): Seed {
   const person = known?.id ?? newId();
   if (!known) accounts.keep({ id: person, name: '민지', login: 'minji' }, fakeId('minji'));
   const { organizations } = app.get(DirectoryService).find(person);
-  const mine = organizations.find(({ manages }) => manages);
+  const mine = organizations.find(({ manages, problem }) => manages && !problem);
   const workspace =
     mine?.workspaces[0].id ??
     acting.run({ member: person }, () => app.get(OrganizationService).create({ name: '민지네' }).workspace);

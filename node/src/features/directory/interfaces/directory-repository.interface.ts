@@ -17,6 +17,8 @@ export abstract class DirectoryRepository {
   abstract handOver(from: string, to: string): void;
 
   abstract organization(id: string): Organization | undefined;
+  /** 운영자가 멈춘 조직인지예요. */
+  abstract isSuspended(organization: string): boolean;
   /** 이 사람이 다루거나, 워크스페이스나 프로젝트에 들어가 있는 조직이에요. */
   abstract organizationsOf(person: string): Organization[];
   abstract addOrganization(organization: Organization): void;

@@ -117,8 +117,10 @@ export class MembershipService {
   /** 손님에게는 없는 워크스페이스와 똑같이 답해요. */
   private existing(id: string): Workspace {
     const workspace = this.directoryRepository.workspace(id);
-    if (workspace?.members.some((member) => member.id === actor())) return workspace;
-    throw new NotFoundException('없는 워크스페이스예요.');
+    if (!workspace?.members.some((member) => member.id === actor()))
+      throw new NotFoundException('없는 워크스페이스예요.');
+    this.directoryService.assertOpen(workspace.organization);
+    return workspace;
   }
 
   private managed(id: string): Workspace {

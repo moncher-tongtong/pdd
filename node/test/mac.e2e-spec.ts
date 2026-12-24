@@ -6,6 +6,7 @@ import { FeatureRequestService } from '../src/features/feature-request/feature-r
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
 import { ONLINE_MILLISECONDS } from '../src/features/runner/constants/runner.constant.js';
+import { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { RunnerService } from '../src/features/runner/runner.service.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { split } from './base.js';
@@ -384,6 +385,16 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true } }));
     await say('cards');
     expect((await mac.take('chat.reply', 2)).ask.turn.session).toBe(SESSION);
+  });
+
+  it('다른 프로젝트를 보관해도 Mac이 켜지고 꺼지는 것을 알려요', async () => {
+    const cafe = on.register('Cafe');
+    await ask('get', `${cafe}/api/team`).expect(200);
+    await ask('post', `/api${cafe}/archive`).expect(204);
+    const changed: string[] = [];
+    on.app.get<Mac>(Mac).changes.subscribe((project) => changed.push(project));
+    macIn(on, url).on();
+    await vi.waitFor(() => expect(changed).toContain(idOf(on.at)));
   });
 
   it('요청을 처리하는 중이 아니어도 다른 Mac에 이어요', async () => {

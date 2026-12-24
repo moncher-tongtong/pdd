@@ -2,11 +2,13 @@ import type { Runner } from '../../features/runner/entities/runner.entity.js';
 import { RunnerRepository } from '../../features/runner/interfaces/runner-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
-/** 보관하거나 Mac을 끊지 않았고, 그 Mac을 이은 사람이 아직 들어가 있는 프로젝트예요. */
+/** 보관하거나 Mac을 끊지 않았고, 조직이 멈추지 않았고, 그 Mac을 이은 사람이 아직 들어가 있는 프로젝트예요. */
 const LINKED = `
   runner JOIN project ON runner_person = runner.person AND runner_id = runner.id
       AND archived_at IS NULL AND unlinked_at IS NULL
     JOIN project_member ON project_id = project.id AND project_member.person = runner.person
+    JOIN workspace ON workspace.id = workspace_id
+    JOIN organization ON organization.id = organization_id AND suspended_at IS NULL
 `;
 
 export class SqliteRunnerRepository extends RunnerRepository {

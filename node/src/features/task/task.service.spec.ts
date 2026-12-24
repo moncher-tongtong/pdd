@@ -120,7 +120,7 @@ function minji(roles: string[] = []): string {
 function votes(member: string, note: string): void {
   const { id: task } = first();
   const saved = repository.findAll().find((item) => item.id === task)!;
-  const vote = { member, name: '민지', roles: [], approve: true, note, createdAt: 9e9 };
+  const vote = { member, roles: [], approve: true, note, createdAt: 9e9 };
   repository.save({ ...saved, votes: [...saved.votes, vote] });
 }
 const me = (): string => team.find().members[0].name;
@@ -161,7 +161,7 @@ describe('PRD 확정', () => {
     expect(tasks.decide(first().id, { approve: true })).toMatchObject({
       state: 'approved',
       mine: false,
-      votes: [{ member: MANAGER, roles: ['기획'], approve: true }],
+      votes: [{ member: MANAGER, name: me(), roles: ['기획'], approve: true }],
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
   });

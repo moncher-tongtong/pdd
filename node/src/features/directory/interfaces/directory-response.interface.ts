@@ -59,6 +59,8 @@ export interface DirectoryOrganizationResponse {
   manages: boolean;
   /** 이 조직에서 내가 있는 줄 아는 워크스페이스예요. */
   workspaces: WorkspaceResponse[];
+  /** 지금 이 조직을 쓸 수 없는 까닭이에요. 있으면 워크스페이스는 비어 있어요. */
+  problem?: string;
 }
 
 export interface DirectoryResponse {

@@ -1,7 +1,8 @@
 import { Subject } from 'rxjs';
-import { founded, MANAGER, NO_MAC, settingsIn } from '../../../test/base.js';
+import { act, founded, MANAGER, NO_MAC, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
+import { SqliteAdminRepository } from '../../infrastructure/sqlite/sqlite-admin.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteRunnerRepository } from '../../infrastructure/sqlite/sqlite-runner.repository.js';
@@ -15,6 +16,7 @@ import type { WorkspaceResponse } from './interfaces/directory-response.interfac
 const RUNNER = { person: MANAGER, id: 'mac', name: '작업실 Mac' };
 
 let accounts: SqliteAccountRepository;
+let admin: SqliteAdminRepository;
 let teams: SqliteTeamRepository;
 let mutes: SqliteMuteRepository;
 let repository: SqliteDirectoryRepository;
@@ -26,6 +28,7 @@ let macs: Subject<string>;
 beforeEach(() => {
   const database = new SharedDatabase(':memory:');
   accounts = new SqliteAccountRepository(database);
+  admin = new SqliteAdminRepository(database);
   teams = new SqliteTeamRepository(database);
   mutes = new SqliteMuteRepository(database);
   repository = new SqliteDirectoryRepository(database);
@@ -275,6 +278,38 @@ describe('프로젝트를 볼 수 있는 사람', () => {
     const team = teams.latest(id);
     teams.add(id, { ...team, members: [team.members[0]] }, MANAGER);
     expect(directory.refusal(id, 'jimin')?.getStatus()).toBe(404);
+  });
+});
+
+describe('이용이 멈춘 조직', () => {
+  it('거기 있는 사람에게만 멈췄다고 알리고, 바로 열 프로젝트를 고를 때는 세지 않아요', () => {
+    const shop = created('Shop');
+    invite(shop);
+    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['jimin'] });
+    const members = [{ id: 'jimin', manages: true }];
+    repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
+    expect(directory.find('jimin').only).toBeUndefined();
+    admin.suspendOrganization(act('studio'));
+    const problem = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
+    expect(directory.find('jimin')).toMatchObject({
+      organizations: [{ workspaces: [{ projects: [{ id: shop.id }] }] }, { title: '작업실', problem }],
+      only: shop.id,
+    });
+
+    admin.suspendOrganization(act('maker'));
+    expect(directory.find('jimin').only).toBeUndefined();
+    expect(directory.place(shop.id)).toBeUndefined();
+    accounts.add({ id: 'harin', name: '하린' });
+    const answers = (person: string): number[] => [
+      directory.refusal(shop.id, person)!.getStatus(),
+      directory.workspaceRefusal(apps.id, person).getStatus(),
+    ];
+    expect([answers('jimin'), answers('harin')]).toEqual([
+      [403, 403],
+      [404, 404],
+    ]);
+    expect(() => directory.managedOrganization('maker', 'harin')).toThrow('없는 조직이에요.');
+    expect(() => created('Cafe')).toThrow(problem);
   });
 });
 

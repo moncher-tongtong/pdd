@@ -1,15 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PrdAskDto, PrdDto, ScreenRuleDto } from '../../request-prd/dto/request-prd.dto.js';
 import { TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
-import type { TaskKind, TaskState, Vote } from '../entities/task.entity.js';
-import type { TaskResponse, NeedProgress } from '../interfaces/task-response.interface.js';
+import type { TaskKind, TaskState } from '../entities/task.entity.js';
+import type { NeedProgress, TaskResponse, VoteResponse } from '../interfaces/task-response.interface.js';
 
 export class VoteFormDto {
   @ApiProperty({ description: '받아들이거나 답하면 true, 돌려보내면 false예요.' }) approve!: boolean;
   @ApiPropertyOptional({ description: '물음에 정한 답이나 돌려보내는 까닭이에요.' }) note?: string;
 }
 
-export class VoteDto extends VoteFormDto implements Pick<Vote, keyof VoteDto> {
+export class VoteDto extends VoteFormDto implements Pick<VoteResponse, keyof VoteDto> {
   @ApiProperty() member!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: [String] }) roles!: string[];
@@ -59,7 +59,7 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
-  Covers<VoteDto, Vote>,
+  Covers<VoteDto, VoteResponse>,
   Covers<NeedProgressDto, NeedProgress>,
   Covers<TaskDto, TaskResponse>,
 ] = [true, true, true];

@@ -1,4 +1,10 @@
-import type { InvitePass, Pass, Person, SignInPass } from '../../features/account/entities/account.entity.js';
+import type {
+  InvitePass,
+  Pass,
+  Person,
+  SessionPass,
+  SignInPass,
+} from '../../features/account/entities/account.entity.js';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
@@ -45,6 +51,15 @@ export class SqliteAccountRepository extends AccountRepository {
     this.database.tellOrganizationsOf(person);
   }
 
+  see(person: string): void {
+    this.database.run('UPDATE person SET seen_at = ? WHERE id = ?', Date.now() / 1000, person);
+  }
+
+  isSuspended(person: string): boolean {
+    const sql = 'SELECT 1 FROM person WHERE id = ? AND suspended_at IS NOT NULL';
+    return this.database.all(sql, person).length > 0;
+  }
+
   addSignIn({ hash, person, challenge, expiresAt }: SignInPass): void {
     this.database.run('DELETE FROM sign_in WHERE expires_at < ?', Date.now() / 1000);
     this.database.run(
@@ -72,8 +87,13 @@ export class SqliteAccountRepository extends AccountRepository {
     );
   }
 
-  session(hash: string): Pass | undefined {
-    return passIn(this.database.all('SELECT * FROM session WHERE hash = ?', hash));
+  session(hash: string): SessionPass | undefined {
+    const rows = this.database.all(
+      'SELECT session.*, seen_at FROM session JOIN person ON person.id = person WHERE hash = ?',
+      hash,
+    );
+    const pass = passIn(rows);
+    return pass && { ...pass, seenAt: (rows[0].seen_at as number | null) ?? undefined };
   }
 
   removeSession(hash: string): void {
