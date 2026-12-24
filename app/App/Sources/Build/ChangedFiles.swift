@@ -4,7 +4,7 @@ import SwiftUI
 struct ChangedFiles: View {
   let files: [ChangedFile]
   let build: RequestBuild
-  let workspace: Workspace
+  let window: WindowDesk
   /// 처음과 다르게 접거나 펼친 파일이에요.
   @State private var toggled: Set<ChangedFile.ID> = []
 
@@ -19,7 +19,7 @@ struct ChangedFiles: View {
               removed: files.reduce(0) { $0 + $1.removed },
             )
           }
-          BuildOutcome(build: build, workspace: workspace)
+          BuildOutcome(build: build, window: window)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -31,7 +31,7 @@ struct ChangedFiles: View {
               PatchLines(patch: patch).padding(.vertical, 6)
             }
           } header: {
-            FileHeader(file: file, isOpen: isOpen, toaster: workspace.toaster) {
+            FileHeader(file: file, isOpen: isOpen, toaster: window.toaster) {
               toggled.formSymmetricDifference([file.id])
             }
           }

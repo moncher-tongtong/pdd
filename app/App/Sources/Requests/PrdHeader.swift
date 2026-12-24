@@ -5,7 +5,7 @@ import SwiftUI
 struct PrdHeader: View {
   let request: Request
   let desk: PrdDesk
-  let workspace: Workspace
+  let window: WindowDesk
 
   private var edit: Components.Schemas.StatusActionDto? {
     desk.editing == nil ? request.action(.edit) : nil
@@ -46,7 +46,7 @@ struct PrdHeader: View {
       }
       if let product = desk.feed.value?.prd?.value1.product {
         let line = desk.feed.value?.prd?.value1.line
-        Button { workspace.open(product.id, on: .map) } label: {
+        Button { window.open(product.id, on: .map) } label: {
           Chip(
             text: [line?.label, product.label].compactMap(\.self).joined(separator: " › "),
             symbol: Page.map.symbol,

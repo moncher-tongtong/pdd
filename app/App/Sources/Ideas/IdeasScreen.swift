@@ -3,12 +3,12 @@ import SwiftUI
 
 /// 의견을 모으고 있거나 PRD로 넘어간 아이디어예요. 하나를 열면 그 안을 봐요.
 struct IdeasScreen: View {
-  let workspace: Workspace
+  let window: WindowDesk
   let opened: Idea.ID?
 
   private var groups: [ListGroup<Idea>] {
     Components.Schemas.IdeaStage.allCases.compactMap { stage in
-      let ideas = (workspace.ideas.value ?? []).filter { $0.stage.value1 == stage }
+      let ideas = (window.ideas.value ?? []).filter { $0.stage.value1 == stage }
       return ideas.isEmpty ? nil : ListGroup(title: stage.label, items: ideas)
     }
   }
@@ -17,11 +17,11 @@ struct IdeasScreen: View {
     let groups = groups
     let ideas = groups.flatMap(\.items)
     if let idea = ideas.first(where: { $0.id == opened }) {
-      IdeaDetail(idea: idea, workspace: workspace)
+      IdeaDetail(idea: idea, window: window)
         .id(idea.id)
         .navigationTitle(idea.label)
-        .modifier(OpenedItem(ids: ideas.map(\.id), workspace: workspace))
-    } else if opened != nil, workspace.arrangement == .tabs, workspace.ideas.value != nil {
+        .modifier(OpenedItem(ids: ideas.map(\.id), window: window))
+    } else if opened != nil, window.arrangement == .tabs, window.ideas.value != nil {
       ContentUnavailableView {
         Text("아이디어를 찾을 수 없어요")
       } description: {
@@ -29,32 +29,32 @@ struct IdeasScreen: View {
       }
       .navigationTitle(Page.ideas.title)
     } else if !ideas.isEmpty {
-      GroupedList(groups, last: workspace.lastOpened[.ideas]) { idea in
-        workspace.open(idea.id, on: .ideas)
+      GroupedList(groups, last: window.lastOpened[.ideas]) { idea in
+        window.open(idea.id, on: .ideas)
       } row: { idea in
         IdeaRow(idea: idea)
       } actions: { idea in
-        IdeaRowActions(idea: idea, workspace: workspace)
+        IdeaRowActions(idea: idea, window: window)
       }
       .navigationTitle(Page.ideas.title)
       .toolbar {
         ToolbarItem {
           Button("아이디어 올리기", systemImage: "plus") {
-            workspace.composing = Composing(kind: .idea)
+            window.composing = Composing(kind: .idea)
           }
         }
       }
-    } else if workspace.ideas.value != nil {
+    } else if window.ideas.value != nil {
       ContentUnavailableView {
         Text("아직 올라온 아이디어가 없어요")
       } description: {
         Text("떠오르는 만큼만 적으면 AI가 짧게 정리하고, 여기서 의견을 모아요.")
       } actions: {
-        Button("아이디어 올리기") { workspace.composing = Composing(kind: .idea) }
+        Button("아이디어 올리기") { window.composing = Composing(kind: .idea) }
       }
       .navigationTitle(Page.ideas.title)
     } else {
-      FeedNotice(problem: workspace.ideas.problem).navigationTitle(Page.ideas.title)
+      FeedNotice(problem: window.ideas.problem).navigationTitle(Page.ideas.title)
     }
   }
 }

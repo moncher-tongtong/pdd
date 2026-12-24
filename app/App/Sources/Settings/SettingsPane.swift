@@ -4,14 +4,14 @@ import SwiftUI
 struct SettingsPane: View {
   let section: SettingsSection
   let session: Session
-  let workspace: Workspace
+  let window: WindowDesk
   @Environment(\.nearbyHost) private var nearbyHost
   @Narrow private var isNarrow
 
   var body: some View {
     FieldScroll {
       VStack(alignment: .leading, spacing: 20) {
-        if workspace.arrangement == .sidebar {
+        if window.arrangement == .sidebar {
           Text(section.title).font(.title.weight(.semibold))
         }
         switch section {
@@ -21,19 +21,19 @@ struct SettingsPane: View {
 
         case .notices: NoticeSettings()
 
-        case .people: TeamSettings(workspace: workspace) {
-            PeopleSettings(team: $0, desk: $1, workspace: workspace)
+        case .people: TeamSettings(window: window) {
+            PeopleSettings(team: $0, desk: $1, window: window)
           }
 
-        case .roles: TeamSettings(workspace: workspace) { RoleSettings(team: $0, desk: $1) }
+        case .roles: TeamSettings(window: window) { RoleSettings(team: $0, desk: $1) }
 
-        case .deciders: TeamSettings(workspace: workspace) { DeciderSettings(team: $0, desk: $1) }
+        case .deciders: TeamSettings(window: window) { DeciderSettings(team: $0, desk: $1) }
 
-        case .agent: AgentSettings(workspace: workspace)
+        case .agent: AgentSettings(window: window)
 
         case .nearby:
           if let nearbyHost {
-            NearbySettings(host: nearbyHost, session: session, workspace: workspace)
+            NearbySettings(host: nearbyHost, session: session, window: window)
           }
         }
       }

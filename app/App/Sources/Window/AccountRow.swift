@@ -4,12 +4,12 @@ import SwiftUI
 /// 누구로 쓰고 있는지예요. 아직 계정이 없으면 만들게 해요.
 struct AccountRow: View {
   let session: Session
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
     if let name = session.visit?.name {
       Menu {
-        Button("설정…") { workspace.go(to: .settings) }
+        Button("설정…") { window.go(to: .settings) }
         Divider()
         Button("로그아웃") { Task { await session.signOut() } }
       } label: {
@@ -21,7 +21,7 @@ struct AccountRow: View {
       }
       .menuStyle(.button)
       .menuIndicator(.hidden)
-      .buttonStyle(.quietRow(isSelected: workspace.page == .settings))
+      .buttonStyle(.quietRow(isSelected: window.page == .settings))
     } else {
       Button { session.postponesAccount = false } label: {
         HStack(spacing: 8) {

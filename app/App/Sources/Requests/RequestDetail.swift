@@ -4,7 +4,7 @@ import SwiftUI
 /// 요청 하나예요. 위에서 PRD와 구현 과정, 변경 가운데 볼 것을 고르고, 오른쪽에 속성이나 AI와의 대화를 펼쳐요.
 struct RequestDetail: View {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
   let desk: RequestDesk
   @Environment(\.dynamicTypeSize) private var typeSize
   @Narrow private var isNarrow
@@ -22,9 +22,9 @@ struct RequestDetail: View {
   var body: some View {
     Group {
       switch desk.section {
-      case .prd: PrdPane(request: request, workspace: workspace)
-      case .steps: StepsPane(request: request, workspace: workspace)
-      case .changes: ChangesPane(request: request, workspace: workspace)
+      case .prd: PrdPane(request: request, window: window)
+      case .steps: StepsPane(request: request, window: window)
+      case .changes: ChangesPane(request: request, window: window)
       }
     }
     .id(request.id)
@@ -42,11 +42,11 @@ struct RequestDetail: View {
         .layoutPriority(1)
         HStack {
           // 탭 배치에서는 속성이 본문을 덮는 시트라서 여기에만 둬요.
-          if workspace.arrangement == .tabs || !desk.panel.isShowing(.properties) {
+          if window.arrangement == .tabs || !desk.panel.isShowing(.properties) {
             BuildActions(
               request: request,
               place: .bar,
-              toaster: workspace.toaster,
+              toaster: window.toaster,
               desk: desk.build(of: request.id),
             )
             .id(request.id)
@@ -61,12 +61,12 @@ struct RequestDetail: View {
       requestId: request.id,
       chatTitle: "AI와 이야기하기",
       panel: desk.panel,
-      workspace: workspace,
+      window: window,
     ) {
-      RequestProperties(request: request, workspace: workspace)
+      RequestProperties(request: request, window: window)
     })
     .navigationTitle(request.label)
-    .task(id: request.id) { await desk.follow(request.id, on: workspace.live) }
-    .modifier(RemovalDialog(request: request, workspace: workspace, isInProperties: false))
+    .task(id: request.id) { await desk.follow(request.id, on: window.live) }
+    .modifier(RemovalDialog(request: request, window: window, isInProperties: false))
   }
 }

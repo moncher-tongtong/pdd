@@ -77,9 +77,9 @@ struct ChatDeskTests {
 
   @Test
   func `적던 말은 다른 요청을 보고 와도 요청마다 남아 있어요`() {
-    let workspace = Workspace(server: fake.server)
-    workspace.chat(of: "a").draft = "첫 요청에 할 말"
-    #expect(workspace.chat(of: "b").draft.isEmpty)
-    #expect(workspace.chat(of: "a").draft == "첫 요청에 할 말")
+    let window = WindowDesk(server: fake.server)
+    window.chat(of: "a").draft = "첫 요청에 할 말"
+    #expect(window.chat(of: "b").draft.isEmpty)
+    #expect(window.chat(of: "a").draft == "첫 요청에 할 말")
   }
 }

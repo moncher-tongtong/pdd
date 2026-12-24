@@ -4,7 +4,7 @@ import SwiftUI
 /// 제품군 하나와 거기 든 제품이에요. 제품을 누르면 그 제품의 기능만 봐요.
 struct ProductRows: View {
   let line: Components.Schemas.LineDto
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var isOpen = true
 
   var body: some View {
@@ -22,16 +22,16 @@ struct ProductRows: View {
     .buttonStyle(.quietRow(isSelected: false))
     .accessibilityValue(isOpen ? "펼침" : "접힘")
     if isOpen {
-      ForEach(workspace.map.map?.products.filter { $0.line == line.id } ?? []) { product in
-        Button { workspace.open(product.id, on: .features) } label: {
+      ForEach(window.map.map?.products.filter { $0.line == line.id } ?? []) { product in
+        Button { window.open(product.id, on: .features) } label: {
           HStack(spacing: 8) {
             RuleGlyph(state: product.state.value1).glyphColumn()
             Text(product.label).lineLimit(1)
             Spacer()
-            RowCount(count: workspace.map.map?.features.count { $0.product == product.id } ?? 0)
+            RowCount(count: window.map.map?.features.count { $0.product == product.id } ?? 0)
           }
         }
-        .buttonStyle(.quietRow(isSelected: workspace.trail.current == Spot(
+        .buttonStyle(.quietRow(isSelected: window.trail.current == Spot(
           page: .features,
           item: product.id,
         )))

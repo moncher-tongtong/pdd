@@ -6,27 +6,27 @@ import Testing
 struct RemoveRequestTests {
   private let fake: FakeServer = .init()
   private let errand: Errand<RequestAction> = .init()
-  private let workspace: Workspace
+  private let window: WindowDesk
 
   init() throws {
     try fake.answer("getStatuses", with: [Request]())
     try fake.answer("deleteRequest", status: 204, with: "")
-    workspace = Workspace(server: fake.server)
-    workspace.open("a", on: .requests)
+    window = WindowDesk(server: fake.server)
+    window.open("a", on: .requests)
   }
 
   @Test
   func `지우면 목록으로 돌아가고 남은 아이디어로 가는 길을 알려요`() async {
-    await errand.remove(.fixture(), from: workspace)
-    #expect(workspace.trail.current == Spot(page: .requests))
-    #expect(workspace.toaster.toast?.spot == Spot(page: .ideas, item: "a"))
+    await errand.remove(.fixture(), from: window)
+    #expect(window.trail.current == Spot(page: .requests))
+    #expect(window.toaster.toast?.spot == Spot(page: .ideas, item: "a"))
   }
 
   @Test
   func `아이디어 없이 시작한 것을 지우면 없는 아이디어로 보내지 않아요`() async {
-    await errand.remove(.fixture(direct: true), from: workspace)
-    #expect(workspace.toaster.toast != nil)
-    #expect(workspace.toaster.toast?.spot == nil)
+    await errand.remove(.fixture(direct: true), from: window)
+    #expect(window.toaster.toast != nil)
+    #expect(window.toaster.toast?.spot == nil)
   }
 
   @Test
@@ -47,28 +47,28 @@ struct RemoveRequestTests {
       left: [],
       waiting: [],
     )
-    workspace.requestDesk.prd(of: "a").editing = PrdEditing(prd)
-    #expect(workspace.requestDesk.isEditing("a"))
-    await errand.remove(.fixture(), from: workspace)
-    #expect(!workspace.requestDesk.isEditing("a"))
+    window.requestDesk.prd(of: "a").editing = PrdEditing(prd)
+    #expect(window.requestDesk.isEditing("a"))
+    await errand.remove(.fixture(), from: window)
+    #expect(!window.requestDesk.isEditing("a"))
   }
 
   @Test
   func `지우는 동안 다른 곳으로 갔으면 그 자리에 둬요`() async {
-    let workspace = workspace
+    let window = window
     fake.whileAnswering("deleteRequest") {
-      await workspace.open("b", on: .requests)
+      await window.open("b", on: .requests)
     }
-    await errand.remove(.fixture(direct: true), from: workspace)
-    #expect(workspace.trail.current == Spot(page: .requests, item: "b"))
+    await errand.remove(.fixture(direct: true), from: window)
+    #expect(window.trail.current == Spot(page: .requests, item: "b"))
   }
 
   @Test
   func `지우지 못하면 보던 것을 그대로 두고 까닭을 보여 줘요`() async throws {
     try fake.refuse("deleteRequest", status: 409, because: "만드는 동안에는 지울 수 없어요.")
-    await errand.remove(.fixture(direct: true), from: workspace)
-    #expect(workspace.trail.current == Spot(page: .requests, item: "a"))
+    await errand.remove(.fixture(direct: true), from: window)
+    #expect(window.trail.current == Spot(page: .requests, item: "a"))
     #expect(errand.refusal == "만드는 동안에는 지울 수 없어요.")
-    #expect(workspace.toaster.toast == nil)
+    #expect(window.toaster.toast == nil)
   }
 }

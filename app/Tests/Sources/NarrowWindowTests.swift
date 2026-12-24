@@ -12,12 +12,12 @@ struct NarrowWindowTests {
     let testDescription: String
     /// 떠서 서버에 묻는 것이에요. 받은 뒤의 모습을 재요.
     let asks: [String]
-    let open: @MainActor @Sendable (Workspace) -> Void
+    let open: @MainActor @Sendable (WindowDesk) -> Void
 
     init(
       _ name: String,
       asks: [String] = [],
-      open: @escaping @MainActor @Sendable (Workspace) -> Void,
+      open: @escaping @MainActor @Sendable (WindowDesk) -> Void,
     ) {
       testDescription = name
       self.asks = asks
@@ -66,19 +66,19 @@ struct NarrowWindowTests {
   )
 
   private let fake: FakeServer = .init()
-  private let workspace: Workspace
+  private let window: WindowDesk
 
   init() async throws {
     UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "Always"])
-    workspace = Workspace(server: fake.server)
+    window = WindowDesk(server: fake.server)
     try answerLists()
     try answerRequest()
-    await workspace.desk.queue.refresh()
-    await workspace.ideas.refresh()
-    await workspace.requests.refresh()
-    await workspace.team.refresh()
-    await workspace.map.feed.refresh()
-    workspace.desk.selectFirstIfNeeded()
+    await window.desk.queue.refresh()
+    await window.ideas.refresh()
+    await window.requests.refresh()
+    await window.team.refresh()
+    await window.map.feed.refresh()
+    window.desk.selectFirstIfNeeded()
   }
 
   private func answerLists() throws {
@@ -146,7 +146,7 @@ struct NarrowWindowTests {
     offered: Double,
     after asks: [String] = [],
   ) async throws -> (width: Double, cut: [String]) {
-    let live = Task { await workspace.live.run() }
+    let live = Task { await self.window.live.run() }
     defer { live.cancel() }
     let notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NarrowWindowTests")))
     let controller = NSHostingController(rootView: view.environment(notifier))
@@ -175,12 +175,12 @@ struct NarrowWindowTests {
   @Test(.timeLimit(.minutes(1)), arguments: scenes)
   func `창을 가장 좁혀도 화면이 옆으로 넘치거나 글자가 잘리지 않아요`(scene: Scene) async throws {
     // 대화가 속성보다 넓어서, 펼쳐 두면 본문이 가장 좁아요.
-    workspace.requestDesk.panel.show(.chat)
-    scene.open(workspace)
+    window.requestDesk.panel.show(.chat)
+    scene.open(window)
     let page = PageView(
-      spot: workspace.trail.current,
+      spot: window.trail.current,
       session: Session { _ in fake.server },
-      workspace: workspace,
+      window: window,
     )
     .environment(\.nearbyHost, OpenHost())
     // 창의 최소 폭 900에서 사이드바의 최대 폭 320을 뺀 폭이에요.
@@ -192,16 +192,16 @@ struct NarrowWindowTests {
   /// 폭을 정해 두고 놓는 칸은 내용이 넘쳐도 화면의 폭이 그대로라 따로 재요.
   @Test
   func `결정의 본문과 오른쪽 칸의 내용도 제 폭을 넘지 않아요`() async throws {
-    let decision = try #require(workspace.desk.current)
-    let detail = DecisionDetail(decision: decision, workspace: workspace)
+    let decision = try #require(window.desk.current)
+    let detail = DecisionDetail(decision: decision, window: window)
     #expect(try await measure(detail, offered: 280).width <= 280)
-    let ofDecision = DecisionProperties(decision: decision, workspace: workspace)
+    let ofDecision = DecisionProperties(decision: decision, window: window)
     #expect(try await measure(ofDecision, offered: 280).width <= 280)
-    let idea = try #require(workspace.ideas.value?.first)
-    let ofIdea = IdeaProperties(idea: idea, workspace: workspace)
+    let idea = try #require(window.ideas.value?.first)
+    let ofIdea = IdeaProperties(idea: idea, window: window)
     #expect(try await measure(ofIdea, offered: 280).width <= 280)
-    let request = try #require(workspace.request("a"))
-    let ofRequest = RequestProperties(request: request, workspace: workspace)
+    let request = try #require(window.request("a"))
+    let ofRequest = RequestProperties(request: request, window: window)
     #expect(try await measure(ofRequest, offered: 280).width <= 280)
   }
 }

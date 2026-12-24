@@ -1,4 +1,4 @@
-extension Workspace {
+extension WindowDesk {
   /// 읽고 있는 결정이에요. 탭 배치에서는 서버가 거두어도 치우지 않아요. 치우면 그 위에 펼친 대화까지 사라져요.
   var openedDecision: Decision? {
     desk.current ?? (arrangement == .tabs ? desk.lastRead : nil)

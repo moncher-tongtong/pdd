@@ -1,5 +1,5 @@
 /// 탭과 밀려 들어온 화면은 따로 들고 있지 않고 지나온 자리에서 나와요. 어디서 자리를 옮기든 탭과 화면이 함께 맞아요.
-extension Workspace {
+extension WindowDesk {
   /// 고른 탭이에요. 다른 탭으로 가면 그 탭에서 마지막으로 보던 자리를 봐요.
   var tab: WindowTab {
     get { showsCommands ? .search : .page(lastTab) }

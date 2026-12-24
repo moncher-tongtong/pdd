@@ -1,6 +1,6 @@
 import PDDApi
 
-extension Workspace {
+extension WindowDesk {
   var requestCommands: [PaletteCommand] {
     let requests = requests.value ?? []
     let open = requests.map { request in

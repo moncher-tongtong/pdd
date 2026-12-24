@@ -5,23 +5,23 @@ import SwiftUI
 struct TabTools: ToolbarContent {
   let tab: Page
   let session: Session
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .leading) {
-      Button { workspace.go(to: .settings) } label: {
+      Button { window.go(to: .settings) } label: {
         AccountFace(name: session.visit?.name)
       }
     }
     if tab == .features {
-      ToolbarItem(placement: .principal) { FeatureViewPicker(workspace: workspace) }
-      ToolbarItem { ProductFilter(workspace: workspace) }
+      ToolbarItem(placement: .principal) { FeatureViewPicker(window: window) }
+      ToolbarItem { ProductFilter(window: window) }
     }
     // 아이디어와 PRD는 목록이 스스로 버튼을 둬요.
     if tab == .decisions || tab == .features {
       ToolbarItem {
         Button("아이디어 올리기", systemImage: "square.and.pencil") {
-          workspace.composing = Composing(kind: .idea)
+          window.composing = Composing(kind: .idea)
         }
       }
     }

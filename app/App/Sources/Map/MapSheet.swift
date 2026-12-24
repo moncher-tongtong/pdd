@@ -4,17 +4,17 @@ import SwiftUI
 /// 맵에서 고른 것의 정의를 시트로 보여 줘요. 기능이면 구성요소까지 들어가 봐요.
 struct MapSheet: View {
   let map: ProductMap
-  let workspace: Workspace
+  let window: WindowDesk
   /// 맵을 남겨 두고 올라오는 높이예요.
   let height: Double
   @Low private var isLow
 
   var body: some View {
-    let desk = workspace.map
+    let desk = window.map
     NavigationStack {
       Group {
         if let picked = desk.picked {
-          MapDetail(target: picked, map: map, workspace: workspace).id(picked)
+          MapDetail(target: picked, map: map, window: window).id(picked)
         }
       }
       .toolbar {

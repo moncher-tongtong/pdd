@@ -4,7 +4,7 @@ import SwiftUI
 /// 만든 것이 확인을 통과하면 바로 배포할지 골라요.
 struct DeployToggle: View {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var errand: Errand<RequestAction> = .init()
   @Fitted private var iconWidth = 18
 
@@ -14,7 +14,7 @@ struct DeployToggle: View {
 
   private var isOn: Binding<Bool> {
     Binding { request.deployNow } set: { deployNow in
-      Task { await errand.chooseDeploy(deployNow, for: request, in: workspace) }
+      Task { await errand.chooseDeploy(deployNow, for: request, in: window) }
     }
   }
 

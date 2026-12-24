@@ -1,44 +1,44 @@
 import PDDApi
 
 extension Errand<RequestAction> {
-  func chooseDeploy(_ deployNow: Bool, for request: Request, in workspace: Workspace) async {
+  func chooseDeploy(_ deployNow: Bool, for request: Request, in window: WindowDesk) async {
     await run(.deploy) {
-      _ = try await workspace.server.client.putDeploy(
+      _ = try await window.server.client.putDeploy(
         path: .init(id: request.id),
         body: .json(.init(deployNow: deployNow)),
       ).ok
-      await workspace.requests.refresh()
+      await window.requests.refresh()
     }
   }
 
-  func join(_ request: Request, in workspace: Workspace) async {
-    await send(.join, on: request, in: workspace) {
-      _ = try await workspace.server.client.putWorkParticipant(path: .init(id: request.id)).ok
-      await workspace.requests.refresh()
+  func join(_ request: Request, in window: WindowDesk) async {
+    await send(.join, on: request, in: window) {
+      _ = try await window.server.client.putWorkParticipant(path: .init(id: request.id)).ok
+      await window.requests.refresh()
     }
   }
 
-  func leave(_ request: Request, in workspace: Workspace) async {
-    await send(.leave, on: request, in: workspace) {
-      _ = try await workspace.server.client.deleteWorkParticipant(path: .init(id: request.id)).ok
-      await workspace.requests.refresh()
+  func leave(_ request: Request, in window: WindowDesk) async {
+    await send(.leave, on: request, in: window) {
+      _ = try await window.server.client.deleteWorkParticipant(path: .init(id: request.id)).ok
+      await window.requests.refresh()
     }
   }
 
   /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
-  func remove(_ request: Request, from workspace: Workspace) async {
-    await send(.remove, on: request, in: workspace) {
-      _ = try await workspace.server.client.deleteRequest(path: .init(id: request.id)).noContent
-      workspace.requestDesk.forget(request.id)
-      if workspace.trail.current == Spot(page: .requests, item: request.id) {
-        workspace.go(to: .requests)
+  func remove(_ request: Request, from window: WindowDesk) async {
+    await send(.remove, on: request, in: window) {
+      _ = try await window.server.client.deleteRequest(path: .init(id: request.id)).noContent
+      window.requestDesk.forget(request.id)
+      if window.trail.current == Spot(page: .requests, item: request.id) {
+        window.go(to: .requests)
       }
-      workspace.toaster.show(
+      window.toaster.show(
         "PRD를 지웠어요",
         detail: request.label,
         at: request.direct ? nil : Spot(page: .ideas, item: request.id),
       )
-      await workspace.requests.refresh()
+      await window.requests.refresh()
     }
   }
 
@@ -46,15 +46,15 @@ extension Errand<RequestAction> {
   private func send(
     _ action: RequestAction,
     on request: Request,
-    in workspace: Workspace,
+    in window: WindowDesk,
     _ work: @MainActor () async throws -> Void,
   ) async {
     await run(action, work)
     if
       refusal(of: action) != nil,
-      workspace.trail.current == Spot(page: .requests, item: request.id)
+      window.trail.current == Spot(page: .requests, item: request.id)
     {
-      workspace.requestDesk.panel.show(.properties)
+      window.requestDesk.panel.show(.properties)
     }
   }
 }

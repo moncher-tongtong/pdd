@@ -16,8 +16,8 @@ struct BuildDeskTests {
 
   @Test
   func `만들기를 시키면 요청의 목록을 다시 받을 때까지 버튼을 누를 수 없어요`() async throws {
-    let workspace = Workspace(server: fake.server)
-    let desk = workspace.requestDesk.build(of: "a")
+    let window = WindowDesk(server: fake.server)
+    let desk = window.requestDesk.build(of: "a")
     try fake.answer("postBuild", status: 201, with: building())
     try fake.answer("getStatuses", with: [Request.fixture(phase: .building, actions: [.cancel])])
     fake.whileAnswering("getStatuses") {
@@ -26,13 +26,13 @@ struct BuildDeskTests {
     await desk.start()
     #expect(desk.errand.running == nil)
     #expect(desk.build.value == building())
-    let updated = try #require(workspace.requests.value?.first)
+    let updated = try #require(window.requests.value?.first)
     #expect(desk.action(on: updated)?.kind.value1 == .cancel)
   }
 
   @Test
   func `서버가 합치기를 받지 않으면 묻던 창에 까닭을 남기고, 받으면 닫아요`() async throws {
-    let desk = Workspace(server: fake.server).requestDesk.build(of: "a")
+    let desk = WindowDesk(server: fake.server).requestDesk.build(of: "a")
     try fake.answer("getStatuses", with: [Request]())
     try fake.refuse("postBuildMerge", status: 409, because: "만든 것만 합칠 수 있어요.")
     desk.isConfirming = true
@@ -48,7 +48,7 @@ struct BuildDeskTests {
 
   @Test
   func `만들고 합치는 것과 상관없는 일은 버튼으로 내놓지 않아요`() {
-    let desk = Workspace(server: fake.server).requestDesk.build(of: "a")
+    let desk = WindowDesk(server: fake.server).requestDesk.build(of: "a")
     #expect(desk.action(on: .fixture(phase: .built, actions: [.merge, .edit, .deploy]))?.kind
       .value1 == .merge)
     #expect(desk.action(on: .fixture(phase: .merged, actions: [.edit, .deploy, .remove])) == nil)

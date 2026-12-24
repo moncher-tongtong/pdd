@@ -1,6 +1,6 @@
 import PDDApi
 
-extension Workspace {
+extension WindowDesk {
   /// 알린 것을 볼 수 있는 자리를 열어요.
   func open(_ notice: Notice) {
     switch notice.kind.value1 {

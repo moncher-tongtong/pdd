@@ -1,6 +1,6 @@
 import PDDApi
 
-extension Workspace {
+extension WindowDesk {
   var featureCommands: [PaletteCommand] {
     (map.map?.roster ?? []).flatMap { group in
       group.features.map { feature in

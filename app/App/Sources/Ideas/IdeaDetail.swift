@@ -4,27 +4,27 @@ import SwiftUI
 /// 아이디어 하나예요. 정리한 것과 처음 적은 글, 의견을 읽고 아래에서 의견을 더해요.
 struct IdeaDetail: View {
   let idea: Idea
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var scroll: ScrollPosition = .init()
 
   private var isEditing: Binding<Bool> {
-    Binding { workspace.ideaDesk.edits[idea.id] != nil } set: { isEditing in
+    Binding { window.ideaDesk.edits[idea.id] != nil } set: { isEditing in
       if !isEditing {
-        workspace.ideaDesk.edits[idea.id] = nil
+        window.ideaDesk.edits[idea.id] = nil
       }
     }
   }
 
   private var isRemoving: Binding<Bool> {
-    Binding { workspace.ideaDesk.removing == idea.id } set: { isRemoving in
+    Binding { window.ideaDesk.removing == idea.id } set: { isRemoving in
       if !isRemoving {
-        workspace.ideaDesk.removing = nil
+        window.ideaDesk.removing = nil
       }
     }
   }
 
   var body: some View {
-    let desk = workspace.ideaDesk
+    let desk = window.ideaDesk
     @Bindable var panel = desk.panel
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
@@ -33,8 +33,8 @@ struct IdeaDetail: View {
           RefusalLabel(reason: desk.refusal(of: .remove, on: idea.id))
         }
         IdeaSummary(idea: idea, desk: desk)
-        if workspace.arrangement == .tabs {
-          IdeaConfirmation(idea: idea, workspace: workspace)
+        if window.arrangement == .tabs {
+          IdeaConfirmation(idea: idea, window: window)
         }
         DetailSection(title: "처음 적은 것") {
           Text(idea.body).font(.title3).lineSpacing(5)
@@ -54,7 +54,7 @@ struct IdeaDetail: View {
       }
     }
     .modifier(SideColumn(title: "속성", isOpen: $panel.isOpen, width: 280 ... 280) {
-      IdeaProperties(idea: idea, workspace: workspace)
+      IdeaProperties(idea: idea, window: window)
         .presentationDetents([.medium, .large])
     })
     .toolbar { IdeaTools(idea: idea, desk: desk) }
@@ -70,7 +70,7 @@ struct IdeaDetail: View {
       titleVisibility: .visible,
     ) {
       Button("지우기", role: .destructive) {
-        Task { await desk.remove(idea, from: workspace) }
+        Task { await desk.remove(idea, from: window) }
       }
     } message: {
       Text("의견과 정리한 내용까지 모두 사라지고 되살릴 수 없어요.")

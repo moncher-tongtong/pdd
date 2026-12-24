@@ -11,7 +11,7 @@ typealias MapPlace = Components.Schemas.NamedMapPlaceDto
 /// 창 하나에서 무엇을 보고 있는지와, 여러 화면이 함께 쓰는 것을 들고 있어요.
 @MainActor
 @Observable
-final class Workspace {
+final class WindowDesk {
   let server: Server
   let live: Live
   let desk: DecisionDesk

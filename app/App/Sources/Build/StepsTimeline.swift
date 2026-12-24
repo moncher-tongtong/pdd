@@ -6,7 +6,7 @@ struct StepsTimeline: View {
   let request: Request
   let steps: [BuildStep]
   let build: RequestBuild
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var opened: Set<BuildStep.ID> = []
   @State private var position: ScrollPosition = .init(edge: .bottom)
   @State private var isAtBottom = true
@@ -44,7 +44,7 @@ struct StepsTimeline: View {
           } content: {
             VStack(alignment: .leading, spacing: 10) {
               Text(request.phase.value1.label).fontWeight(.semibold)
-              BuildOutcome(build: build, workspace: workspace, above: steps.last?.text)
+              BuildOutcome(build: build, window: window, above: steps.last?.text)
             }
           }
         }

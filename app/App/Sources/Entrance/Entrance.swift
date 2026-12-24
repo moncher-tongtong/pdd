@@ -24,8 +24,8 @@ struct Entrance: View {
 
   private var window: some View {
     // 다른 사람이 들어오면 지켜보던 것까지 새로 시작해요.
-    MainWindow(session: session, workspace: session.workspace)
-      .id(ObjectIdentifier(session.workspace))
+    MainWindow(session: session, window: session.window)
+      .id(ObjectIdentifier(session.window))
   }
 
   @ContentBuilder

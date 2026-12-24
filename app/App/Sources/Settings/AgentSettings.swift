@@ -3,14 +3,14 @@ import SwiftUI
 
 /// 이 프로젝트의 일을 맡길 에이전트를 골라요.
 struct AgentSettings: View {
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var feed: Feed<Components.Schemas.AgentDto>
   @State private var errand: Errand<Components.Schemas.AgentId> = .init()
   @Environment(\.appearsActive) private var appearsActive
 
-  init(workspace: Workspace) {
-    self.workspace = workspace
-    let client = workspace.server.client
+  init(window: WindowDesk) {
+    self.window = window
+    let client = window.server.client
     _feed = State(initialValue: Feed([.team]) { try await client.getAgent().ok.body.json })
   }
 
@@ -36,7 +36,7 @@ struct AgentSettings: View {
         FeedNotice(problem: feed.problem).frame(minHeight: 160)
       }
     }
-    .task { await feed.follow(workspace.live) }
+    .task { await feed.follow(window.live) }
     // 막힌 까닭을 보고 다른 곳에서 로그인한 뒤 돌아오면 바로 고를 수 있게 다시 물어요.
     .onChange(of: appearsActive) {
       if appearsActive {
@@ -64,7 +64,7 @@ struct AgentSettings: View {
   private func choose(_ id: Components.Schemas.AgentId) async {
     await errand.run(id) {
       let form = Components.Schemas.AgentFormDto(agent: .init(value1: id))
-      try await feed.replace(with: workspace.server.client.putAgent(body: .json(form)).ok.body.json)
+      try await feed.replace(with: window.server.client.putAgent(body: .json(form)).ok.body.json)
     }
   }
 }

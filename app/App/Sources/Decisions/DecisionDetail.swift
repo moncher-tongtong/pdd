@@ -4,7 +4,7 @@ import SwiftUI
 /// 결정에 필요한 것을 읽고 아래에 떠 있는 막대에서 결정해요.
 struct DecisionDetail: View {
   let decision: Decision
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
     ScrollView {
@@ -13,14 +13,14 @@ struct DecisionDetail: View {
           HStack(spacing: 8) {
             Text(decision.topic).font(.callout).foregroundStyle(.secondary)
             Spacer()
-            Button { workspace.openRequest(of: decision) } label: {
+            Button { window.openRequest(of: decision) } label: {
               KeyLabel(title: "PRD 열기", keys: "↩")
             }
             .buttonStyle(.touch(.borderless))
           }
           DetailTitle(text: decision.label)
           if decision.state != .waiting {
-            DecisionProgress(decision: decision, workspace: workspace)
+            DecisionProgress(decision: decision, window: window)
           }
         }
         if let ask = decision.ask {
@@ -36,7 +36,7 @@ struct DecisionDetail: View {
     }
     .safeAreaBar(edge: .bottom) {
       if decision.state == .waiting {
-        DecideBar(decision: decision, desk: workspace.desk)
+        DecideBar(decision: decision, desk: window.desk)
       }
     }
   }

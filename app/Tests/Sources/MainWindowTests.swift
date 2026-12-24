@@ -8,20 +8,20 @@ import Testing
 struct MainWindowTests {
   /// 메뉴 막대처럼 앞에 있는 창에서 시킬 수 있는 것을 읽어요.
   private struct Menu: View {
-    @FocusedValue(Workspace.self) private var workspace
+    @FocusedValue(WindowDesk.self) private var window
     @FocusedBinding(\.showsCommands) private var showsCommands
-    let read: (Workspace?, Bool?) -> Void
+    let read: (WindowDesk?, Bool?) -> Void
 
     var body: some View {
       Color.clear
-        .onChange(of: workspace == nil, initial: true) { read(workspace, showsCommands) }
-        .onChange(of: showsCommands, initial: true) { read(workspace, showsCommands) }
+        .onChange(of: window == nil, initial: true) { read(window, showsCommands) }
+        .onChange(of: showsCommands, initial: true) { read(window, showsCommands) }
     }
   }
 
   @MainActor
   private final class Reach {
-    var workspace: Workspace?
+    var window: WindowDesk?
     var showsCommands: Bool?
   }
 
@@ -37,9 +37,9 @@ struct MainWindowTests {
     let defaults = try #require(UserDefaults(suiteName: "MainWindowTests"))
     return try await ViewWindow(
       ZStack {
-        MainWindow(session: session, workspace: session.workspace)
+        MainWindow(session: session, window: session.window)
         Menu {
-          reach.workspace = $0
+          reach.window = $0
           reach.showsCommands = $1
         }
       }
@@ -51,91 +51,91 @@ struct MainWindowTests {
   @Test
   func `다른 창이 위에 떠서 키를 가져가면 메뉴가 뒤의 화면에 시키지 못해요`() async throws {
     let window = try await open()
-    #expect(reach.workspace === session.workspace)
+    #expect(reach.window === session.window)
     NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window.window)
     try await window.settle()
-    #expect(reach.workspace == nil)
+    #expect(reach.window == nil)
     #expect(reach.showsCommands == nil)
     NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window.window)
     try await window.settle()
-    #expect(reach.workspace === session.workspace)
+    #expect(reach.window === session.window)
     #expect(reach.showsCommands == false)
   }
 
   @Test
   func `명령 메뉴가 떠 있으면 메뉴로는 닫기만 할 수 있어요`() async throws {
     let window = try await open()
-    session.workspace.showsCommands = true
+    session.window.showsCommands = true
     try await window.settle()
-    #expect(reach.workspace == nil)
+    #expect(reach.window == nil)
     #expect(reach.showsCommands == true)
   }
 
   @Test
   func `명령 메뉴의 칸에서 초점이 나가도 뒤의 화면이 한 글자 단축키를 듣지 않아요`() async throws {
     let window = try await open()
-    session.workspace.showsCommands = true
+    session.window.showsCommands = true
     try await window.settle()
     window.window.makeFirstResponder(nil)
     try await window.press("c")
-    #expect(session.workspace.composing == nil)
-    session.workspace.showsCommands = false
+    #expect(session.window.composing == nil)
+    session.window.showsCommands = false
     try await window.settle()
     try await window.press("c")
-    #expect(session.workspace.composing != nil)
+    #expect(session.window.composing != nil)
   }
 
   @Test
   func `아이디어를 고치다 다른 아이디어로 가면 고치는 창이 따라오지 않고, 돌아오면 이어 적어요`() async throws {
     let edit = Components.Schemas.IdeaActionDto(kind: .init(value1: .edit))
     try fake.answer("getIdeas", with: ["a", "b"].map { Idea.fixture(id: $0, actions: [edit]) })
-    let workspace = session.workspace
-    await workspace.ideas.refresh()
-    workspace.open("a", on: .ideas)
+    let windowDesk = session.window
+    await windowDesk.ideas.refresh()
+    windowDesk.open("a", on: .ideas)
     let window = try await open()
     try await window.press("e")
     try await window.press("ㅋ")
     #expect(window.window.attachedSheet != nil)
-    let written = workspace.ideaDesk.edits["a"]
-    workspace.open("b", on: .ideas)
+    let written = windowDesk.ideaDesk.edits["a"]
+    windowDesk.open("b", on: .ideas)
     try await window.settle()
     #expect(window.window.attachedSheet == nil)
-    workspace.open("a", on: .ideas)
+    windowDesk.open("a", on: .ideas)
     try await window.settle()
     #expect(window.window.attachedSheet != nil)
-    #expect(workspace.ideaDesk.edits["a"] == written)
+    #expect(windowDesk.ideaDesk.edits["a"] == written)
   }
 
   @Test
   func `올리는 동안에는 만들기 창을 닫지 못해서 올리지 못한 까닭이 보여요`() async throws {
     try fake.refuse("postIdea", because: "이름이 너무 길어요.")
-    let workspace = session.workspace
-    workspace.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
-    workspace.composing = Composing(kind: .idea)
+    let windowDesk = session.window
+    windowDesk.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
+    windowDesk.composing = Composing(kind: .idea)
     let window = try await open()
     fake.whileAnswering("postIdea") {
       try? await window.settle()
       try? await window.press("\u{1b}")
     }
-    #expect(await !workspace.composer.propose())
-    #expect(workspace.composing != nil)
-    #expect(workspace.composer.errand.refusal == "이름이 너무 길어요.")
+    #expect(await !windowDesk.composer.propose())
+    #expect(windowDesk.composing != nil)
+    #expect(windowDesk.composer.errand.refusal == "이름이 너무 길어요.")
     try await window.settle()
     try await window.press("\u{1b}")
-    #expect(workspace.composing == nil)
+    #expect(windowDesk.composing == nil)
   }
 
   @Test
   func `요청을 열거나 볼 것을 바꾸면 한 번만 받아요`() async throws {
     try fake.answer("getStatuses", with: [Request.fixture()])
-    let workspace = session.workspace
+    let windowDesk = session.window
     let window = try await open()
-    workspace.open("a", on: .requests)
+    windowDesk.open("a", on: .requests)
     for _ in 1 ... 5 {
       try await window.settle()
     }
     #expect(fake.receivedCount(of: "getPrd") == 1)
-    workspace.requestDesk.section = .changes
+    windowDesk.requestDesk.section = .changes
     for _ in 1 ... 5 {
       try await window.settle()
     }
@@ -146,9 +146,9 @@ struct MainWindowTests {
   @Test
   func `돌려보내는 까닭을 적다가 ⌘Return을 누르면 적은 까닭을 보내요`() async throws {
     try fake.answer("getTasks", with: [Components.Schemas.TaskDto.fixture()])
-    let desk = session.workspace.desk
+    let desk = session.window.desk
     await desk.queue.refresh()
-    session.workspace.open("a", on: .decisions)
+    session.window.open("a", on: .decisions)
     let window = try await open()
     desk.isGivingBack = true
     try await Task.sleep(for: .seconds(1))
@@ -185,16 +185,16 @@ struct MainWindowTests {
   @Test
   func `합칠지 묻다가 다른 곳으로 가면 돌아와도 다시 묻지 않아요`() async throws {
     try fake.answer("getStatuses", with: [Request.fixture(phase: .built, actions: [.merge])])
-    let workspace = session.workspace
-    await workspace.requests.refresh()
-    workspace.open("a", on: .requests)
+    let windowDesk = session.window
+    await windowDesk.requests.refresh()
+    windowDesk.open("a", on: .requests)
     let window = try await open()
-    workspace.requestDesk.build(of: "a").isConfirming = true
+    windowDesk.requestDesk.build(of: "a").isConfirming = true
     try await window.settle()
     #expect(window.window.attachedSheet != nil)
-    workspace.go(to: .decisions)
+    windowDesk.go(to: .decisions)
     try await window.settle()
-    workspace.open("a", on: .requests)
+    windowDesk.open("a", on: .requests)
     try await window.settle()
     #expect(window.window.attachedSheet == nil)
   }

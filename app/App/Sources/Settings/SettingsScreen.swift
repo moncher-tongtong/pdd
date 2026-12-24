@@ -3,7 +3,7 @@ import SwiftUI
 /// 왼쪽에서 묶음을 고르고 오른쪽에서 바꿔요. 탭 배치에서는 묶음의 목록만 보이고, 고른 묶음이 그 위로 밀려 들어와요.
 struct SettingsScreen: View {
   let session: Session
-  let workspace: Workspace
+  let window: WindowDesk
   /// 연 묶음의 이름이에요.
   let opened: String?
 
@@ -13,23 +13,23 @@ struct SettingsScreen: View {
 
   var body: some View {
     Group {
-      switch workspace.arrangement {
+      switch window.arrangement {
       case .sidebar:
         let section = section ?? .account
         HStack(spacing: 0) {
           SettingsList(current: section, open: open).frame(width: 200)
           Theme.hairline.frame(width: 1).ignoresSafeArea()
-          SettingsPane(section: section, session: session, workspace: workspace).id(section)
+          SettingsPane(section: section, session: session, window: window).id(section)
         }
         .navigationTitle(section.title)
 
       case .tabs:
         if let section {
-          SettingsPane(section: section, session: session, workspace: workspace)
+          SettingsPane(section: section, session: session, window: window)
             .navigationTitle(section.title)
         } else {
           ScrollView {
-            SettingsList(current: nil) { workspace.open($0.rawValue, on: .settings) }
+            SettingsList(current: nil) { window.open($0.rawValue, on: .settings) }
           }
           .navigationTitle(Page.settings.title)
         }
@@ -41,9 +41,9 @@ struct SettingsScreen: View {
   /// 묶음을 고르지 않고 설정에 들어오면 첫 묶음이 보여요. 첫 묶음을 다른 자리로 세면 뒤로 가도 그대로 보여요.
   private func open(_ section: SettingsSection) {
     if section == .account {
-      workspace.go(to: .settings)
+      window.go(to: .settings)
     } else {
-      workspace.open(section.rawValue, on: .settings)
+      window.open(section.rawValue, on: .settings)
     }
   }
 }

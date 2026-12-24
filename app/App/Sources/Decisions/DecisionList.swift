@@ -3,27 +3,27 @@ import SwiftUI
 
 /// 고른 묶음의 결정을 촘촘하게 늘어놓아요.
 struct DecisionList: View {
-  let workspace: Workspace
+  let window: WindowDesk
   @Narrow private var isNarrow
 
   var body: some View {
-    let desk = workspace.desk
-    let isBesideDetail = workspace.arrangement == .sidebar
+    let desk = window.desk
+    let isBesideDetail = window.arrangement == .sidebar
     ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(spacing: 1) {
           ForEach(desk.shown) { decision in
-            Button { workspace.open(decision.id, on: .decisions) } label: {
+            Button { window.open(decision.id, on: .decisions) } label: {
               DecisionRow(decision: decision)
             }
             .buttonStyle(.quietRow(isSelected: isBesideDetail && decision.id == desk.selection))
             .rowActions {
               Button("AI에게 물어보기", systemImage: "bubble.left.and.text.bubble.right") {
-                workspace.open(decision.id, on: .decisions)
+                window.open(decision.id, on: .decisions)
                 desk.panel.show(.chat)
               }
               Button("PRD 열기", systemImage: Page.requests.symbol) {
-                workspace.openRequest(of: decision)
+                window.openRequest(of: decision)
               }
             }
           }

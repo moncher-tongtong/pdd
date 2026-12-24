@@ -4,16 +4,16 @@ import SwiftUI
 /// 이 요청에서 사람이 정해야 다음으로 가는 결정이에요. 다른 사람이 정할 물음은 누구를 기다리는지 알려요. 누르면 그 결정을 열어요.
 struct WaitingDecisions: View {
   let requestId: String
-  let workspace: Workspace
+  let window: WindowDesk
 
   private var decisions: [Decision] {
-    (workspace.desk.queue.decisions ?? [])
+    (window.desk.queue.decisions ?? [])
       .filter { $0.requestId == requestId && $0.state == .waiting && ($0.mine || $0.ask != nil) }
   }
 
   var body: some View {
     ForEach(decisions) { decision in
-      Button { workspace.open(decision.id, on: .decisions) } label: {
+      Button { window.open(decision.id, on: .decisions) } label: {
         HStack(spacing: 10) {
           Image(systemName: Page.decisions.symbol)
             .foregroundStyle(Theme.waiting)
