@@ -1,6 +1,7 @@
 import { FOUND } from '../../../test/base.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import { merge, UNDESCRIBED } from './product-map-merge.js';
+import { validate } from './product-map-validate.js';
 
 const DESCRIBED: ProductDefinition = {
   title: '맵',
@@ -36,6 +37,22 @@ describe('구조에 정의 입히기', () => {
     const { problems } = merge(described, FOUND);
     expect(problems).toContain('nodes (cart): 코드에서 찾지 못했어요 (CartView)');
     expect(problems).toContain('links (home → home.buy): 코드에서 찾지 못한 연결이에요');
+  });
+
+  it('이름이 한글뿐이라 설명이 없는 요소는 설명 말고 다른 문제를 내지 않아요', () => {
+    const found = structuredClone(FOUND);
+    found.nodes.push({
+      anchor: 'HomeView>Button(지우기)',
+      kind: 'element',
+      name: '지우기',
+      parent: 'HomeView',
+    });
+    const { model } = merge(DESCRIBED, found);
+    expect(validate(model).errors).toEqual(
+      ['icon', 'home', 'home-model-buy'].map(
+        (id) => `nodes (${id}): 어느 기능의 구성요소인지 feature에 적어요`,
+      ),
+    );
   });
 
   it('구조는 설명에 적지 않아요', () => {

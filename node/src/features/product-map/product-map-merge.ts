@@ -50,7 +50,7 @@ export function merge(
       const { code: _, ...kept } = description;
       named = kept;
     } else {
-      const name = slug(found.name);
+      const name = slug(found.name) || `node-${nodes.length}`;
       named = { id: parent ? `${parent}.${name}` : name, label: found.name, summary: UNDESCRIBED };
       problems.push(`${found.anchor}: 설명이 없어요. product/map.json의 nodes에 code로 적어요`);
     }

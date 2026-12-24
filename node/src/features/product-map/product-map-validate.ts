@@ -130,8 +130,9 @@ export function validate(value: unknown): Checked {
     const area = nodeArea(node, nodes);
     if (area) areas.set(id, area);
   }
-  for (const id of nodes.keys()) {
-    if (!areas.has(id)) errors.push(`nodes (${id}): 어느 기능의 구성요소인지 feature에 적어요`);
+  for (const [id, node] of nodes) {
+    if (!areas.has(id) && !node.parent)
+      errors.push(`nodes (${id}): 어느 기능의 구성요소인지 feature에 적어요`);
   }
   for (const id of features.keys()) {
     if (nodes.get(id)?.kind === 'external') errors.push(`features (${id}): 바깥 노드와 id가 같아요`);
