@@ -2,11 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { openDatabase } from '../src/core/database.ts';
 
 const SERVER = join(import.meta.dirname, '..');
 const files = globSync('src/**/*.ts', { cwd: SERVER }).toSorted();
 const read = (file: string): string => readFileSync(join(SERVER, file), 'utf8');
 const featureOf = (file: string): string | undefined => /^src\/features\/([^/]+)\//.exec(file)?.[1];
+
+/** SQL에서 테이블의 이름 바로 앞에 오는 말이에요. `FROM a, b`의 `b`도 찾아요. */
+const BEFORE_TABLE = String.raw`(?:FROM|JOIN)\s+(?:"?\w+"?(?:\s+\w+){0,2}\s*,\s*)*|INTO\s+|UPDATE\s+(?:OR\s+\w+\s+)?`;
 
 /** 상대 경로로 가져온 파일을 `Server`에서 본 경로로 풀어요. */
 const imports = (file: string): string[] =>
@@ -51,6 +55,20 @@ describe('LayersServerTests', () => {
   it('데이터베이스는 store만 읽고 써요', () => {
     const others = files.filter((file) => featureOf(file) && !/\.(store|spec)\.ts$/.test(file));
     expect(others.filter((file) => /\bdatabase\b|node:sqlite/.test(read(file)))).toEqual([]);
+  });
+
+  it('테이블 하나는 기능 하나만 읽고 써요', () => {
+    const tables = openDatabase(':memory:')
+      .prepare(`SELECT name FROM sqlite_schema WHERE type = 'table'`)
+      .all()
+      .map(({ name }) => String(name));
+    const shared = tables.flatMap((table) => {
+      const used = new RegExp(`\\b(?:${BEFORE_TABLE})"?${table}\\b`, 'i');
+      const stores = files.filter((file) => file.endsWith('.store.ts') && used.test(read(file)));
+      const features = new Set(stores.map(featureOf));
+      return features.size > 1 ? `${table}: ${[...features].join(', ')}` : [];
+    });
+    expect(shared).toEqual([]);
   });
 
   it('여러 번 쓰는 일은 하다가 던지면 되돌리는 transaction으로 묶어요', () => {
