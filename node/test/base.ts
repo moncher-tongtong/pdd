@@ -154,7 +154,7 @@ export function teamIn(database: SharedDatabase): TeamService {
       workspace: 'apps',
       name: 'Shop',
       folder: place.folder,
-      data: 'Shop',
+      dataName: 'Shop',
       private: true,
     });
     teams.add(place.id, foundedBy(founder), OWNER);

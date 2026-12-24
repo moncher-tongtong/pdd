@@ -22,7 +22,7 @@ export interface Project {
   /** 앱 저장소의 절대 경로예요. */
   folder: string;
   /** 서버의 데이터 폴더 아래에 이 프로젝트의 것을 두는 폴더의 이름이에요. 프로젝트의 이름을 바꿔도 그대로예요. */
-  data: string;
+  dataName: string;
   /** 초대한 사람만 있는 줄 알아요. */
   private: boolean;
 }

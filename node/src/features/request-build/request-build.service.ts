@@ -51,7 +51,7 @@ interface Running {
   abort: AbortController;
 }
 
-/** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 한 번에 하나만 만들어요. */
+/** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 프로젝트마다 한 번에 하나만 만들어요. */
 @Injectable()
 export class RequestBuildService implements OnModuleDestroy {
   /** 차례를 기다리거나 취소하면 알려요. 만들면서 한 일은 저장소에 적으면서 알려요. */

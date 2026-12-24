@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
+import { Root } from '../src/place.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { split } from './base.js';
 import { calls, projectAt, served } from './server.js';
@@ -16,6 +17,21 @@ beforeEach(async () => {
   on = await served();
 });
 afterEach(() => on.close());
+
+async function listening(): Promise<string> {
+  await once(on.server.listen(0, '127.0.0.1'), 'listening');
+  return `http://127.0.0.1:${(on.server.address() as AddressInfo).port}`;
+}
+
+/** 이어서 알려 온 것을 하나씩 읽어요. */
+async function* told({ body }: Response): AsyncGenerator<unknown, void> {
+  let rest = '';
+  for await (const chunk of body!.pipeThrough(new TextDecoderStream())) {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop()!;
+    for (const line of lines) if (line.startsWith('data: {')) yield JSON.parse(line.slice('data: '.length));
+  }
+}
 
 type Method = 'get' | 'post' | 'put' | 'delete';
 
@@ -61,7 +77,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
     const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
     const mine = await request(on.server).get('/api/directory').set({ Cookie }).expect(200);
-    expect(mine.body.projects).toMatchObject([{ name: 'Shop' }]);
+    expect(mine.body.workspaces).toMatchObject([{ title: 'Shop', projects: [{ name: 'Shop' }] }]);
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
 
     for (const call of byPeople(calls(describeApi(await projectAt(on, cafe))))) {
@@ -95,12 +111,42 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     watch.mockRestore();
   });
 
+  it('서버를 띄운 사람만 앱을 맡기고, 끄면 멈출 일이 몇인지 물어요', async () => {
+    const Authorization = `Bearer ${on.app.get(Root).key}`;
+    const add = () => request(on.server).post('/api/projects').send({ folder: on.folder });
+    await add().expect(401);
+    await add()
+      .set({ Cookie: await opened(owner) })
+      .expect(401);
+    const { body } = await add().set({ Authorization }).expect(201);
+    expect(body).toEqual({ id: on.at.slice('/projects/'.length), name: 'Shop' });
+    const works = await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
+    expect(works.body).toEqual({ count: 0 });
+  });
+
+  it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 그 프로젝트의 줄기를 끊어요', async () => {
+    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
+    const url = await listening();
+    const [all, shop] = await Promise.all(
+      ['', on.at].map(async (at) => told(await fetch(`${url}${at}/api/live`, { headers: { Cookie } }))),
+    );
+    for (const at of [cafe, on.at])
+      await request(url).put(`${at}/api/structure`).send(split().structure).expect(204);
+    const id = on.at.slice('/projects/'.length);
+    await expect(all.next()).resolves.toEqual({ value: { project: id, topic: 'map' }, done: false });
+    await expect(shop.next()).resolves.toEqual({ value: { topic: 'map' }, done: false });
+
+    const { body } = await request(url).get(`${on.at}/api/team`).set({ Cookie: Owner }).expect(200);
+    const { id: member } = (body as { members: { id: string }[] }).members.at(-1)!;
+    await request(url).delete(`${on.at}/api/team/members/${member}`).set({ Cookie: Owner }).expect(200);
+    await expect(shop.next()).resolves.toMatchObject({ done: true });
+    await expect(all.next()).resolves.toEqual({ value: { topic: 'directory' }, done: false });
+  });
+
   it('바뀐 것을 이어서 알리던 화면이 있어도 바로 꺼져요', async () => {
-    await once(on.server.listen(0, '127.0.0.1'), 'listening');
-    const { port } = on.server.address() as AddressInfo;
-    const live = await fetch(`http://127.0.0.1:${port}${on.at}/api/live`);
+    const live = await fetch(`${await listening()}${on.at}/api/live`);
     const { closed } = live.body!.getReader();
     await Promise.all([expect(closed).rejects.toThrow(), on.app.close()]);
-    on.server.close();
   });
 });

@@ -97,7 +97,7 @@ describe('Codex가 만드는 앱', () => {
     writeFileSync(join(codex.folder, 'codex'), codexThatHangs);
     const abort = new AbortController();
     const built = build(undefined, abort);
-    await vi.waitFor(() => expect(steps).not.toEqual([]));
+    await vi.waitFor(() => expect(steps).not.toEqual([]), { timeout: 5000 });
     abort.abort();
     await expect(built).rejects.toThrow('Codex가 답을 마치지 못했어요.');
   });

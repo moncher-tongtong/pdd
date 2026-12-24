@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { RequestListener, Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -33,20 +33,23 @@ export async function served({
   const app = await prepared(new Root(join(root, 'home')), name);
   const register = (name: string): string => {
     const folder = join(root, 'apps', name);
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(join(folder, 'product'), { recursive: true });
+    writeFileSync(join(folder, 'product', 'map.json'), '{}');
     return `/projects/${app.get(DirectoryService).register(folder).id}`;
   };
   const handle = app.getHttpAdapter().getInstance() as RequestListener;
+  const server = createServer((request, response) => {
+    Object.defineProperty(request.socket, 'remoteAddress', { value: address, configurable: true });
+    handle(request, response);
+  });
   return {
     app,
-    server: createServer((request, response) => {
-      Object.defineProperty(request.socket, 'remoteAddress', { value: address, configurable: true });
-      handle(request, response);
-    }),
+    server,
     folder: join(root, 'apps', 'Shop'),
     at: register('Shop'),
     register,
     close: async () => {
+      server.close();
       await app.close();
       rmSync(root, { recursive: true });
     },

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +13,9 @@ export class Place {
 
 /** 서버가 맡은 모든 프로젝트의 데이터를 두는 폴더예요. */
 export class Root {
+  /** 서버를 띄운 사람임을 보이는 열쇠예요. 띄울 때마다 새로 만들고, 이 폴더의 주인만 읽는 파일에 적어 둬요. */
+  readonly key = randomBytes(24).toString('base64url');
+
   constructor(readonly path: string) {}
 }
 

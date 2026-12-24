@@ -195,7 +195,7 @@ describe('서버', () => {
     path: string,
     replaced: (module: TestingModuleBuilder) => TestingModuleBuilder,
   ): Promise<unknown> {
-    const place = on.app.get(DirectoryService).register(on.folder);
+    const place = on.app.get(DirectoryService).place(on.at.slice('/projects/'.length))!;
     const project = appAt(place, on.app.get(SharedDatabase), on.app.get(AccountService));
     const module = await replaced(Test.createTestingModule({ imports: [project] })).compile();
     const other = module.createNestApplication();

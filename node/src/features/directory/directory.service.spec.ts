@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { BadRequestException } from '@nestjs/common';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
@@ -39,7 +40,8 @@ afterEach(() => rmSync(root, { recursive: true }));
 
 function folder(...path: string[]): string {
   const at = join(root, 'apps', ...path);
-  mkdirSync(at, { recursive: true });
+  mkdirSync(join(at, 'product'), { recursive: true });
+  writeFileSync(join(at, 'product', 'map.json'), '{}');
   return at;
 }
 
@@ -59,21 +61,38 @@ function old(name: string, team: object, passwords: Record<string, string>): voi
 
 describe('프로젝트를 맡기', () => {
   it('처음 맡으면 서버를 띄운 사람이 혼자 들고, 같은 폴더는 한 번만 맡아요', () => {
-    const place = directory.register(folder('Shop'));
-    expect(basename(place.data)).toBe('Shop');
-    expect(directory.register(folder('Shop'))).toEqual(place);
-    expect(directory.find(OWNER).projects).toEqual([{ id: place.id, name: 'Shop' }]);
-    expect(teams.latest(place.id).members).toMatchObject([{ id: OWNER, name: userInfo().username }]);
+    const project = directory.register(folder('Shop'));
+    expect(project).toMatchObject({ name: 'Shop', dataName: 'Shop', private: true });
+    expect(directory.register(folder('Shop'))).toEqual(project);
+    expect(directory.projects()).toHaveLength(1);
+    expect(teams.latest(project.id).members).toMatchObject([{ id: OWNER, name: userInfo().username }]);
+  });
+
+  it('나눠 받은 작업 폴더를 열면 원래 저장소를 맡아요', () => {
+    const shop = folder('Shop');
+    const worktree = folder('Shop-fix');
+    writeFileSync(join(worktree, '.git'), `gitdir: ${join(shop, '.git', 'worktrees', 'Shop-fix')}\n`);
+    expect(directory.register(worktree).folder).toBe(realpathSync(shop));
+    expect(directory.projects()).toHaveLength(1);
+  });
+
+  it('PDD로 만드는 앱의 폴더가 아니면 맡지 않아요', () => {
+    mkdirSync(join(root, 'photos'));
+    const at = realpathSync(join(root, 'photos'));
+    expect(() => directory.add({ folder: at })).toThrow(`product/map.json이 없어요: ${at}`);
+    expect(() => directory.add({ folder: join(at, 'none') })).toThrow('없는 폴더예요');
+    expect(() => directory.add({})).toThrow(BadRequestException);
+    expect(directory.projects()).toEqual([]);
   });
 
   it('이름이 같은 다른 폴더는 데이터를 나눠 두고, 옮긴 폴더는 쓰던 데이터를 그대로 써요', () => {
     const first = directory.register(folder('a', 'Shop'));
     const second = directory.register(folder('b', 'shop'));
-    expect(basename(second.data)).toBe(second.id);
+    expect(second.dataName).toBe(second.id);
     renameSync(join(root, 'apps', 'a'), join(root, 'apps', 'c'));
     const moved = directory.register(folder('c', 'Shop'));
-    expect(moved).toMatchObject({ id: first.id, data: first.data });
-    expect(directory.place(first.id)).toEqual(moved);
+    expect(moved).toMatchObject({ id: first.id, dataName: first.dataName });
+    expect(directory.place(first.id)?.folder).toBe(moved.folder);
   });
 
   it('프로젝트마다 따로 뜨던 때의 팀과 비밀번호를 이어받아요', () => {
@@ -101,19 +120,6 @@ describe('프로젝트를 맡기', () => {
     expect(teams.latest(id).members.map((member) => member.id)).toEqual([OWNER, 'other']);
   });
 
-  it('역할이 PRD를 확정하던 때의 팀은 그 역할이 처음 정해 둔 결정을 맡아요', () => {
-    const { ideaQuorum: _ideaQuorum, ...team } = OLD;
-    old('Shop', { ...team, policies: [{ kind: 'prd', needs: NEEDS }] }, {});
-    const { id } = directory.register(folder('Shop'));
-    expect(teams.latest(id)).toMatchObject({
-      ideaQuorum: 1,
-      policies: [
-        { id: 'business', needs: NEEDS },
-        { id: 'tech', needs: NEEDS },
-      ],
-    });
-  });
-
   it('팀이나 계정을 두지 않던 때의 데이터여도 맡아요', () => {
     mkdirSync(join(root, 'home', 'Shop'), { recursive: true });
     const file = new DatabaseSync(join(root, 'home', 'Shop', 'pdd.db'));
@@ -136,6 +142,38 @@ describe('프로젝트를 맡기', () => {
   });
 });
 
+describe('내가 들어간 곳', () => {
+  it('프로젝트가 하나면 바로 열고, 워크스페이스는 그 프로젝트의 이름으로 불러요', () => {
+    old('Shop', OLD, {});
+    const shop = directory.register(folder('Shop'));
+    const only = { workspaces: [{ id: shop.workspace, title: 'Shop' }], only: shop.id };
+    expect(directory.find(OWNER)).toMatchObject(only);
+
+    const cafe = directory.register(folder('Cafe'));
+    expect(directory.find('jimin')).toMatchObject(only);
+    expect(directory.find(OWNER)).toEqual({
+      workspaces: [
+        {
+          id: shop.workspace,
+          title: '민지의 워크스페이스',
+          projects: [
+            { id: shop.id, name: 'Shop' },
+            { id: cafe.id, name: 'Cafe' },
+          ],
+        },
+      ],
+    });
+    expect(directory.find('stranger')).toEqual({ workspaces: [] });
+  });
+
+  it('폴더가 없어진 프로젝트는 왜 일할 수 없는지 알려요', () => {
+    directory.register(folder('Shop'));
+    rmSync(join(root, 'apps', 'Shop'), { recursive: true });
+    const [{ projects }] = directory.find(OWNER).workspaces;
+    expect(projects).toMatchObject([{ name: 'Shop', problem: expect.stringContaining('폴더가 없어졌어요') }]);
+  });
+});
+
 describe('프로젝트를 볼 수 있는 사람', () => {
   it('들어가지 않은 프로젝트와 없는 프로젝트를 똑같이 답해요', () => {
     const { id } = directory.register(folder('Shop'));
@@ -143,7 +181,6 @@ describe('프로젝트를 볼 수 있는 사람', () => {
     expect(directory.refusal(id, 'jimin')).toEqual(directory.refusal('none', 'jimin'));
     expect(directory.refusal('none', OWNER)?.getStatus()).toBe(404);
     expect(directory.refusal(id, undefined)).toEqual(directory.refusal('none', undefined));
-    expect(directory.find('jimin').projects).toEqual([]);
   });
 
   it('팀에서 빠지면 바로 볼 수 없어요', () => {

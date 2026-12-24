@@ -2,7 +2,6 @@ import { isIP } from 'node:net';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
-import { DirectoryService } from '../features/directory/directory.service.js';
 import { home } from '../place.js';
 import type { Root } from '../place.js';
 import { ProjectApps } from '../project-apps.js';
@@ -19,18 +18,26 @@ interface Serving {
 /** 모든 주소에서 듣는다는 뜻이라 붙을 수 있는 주소가 아니에요. */
 const EVERYWHERE = ['0.0.0.0', '::'];
 
-/** `folder`를 맡고, 이 컴퓨터에서 그 프로젝트를 열 주소를 돌려줘요. */
-export async function serve(folder: string, { port, host, name }: Serving): Promise<string> {
+export interface Server {
+  /** 이 컴퓨터에서 붙을 주소예요. */
+  url: string;
+  /** 서버를 띄운 사람임을 보이는 열쇠예요. */
+  key: string;
+}
+
+export async function serve({ port, host, name }: Serving): Promise<Server> {
   // 프로젝트 하나에서 놓친 실패가 다른 프로젝트까지 끄지 않게 해요.
   process.on('unhandledRejection', (reason) => console.error(reason));
-  const app = await prepared(home(), name);
+  const root = home();
+  const app = await prepared(root, name);
   app.enableShutdownHooks([], { useProcessExit: true });
-  const { id } = app.get(DirectoryService).register(folder);
   await app.listen(port, host);
   const { port: opened } = app.getHttpServer().address() as { port: number };
   const url = `http://${EVERYWHERE.includes(host) ? '127.0.0.1' : host}:${opened}`;
-  app.get(ProjectApps).url = url;
-  return `${url}/projects/${id}/`;
+  const projects = app.get(ProjectApps);
+  projects.url = url;
+  void projects.openAll();
+  return { url, key: root.key };
 }
 
 /** 아직 듣지 않는 서버예요. */

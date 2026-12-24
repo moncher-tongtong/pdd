@@ -1,13 +1,17 @@
 import type { ServerResponse } from 'node:http';
 import { Injectable } from '@nestjs/common';
-import type { OnModuleDestroy } from '@nestjs/common';
+import type { INestApplicationContext, OnModuleDestroy } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Handler } from 'express';
+import { Subject } from 'rxjs';
 import { appAt } from './app.module.js';
 import { AccountService, acting } from './features/account/account.service.js';
 import { CodeStructureService } from './features/code-structure/code-structure.service.js';
 import { DirectoryService } from './features/directory/directory.service.js';
+import { RunningProjects } from './features/directory/interfaces/running-projects.interface.js';
+import type { ProjectChange } from './features/directory/interfaces/running-projects.interface.js';
+import { LiveService } from './features/live/live.service.js';
 import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
 import type { Place } from './place.js';
 import { isLocal } from './utils/loopback.util.js';
@@ -21,7 +25,9 @@ interface Running {
 
 /** 프로젝트마다 앱을 하나씩 띄우고, 그 프로젝트를 부른 것을 넘겨요. */
 @Injectable()
-export class ProjectApps implements OnModuleDestroy {
+export class ProjectApps extends RunningProjects implements OnModuleDestroy {
+  readonly changes = new Subject<ProjectChange>();
+
   /** 스캐너가 구조를 보낼 주소예요. 알려 주지 않으면 스캐너를 띄우지 않아요. */
   url?: string;
 
@@ -31,7 +37,25 @@ export class ProjectApps implements OnModuleDestroy {
     private readonly database: SharedDatabase,
     private readonly accountService: AccountService,
     private readonly directoryService: DirectoryService,
-  ) {}
+  ) {
+    super();
+  }
+
+  /** 맡은 프로젝트를 모두 띄워요. 서버가 꺼질 때 하던 일을 아무도 열지 않아도 마무리해요. */
+  async openAll(): Promise<void> {
+    await Promise.all(
+      this.directoryService.projects().map(({ id }) => this.opened(this.directoryService.place(id)!)),
+    );
+  }
+
+  async ask<Answer>(
+    project: string,
+    person: string,
+    question: (app: INestApplicationContext) => Answer,
+  ): Promise<Answer> {
+    const { app } = await this.opened(this.directoryService.place(project)!);
+    return acting.run({ member: person }, () => question(app));
+  }
 
   /** 처음 부를 때 띄워요. 띄우지 못하면 다음에 부를 때 다시 해요. */
   opened(place: Place): Promise<Running> {
@@ -78,7 +102,9 @@ export class ProjectApps implements OnModuleDestroy {
       // 글은 바깥에서 이미 읽었고, 한 프로젝트를 띄우지 못해도 서버는 꺼지지 않아요.
       { bodyParser: false, abortOnError: false },
     );
-    return { app: await app.init(), answering: new Set(), isScanned: false };
+    await app.init();
+    app.get(LiveService).topics.subscribe((topic) => this.changes.next({ project: place.id, topic }));
+    return { app, answering: new Set(), isScanned: false };
   }
 
   /** 아무도 보지 않는 프로젝트의 코드는 읽지 않게, 들어온 사람이 처음 부를 때 띄워요. */

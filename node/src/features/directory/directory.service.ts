@@ -1,18 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { basename, join } from 'node:path';
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { basename, join, resolve } from 'node:path';
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { HttpException } from '@nestjs/common';
+import type { Observable } from 'rxjs';
 import { Place, Root } from '../../place.js';
+import { shapeErrors } from '../../utils/shape.util.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
-import { FIRST_POLICIES, OWNER } from '../team/constants/team.constant.js';
-import type { Need, Policy, Team } from '../team/entities/team.entity.js';
+import { OWNER } from '../team/constants/team.constant.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy } from '../team/team.service.js';
+import { DIRECTORY_SPECS } from './constants/directory.constant.js';
 import type { OldTeam, Project, Workspace } from './entities/directory.entity.js';
 import { DirectoryRepository } from './interfaces/directory-repository.interface.js';
-import type { DirectoryResponse } from './interfaces/directory-response.interface.js';
+import type {
+  DirectoryResponse,
+  ProjectResponse,
+  WorkspaceResponse,
+} from './interfaces/directory-response.interface.js';
 
 const newId = (): string => randomUUID().slice(0, 8);
 
@@ -26,14 +32,33 @@ export class DirectoryService {
     private readonly root: Root,
   ) {}
 
+  get changes(): Observable<void> {
+    return this.directoryRepository.changes;
+  }
+
   find(person: string): DirectoryResponse {
-    const projects = this.directoryRepository.projects().filter(({ id }) => this.isInside(id, person));
-    return { projects: projects.map(({ id, name }) => ({ id, name })) };
+    const projects = this.projects().filter(({ id }) => this.isInside(id, person));
+    const workspaces = this.directoryRepository.workspaces().flatMap((workspace): WorkspaceResponse[] => {
+      const mine = projects.filter((project) => project.workspace === workspace.id);
+      const isMember = workspace.members.some(({ id }) => id === person);
+      return isMember || mine.length
+        ? [{ id: workspace.id, title: this.title(workspace, mine), projects: mine.map(told) }]
+        : [];
+    });
+    return { workspaces, only: projects.length === 1 ? projects[0].id : undefined };
+  }
+
+  projects(): Project[] {
+    return this.directoryRepository.projects();
   }
 
   place(id: string): Place | undefined {
-    const project = this.directoryRepository.projects().find((project) => project.id === id);
-    return project && new Place(id, project.folder, join(this.root.path, project.data));
+    const project = this.projects().find((project) => project.id === id);
+    return project && new Place(id, project.folder, join(this.root.path, project.dataName));
+  }
+
+  isInside(project: string, person: string): boolean {
+    return this.teamRepository.latest(project).members.some(({ id }) => id === person);
   }
 
   /** 이 사람이 프로젝트의 것을 볼 수 없는 까닭이에요. 들어가지 않은 프로젝트는 없는 프로젝트와 똑같이 답해요. */
@@ -43,41 +68,50 @@ export class DirectoryService {
     return new NotFoundException('없는 프로젝트예요.');
   }
 
+  add(form: unknown): ProjectResponse {
+    const errors = shapeErrors(form, DIRECTORY_SPECS, 'folder', '$');
+    if (errors.length) throw new BadRequestException(errors);
+    return told(this.register((form as { folder: string }).folder));
+  }
+
   /** 폴더를 맡아요. 이미 맡은 폴더면 그대로 돌려주고, 맡은 폴더가 옮겨졌으면 자리만 고쳐요. */
-  register(folder: string): Place {
-    const at = realpathSync.native(folder);
-    const { id, data } = this.directoryRepository.atomically(() => {
-      const projects = this.directoryRepository.projects();
+  register(folder: string): Project {
+    const at = appIn(folder);
+    return this.directoryRepository.atomically(() => {
+      const projects = this.projects();
       const known = projects.find((project) => project.folder === at);
       if (known) return known;
       const moved = projects.find(
         (project) => basename(project.folder) === basename(at) && !existsSync(project.folder),
       );
       if (!moved) return this.founded(at, projects);
-      this.directoryRepository.keepProject({ ...moved, folder: at });
-      return moved;
+      const project = { ...moved, folder: at };
+      this.directoryRepository.keepProject(project);
+      return project;
     });
-    return new Place(id, at, join(this.root.path, data));
-  }
-
-  private isInside(project: string, person: string): boolean {
-    return this.teamRepository.latest(project).members.some(({ id }) => id === person);
   }
 
   /** 묻지 않고 만든 프로젝트라서 초대한 사람만 알아요. 서버가 프로젝트마다 따로 뜨던 때의 데이터가 있으면 이어받아요. */
   private founded(folder: string, projects: Project[]): Project {
     const id = newId();
     const name = basename(folder).normalize('NFC');
-    const isTaken = projects.some(({ data }) => data.toLowerCase() === name.toLowerCase());
-    const data = isTaken ? id : name;
-    const old = this.directoryRepository.oldTeam(data);
+    const isTaken = projects.some(({ dataName }) => dataName.toLowerCase() === name.toLowerCase());
+    const dataName = isTaken ? id : name;
+    const old = this.directoryRepository.oldTeam(dataName);
     const founder = old?.team.members.find((member) => member.id === OWNER)?.name ?? userInfo().username;
-    const project = { id, workspace: this.workspace(founder).id, name, folder, data, private: true };
+    const project = { id, workspace: this.workspace(founder).id, name, folder, dataName, private: true };
     this.directoryRepository.keepProject(project);
-    const team = foundedBy(this.accountRepository.person(OWNER)!);
-    this.teamRepository.add(id, old ? { ...team, ...old.team, policies: handedOver(old.team) } : team, OWNER);
+    this.teamRepository.add(id, old?.team ?? foundedBy(this.accountRepository.person(OWNER)!), OWNER);
     if (old) this.adopt(old);
     return project;
+  }
+
+  /** 이름을 정하기 전에는, 하나뿐인 프로젝트의 이름이나 누구의 것인지로 불러요. */
+  private title({ name, members }: Workspace, projects: Project[]): string {
+    if (name) return name;
+    if (projects.length === 1) return projects[0].name;
+    const [{ id }] = members;
+    return `${this.accountRepository.person(id)!.name}의 워크스페이스`;
   }
 
   /** 처음 맡을 때 서버를 띄운 사람과 그 사람의 워크스페이스를 만들어요. */
@@ -104,8 +138,23 @@ export class DirectoryService {
   }
 }
 
-/** 역할이 PRD를 확정하던 때의 팀이면 그 역할에게 처음 정해 둔 결정을 모두 맡겨요. */
-function handedOver({ policies }: Team): Policy[] {
-  const old = (policies as { kind?: string; needs: Need[] }[]).find(({ kind }) => kind === 'prd');
-  return old ? FIRST_POLICIES.map((policy) => ({ ...policy, needs: old.needs })) : policies;
+const told = ({ id, name, folder }: Project): ProjectResponse => ({
+  id,
+  name,
+  problem: existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.',
+});
+
+/** `folder`의 앱 저장소예요. 나눠 받은 작업 폴더(git worktree)면 원래 저장소예요. */
+function appIn(folder: string): string {
+  if (!existsSync(folder)) throw new BadRequestException(`없는 폴더예요: ${folder}`);
+  const at = realpathSync.native(folder);
+  const git = join(at, '.git');
+  const [, origin] =
+    (statSync(git, { throwIfNoEntry: false })?.isFile() &&
+      /^gitdir: (.+)\/\.git\/worktrees\/[^/]+$/m.exec(readFileSync(git, 'utf8'))) ||
+    [];
+  const app = origin ? realpathSync.native(resolve(at, origin)) : at;
+  if (!existsSync(join(app, 'product', 'map.json')))
+    throw new BadRequestException(`PDD로 만드는 앱의 폴더가 아니에요. product/map.json이 없어요: ${app}`);
+  return app;
 }

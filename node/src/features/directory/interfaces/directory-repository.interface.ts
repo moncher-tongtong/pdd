@@ -1,7 +1,10 @@
+import type { Observable } from 'rxjs';
 import type { OldTeam, Organization, Project, Workspace } from '../entities/directory.entity.js';
 
 /** 조직부터 프로젝트까지와, 누가 어디에 들어가는지를 둬요. */
 export abstract class DirectoryRepository {
+  /** 여기에 둔 것이나 사람과 팀이 바뀌면 알려요. */
+  abstract readonly changes: Observable<void>;
   /** 하나라도 실패하면 모두 없던 일로 해요. */
   abstract atomically<Result>(work: () => Result): Result;
   abstract organizations(): Organization[];

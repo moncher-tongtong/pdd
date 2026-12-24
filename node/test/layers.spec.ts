@@ -46,9 +46,13 @@ describe('서버의 층', () => {
     const reached = sources
       .filter(({ file }) => inside(file, 'commands') || !file.includes('/'))
       .filter(({ from }) => inside(from, 'features') || inside(from, 'infrastructure'));
-    // 프로젝트마다 띄우는 앱에 넘겨야 해서, 함께 쓰는 파일만은 알아요.
-    const known = /^(features\/.*\.(module|service)|infrastructure\/sqlite\/shared(\.module|-database))\.js$/;
-    expect(reached.filter(({ from }) => !known.test(from))).toEqual([]);
+    const known = [
+      /^features\/.*\.(module|service)\.js$/,
+      // 프로젝트마다 앱을 띄우는 곳이라, 앱에 넘길 파일과 띄운 앱을 기능에 내주는 약속은 알아요.
+      /^infrastructure\/sqlite\/shared(\.module|-database)\.js$/,
+      /^features\/directory\/interfaces\/running-projects\.interface\.js$/,
+    ];
+    expect(reached.filter(({ from }) => !known.some((path) => path.test(from)))).toEqual([]);
   });
 
   it('명령은 모두 서버 모듈을 거쳐요', () => {

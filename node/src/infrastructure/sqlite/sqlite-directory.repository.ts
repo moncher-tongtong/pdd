@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { filter, map } from 'rxjs';
+import type { Observable } from 'rxjs';
 import type {
   OldTeam,
   Organization,
@@ -14,12 +16,21 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 const now = (): number => Date.now() / 1000;
 
+/** 바뀌어도 누가 어디에 들어가는지는 그대로인 표예요. */
+const ELSEWHERE = ['session', 'invite'];
+
 export class SqliteDirectoryRepository extends DirectoryRepository {
+  readonly changes: Observable<void>;
+
   constructor(
     private readonly database: SharedDatabase,
     private readonly root: string,
   ) {
     super();
+    this.changes = database.writes.pipe(
+      filter((table) => !ELSEWHERE.includes(table)),
+      map(() => undefined),
+    );
   }
 
   atomically<Result>(work: () => Result): Result {
@@ -80,7 +91,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       workspace: row.workspace_id as string,
       name: row.name as string,
       folder: row.folder as string,
-      data: row.data as string,
+      dataName: row.data as string,
       private: row.private === 1,
     }));
   }
@@ -94,7 +105,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       now(),
       project.name,
       project.folder,
-      project.data,
+      project.dataName,
       Number(project.private),
     );
   }
