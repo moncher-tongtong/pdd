@@ -14,7 +14,7 @@ struct AccountRow: View {
         Button("로그아웃") { Task { await session.signOut() } }
       } label: {
         HStack(spacing: 8) {
-          Avatar(name: name)
+          Avatar(name: name).accessibilityHidden(true)
           Text(name).lineLimit(1)
           Spacer(minLength: 0)
         }
