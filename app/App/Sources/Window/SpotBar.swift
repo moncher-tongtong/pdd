@@ -9,6 +9,8 @@ struct SpotBar: View {
     VStack(spacing: 0) {
       if let projectName {
         Text(projectName).font(.footnote).foregroundStyle(.secondary).oneLine()
+          .padding(.horizontal, 8)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
       ConnectionNotice(status: status)
         .frame(maxWidth: .infinity, alignment: .leading)
