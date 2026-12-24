@@ -17,7 +17,7 @@ struct ProjectPicker: View {
       if Device.runsServers {
         HStack(spacing: 8) {
           Button("폴더 열기", systemImage: "folder") { isChoosingFolder = true }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.prominent)
           Button("서버에 연결", systemImage: "network") { isEnteringAddress = true }
             .popover(isPresented: $isEnteringAddress, arrowEdge: .bottom) {
               AddressForm(open: open).padding(14)

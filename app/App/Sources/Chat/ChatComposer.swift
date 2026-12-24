@@ -32,7 +32,7 @@ struct ChatComposer: View {
         }
       }
       .labelStyle(.iconOnly)
-      .buttonStyle(.touch(.borderedProminent))
+      .buttonStyle(.touch(.prominent))
       .buttonBorderShape(.circle)
     }
     .padding(.leading, 14)

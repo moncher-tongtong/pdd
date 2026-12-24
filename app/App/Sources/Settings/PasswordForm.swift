@@ -26,7 +26,7 @@ struct PasswordForm: View {
           .keyboardShortcut(.cancelAction)
           .disabled(isBusy)
         Button(action: change) { BusyLabel(title: "바꾸기", isBusy: isBusy) }
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(current.isEmpty || next.isEmpty || isBusy)
       }

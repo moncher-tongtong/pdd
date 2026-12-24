@@ -43,7 +43,7 @@ struct OpinionBar: View {
           if isNarrow {
             Button("의견 더하기", systemImage: "arrow.up") { Task { await add() } }
               .labelStyle(.iconOnly)
-              .buttonStyle(.touch(.borderedProminent))
+              .buttonStyle(.touch(.prominent))
               .buttonBorderShape(.circle)
           } else {
             if !isFocused, text.wrappedValue.isEmpty, blocked == nil {

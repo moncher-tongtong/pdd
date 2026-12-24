@@ -9,7 +9,7 @@ struct BusyNote: View {
   var body: some View {
     HStack(spacing: 6) {
       BusyMark()
-      Text(text)
+      Text(text.firstLine.inlineMarkdown)
       if let since {
         ElapsedTime(since: since)
       }

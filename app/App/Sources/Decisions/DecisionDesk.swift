@@ -19,6 +19,8 @@ final class DecisionDesk {
   private(set) var lastRead: Decision?
   let panel: SidePanel = .init()
   var isGivingBack = false
+  /// 보내고 나서 다음 결정으로 막 넘어왔어요. 두 번 누른 ⌘↩가 읽지 않은 결정까지 보내지 않게 잠깐 막아요.
+  private var isArriving = false
   private var drafts: [Decision.ID: String] = [:]
   @ObservationIgnored private let toaster: Toaster
 
@@ -42,7 +44,7 @@ final class DecisionDesk {
 
   /// 고른 결정을 지금 내가 보낼 수 있는지예요.
   var canDecide: Bool {
-    guard let current, queue.sending == nil else { return false }
+    guard let current, queue.sending == nil, !isArriving else { return false }
     return current.state == .waiting && current.blocked == nil
   }
 
@@ -150,5 +152,8 @@ final class DecisionDesk {
       return
     }
     select(next)
+    isArriving = true
+    try? await Task.sleep(for: .milliseconds(600))
+    isArriving = false
   }
 }

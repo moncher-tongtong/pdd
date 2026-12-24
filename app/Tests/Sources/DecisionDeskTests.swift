@@ -1,3 +1,4 @@
+import Observation
 import PDDApi
 import Testing
 @testable import PDD
@@ -36,6 +37,19 @@ struct DecisionDeskTests {
     await desk.approve()
     #expect(desk.selection == "a")
     #expect(toaster.toast?.spot == Spot(page: .decisions, item: "c"))
+  }
+
+  @Test
+  func `잇달아 확정해도 막 넘어온 결정까지 보내지 않아요`() async throws {
+    let desk = try await desk([.fixture(id: "a"), .fixture(id: "b")])
+    try fake.answer("postVote", status: 201, with: Task.fixture(id: "a", state: .approved))
+    async let approval: Void = desk.approve()
+    for await selection in Observations({ desk.selection }) where selection == "b" {
+      break
+    }
+    #expect(!desk.canApprove)
+    await approval
+    #expect(desk.canApprove)
   }
 
   @Test

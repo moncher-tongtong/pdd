@@ -30,7 +30,7 @@ struct IdeaEditor: View {
         SubmitButton(title: "저장하기", isBusy: isBusy) {
           await desk.saveEdit(of: idea.id)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.prominent)
         .disabled(!draft.wrappedValue.isReady || isBusy)
       }
     }

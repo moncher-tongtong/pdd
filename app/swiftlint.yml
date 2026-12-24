@@ -1,4 +1,4 @@
-# 손가락으로 누르는 기기에서만 드러나서 맥에서 화면을 만들 때 놓치기 쉬운 것을 잡아요. 앱 템플릿의 설정에 더해서 써요.
+# 어두운 화면이나 손가락으로 누르는 기기에서 드러나서, 화면을 만들 때 놓치기 쉬운 것을 잡아요. 앱 템플릿의 설정에 더해서 써요.
 strict: true
 
 custom_rules:
@@ -17,3 +17,8 @@ custom_rules:
     excluded: '/(?:Map/\w*Board\w*|Style/FieldRoom|Style/TouchStyle)\.swift$'
     excluded_match_kinds: *not_code
     message: "글자나 그림만 한 버튼은 손가락으로 맞히기 어려워요. `.buttonStyle(.touch(.plain))`처럼 `touch`로 감싸요."
+  pale_main_button:
+    regex: '\.borderedProminent\b'
+    excluded: '/Style/ProminentStyle\.swift$'
+    excluded_match_kinds: *not_code
+    message: "어두운 화면의 강조색에는 흰 글자가 읽히지 않아요. `.buttonStyle(.prominent)`를 써요."

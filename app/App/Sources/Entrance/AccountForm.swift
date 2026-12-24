@@ -99,7 +99,7 @@ struct AccountForm: View {
       BusyLabel(title: purpose.verb, isBusy: session.errand.running != nil)
         .padding(.horizontal, 10)
     }
-    .buttonStyle(.borderedProminent)
+    .buttonStyle(.prominent)
     .disabled(blank != nil || session.errand.running != nil)
   }
 

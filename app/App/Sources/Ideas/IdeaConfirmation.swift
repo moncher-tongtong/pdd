@@ -17,7 +17,7 @@ struct IdeaConfirmation: View {
           BusyLabel(title: "컨펌하기", isBusy: desk.errand.running?.action == .confirm)
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.prominent)
         .keyboardShortcut(.return, modifiers: [.shift, .command])
         .disabled(confirm.blocked != nil || desk.errand.running != nil)
         .help("컨펌하기", keys: "⇧⌘↩")

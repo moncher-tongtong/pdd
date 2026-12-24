@@ -12,6 +12,7 @@ CONFIGS = [REPOSITORY / "template/swift/dot-swiftlint.yml", REPOSITORY / "app/sw
 CAUGHT = [
     ("fixed_font_size", "Row.swift", "let a = Text(title).font(.system(size: 12, weight: .bold))"),
     ("hidden_dialog_title", "Row.swift", 'let a = b.confirmationDialog("지울까요?", isPresented: $c) {}'),
+    ("pale_main_button", "Row.swift", "let a = Button(title) {}.buttonStyle(.touch(.borderedProminent))"),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.plain)"),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.borderless)"),
     ("tap_gesture", "Row.swift", "let a = Text(title).onTapGesture { open() }"),
@@ -25,6 +26,7 @@ ALLOWED = [
         "Row.swift",
         'let a = b.confirmationDialog(\n  "지울까요?",\n  isPresented: $c,\n  titleVisibility: .visible,\n) {}',
     ),
+    ("pale_main_button", "Style/ProminentStyle.swift", "let a = Button(title) {}.buttonStyle(.borderedProminent)"),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.touch(.plain))"),
     ("small_touch_target", "Map/MapBoard.swift", "let a = Button(title) {}.buttonStyle(.plain)"),
 ]

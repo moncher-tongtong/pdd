@@ -21,7 +21,7 @@ struct ServerTrouble: View {
       .frame(maxHeight: 260)
       .fixedSize(horizontal: false, vertical: true)
       .background(Theme.raised, in: .rect(cornerRadius: 10))
-      Button("다시 띄우기", action: retry).buttonStyle(.borderedProminent)
+      Button("다시 띄우기", action: retry).buttonStyle(.prominent)
     }
     .frame(maxWidth: 560)
     .padding(32)

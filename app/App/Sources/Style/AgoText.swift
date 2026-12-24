@@ -5,8 +5,15 @@ struct AgoText: View {
   let date: Date
 
   var body: some View {
-    Text(date, format: .relative(presentation: .named))
-      .foregroundStyle(.secondary)
-      .help(date.formatted(date: .long, time: .shortened))
+    TimelineView(.everyMinute) { _ in
+      // 서버의 시계가 조금 빠르면 앞으로 올 때로 보여요.
+      Text(
+        date.timeIntervalSinceNow > -60
+          ? "방금"
+          : date.formatted(.relative(presentation: .named))
+      )
+    }
+    .foregroundStyle(.secondary)
+    .help(date.formatted(date: .long, time: .shortened))
   }
 }

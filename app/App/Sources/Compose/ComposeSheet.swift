@@ -40,7 +40,7 @@ struct ComposeSheet: View {
         RefusalLabel(reason: composer.errand.refusal)
         Spacer()
         SubmitButton(title: composing.kind.verb, isBusy: isBusy, submit: submit)
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.prominent)
           .disabled(!composer.draft.isReady || isBusy)
       }
     }

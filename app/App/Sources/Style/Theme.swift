@@ -9,9 +9,11 @@ enum Theme {
   /// 흐리게 적는 글이에요. 시스템의 색은 밝은 바탕에서 대비가 4.5에 못 미쳐요.
   static let secondary = dynamic(light: 0x6B6B70, dark: 0xA8A8AB)
   static let accent = dynamic(light: 0x0B68CB, dark: 0x4C9BF0)
-  static let waiting = dynamic(light: 0xC77D00, dark: 0xE5A93B)
-  static let returned = dynamic(light: 0xC2502E, dark: 0xE8805F)
-  static let passed = dynamic(light: 0x2E8B57, dark: 0x4CB782)
+  /// 흰 글자를 올리는 버튼의 바탕이에요. 어두운 화면의 강조색은 너무 밝아서 흰 글자가 읽히지 않아요.
+  static let fill = dynamic(light: 0x0B68CB, dark: 0x2B75CF)
+  static let waiting = dynamic(light: 0x9E6400, dark: 0xE5A93B)
+  static let returned = dynamic(light: 0xBC4B2A, dark: 0xE8805F)
+  static let passed = dynamic(light: 0x2A7E50, dark: 0x4CB782)
   /// 노드의 테두리와 선이에요. 맵에서는 모양을 알아봐야 해서 다른 구분선보다 진해요.
   static let edge = Color.primary.opacity(0.16)
   static let wire = Color.primary.opacity(0.4)

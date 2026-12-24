@@ -51,7 +51,7 @@ struct NewPolicyForm: View {
           .keyboardShortcut(.cancelAction)
           .disabled(isSaving)
         Button(action: add) { BusyLabel(title: "더하기", isBusy: isSaving) }
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(!canAdd)
       }

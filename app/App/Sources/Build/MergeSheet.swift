@@ -55,7 +55,7 @@ struct MergeSheet: View {
         Button { Task { await desk.merge() } } label: {
           BusyLabel(title: "합치기", isBusy: desk.errand.running == .merge)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.prominent)
         .keyboardShortcut(.defaultAction)
         .disabled(desk.build.value == nil || desk.errand.running != nil)
       }
