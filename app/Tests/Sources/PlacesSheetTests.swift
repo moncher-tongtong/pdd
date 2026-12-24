@@ -19,7 +19,8 @@ struct PlacesSheetTests {
     )
     let defaults = try #require(UserDefaults(suiteName: "PlacesSheetTests"))
     let sheet = PlacesSheet(session: session, window: window)
-    return try await ViewWindow(sheet.appEnvironment(defaults, session: session)).spoken()
+    let shown = try await ViewWindow(sheet.appEnvironment(defaults, session: session))
+    return try await shown.spoken() + shown.written()
   }
 
   @Test
@@ -37,5 +38,15 @@ struct PlacesSheetTests {
       #expect(rows.filter(places.contains) == shown)
       #expect(rows.contains("조직 만들기…"))
     }
+  }
+
+  @Test
+  func `멈춘 조직은 워크스페이스 대신 까닭이 나와요`() async throws {
+    let rows = try await rows(in: Directory(organizations: [
+      .fixture(workspaces: [.fixture([.fixture()])]),
+      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 멈춘 조직이에요."),
+    ]))
+    let shown = ["조직 · 메이커", "조직 · 길드", "이용이 멈춘 조직이에요."]
+    #expect(rows.filter(shown.contains) == ["조직 · 길드", "이용이 멈춘 조직이에요."])
   }
 }

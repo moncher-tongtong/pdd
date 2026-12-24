@@ -14,6 +14,7 @@ import type { ProjectData } from './features/admin/interfaces/project-data.inter
 import { DirectoryService } from './features/directory/directory.service.js';
 import { RunningProjects } from './features/directory/interfaces/running-projects.interface.js';
 import type { ProjectChange } from './features/directory/interfaces/running-projects.interface.js';
+import { FeatureSwitchService } from './features/feature-switch/feature-switch.service.js';
 import { LiveService } from './features/live/live.service.js';
 import { Mac } from './features/runner/interfaces/mac.interface.js';
 import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
@@ -44,6 +45,7 @@ export class ProjectApps extends RunningProjects implements ProjectData, OnModul
     private readonly directoryService: DirectoryService,
     private readonly settings: Settings,
     private readonly mac: Mac,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {
     super();
   }
@@ -113,7 +115,7 @@ export class ProjectApps extends RunningProjects implements ProjectData, OnModul
 
   private async start(place: Place): Promise<Running> {
     const app = await NestFactory.create<NestExpressApplication>(
-      appAt(place, this.database, this.accountService, this.mac),
+      appAt(place, this.database, this.accountService, this.mac, this.featureSwitchService),
       // 글은 바깥에서 이미 읽었고, 한 프로젝트를 띄우지 못해도 서버는 꺼지지 않아요.
       { bodyParser: false, abortOnError: false },
     );

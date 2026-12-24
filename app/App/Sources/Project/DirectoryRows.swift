@@ -12,6 +12,7 @@ struct DirectoryRows: View {
     VStack(alignment: .leading, spacing: 2) {
       ForEach(directory.organizations, id: \.id) { organization in
         heading(organization.title).font(.headline).padding(.top, 8)
+        RefusalLabel(reason: organization.problem).padding(.horizontal, 8)
         // 조직과 이름이 같은 워크스페이스 하나만 있으면 같은 이름을 두 번 적지 않아요.
         let isPlain = organization.workspaces.map(\.title) == [organization.title]
         ForEach(organization.workspaces, id: \.id) { workspace in

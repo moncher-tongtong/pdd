@@ -50,8 +50,9 @@ extension DirectoryOrganization {
     title: String = "메이커",
     manages: Bool = false,
     workspaces: [Components.Schemas.WorkspaceDto],
+    problem: String? = nil,
   ) -> Self {
-    .init(id: id, title: title, manages: manages, workspaces: workspaces)
+    .init(id: id, title: title, manages: manages, workspaces: workspaces, problem: problem)
   }
 }
 

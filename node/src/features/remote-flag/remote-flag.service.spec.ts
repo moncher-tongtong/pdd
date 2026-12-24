@@ -1,6 +1,7 @@
-import { FOUND } from '../../../test/base.js';
+import { ALL_ON, FOUND } from '../../../test/base.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
+import { Place } from '../../place.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { FlagSource } from './interfaces/flag-source.interface.js';
 import type { RemoteFlagState } from './interfaces/flag-source.interface.js';
@@ -23,6 +24,8 @@ function service(read: FlagSource['read']): RemoteFlagService {
     new (class extends FlagSource {
       read = read;
     })(),
+    new Place('shop', 'maker', '/data/projects/shop'),
+    ALL_ON,
   );
 }
 

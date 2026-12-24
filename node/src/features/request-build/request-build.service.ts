@@ -7,6 +7,7 @@ import { AgentService } from '../agent/agent.service.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
@@ -40,8 +41,8 @@ const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기
 const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있어요.' };
 
 interface Running extends Build {
-  /** 만드는 사이에 다시 고르더라도 시작한 에이전트가 마쳐요. */
-  agent: ReturnType<AgentService['chosen']>;
+  /** 처음 시킬 때 골라요. 그 뒤에 다시 고르더라도 시작한 에이전트가 마쳐요. */
+  agent?: ReturnType<AgentService['chosen']>;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
   merging: boolean;
@@ -67,8 +68,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     private readonly agentService: AgentService,
     private readonly mac: Mac,
     private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {
-    taskService.settled.subscribe((requestId) => this.enqueue(requestId, false));
+    taskService.settled.subscribe((requestId) => this.settle(requestId));
     taskService.resumed.subscribe(({ requestId, kind, note }) => {
       if (note) this.sendBack(requestId, kind, note);
       this.enqueue(requestId, kind === 'merge' && !note);
@@ -247,7 +249,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private askToResume(requestId: string): Task | undefined {
     const { state, problem, held } = this.now(requestId);
     const kind = BUILD_DECISIONS[state];
-    const reason = problem ?? held ?? '차례를 기다리다 멈춰서 아직 만들지 않았어요.';
+    const reason = problem ?? held ?? '확정했지만 아직 만들지 않았어요.';
     return kind && this.taskService.askToResume(requestId, kind, reason);
   }
 
@@ -264,6 +266,17 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed: last?.unfixed, wanted });
   }
 
+  /** 운영자가 꺼 뒀으면 다시 켜진 뒤에 사람이 시작해요. 기다리던 것을 남겨 두면 차례가 왔을 때 새 PRD를 만들거나 앞의 PRD로 만든 것을 합쳐서, 함께 거둬요. */
+  private settle(requestId: string): void {
+    if (!this.featureSwitchService.blocked('build', this.place.organization)) {
+      this.enqueue(requestId, false);
+      return;
+    }
+    const waiting = this.waiting(requestId);
+    if (waiting) this.requestBuildRepository.drop(waiting.id);
+    this.askToResume(requestId);
+  }
+
   private enqueue(requestId: string, merges: boolean): void {
     this.requestBuildRepository.wait(requestId, this.requestPrdRepository.latest(requestId)!.version, merges);
     if (!this.running) this.proceed();
@@ -276,7 +289,6 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     acting.exit(() => {
       this.running = {
         ...build,
-        agent: this.agentService.chosen(),
         state: 'building',
         merging: build.range !== undefined,
         abort: new AbortController(),
@@ -337,7 +349,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
    * 에이전트가 풀어요.
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
-    const { requestId, agent, abort } = running;
+    const { requestId, abort } = running;
+    const agent = (running.agent ??= this.agentService.chosen());
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
     const clashed = await this.appWorkspace.open(requestId, prd, agent.id, abort.signal);

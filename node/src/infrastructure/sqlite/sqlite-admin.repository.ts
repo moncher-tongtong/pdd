@@ -2,11 +2,13 @@ import type {
   Act,
   AdminOrganization,
   AdminPerson,
+  AdminSwitch,
   Audit,
   AuditAction,
   Suspension,
 } from '../../features/admin/entities/admin.entity.js';
 import { AdminRepository } from '../../features/admin/interfaces/admin-repository.interface.js';
+import type { SwitchId } from '../../features/feature-switch/entities/feature-switch.entity.js';
 import type { SharedDatabase } from './shared-database.js';
 
 type Row = ReturnType<SharedDatabase['all']>[number];
@@ -44,6 +46,8 @@ const PEOPLE = `
        WHERE id IN (SELECT organization_id FROM seat WHERE person = person.id)) AS organizations
   FROM person WHERE github_id IS NOT NULL`;
 
+const SET_SWITCH = 'INSERT OR REPLACE INTO feature_switch (id, organization_id, is_on) VALUES (?, ?, ?)';
+
 export class SqliteAdminRepository extends AdminRepository {
   constructor(private readonly database: SharedDatabase) {
     super();
@@ -72,6 +76,20 @@ export class SqliteAdminRepository extends AdminRepository {
 
   person(id: string): AdminPerson | undefined {
     return this.database.all(`${PEOPLE} AND id = ?`, id).map(personIn).at(0);
+  }
+
+  switched(id: SwitchId): Pick<AdminSwitch, 'isOn' | 'overrides'> {
+    const everyone = "SELECT is_on FROM feature_switch WHERE id = ? AND organization_id = ''";
+    const overrides = `
+      SELECT organization.id, name, is_on FROM feature_switch JOIN organization ON organization.id = organization_id
+        WHERE feature_switch.id = ? ORDER BY created_at, organization.rowid`;
+    return {
+      isOn: this.database.all(everyone, id).every(({ is_on }) => is_on === 1),
+      overrides: this.database.all(overrides, id).map((row) => ({
+        organization: { id: row.id as string, name: row.name as string },
+        isOn: row.is_on === 1,
+      })),
+    };
   }
 
   audits(count: number): Audit[] {
@@ -117,7 +135,7 @@ export class SqliteAdminRepository extends AdminRepository {
         this.database.run(`DELETE FROM ${table} WHERE project_id IN (${projects})`, target);
       for (const table of ['project', 'workspace_member'])
         this.database.run(`DELETE FROM ${table} WHERE workspace_id IN (${workspaces})`, target);
-      for (const table of ['workspace', 'organization_manager'])
+      for (const table of ['workspace', 'organization_manager', 'feature_switch'])
         this.database.run(`DELETE FROM ${table} WHERE organization_id = ?`, target);
       this.database.run('DELETE FROM organization WHERE id = ?', target);
       this.forgetUnseated();
@@ -169,6 +187,23 @@ export class SqliteAdminRepository extends AdminRepository {
       this.forgetUnseated();
     });
     this.database.clearLog();
+  }
+
+  setSwitch(act: Act, id: SwitchId, isOn: boolean): void {
+    this.acted('switch.set', act, () => this.database.run(SET_SWITCH, id, '', Number(isOn)));
+    const following =
+      'SELECT id FROM organization WHERE id NOT IN (SELECT organization_id FROM feature_switch WHERE id = ?)';
+    for (const organization of this.database.all(following, id))
+      this.database.switches.next(organization.id as string);
+  }
+
+  setOrganizationSwitch(act: Act, id: SwitchId, isOn: boolean | null): void {
+    this.acted('switch.set', act, () => {
+      if (isOn === null)
+        this.database.run('DELETE FROM feature_switch WHERE id = ? AND organization_id = ?', id, act.target);
+      else this.database.run(SET_SWITCH, id, act.target, Number(isOn));
+    });
+    this.database.switches.next(act.target);
   }
 
   /** 바꾼 것과 기록이 따로 남지 않게 함께 적어요. */

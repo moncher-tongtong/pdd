@@ -110,7 +110,7 @@ export class DirectoryService {
         .map(({ id, name, managers, visible, problem }): DirectoryOrganizationResponse => ({
           id,
           title: name,
-          manages: managers.includes(person),
+          manages: !problem && managers.includes(person),
           workspaces: problem ? [] : visible.map(told),
           problem,
         })),

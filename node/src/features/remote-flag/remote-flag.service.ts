@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { attempt } from '../../utils/attempt.util.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import { REMOTE_FLAG_STATES } from './constants/remote-flag.constant.js';
 import { FlagSource } from './interfaces/flag-source.interface.js';
 import type { FlagState, FlagsResponse } from './interfaces/remote-flag-response.interface.js';
@@ -11,12 +13,15 @@ export class RemoteFlagService {
   constructor(
     private readonly codeStructureService: CodeStructureService,
     private readonly flagSource: FlagSource,
+    private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {}
 
   async read(): Promise<FlagsResponse> {
     const keys = (this.codeStructureService.find()?.flags ?? []).map((flag) => flag.key);
-    const notes: string[] = [];
-    const remote = await attempt(notes, '플래그를', () => this.flagSource.read());
+    const off = this.featureSwitchService.blocked('signals', this.place.organization);
+    const notes = off ? [off] : [];
+    const remote = off ? undefined : await attempt(notes, '플래그를', () => this.flagSource.read());
     const strange = Object.entries(remote ?? {}).filter(([, state]) => !REMOTE_FLAG_STATES.includes(state));
     if (strange.length) {
       notes.push(

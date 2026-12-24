@@ -1,11 +1,19 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
+import { SWITCHES } from '../feature-switch/constants/feature-switch.constant.js';
+import type { SwitchId } from '../feature-switch/entities/feature-switch.entity.js';
 import { ADMIN_SPECS, AUDIT_COUNT } from './constants/admin.constant.js';
-import type { AdminOrganization, AdminPerson, Audit, Operator } from './entities/admin.entity.js';
+import type {
+  AdminOrganization,
+  AdminPerson,
+  AdminSwitch,
+  Audit,
+  Operator,
+} from './entities/admin.entity.js';
 import { AdminRepository } from './interfaces/admin-repository.interface.js';
 import { ProjectData } from './interfaces/project-data.interface.js';
 
-/** 운영자가 조직과 사람을 멈추고 되살리고 지워요. 지우는 것은 되돌릴 수 없어서 멈춘 것만, 이름을 그대로 적었을 때만 지워요. */
+/** 운영자가 조직과 사람을 멈추고 되살리고 지우고, 기능을 끄고 켜요. 지우는 것은 되돌릴 수 없어서 멈춘 것만, 이름을 그대로 적었을 때만 지워요. */
 @Injectable()
 export class AdminService {
   /** 파일을 지우고 있는 조직이에요. 그 사이에 되살리면 고객이 다시 쓰는 것까지 지우게 돼서, 마칠 때까지 바꾸지 못해요. */
@@ -75,8 +83,39 @@ export class AdminService {
     this.adminRepository.deletePerson({ operator, target: id, label, reason });
   }
 
+  switches(): AdminSwitch[] {
+    return (Object.keys(SWITCHES) as SwitchId[]).map((id) => this.switchOf(id));
+  }
+
+  setSwitch(id: string, form: unknown, operator: Operator): AdminSwitch {
+    const { isOn, reason } = shaped<{ isOn: boolean; reason: string }>(form, 'switch');
+    const known = switchId(id);
+    const label = `${SWITCHES[known].label} · 모두 · ${stateOf(isOn)}`;
+    this.adminRepository.setSwitch({ operator, target: known, label, reason }, known, isOn);
+    return this.switchOf(known);
+  }
+
+  setOrganizationSwitch(id: string, organization: string, form: unknown, operator: Operator): AdminSwitch {
+    const { isOn, reason } = shaped<{ isOn: boolean | null; reason: string }>(form, 'organizationSwitch');
+    const known = switchId(id);
+    const { name } = this.organization(organization);
+    const set = isOn === null ? '모두와 같게' : stateOf(isOn);
+    const label = `${SWITCHES[known].label} · ${name} · ${set}`;
+    this.adminRepository.setOrganizationSwitch(
+      { operator, target: organization, label, reason },
+      known,
+      isOn,
+    );
+    return this.switchOf(known);
+  }
+
   audits(): Audit[] {
     return this.adminRepository.audits(AUDIT_COUNT);
+  }
+
+  private switchOf(id: SwitchId): AdminSwitch {
+    const { label, guide } = SWITCHES[id];
+    return { id, label, guide, ...this.adminRepository.switched(id) };
   }
 
   private changeable(id: string): AdminOrganization {
@@ -100,6 +139,13 @@ export class AdminService {
 interface SuspensionForm {
   suspended: boolean;
   reason: string;
+}
+
+const stateOf = (isOn: boolean): string => (isOn ? '켬' : '끔');
+
+function switchId(id: string): SwitchId {
+  if (!Object.hasOwn(SWITCHES, id)) throw new NotFoundException('없는 기능이에요.');
+  return id as SwitchId;
 }
 
 function shaped<Form>(form: unknown, name: string): Form {

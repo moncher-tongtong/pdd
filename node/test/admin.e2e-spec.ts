@@ -14,7 +14,6 @@ import { BEAT_MILLISECONDS } from '../src/features/live/constants/live.constant.
 import type { BuildAgent } from '../src/features/request-build/interfaces/build-agent.interface.js';
 import { RequestBuildRepository } from '../src/features/request-build/interfaces/request-build-repository.interface.js';
 import { RequestChatRepository } from '../src/features/request-chat/interfaces/request-chat-repository.interface.js';
-import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { secret } from '../src/features/sign-in/sign-in.service.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { MacAppWorkspace } from '../src/infrastructure/runner/mac-app.workspace.js';
@@ -27,7 +26,19 @@ import { choosing } from './base.js';
 import { addressed, callsOf } from './calls.js';
 import type { Method } from './calls.js';
 import { COPIES, macIn } from './mac.js';
-import { begun, chosen, listening, PRD, projectAt, returned, served, signedIn, told } from './server.js';
+import {
+  begun,
+  chosen,
+  entered,
+  listening,
+  PRD,
+  projectAt,
+  raised,
+  returned,
+  served,
+  signedIn,
+  told,
+} from './server.js';
 import type { Served } from './server.js';
 
 /** 고객이 이름과 글마다 섞어 적은 말이에요. */
@@ -48,7 +59,7 @@ let project: string;
 beforeEach(async () => {
   on = await served();
   admin = await preparedAdmin(on.settings, on.app);
-  operator = (await entered('operator')).Cookie!;
+  operator = (await entered(admin, 'operator')).Cookie!;
   minji = await signedIn(on, 'minji');
   const { body } = await ask(minji, 'get', '/api/directory').expect(200);
   organization = body.organizations[0].id;
@@ -60,18 +71,6 @@ afterEach(async () => {
   await admin.close();
   await on.close();
 });
-
-/** 운영자 화면에서 GitHub에 다녀와서 돌아간 곳과, 브라우저에 남은 운영자의 쿠키예요. */
-async function entered(login: string): Promise<{ location: string; Cookie?: string; kept: string[] }> {
-  const start = await request(admin.getHttpServer()).get('/sign-in/github').expect(302);
-  const begin = start.get('Set-Cookie')!;
-  const { host, pathname, search } = await chosen(new URL(start.get('Location')!), login);
-  const back = request(admin.getHttpServer()).get(`${pathname}${search}`);
-  const answer = await back.set({ Host: host, Cookie: begin[0].split(';')[0] }).expect(302);
-  const kept = [...begin, ...answer.get('Set-Cookie')!];
-  const Cookie = kept.find((cookie) => cookie.startsWith('pdd_operator='))?.split(';')[0];
-  return { location: answer.get('Location')!, Cookie, kept };
-}
 
 const ask = (Cookie: string, method: Method, address: string, body?: object): request.Test =>
   request(on.server)[method](address).set({ Cookie }).send(body);
@@ -103,19 +102,6 @@ function working(agent?: Partial<Agent>): void {
   vi.spyOn(AgentService.prototype, 'chosen').mockImplementation(() => agents.chosen());
 }
 
-/** Shop에 확정을 기다리는 PRD가 있는 요청을 열어요. */
-async function raised(participants = [on.person], text = '공유'): Promise<INestApplication> {
-  const app = await projectAt(on, on.at);
-  const id = 'share';
-  app
-    .get(FeatureRequestService)
-    .open({ id, label: text, idea: text, author: on.person, participants, direct: false });
-  app.get<RequestPrdRepository>(RequestPrdRepository).add(id, { ...PRD, can: text });
-  const asked = { id, kind: 'prd', requestId: id, prdVersion: 1, createdAt: 0 } as const;
-  app.get<TaskRepository>(TaskRepository).save({ ...asked, state: 'waiting', votes: [] });
-  return app;
-}
-
 /** 하린이 민지에게 받은 초대 코드로 Shop과 그 워크스페이스에 들어와요. */
 async function harinJoined(): Promise<{ Cookie: string; id: string }> {
   const Cookie = await signedIn(on, 'harin');
@@ -129,7 +115,7 @@ async function harinJoined(): Promise<{ Cookie: string; id: string }> {
 
 describe('운영자', () => {
   it('운영자가 아니면 어떤 요청에도 답하지 않아요', async () => {
-    expect(await entered('minji')).toMatchObject({ location: '/#/refused', Cookie: undefined });
+    expect(await entered(admin, 'minji')).toMatchObject({ location: '/#/refused', Cookie: undefined });
     const refuses = async (Cookie = ''): Promise<void> => {
       for (const { method, path, body } of callsOf(describeApi(admin))) {
         const address = path.replace('{id}', organization);
@@ -173,7 +159,7 @@ describe('운영자', () => {
 
   it('운영자의 쿠키는 스크립트가 읽지 못하고, 다른 사이트가 부를 때 실리지 않아요', async () => {
     const flags = async (): Promise<string[]> =>
-      (await entered('operator')).kept
+      (await entered(admin, 'operator')).kept
         .filter((cookie) => !cookie.includes('1970'))
         .map((cookie) => cookie.replace(/=[^;]+/, '').replace(/ Expires=[^;]+;/, ''));
     expect(await flags()).toEqual([
@@ -246,7 +232,7 @@ describe('운영자', () => {
   });
 
   it('운영자의 답에는 고객이 적은 글과 이름이 없어요', async () => {
-    const app = await raised([on.person], MARK);
+    const app = await raised(on, { text: MARK, prd: { ...PRD, can: MARK } });
     app.get<IdeaRepository>(IdeaRepository).add({
       id: 'a',
       label: MARK,
@@ -324,7 +310,7 @@ describe('운영자', () => {
     );
     working({ build: { build: building } });
     vi.spyOn(MacAppWorkspace.prototype, 'open').mockResolvedValue([]);
-    const app = await raised();
+    const app = await raised(on);
     const tasks = app.get<TaskRepository>(TaskRepository);
     tasks.save({ ...tasks.findAll()[0], state: 'approved' });
     app.get<RequestBuildRepository>(RequestBuildRepository).wait('share', 1, false);
@@ -339,7 +325,7 @@ describe('운영자', () => {
     const { body: row } = await suspend(`/api/organizations/${organization}`);
     expect(row).toMatchObject({ id: organization, suspended: { at: expect.any(Number), reason: REASON } });
     expect(building.mock.calls[0][3].aborted).toBe(true);
-    const seen = { id: organization, title: '민지네', manages: true, workspaces: [], problem: SUSPENDED };
+    const seen = { id: organization, title: '민지네', manages: false, workspaces: [], problem: SUSPENDED };
     await ask(minji, 'get', '/api/directory').expect(200, { organizations: [seen] });
     const ids: Record<string, string> = {
       organizations: organization,
@@ -378,7 +364,7 @@ describe('운영자', () => {
       idea: { write: (_source, _schema, signal) => held(signal) },
       prd: { write: (_source, _schema, signal) => held(signal) },
     });
-    await raised();
+    await raised(on);
     const share = `${on.at}/api/requests/share`;
     await ask(minji, 'post', `${share}/chat/messages`, { text: '친구요' }).expect(201);
     await ask(minji, 'post', `${share}/prd`).expect(201);
@@ -393,7 +379,7 @@ describe('운영자', () => {
   it('조직을 멈추면 Mac도 하던 것을 그치고, 되살리면 이어서 만들어요', async () => {
     const mac = macIn(on, await listening(on), { script: COPIES });
     mac.on();
-    await raised();
+    await raised(on);
     await ask(minji, 'post', `${on.at}/api/tasks/share/votes`, { approve: true }).expect(201);
     await ask(minji, 'post', `${on.at}/api/requests/share/chat/messages`, { text: '친구요' }).expect(201);
     const [made, said] = [await mac.take('build.build'), await mac.take('chat.reply')];
@@ -415,7 +401,7 @@ describe('운영자', () => {
   ] as const)('조직을 멈추면 Mac이 적던 것도 바로 그쳐요: %s', async (kind, path, body) => {
     const mac = macIn(on, await listening(on));
     mac.on();
-    const app = await raised();
+    const app = await raised(on);
     app
       .get<RequestChatRepository>(RequestChatRepository)
       .add('share', { author: 'person', member: on.person, text: '친구요' });
@@ -438,6 +424,8 @@ describe('운영자', () => {
     await ask(minji, 'post', `${on.at}/api/team/members/${added.id}/invite`).expect(201);
     await ask(minji, 'put', `${on.at}/api/mute`, { muted: true }).expect(204);
     await ask(minji, 'post', `/api${cafe}/archive`).expect(204);
+    const off = { isOn: false, reason: REASON };
+    await operate('put', `/api/switches/build/organizations/${organization}`, off).expect(200);
 
     const target = `/api/organizations/${organization}`;
     const deletion = { name: '민지네', reason: REASON };
@@ -471,7 +459,7 @@ describe('운영자', () => {
     const mac = `/api/runners/${on.macOf(harin.id)}`;
     await ask(harin.Cookie, 'put', mac, { name: '하린의 Mac' }).expect(200);
     on.register('Room', { person: harin.id, workspace: on.workspace });
-    const app = await raised([on.person, harin.id]);
+    const app = await raised(on, { participants: [on.person, harin.id] });
     await ask(harin.Cookie, 'post', `${on.at}/api/tasks/share/votes`, { approve: true }).expect(201);
     const chat = `${on.at}/api/requests/share/chat`;
     await ask(harin.Cookie, 'post', `${chat}/messages`, { text: '친구요' }).expect(201);
@@ -564,7 +552,7 @@ describe('운영자', () => {
 
     const again = await prepared(on.settings);
     admin = await preparedAdmin(on.settings, again);
-    operator = (await entered('operator')).Cookie!;
+    operator = (await entered(admin, 'operator')).Cookie!;
     const { body: left } = await operate('get', '/api/organizations').expect(200);
     expect(left).toMatchObject([{ id: organization, suspended: { reason: REASON } }]);
     await operate('post', `${target}/deletion`, deletion).expect(204);

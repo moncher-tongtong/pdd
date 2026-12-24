@@ -6,6 +6,7 @@ import { CodeStructureModule } from './features/code-structure/code-structure.mo
 import { TaskModule } from './features/task/task.module.js';
 import { EventMetricModule } from './features/event-metric/event-metric.module.js';
 import { FeatureRequestModule } from './features/feature-request/feature-request.module.js';
+import { FeatureSwitchService } from './features/feature-switch/feature-switch.service.js';
 import { IdeaModule } from './features/idea/idea.module.js';
 import { LiveModule } from './features/live/live.module.js';
 import { NoticeModule } from './features/notice/notice.module.js';
@@ -51,12 +52,13 @@ import { Place } from './place.js';
 })
 class AppModule {}
 
-/** 프로젝트 하나를 맡은 앱이에요. 사람과 팀, 이은 Mac은 다른 프로젝트와 함께 써요. */
+/** 프로젝트 하나를 맡은 앱이에요. 사람과 팀, 이은 Mac, 꺼 둔 기능은 다른 프로젝트와 함께 써요. */
 export const appAt = (
   place: Place,
   database: SharedDatabase,
   accountService: AccountService,
   mac: Mac,
+  featureSwitchService: FeatureSwitchService,
 ): DynamicModule => ({
   module: AppModule,
   global: true,
@@ -65,6 +67,7 @@ export const appAt = (
     { provide: SharedDatabase, useValue: database },
     { provide: AccountService, useValue: accountService },
     { provide: Mac, useValue: mac },
+    { provide: FeatureSwitchService, useValue: featureSwitchService },
   ],
-  exports: [Place, SharedDatabase, AccountService, Mac],
+  exports: [Place, SharedDatabase, AccountService, Mac, FeatureSwitchService],
 });

@@ -88,7 +88,8 @@ export class DirectoryOrganizationDto implements Pick<
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({
-    description: '내가 조직의 관리자인지예요. 이름과 사람을 정하고 워크스페이스를 만들어요.',
+    description:
+      '내가 이 조직의 이름과 사람을 정하고 워크스페이스를 만들 수 있는지예요. 지금 쓸 수 없는 조직이면 관리자도 할 수 없어요.',
   })
   manages!: boolean;
   @ApiProperty({ type: [WorkspaceDto], description: '이 조직에서 내가 있는 줄 아는 워크스페이스예요.' })

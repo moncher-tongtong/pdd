@@ -60,14 +60,20 @@ struct OpenedWorkspace: View {
     }
   }
 
-  /// 보던 워크스페이스의 프로젝트면 이 창에서 가고, 아니면 그 워크스페이스를 새로 열어요.
+  /// 보던 워크스페이스의 프로젝트면 이 창에서 가고, 아니면 그 워크스페이스를 새로 열어요. 볼 수 없는 프로젝트가 멈춘 조직의 것일 수 있으면 까닭이 나오는 목록으로 가요.
   private func open() {
-    guard let project else { return }
+    guard let project, let directory = session.directory.value else { return }
     if let window, window.holds(project) {
       window.choose(project: project)
+    } else if let workspace = directory.workspace(of: project) {
+      window = WindowDesk(session: session, workspace: workspace, project: project)
     } else {
-      window = session.directory.value?.workspace(of: project).map {
-        WindowDesk(session: session, workspace: $0, project: project)
+      window = nil
+      if
+        !directory.isArchived(project),
+        directory.organizations.contains(where: { $0.problem != nil })
+      {
+        place = nil
       }
     }
   }

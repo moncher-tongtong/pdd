@@ -11,6 +11,7 @@ import { CodeStructureRepository } from '../src/features/code-structure/interfac
 import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { FOUND, split } from './base.js';
+import { FeatureSwitchService } from '../src/features/feature-switch/feature-switch.service.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
 import { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
@@ -233,6 +234,7 @@ describe('서버', () => {
       on.app.get(SharedDatabase),
       on.app.get(AccountService),
       on.app.get<Mac>(Mac),
+      on.app.get(FeatureSwitchService),
     );
     const module = await replaced(Test.createTestingModule({ imports: [project] })).compile();
     const other = module.createNestApplication();

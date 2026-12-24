@@ -15,8 +15,11 @@ import type { Seed } from '../src/dev/seed.js';
 import { CodeStructureService } from '../src/features/code-structure/code-structure.service.js';
 import type { CodeStructure } from '../src/features/code-structure/entities/code-structure.entity.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
+import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
 import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
+import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { RunnerService } from '../src/features/runner/runner.service.js';
+import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { prepared } from '../src/prepared.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { Settings } from '../src/settings.js';
@@ -119,6 +122,34 @@ export async function projectAt({ app }: Served, at: string): Promise<INestAppli
   return (await app.get(ProjectApps).opened(place)).app;
 }
 
+/** `by`가 자기 프로젝트에 확정을 기다리는 PRD가 있는 요청을 열어요. 적지 않으면 민지의 Shop이에요. */
+export async function raised(
+  on: Served,
+  {
+    by: { at, person } = on,
+    id = 'share',
+    text = '공유',
+    participants = [person],
+    prd = PRD,
+  }: {
+    by?: Pick<Served, 'at' | 'person'>;
+    id?: string;
+    text?: string;
+    participants?: string[];
+    prd?: Prd;
+  } = {},
+): Promise<INestApplication> {
+  const app = await projectAt(on, at);
+  const opened = { id, label: text, idea: text, author: person, participants, direct: false };
+  app.get(FeatureRequestService).open(opened);
+  const prds = app.get<RequestPrdRepository>(RequestPrdRepository);
+  prds.add(id, prd);
+  const { version: prdVersion } = prds.latest(id)!;
+  const asked = { id, kind: 'prd', requestId: id, prdVersion, createdAt: 0 } as const;
+  app.get<TaskRepository>(TaskRepository).save({ ...asked, state: 'waiting', votes: [] });
+  return app;
+}
+
 /** `at`의 프로젝트가 이은 Mac에서 코드의 구조를 받은 것으로 해요. */
 export async function scanned(on: Served, at: string, structure: CodeStructure): Promise<void> {
   expect((await projectAt(on, at)).get(CodeStructureService).receive(structure)).toEqual([]);
@@ -180,6 +211,21 @@ export async function signedIn(on: Served, login: string): Promise<string> {
     .send({ code: back.searchParams.get('code'), verifier })
     .expect(201);
   return headers['set-cookie'][0].split(';')[0];
+}
+
+/** 운영자 화면에서 GitHub에 다녀와서 돌아간 곳과, 브라우저에 남은 운영자의 쿠키예요. */
+export async function entered(
+  admin: INestApplication,
+  login: string,
+): Promise<{ location: string; Cookie?: string; kept: string[] }> {
+  const start = await request(admin.getHttpServer()).get('/sign-in/github').expect(302);
+  const begin = start.get('Set-Cookie')!;
+  const { host, pathname, search } = await chosen(new URL(start.get('Location')!), login);
+  const back = request(admin.getHttpServer()).get(`${pathname}${search}`);
+  const answer = await back.set({ Host: host, Cookie: begin[0].split(';')[0] }).expect(302);
+  const kept = [...begin, ...answer.get('Set-Cookie')!];
+  const Cookie = kept.find((cookie) => cookie.startsWith('pdd_operator='))?.split(';')[0];
+  return { location: answer.get('Location')!, Cookie, kept };
 }
 
 /** 적어 둔 모든 요청을 `get /api/map`처럼 돌려줘요. */

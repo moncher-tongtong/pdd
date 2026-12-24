@@ -306,7 +306,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     expect(notices.workspaces).toMatchObject([{ waiting: 1 }]);
     const { body } = await ask(`/api/workspaces/${notices.workspaces[0].id}/tasks`, Cookie).expect(200);
     expect(body.mine).toMatchObject([
-      { kind: 'build', topic: '멈춘 구현', reason: '차례를 기다리다 멈춰서 아직 만들지 않았어요.' },
+      { kind: 'build', topic: '멈춘 구현', reason: '확정했지만 아직 만들지 않았어요.' },
     ]);
     vi.setSystemTime(Date.now() + 1000);
     const { body: next } = await ask(`/api/notices?after=${notices.cursor}`, Cookie).expect(200);

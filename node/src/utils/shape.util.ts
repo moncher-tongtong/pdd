@@ -16,6 +16,7 @@ type FieldType =
 export interface Field {
   type: FieldType;
   required?: boolean;
+  nullable?: boolean;
   of?: string;
   choices?: readonly string[];
   low?: number;
@@ -69,6 +70,7 @@ export function shapeErrors(value: unknown, specs: Specs, name: string, path: st
 }
 
 function valueErrors(value: unknown, field: Field, specs: Specs, path: string): string[] {
+  if (value === null && field.nullable) return [];
   const low = field.low ?? 1;
   const short = [`${path}: 항목이 ${low}개 이상인 목록이어야 해요`];
   const listOf = (check: (item: unknown) => string | null): string[] => {

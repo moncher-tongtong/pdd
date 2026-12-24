@@ -7,6 +7,6 @@ export interface FlagsResponse {
   flags: { key: string; state: FlagState }[];
   /** 원격에는 있지만 코드에서 쓰지 않는 플래그예요. 거둘 때가 된 것일 수 있어요. */
   stale: string[];
-  /** 원격을 잇지 않았거나 읽지 못한 까닭이에요. */
+  /** 원격의 값을 보여 주지 못하는 까닭이에요. */
   notes: string[];
 }

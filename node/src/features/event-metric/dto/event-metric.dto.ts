@@ -16,7 +16,7 @@ export class EventReadingDto implements Pick<MetricsResponse['events'][number], 
 
 export class MetricsDto implements Pick<MetricsResponse, keyof MetricsDto> {
   @ApiProperty({ type: [EventReadingDto] }) events!: EventReadingDto[];
-  @ApiProperty({ type: [String], description: '원격을 잇지 않았거나 읽지 못한 까닭이에요.' })
+  @ApiProperty({ type: [String], description: '원격의 값을 보여 주지 못하는 까닭이에요.' })
   notes!: string[];
 }
 

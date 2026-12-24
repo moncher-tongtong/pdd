@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { attempt } from '../../utils/attempt.util.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import type { MetricsResponse } from './interfaces/event-metric-response.interface.js';
 import { MetricSource } from './interfaces/metric-source.interface.js';
 
@@ -10,12 +12,15 @@ export class EventMetricService {
   constructor(
     private readonly codeStructureService: CodeStructureService,
     private readonly metricSource: MetricSource,
+    private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {}
 
   async read(): Promise<MetricsResponse> {
     const keys = (this.codeStructureService.find()?.events ?? []).map((event) => event.key);
-    const notes: string[] = [];
-    const metrics = await attempt(notes, '지표를', () => this.metricSource.read(keys));
+    const off = this.featureSwitchService.blocked('signals', this.place.organization);
+    const notes = off ? [off] : [];
+    const metrics = off ? undefined : await attempt(notes, '지표를', () => this.metricSource.read(keys));
     return {
       events: keys.map((key) => ({
         key,

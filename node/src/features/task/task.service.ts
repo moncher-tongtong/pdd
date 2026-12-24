@@ -7,7 +7,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import { Place } from '../../place.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { BuildAsk, PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService, screenRules } from '../request-prd/request-prd.service.js';
@@ -42,6 +44,8 @@ export class TaskService {
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
     private readonly requestPrdService: RequestPrdService,
+    private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {
     requestPrdService.written.subscribe((version) => this.raise(version));
   }
@@ -296,7 +300,7 @@ export class TaskService {
       return REFUSALS[seats[0].by](labels);
     }
     // 만드는 사이에 PRD가 바뀌면 합치기 전에 멈춰서, 이야기를 옮겨 적는 동안에도 결정할 수 있어요.
-    if (isAboutBuild(task.kind)) return undefined;
+    if (isAboutBuild(task.kind)) return this.featureSwitchService.blocked('build', this.place.organization);
     const short = task.ask ? 0 : this.short(task.requestId, seats.length);
     if (short > 0) return `참여자가 ${short}명 더 있어야 확정할 수 있어요.`;
     if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';

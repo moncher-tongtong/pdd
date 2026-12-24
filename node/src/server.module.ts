@@ -4,6 +4,7 @@ import { AccountModule } from './features/account/account.module.js';
 import { ArchiveModule } from './features/archive/archive.module.js';
 import { DirectoryModule } from './features/directory/directory.module.js';
 import { RunningProjects } from './features/directory/interfaces/running-projects.interface.js';
+import { FeatureSwitchModule } from './features/feature-switch/feature-switch.module.js';
 import { MembershipModule } from './features/membership/membership.module.js';
 import { OrganizationModule } from './features/organization/organization.module.js';
 import { OverviewModule } from './features/overview/overview.module.js';
@@ -18,6 +19,7 @@ import { Settings } from './settings.js';
     AccountModule,
     DirectoryModule,
     ArchiveModule,
+    FeatureSwitchModule,
     MembershipModule,
     OrganizationModule,
     OverviewModule,

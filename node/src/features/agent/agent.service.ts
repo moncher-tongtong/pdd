@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Place } from '../../place.js';
 import { shapeErrors } from '../../utils/shape.util.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import { Mac } from '../runner/interfaces/mac.interface.js';
 import { notManager, TeamService } from '../team/team.service.js';
 import { AGENT_SPECS, AGENTS, STATUS_MS } from './constants/agent.constant.js';
@@ -21,19 +22,25 @@ export class AgentService {
     private readonly teamService: TeamService,
     private readonly mac: Mac,
     private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {}
 
-  /** 일을 시작할 때 한 번만 불러요. 도중에 다시 고르더라도 시작한 에이전트가 마쳐야 해요. */
+  /** 일을 시작할 때 한 번만 불러요. 도중에 다시 고르거나 운영자가 꺼도 시작한 에이전트가 마쳐야 해요. */
   chosen(): Agent & { id: AgentId } {
-    const id = this.agentRepository.latest() ?? AGENTS[0];
+    const id = this.latest();
+    const off = this.off(id);
+    if (off) throw new ConflictException(off);
     return { ...this.agents[id], id };
   }
 
   async find(): Promise<AgentResponse> {
     const team = this.teamService.find();
     return {
-      chosen: this.chosen().id,
-      agents: await this.statuses(),
+      chosen: this.latest(),
+      agents: (await this.statuses()).map((status) => ({
+        ...status,
+        blocked: this.off(status.id) ?? status.blocked,
+      })),
       locked: notManager(team, '에이전트를 고를'),
     };
   }
@@ -48,6 +55,15 @@ export class AgentService {
     if (blocked) throw new ConflictException(blocked);
     this.agentRepository.add(agent, this.teamService.find().me);
     return this.find();
+  }
+
+  private latest(): AgentId {
+    return this.agentRepository.latest() ?? AGENTS[0];
+  }
+
+  /** 운영자가 꺼 둔 에이전트면 그 까닭이에요. */
+  private off(id: AgentId): string | undefined {
+    return id === 'codex' ? this.featureSwitchService.blocked(id, this.place.organization) : undefined;
   }
 
   /** 명령을 띄워서 묻는 것이라 화면을 그릴 때마다 묻지 않게 잠깐 기억해요. 이은 Mac이 켜지거나 꺼지면 바로 다시 물어요. */

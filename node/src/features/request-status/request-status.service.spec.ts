@@ -1,4 +1,5 @@
-import { MANAGER } from '../../../test/base.js';
+import { ALL_ON, MANAGER } from '../../../test/base.js';
+import { Place } from '../../place.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestBuildService } from '../request-build/request-build.service.js';
@@ -42,6 +43,8 @@ function grouped(facts: Record<string, Facts>): StatusGroup[] {
     stub<RequestPrdService>({ find: (id: string) => ({ left: [], waiting: [], ...facts[id].prd }) }),
     stub<TaskService>({ prdStage: (id: string) => facts[id].stage ?? 'drafting' }),
     stub<TeamService>({ find: () => ({ me: MANAGER, members }) }),
+    new Place('shop', 'maker', '/data/projects/shop'),
+    ALL_ON,
   ).groups();
 }
 const told = (facts: Record<string, Facts>): RequestStatusResponse[] =>

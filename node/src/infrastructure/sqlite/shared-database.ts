@@ -10,6 +10,8 @@ import { SqliteDatabase } from './sqlite-database.js';
  * `seat`은 사람이 다루거나, 워크스페이스나 프로젝트에 들어가 있는 조직이에요. 한 조직이 여러 번 나올 수 있어요.
  *
  * `audit`은 운영자가 바꾼 일이에요. 지운 것도 남아서 다른 표를 가리키지 않아요.
+ *
+ * `feature_switch`는 운영자가 끄고 켠 기능이에요. 조직이 비어 있는 줄은 따로 정하지 않은 모든 조직의 것이에요.
  */
 const SHARED_TABLES = `
   CREATE TABLE IF NOT EXISTS person (
@@ -114,6 +116,12 @@ const SHARED_TABLES = `
     label TEXT NOT NULL,
     reason TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS feature_switch (
+    id TEXT NOT NULL,
+    organization_id TEXT NOT NULL DEFAULT '',
+    is_on INTEGER NOT NULL,
+    PRIMARY KEY (id, organization_id)
+  ) STRICT;
   CREATE VIEW IF NOT EXISTS seat AS
     SELECT organization_id, person FROM organization_manager
     UNION ALL SELECT organization_id, person FROM workspace JOIN workspace_member ON workspace_id = workspace.id
@@ -136,6 +144,8 @@ export class SharedDatabase extends SqliteDatabase {
   readonly changes = new Subject<string>();
   /** 알림을 끄거나 켠 사람의 id예요. */
   readonly mutes = new Subject<string>();
+  /** 쓸 수 있는 기능이 바뀐 조직의 id예요. */
+  readonly switches = new Subject<string>();
 
   /** 이 사람이 다루거나, 워크스페이스나 프로젝트에 들어가 있는 조직의 id예요. */
   organizationsOf(person: string): string[] {

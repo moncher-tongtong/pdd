@@ -1,8 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SWITCHES } from '../../feature-switch/constants/feature-switch.constant.js';
+import type { SwitchId } from '../../feature-switch/entities/feature-switch.entity.js';
 import { AUDIT_ACTIONS } from '../constants/admin.constant.js';
 import type {
   AdminOrganization,
   AdminPerson,
+  AdminSwitch,
   Audit,
   AuditAction,
   Operator,
@@ -35,8 +38,8 @@ export class AdminOrganizationDto implements Pick<AdminOrganization, keyof Admin
   suspended?: SuspensionDto;
 }
 
-/** 사람이 들어가 있는 조직이에요. */
-export class SeatedOrganizationDto {
+/** 어느 조직인지 이름까지 함께 알려요. */
+export class NamedOrganizationDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
 }
@@ -50,9 +53,23 @@ export class AdminPersonDto implements Pick<AdminPerson, keyof AdminPersonDto> {
     description: '1970년부터 센 초이고, 로그인을 마치지 않았으면 없어요.',
   })
   lastSeenAt?: number;
-  @ApiProperty({ type: [SeatedOrganizationDto] }) organizations!: SeatedOrganizationDto[];
+  @ApiProperty({ type: [NamedOrganizationDto] }) organizations!: NamedOrganizationDto[];
   @ApiPropertyOptional({ type: SuspensionDto, description: '멈추지 않았으면 없어요.' })
   suspended?: SuspensionDto;
+}
+
+export class SwitchOverrideDto implements Pick<AdminSwitch['overrides'][number], keyof SwitchOverrideDto> {
+  @ApiProperty() organization!: NamedOrganizationDto;
+  @ApiProperty() isOn!: boolean;
+}
+
+export class AdminSwitchDto implements Pick<AdminSwitch, keyof AdminSwitchDto> {
+  @ApiProperty({ enum: Object.keys(SWITCHES), enumName: 'SwitchId' }) id!: SwitchId;
+  @ApiProperty() label!: string;
+  @ApiProperty({ description: '켜 두면 고객이 무엇을 할 수 있는지예요.' }) guide!: string;
+  @ApiProperty({ description: '따로 정하지 않은 조직에서 쓸 수 있는지예요.' }) isOn!: boolean;
+  @ApiProperty({ type: [SwitchOverrideDto], description: '따로 정한 조직이에요. 먼저 만든 것부터예요.' })
+  overrides!: SwitchOverrideDto[];
 }
 
 export class SuspensionFormDto {
@@ -70,14 +87,29 @@ export class PersonDeletionFormDto {
   @ApiProperty({ description: '운영자끼리만 보는 까닭이에요.' }) reason!: string;
 }
 
+export class SwitchFormDto {
+  @ApiProperty() isOn!: boolean;
+  @ApiProperty({ description: '운영자끼리만 보는 까닭이에요.' }) reason!: string;
+}
+
+export class OrganizationSwitchFormDto {
+  @ApiProperty({ type: Boolean, nullable: true, description: '`null`이면 따로 정한 것을 거둬요.' })
+  isOn!: boolean | null;
+  @ApiProperty({ description: '운영자끼리만 보는 까닭이에요.' }) reason!: string;
+}
+
 export class AuditDto implements Pick<Audit, keyof AuditDto> {
   @ApiProperty() id!: number;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) at!: number;
   @ApiProperty({ description: '바꾼 운영자가 GitHub에서 쓰던 이름이에요.' }) operator!: string;
   @ApiProperty({ enum: AUDIT_ACTIONS, enumName: 'AuditAction' }) action!: AuditAction;
-  @ApiProperty({ description: '바꾼 조직이나 사람의 id예요.' }) target!: string;
   @ApiProperty({
-    description: '그때의 조직 이름이나 GitHub에서 쓰던 이름이에요. 지운 사람의 것은 비어 있어요.',
+    description: '바꾼 조직이나 사람의 id예요. 모두에게 바꾼 기능이면 그 기능의 id예요.',
+  })
+  target!: string;
+  @ApiProperty({
+    description:
+      '그때의 조직 이름이나 GitHub에서 쓰던 이름이에요. 기능이면 `AI 구현 · 모두 · 끔`처럼 누구에게 어떻게 바꿨는지까지예요. 지운 사람의 것은 비어 있어요.',
   })
   label!: string;
   @ApiProperty() reason!: string;
@@ -89,5 +121,7 @@ export const COVERED: [
   Covers<SuspensionDto, Suspension>,
   Covers<AdminOrganizationDto, AdminOrganization>,
   Covers<AdminPersonDto, AdminPerson>,
+  Covers<SwitchOverrideDto, AdminSwitch['overrides'][number]>,
+  Covers<AdminSwitchDto, AdminSwitch>,
   Covers<AuditDto, Audit>,
-] = [true, true, true, true];
+] = [true, true, true, true, true, true];

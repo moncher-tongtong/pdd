@@ -11,7 +11,7 @@ export class FlagsDto implements Pick<FlagsResponse, keyof FlagsDto> {
   @ApiProperty({ type: [FlagReadingDto] }) flags!: FlagReadingDto[];
   @ApiProperty({ type: [String], description: '원격에는 있지만 코드에서 쓰지 않는 플래그예요.' })
   stale!: string[];
-  @ApiProperty({ type: [String], description: '원격을 잇지 않았거나 읽지 못한 까닭이에요.' })
+  @ApiProperty({ type: [String], description: '원격의 값을 보여 주지 못하는 까닭이에요.' })
   notes!: string[];
 }
 

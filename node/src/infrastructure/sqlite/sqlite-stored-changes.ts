@@ -1,4 +1,4 @@
-import { filter, map, merge } from 'rxjs';
+import { filter, map, merge, mergeMap } from 'rxjs';
 import type { Observable } from 'rxjs';
 import type { Topic } from '../../features/live/entities/live.entity.js';
 import { StoredChanges } from '../../features/live/interfaces/stored-changes.interface.js';
@@ -28,12 +28,20 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
 export class SqliteStoredChanges extends StoredChanges {
   readonly topics: Observable<Topic>;
 
-  /** 조직의 사람과 프로젝트는 팀의 화면에 함께 나와서, 어느 것이 바뀌었든 `team`으로 알려요. */
+  /**
+   * 조직의 사람과 프로젝트는 팀의 화면에 함께 나와서, 어느 것이 바뀌었든 `team`으로 알려요.
+   *
+   * 꺼 둔 기능은 요청과 결정, 에이전트를 고르는 화면에도 맵에도 까닭이 나와서 `team`과 `map`으로 함께 알려요.
+   */
   constructor(own: ProjectDatabase, shared: SharedDatabase, organization: string) {
     super();
     this.topics = merge(
       own.writes.pipe(map((table) => TABLE_TOPICS[table])),
       shared.changes.pipe(map((changed) => (changed === organization ? 'team' : undefined))),
+      shared.switches.pipe(
+        filter((changed) => changed === organization),
+        mergeMap(() => ['team', 'map'] as const),
+      ),
     ).pipe(filter((topic) => topic !== undefined));
   }
 }

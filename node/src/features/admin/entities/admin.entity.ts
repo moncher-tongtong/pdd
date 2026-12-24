@@ -1,3 +1,4 @@
+import type { SwitchId } from '../../feature-switch/entities/feature-switch.entity.js';
 import type { AUDIT_ACTIONS } from '../constants/admin.constant.js';
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -49,12 +50,24 @@ export interface AdminPerson {
   suspended?: Suspension;
 }
 
-/** 운영자가 조직이나 사람 하나를 바꾸는 일이에요. 바꾸는 것은 모두 이것을 받아서, 남기지 않고는 바꿀 수 없어요. */
+/** 운영자가 모두에게나 조직마다 끄고 켜는 기능이에요. */
+export interface AdminSwitch {
+  id: SwitchId;
+  label: string;
+  /** 켜 두면 고객이 무엇을 할 수 있는지예요. */
+  guide: string;
+  /** 따로 정하지 않은 조직에서 쓸 수 있는지예요. */
+  isOn: boolean;
+  /** 따로 정한 조직이에요. 먼저 만든 것부터예요. */
+  overrides: { organization: { id: string; name: string }; isOn: boolean }[];
+}
+
+/** 운영자가 조직이나 사람, 기능 하나를 바꾸는 일이에요. 바꾸는 것은 모두 이것을 받아서, 남기지 않고는 바꿀 수 없어요. */
 export interface Act {
   operator: Operator;
-  /** 바꿀 조직이나 사람의 id예요. */
+  /** 바꿀 조직이나 사람의 id예요. 모두에게 바꾸는 기능이면 그 기능의 id예요. */
   target: string;
-  /** 그때 부르던 이름이에요. */
+  /** 그때 부르던 이름이에요. 기능이면 누구에게 어떻게 바꿨는지까지예요. */
   label: string;
   reason: string;
 }

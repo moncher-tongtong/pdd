@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   'person.suspend',
   'person.restore',
   'person.delete',
+  'switch.set',
 ] as const;
 
 /** 한 번에 내놓는 기록의 수예요. */
@@ -23,4 +24,6 @@ export const ADMIN_SPECS: Specs = {
   suspension: { suspended: { type: 'boolean', required: true }, reason: text },
   organizationDeletion: { name: text, reason: text },
   personDeletion: { login: text, reason: text },
+  switch: { isOn: { type: 'boolean', required: true }, reason: text },
+  organizationSwitch: { isOn: { type: 'boolean', required: true, nullable: true }, reason: text },
 };

@@ -60,9 +60,10 @@ struct PlacesSheet: View {
   private var workspaces: some View {
     ForEach(session.directory.value?.organizations ?? [], id: \.id) { organization in
       let commands = openWorkspace.commands(in: organization, from: window)
-      if !commands.isEmpty || organization.manages {
+      if !commands.isEmpty || organization.manages || organization.problem != nil {
         VStack(alignment: .leading, spacing: 2) {
           SidebarHeading(title: "조직 · \(organization.title)")
+          RefusalLabel(reason: organization.problem).padding(.horizontal, 8)
           ForEach(commands) { command in
             Button(action: command.run) { CommandRow(command: command) }
               .buttonStyle(.quietRow(isSelected: false))

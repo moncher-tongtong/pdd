@@ -14,6 +14,7 @@ import type { CodeStructure } from '../code-structure/entities/code-structure.en
 import { choosing, FROM_IDEA, MANAGER, NO_MAC } from '../../../test/base.js';
 import { Place } from '../../place.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
@@ -88,6 +89,10 @@ let clashes: string[][];
 let opened: string[];
 /** 지금 고른 에이전트예요. */
 let chosen: AgentId;
+/** 고른 에이전트에게 일을 맡길 수 없는 까닭이에요. */
+let refusal: string | undefined;
+/** 운영자가 꺼 둔 까닭이에요. */
+let off: string | undefined;
 /** 사본이 남아 있는지예요. 지우면 바뀐 파일도 찍은 화면도 사본에서는 볼 수 없어요. */
 let hasCopies: boolean;
 /** 이은 Mac에 지금 일을 시킬 수 없는 까닭이에요. */
@@ -110,6 +115,8 @@ beforeEach(() => {
   clashes = [];
   opened = [];
   chosen = 'claude';
+  refusal = undefined;
+  off = undefined;
   mapped = [];
   for (const id of ['a', 'b', 'c']) {
     const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
@@ -171,9 +178,13 @@ function started(): RequestBuildService {
       map: async (id) => ({ definition: id, structure: STRUCTURE }),
       merge: async () => (merges.shift() ?? (() => true))(),
     },
-    choosing(() => ({ id: chosen, build: building(chosen) })),
+    choosing(() => {
+      if (refusal) throw new Error(refusal);
+      return { id: chosen, build: building(chosen) };
+    }),
     { ...NO_MAC, away: () => away },
     new Place('shop', 'maker', root),
+    { blocked: () => off } as unknown as FeatureSwitchService,
   );
   service.onApplicationBootstrap();
   return service;
@@ -376,6 +387,16 @@ describe('확정한 PRD 만들기', () => {
       'codex b',
     ]);
     expect(opened).toEqual(['claude a', 'codex b']);
+  });
+
+  it('고른 에이전트에게 맡길 수 없으면 까닭을 남기고 멈추고, 고칠 것이 없는 합치기는 그대로 마쳐요', async () => {
+    await built();
+    refusal = '다른 에이전트를 골라요.';
+    builds.merge('a', { head: 'a' });
+    await vi.waitFor(() => expect(state('a')).toBe('merged'));
+    builds.start('b');
+    await vi.waitFor(() => expect(builds.find('b')).toMatchObject({ state: 'stopped', problem: refusal }));
+    expect(waiting.get('b')).toEqual({ kind: 'build', reason: refusal });
   });
 
   it('PDD의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {
@@ -918,6 +939,22 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(decisions()).toEqual(['ready', 'build']);
     builds.cancel('b');
     await vi.waitFor(() => expect(waiting.get('b')?.reason).toContain('구현을 취소했어요.'));
+  });
+
+  it('운영자가 꺼 둔 동안 확정한 PRD는 만들지 않고 올리고, 앞의 PRD로 기다리던 합치기는 거둬요', async () => {
+    await built();
+    builds.start('b');
+    await asked(2);
+    builds.merge('a', { head: 'a' });
+    off = '꺼 뒀어요.';
+    prds.add('a', PRD);
+    settled.next('a');
+    expect(decisions()).toEqual(['ready', 'build']);
+    expect(waiting.get('a')?.reason).toBe('확정했지만 아직 만들지 않았어요.');
+    turns[1].finish(MADE);
+    await vi.waitFor(() => expect(state('b')).toBe('merged'));
+    expect(turns).toHaveLength(2);
+    expect(mapped).toEqual(['b', STRUCTURE]);
   });
 
   it('돌려보내면 합치지 않고, 적은 것을 이어서 만드는 에이전트가 먼저 고치게 한 뒤에 다시 물어요', async () => {

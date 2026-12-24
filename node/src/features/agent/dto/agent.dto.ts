@@ -10,7 +10,7 @@ export class AgentFormDto {
 export class AgentStatusDto implements Pick<AgentStatus, keyof AgentStatusDto> {
   @ApiProperty({ enum: AGENTS, enumName: 'AgentId' }) id!: AgentId;
   @ApiProperty() name!: string;
-  @ApiPropertyOptional({ description: '깔지 않았거나 로그인하지 않아서 지금 고를 수 없는 까닭이에요.' })
+  @ApiPropertyOptional({ description: '지금 고를 수 없는 까닭이에요.' })
   blocked?: string;
 }
 

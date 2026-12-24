@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Place } from '../../place.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
 import type { RequestBuildResponse } from '../request-build/interfaces/request-build-response.interface.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatResponse } from '../request-chat/interfaces/request-chat-response.interface.js';
@@ -46,6 +48,8 @@ export class RequestStatusService {
     private readonly requestPrdService: RequestPrdService,
     private readonly taskService: TaskService,
     private readonly teamService: TeamService,
+    private readonly place: Place,
+    private readonly featureSwitchService: FeatureSwitchService,
   ) {}
 
   /** 묶음의 차례대로 돌려주고, 비어 있는 묶음은 빼요. 묶음 안에서는 나중에 시작한 것부터예요. */
@@ -99,9 +103,10 @@ export class RequestStatusService {
     const { me } = team;
     const joining = direct && author !== me && (phase === 'drafting' || phase === 'deciding');
     const { locked } = build;
+    const blocked = locked ?? this.featureSwitchService.blocked('build', this.place.organization);
     return [
-      ...(phase === 'ready' || phase === 'stopped' ? [{ kind: 'build', blocked: locked } as const] : []),
-      ...(phase === 'built' ? [{ kind: 'merge', blocked: locked } as const] : []),
+      ...(phase === 'ready' || phase === 'stopped' ? [{ kind: 'build', blocked } as const] : []),
+      ...(phase === 'built' ? [{ kind: 'merge', blocked } as const] : []),
       ...(build.cancelable ? [{ kind: 'cancel', blocked: locked } as const] : []),
       ...(prd.state === 'stopped' ? [{ kind: 'rewrite' } as const] : []),
       ...(joining ? [{ kind: participants.includes(me) ? 'leave' : 'join' } as const] : []),

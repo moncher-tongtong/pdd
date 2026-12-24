@@ -1,6 +1,7 @@
-import { FOUND } from '../../../test/base.js';
+import { ALL_ON, FOUND } from '../../../test/base.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
+import { Place } from '../../place.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { EventMetricService } from './event-metric.service.js';
 import { MetricSource } from './interfaces/metric-source.interface.js';
@@ -18,6 +19,8 @@ function service(read: MetricSource['read']): EventMetricService {
     new (class extends MetricSource {
       read = read;
     })(),
+    new Place('shop', 'maker', '/data/projects/shop'),
+    ALL_ON,
   );
 }
 

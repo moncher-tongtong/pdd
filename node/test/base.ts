@@ -12,6 +12,7 @@ import type { FeatureMap } from '../src/features/product-map/entities/feature-ma
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
 import type { Project, Workspace } from '../src/features/directory/entities/directory.entity.js';
+import type { FeatureSwitchService } from '../src/features/feature-switch/feature-switch.service.js';
 import type { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { foundedBy, TeamService } from '../src/features/team/team.service.js';
 import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
@@ -90,6 +91,9 @@ export const NO_MAC = {
     throw new Error('이은 Mac이 없어요.');
   },
 } satisfies Mac;
+
+/** 운영자가 꺼 둔 기능이 없어요. */
+export const ALL_ON = { blocked: () => undefined } as unknown as FeatureSwitchService;
 
 /**
  * 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요.

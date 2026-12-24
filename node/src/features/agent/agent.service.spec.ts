@@ -5,7 +5,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { SqliteAgentRepository } from '../../infrastructure/sqlite/sqlite-agent.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
-import { NO_MAC, teamIn } from '../../../test/base.js';
+import { ALL_ON, NO_MAC, teamIn } from '../../../test/base.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import type { TeamService } from '../team/team.service.js';
@@ -46,7 +46,7 @@ function started(): AgentService {
   } satisfies Agents;
   const mac = { ...NO_MAC, away: () => away };
   const place = new Place('shop', 'maker', root);
-  return new AgentService(new SqliteAgentRepository(database), agents, team, mac, place);
+  return new AgentService(new SqliteAgentRepository(database), agents, team, mac, place, ALL_ON);
 }
 
 describe('일을 맡길 에이전트', () => {

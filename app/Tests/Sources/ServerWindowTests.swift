@@ -212,8 +212,13 @@ struct ServerWindowTests {
 
   @Test
   func `꺼져 있는 사이에 보관된 프로젝트로 돌아오면 볼 수 없다고 하지 않고 되살리는 길을 알려요`() async throws {
-    try fake.answer("getDirectory", with: Directory(workspaces: [
-      .fixture([cafe], archived: [.init(name: "Shop", id: "shop")])
+    let left = Components.Schemas.WorkspaceDto.fixture(
+      [cafe],
+      archived: [.init(name: "Shop", id: "shop")],
+    )
+    try fake.answer("getDirectory", with: Directory(organizations: [
+      .fixture(workspaces: [left]),
+      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 멈춘 조직이에요."),
     ]))
     let window = try await open("shop")
     #expect(try await window.written().contains("보관한 프로젝트예요"))
@@ -282,6 +287,26 @@ struct ServerWindowTests {
     try await window.settle()
     #expect(opened.place == WindowPlace(workspace: "a"))
     #expect(window.window.attachedSheet == nil)
+    window.window.close()
+  }
+
+  @Test(arguments: [true, false])
+  func `멈춘 조직은 까닭을 보여 줘요`(whileOpen: Bool) async throws {
+    let suspended = Directory(organizations: [
+      .fixture(workspaces: [], problem: "이용이 멈춘 조직이에요.")
+    ])
+    try fake.answer("getDirectory", with: whileOpen ? .fixture([.fixture()]) : suspended)
+    let window = try await open("shop")
+    if whileOpen {
+      try fake.answer("getDirectory", with: suspended)
+      fake.tellDirectory()
+      try await window.settle()
+    }
+    #expect(reach.window == nil)
+    let shown = try await window.written() + window.spoken()
+    for expected in ["메이커", "이용이 멈춘 조직이에요.", "조직 만들기", "초대 코드 넣기"] {
+      #expect(shown.contains(expected))
+    }
     window.window.close()
   }
 

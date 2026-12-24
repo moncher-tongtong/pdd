@@ -21,7 +21,7 @@ it('표마다 화면이 다시 받을 주제를 정해 뒀어요', () => {
   expect(Object.keys(TABLE_TOPICS).toSorted()).toEqual(tables.toSorted());
 });
 
-it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 이은 Mac이 바뀌면 알리고, 잇달아 바뀌면 묶어서 알려요', () => {
+it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 꺼 둔 기능, 이은 Mac이 바뀌면 알리고, 잇달아 바뀌면 묶어서 알려요', () => {
   const [own, shared] = [new ProjectDatabase(':memory:'), new SharedDatabase(':memory:')];
   const [written, quiet] = [new Subject<void>(), new Subject<void>()];
   const macs = new Subject<string>();
@@ -39,6 +39,7 @@ it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 이은 Mac
 
   own.all('SELECT * FROM task');
   shared.changes.next('studio');
+  shared.switches.next('studio');
   macs.next('cafe');
   expect(told).toEqual([]);
   shared.changes.next('maker');
@@ -48,4 +49,7 @@ it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 이은 Mac
   expect(told).toEqual(['team', 'reply', 'build']);
   vi.runAllTimers();
   expect(told).toEqual(['team', 'reply', 'build', 'team', 'reply']);
+  shared.switches.next('maker');
+  vi.runAllTimers();
+  expect(told.slice(5)).toEqual(['team', 'map']);
 });

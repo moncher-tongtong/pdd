@@ -20,13 +20,22 @@ import { OPERATOR_COOKIE } from './constants/admin.constant.js';
 import {
   AdminOrganizationDto,
   AdminPersonDto,
+  AdminSwitchDto,
   AuditDto,
   OperatorDto,
   OrganizationDeletionFormDto,
+  OrganizationSwitchFormDto,
   PersonDeletionFormDto,
   SuspensionFormDto,
+  SwitchFormDto,
 } from './dto/admin.dto.js';
-import type { AdminOrganization, AdminPerson, Audit, Operator } from './entities/admin.entity.js';
+import type {
+  AdminOrganization,
+  AdminPerson,
+  AdminSwitch,
+  Audit,
+  Operator,
+} from './entities/admin.entity.js';
 
 @ApiTags('admin')
 @Controller('api')
@@ -130,6 +139,47 @@ export class AdminController {
     @CurrentOperator() operator: Operator,
   ): void {
     this.adminService.deletePerson(id, body, operator);
+  }
+
+  @Get('switches')
+  @ApiOperation({
+    operationId: 'getSwitches',
+    summary: '끄고 켤 수 있는 기능과, 모두에게나 조직마다 켜 두었는지를 내놓아요.',
+  })
+  @ApiOkResponse({ type: [AdminSwitchDto] })
+  getSwitches(): AdminSwitch[] {
+    return this.adminService.switches();
+  }
+
+  @Put('switches/:id')
+  @ApiOperation({
+    operationId: 'putSwitch',
+    summary: '기능을 모두에게 끄거나 켜요. 따로 정한 조직은 그대로예요.',
+  })
+  @ApiBody({ type: SwitchFormDto })
+  @ApiOkResponse({ type: AdminSwitchDto })
+  putSwitch(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentOperator() operator: Operator,
+  ): AdminSwitch {
+    return this.adminService.setSwitch(id, body, operator);
+  }
+
+  @Put('switches/:id/organizations/:organization')
+  @ApiOperation({
+    operationId: 'putOrganizationSwitch',
+    summary: '기능을 한 조직에만 끄거나 켜요. 따로 정한 것을 거두면 모두와 같아져요.',
+  })
+  @ApiBody({ type: OrganizationSwitchFormDto })
+  @ApiOkResponse({ type: AdminSwitchDto })
+  putOrganizationSwitch(
+    @Param('id') id: string,
+    @Param('organization') organization: string,
+    @Body() body: unknown,
+    @CurrentOperator() operator: Operator,
+  ): AdminSwitch {
+    return this.adminService.setOrganizationSwitch(id, organization, body, operator);
   }
 
   @Get('audit')

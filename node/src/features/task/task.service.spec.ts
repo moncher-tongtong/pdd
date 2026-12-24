@@ -15,7 +15,8 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { choosing, FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
+import { ALL_ON, choosing, FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
+import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -84,7 +85,7 @@ beforeEach(async () => {
   );
   chat = new RequestChatService(requests, chats, agents, prds, team);
   repository = new SqliteTaskRepository(database);
-  tasks = new TaskService(repository, team, requests, chat, prds);
+  tasks = new TaskService(repository, team, requests, chat, prds, new Place('shop', 'maker', root), ALL_ON);
   deploys = new RequestDeployService(requests, team, tasks);
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   next = () => PRD;
