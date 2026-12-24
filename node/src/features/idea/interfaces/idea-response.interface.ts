@@ -1,11 +1,11 @@
 import type { NamedPlace } from '../../product-definition/entities/product-definition.entity.js';
-import type {
-  IdeaAction,
-  IdeaProposal,
-  IdeaStage,
-  IdeaSummary,
-  SummaryState,
-} from '../entities/idea.entity.js';
+import type { IdeaAction, IdeaProposal, IdeaStage, IdeaSummary } from '../entities/idea.entity.js';
+
+/** 같은 단계에 있는 아이디어예요. */
+export interface IdeaGroup {
+  label: string;
+  ideas: IdeaResponse[];
+}
 
 /** 사람은 모두 id가 아니라 이름으로 내놓아요. */
 export interface IdeaResponse extends IdeaProposal {
@@ -16,16 +16,17 @@ export interface IdeaResponse extends IdeaProposal {
   mine: boolean;
   createdAt: number;
   stage: IdeaStage;
+  /** 단계의 이름이에요. */
+  stageLabel: string;
   opinions: OpinionResponse[];
   participants: string[];
   /** 내가 참여하고 있는지예요. */
   joined: boolean;
-  summaryState: SummaryState;
   /** 정리하고 있으면 시작한 때예요. */
   summarizingSince?: number;
   /** 마지막으로 정리한 것이에요. 다시 정리하는 동안에도 내놓아요. */
   summary?: IdeaSummary;
-  /** 정리하지 못한 까닭이에요. */
+  /** 정리하지 못한 까닭이에요. 컨펌한 뒤에는 PRD에서 이어 가서 없어요. */
   problem?: string;
   /** 지금 내가 컨펌할 수 없는 까닭이에요. */
   blocked?: string;

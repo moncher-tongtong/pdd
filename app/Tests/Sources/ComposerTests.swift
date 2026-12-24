@@ -24,7 +24,7 @@ struct ComposerTests {
   }
 
   @Test
-  func `올린 아이디어는 목록에 바로 보이고, 올리지 못한 글은 남아요`() async throws {
+  func `올린 아이디어는 목록에 바로 보이고, 그때까지는 적던 글이 남아요`() async throws {
     let toaster = Toaster()
     let project = ProjectDesk(fake, toaster: toaster)
     let composer = project.composer
@@ -34,9 +34,11 @@ struct ComposerTests {
     #expect(await !composer.propose())
     #expect(composer.draft == draft)
     try fake.answer("postIdea", status: 201, with: Idea.fixture(id: "new"))
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(id: "new")])])
+    fake.whileAnswering("getIdeas") { #expect(await composer.draft == draft) }
     #expect(await composer.propose())
     #expect(composer.draft == Draft())
-    #expect(project.ideas.value?.map(\.id) == ["new"])
+    #expect(project.ideas.value?.first?.ideas.map(\.id) == ["new"])
     #expect(toaster.toast?.spot == Spot(page: .ideas, item: "new"))
     let sent = try fake.received("postIdea", as: Components.Schemas.IdeaProposalDto.self).last
     #expect(sent?.place?.value1 == .init(kind: .init(value1: .feature), id: "hello"))
@@ -55,9 +57,9 @@ struct ComposerTests {
       participants: ["민지"],
     )
     try fake.answer("postDirectWork", status: 201, with: work)
-    try fake.answer("getStatuses", with: [Request.fixture(id: "new")])
+    try fake.answer("getStatuses", with: [RequestGroup.fixture([.fixture(id: "new")])])
     #expect(await project.composer.start() == "new")
-    #expect(project.requests.value?.map(\.id) == ["new"])
+    #expect(project.request("new") != nil)
     #expect(project.composer.draft == Draft())
   }
 }

@@ -6,7 +6,10 @@ import { WatchedMap } from '../../utils/watched-map.util.js';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AgentService } from '../agent/agent.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
+import type {
+  NamedPlace,
+  ProductDefinition,
+} from '../product-definition/entities/product-definition.entity.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import type { Policy } from '../team/entities/team.entity.js';
@@ -15,7 +18,7 @@ import { PRD_SPECS } from './constants/request-prd.constant.js';
 import type { BuildAsk, Prd, PrdAsk, PrdEdit, PrdVersion } from './entities/request-prd.entity.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdRepository } from './interfaces/request-prd-repository.interface.js';
-import type { RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
+import type { PrdResponse, RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
 
 const SCHEMA = jsonSchema(PRD_SPECS, 'prd');
 
@@ -46,13 +49,25 @@ export class RequestPrdService {
     const { prd, version } = this.requestPrdRepository.latest(requestId) ?? {};
     const left = prd ? leftIn(prd) : [];
     const waiting = prd ? handedIn(prd) : [];
-    const told = { prd, version, locked: this.locked(requestId), left, waiting };
+    const told = {
+      prd: prd && shown(prd),
+      place: prd && placeOf(prd),
+      version,
+      locked: this.locked(requestId),
+      left,
+      waiting,
+    };
     const writing = this.writings.get(requestId);
     if (writing?.problem) return { state: 'stopped', problem: writing.problem, ...told };
     if (writing) return { state: 'writing', writingSince: writing.startedAt, ...told };
     if (this.requestPrdRepository.isWriting(requestId))
       return { state: 'stopped', problem: '이야기를 PRD에 다 옮겨 적지 못했어요.', ...told };
     return { state: !prd ? 'new' : isSettled(prd) ? 'settled' : 'open', ...told };
+  }
+
+  /** 마지막으로 적은 그대로예요. 화면에 보여 주려고 붙인 것이 없어서 에이전트에게 줘요. */
+  latest(requestId: string): Prd | undefined {
+    return this.requestPrdRepository.latest(requestId)?.prd;
   }
 
   /** 사람이 화면을 보고 확인하기로 한 규칙의 id예요. 만든 규칙은 맵에도 같은 id로 적혀요. */
@@ -173,6 +188,18 @@ function handed(prd: Prd, kept: PrdAsk[], policies: Policy[]): Prd {
   const known = ({ topic }: PrdAsk): boolean => policies.some(({ id }) => id === topic);
   const unknown = added.filter((ask) => !known(ask)).map(({ question }) => question);
   return { ...prd, asks: [...kept, ...added.filter(known)], open: [...prd.open, ...unknown] };
+}
+
+function shown(prd: Prd): PrdResponse {
+  const answered = prd.asks.flatMap(({ question, answer }) => (answer ? [{ question, answer }] : []));
+  return answered.length ? { ...prd, answered } : prd;
+}
+
+/** 새로 만들 제품일 수도 있어서 맵이 아니라 PRD에 적은 이름을 써요. */
+function placeOf({ line, product }: Prd): NamedPlace | undefined {
+  if (!product) return undefined;
+  const label = line ? `${line.label} › ${product.label}` : product.label;
+  return { kind: 'product', id: product.id, label };
 }
 
 const waitingIn = ({ asks }: Prd): PrdAsk[] => asks.filter(({ answer }) => !answer);

@@ -105,14 +105,14 @@ export class RequestChatService {
     const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
     this.replies.set(request.id, reply);
     try {
-      const { prd, left, waiting } = this.requestPrdService.find(request.id);
+      const { left, waiting } = this.requestPrdService.find(request.id);
       const { id: agent, chat } = this.agentService.chosen();
       const { text, session } = await chat.reply(
         {
           request,
           messages: this.requestChatRepository.messages(request.id),
           session: this.requestChatRepository.session(request.id, agent),
-          prd,
+          prd: this.requestPrdService.latest(request.id),
           left: [...left, ...waiting.map((question) => `결정을 기다려요: ${question}`)],
           policies: this.teamService.find().policies,
         },

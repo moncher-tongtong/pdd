@@ -16,9 +16,9 @@ struct IdeaSummary: View {
         }
       }
       .font(.callout.weight(.medium))
-      if let trouble = idea.trouble {
+      if let problem = idea.problem {
         VStack(alignment: .leading, spacing: 10) {
-          ReasonText(text: trouble).foregroundStyle(Theme.returned)
+          ReasonText(text: problem).foregroundStyle(Theme.returned)
           Button { Task { await desk.summarize(idea.id) } } label: {
             BusyLabel(title: "다시 정리하기", isBusy: desk.errand.running?.action == .summarize)
           }

@@ -9,6 +9,7 @@ import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-
 import { choosing, FROM_IDEA } from '../../../test/base.js';
 import type { AgentId } from '../agent/entities/agent.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { TeamService } from '../team/team.service.js';
@@ -41,6 +42,8 @@ let chosen: AgentId;
 let rewritten: string[];
 /** 지금 붙어 있는 PRD예요. */
 let prd: Partial<RequestPrdResponse>;
+/** 에이전트에게 보여 줄, 적은 그대로의 PRD예요. */
+let latest: Prd | undefined;
 /** 지금 서버를 부른 사람과 그때의 이름이에요. */
 let caller: { me: string; name: string };
 beforeEach(() => {
@@ -49,6 +52,7 @@ beforeEach(() => {
   chosen = 'claude';
   rewritten = [];
   prd = { state: 'new', left: [], waiting: [] };
+  latest = undefined;
   caller = { me: 'owner', name: '나' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -65,6 +69,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
       {
         rewrite: (id: string) => void rewritten.push(id),
         find: () => prd,
+        latest: () => latest,
         forget: () => {},
       } as unknown as RequestPrdService,
       {
@@ -126,11 +131,11 @@ describe('요청을 두고 나누는 대화', () => {
 
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
     const { id, chat } = requested();
-    const now = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
-    prd = { state: 'writing', writingSince: 5, prd: now, left: ['왜 만드는지'], waiting: ['돈을 받나요?'] };
+    latest = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
+    prd = { state: 'writing', writingSince: 5, left: ['왜 만드는지'], waiting: ['돈을 받나요?'] };
     expect(chat.say(id, { text: '친구요' }).writingPrdSince).toBe(5);
     expect(agent.turns[0]).toMatchObject({
-      prd: now,
+      prd: latest,
       left: ['왜 만드는지', '결정을 기다려요: 돈을 받나요?'],
     });
   });

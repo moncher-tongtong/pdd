@@ -30,10 +30,10 @@ final class RequestDesk {
   @ObservationIgnored private var errands: [Request.ID: Errand<RequestAction>] = [:]
 
   @ObservationIgnored private let client: Client
-  @ObservationIgnored private let requests: Feed<[Request]>
+  @ObservationIgnored private let requests: Feed<[RequestGroup]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(client: Client, requests: Feed<[Request]>, toaster: Toaster) {
+  init(client: Client, requests: Feed<[RequestGroup]>, toaster: Toaster) {
     self.client = client
     self.requests = requests
     self.toaster = toaster

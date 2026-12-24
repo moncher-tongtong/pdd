@@ -18,7 +18,7 @@ struct Sidebar: View {
         PageRow(
           page: .features,
           window: window,
-          count: project.map.map?.features.count ?? 0,
+          count: project.map.map?.featureCount ?? 0,
         )
         PageRow(page: .map, window: window)
         ForEach(project.map.map?.lines ?? []) { line in

@@ -15,8 +15,8 @@ struct IdeaProperties: View {
           IdeaConfirmation(idea: idea, window: window, project: project).padding(.horizontal, 8)
         }
         PropertyGroup(title: "속성") {
-          PropertyLine(title: "단계", value: idea.stage.value1.label) {
-            StatusGlyph(idea.stage.value1)
+          PropertyLine(title: "단계", value: idea.stageLabel) {
+            StatusGlyph(idea.stage.value1, label: idea.stageLabel)
           }
           PropertyLine(
             title: "올린 사람",

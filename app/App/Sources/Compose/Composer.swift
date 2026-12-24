@@ -9,11 +9,16 @@ final class Composer {
   let errand: Errand<Composing.Kind> = .init()
 
   @ObservationIgnored private let client: Client
-  @ObservationIgnored private let ideas: Feed<[Idea]>
-  @ObservationIgnored private let requests: Feed<[Request]>
+  @ObservationIgnored private let ideas: Feed<[IdeaGroup]>
+  @ObservationIgnored private let requests: Feed<[RequestGroup]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(client: Client, ideas: Feed<[Idea]>, requests: Feed<[Request]>, toaster: Toaster) {
+  init(
+    client: Client,
+    ideas: Feed<[IdeaGroup]>,
+    requests: Feed<[RequestGroup]>,
+    toaster: Toaster,
+  ) {
     self.client = client
     self.ideas = ideas
     self.requests = requests
@@ -39,7 +44,7 @@ final class Composer {
         place: place.map { .init(value1: $0) },
       )
       let idea = try await client.postIdea(body: .json(form)).created.body.json
-      ideas.replace(with: [idea] + (ideas.value ?? []))
+      await ideas.refresh()
       draft = Draft()
       toaster.show("아이디어를 올렸어요", detail: idea.label, at: Spot(page: .ideas, item: idea.id))
     }

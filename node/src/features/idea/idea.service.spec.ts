@@ -83,17 +83,14 @@ describe('아이디어', () => {
     const { name } = team.find().members[0];
     const { id, ...idea } = ideas.propose({ ...PROPOSAL, label: ' 공유 ', figma: ' ' });
     expect(idea).toMatchObject({ label: '공유', author: name, participants: [name], joined: true });
-    expect(idea).toMatchObject({ summaryState: 'writing', summary: undefined });
     expect(idea.summarizingSince).toBeGreaterThan(0);
     expect(idea).not.toHaveProperty('figma');
     expect(await summarized()).toMatchObject({
-      summaryState: 'ready',
       summary: SUMMARY,
       summarizingSince: undefined,
     });
     expect(ideas.addOpinion(id, { text: '친구에게만요' })).toMatchObject({
       opinions: [{ author: name, text: '친구에게만요', dropped: false }],
-      summaryState: 'ready',
       summary: SUMMARY,
       blocked: undefined,
     });
@@ -150,7 +147,7 @@ describe('아이디어', () => {
       figma,
       place: { id: 'send' },
       opinions: [{ text: '친구에게만요' }],
-      summaryState: 'writing',
+      summarizingSince: expect.any(Number),
     });
     expect(writings[1].source).toMatchObject({ label: '인쇄', body: '뽑고 싶어요.' });
     expect(() => ideas.edit(id, { ...PROPOSAL, body: ' ' })).toThrow(BadRequestException);
@@ -166,11 +163,14 @@ describe('아이디어', () => {
     await summarized();
     ideas.edit(id, { label: '인쇄', body: '뽑고 싶어요.' });
     const restarted = started();
-    expect(restarted.list()[0]).toMatchObject({ summaryState: 'stale', summary: undefined });
+    expect(restarted.list()[0]).toMatchObject({
+      problem: '아이디어를 정리하지 못했어요.',
+      summary: undefined,
+    });
     expect(() => restarted.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
     writings.at(-1)!.fail(new Error('로그인해요'));
     await settled();
-    expect(ideas.list()[0]).toMatchObject({ summaryState: 'stale', problem: '로그인해요' });
+    expect(ideas.list()[0]).toMatchObject({ problem: '로그인해요', summarizingSince: undefined });
     expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
   });
 
@@ -189,7 +189,7 @@ describe('아이디어', () => {
     const { id } = ideas.propose(PROPOSAL);
     writings[0].fail(new Error('로그인해요'));
     await settled();
-    expect(ideas.list()[0]).toMatchObject({ summaryState: 'stale', problem: '로그인해요' });
+    expect(ideas.list()[0]).toMatchObject({ problem: '로그인해요', summarizingSince: undefined });
     expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
     ideas.summarize(id);
     expect(await summarized({ proposal: 1 })).toMatchObject({
@@ -197,10 +197,14 @@ describe('아이디어', () => {
     });
     ideas.summarize(id);
     expect(await summarized()).toMatchObject({
-      summaryState: 'ready',
       problem: undefined,
       blocked: undefined,
     });
+    ideas.summarize(id);
+    writings.at(-1)!.fail(new Error('로그인해요'));
+    await settled();
+    expect(ideas.list()[0].problem).toBe('로그인해요');
+    expect(ideas.confirm(id).problem).toBeUndefined();
   });
 
   it('다른 사람이 올린 아이디어에는 참여만 하고 컨펌하지 못해요', async () => {
@@ -262,10 +266,21 @@ describe('아이디어', () => {
   });
 
   it('컨펌한 뒤에는 PRD가 어디까지 갔는지를 상태로 알려요', async () => {
-    const { id, stage } = ideas.propose(PROPOSAL);
+    const { id, stage, stageLabel } = ideas.propose(PROPOSAL);
     await summarized();
-    expect(stage).toBe('gathering');
-    expect(ideas.confirm(id).stage).toBe('deciding');
+    expect([stage, stageLabel]).toEqual(['gathering', '논의 중']);
+    expect(ideas.confirm(id)).toMatchObject({ stage: 'deciding', stageLabel: '확정 대기' });
+  });
+
+  it('단계의 차례대로 묶고 묶음 안에서는 나중에 올린 것부터 보여 줘요. 빈 묶음은 빼요', async () => {
+    const { id } = ideas.propose(PROPOSAL);
+    await summarized();
+    ideas.confirm(id);
+    for (const label of ['인쇄', '저장']) ideas.propose({ ...PROPOSAL, label });
+    expect(ideas.groups().map((group) => [group.label, group.ideas.map(({ label }) => label)])).toEqual([
+      ['논의 중', ['저장', '인쇄']],
+      ['확정 대기', ['공유']],
+    ]);
   });
 
   it('맵에서 고르고 적으면 어디에 대한 것인지 남기고 에이전트에게도 알려요', async () => {

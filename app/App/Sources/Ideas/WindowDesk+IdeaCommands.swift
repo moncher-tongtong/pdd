@@ -1,15 +1,16 @@
 import PDDApi
 
 extension WindowDesk {
+  /// 단계와 상관없이 나중에 올린 것부터예요.
   var ideaCommands: [PaletteCommand] {
-    let ideas = project.ideas.value ?? []
+    let ideas = (project.ideas.value ?? []).flatMap(\.ideas).sorted { $0.createdAt > $1.createdAt }
     let open = ideas.map { idea in
       PaletteCommand(
         id: "idea \(idea.id)",
         section: idea.stage.value1 == .settled ? .closedIdeas : .ideas,
         title: idea.label,
-        detail: idea.stage.value1.label,
-        glyph: .status(StatusGlyph(idea.stage.value1)),
+        detail: idea.stageLabel,
+        glyph: .status(StatusGlyph(idea.stage.value1, label: idea.stageLabel)),
       ) { self.open(idea.id, on: .ideas) }
     }
     guard page == .ideas, let idea = ideas.first(where: { $0.id == trail.current.item }) else {

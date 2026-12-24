@@ -20,10 +20,16 @@ export const IDEA_ACTIONS = [
   'remove',
 ] as const;
 
-export const SUMMARY_STATES = ['writing', 'stale', 'ready'] as const;
-
 /** `gathering`은 컨펌하기 전에 의견을 모으는 때예요. 컨펌하면 PRD의 단계를 따라가요. */
 export const IDEA_STAGES = ['gathering', ...PRD_STAGES] as const;
+
+/** 화면에 보이는 단계의 이름이에요. */
+export const STAGE_LABELS: Record<(typeof IDEA_STAGES)[number], string> = {
+  gathering: '논의 중',
+  drafting: 'PRD 작성 중',
+  deciding: '확정 대기',
+  settled: '확정',
+};
 
 const edit: Specs[string] = { label: text, body: text, figma: { type: 'figma' } };
 

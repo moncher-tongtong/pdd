@@ -11,8 +11,8 @@ struct WindowDeskTests {
   ) async throws -> WindowDesk {
     let fake = FakeServer()
     try fake.answer("getTasks", with: tasks)
-    try fake.answer("getIdeas", with: ideas)
-    try fake.answer("getStatuses", with: requests)
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture(ideas)])
+    try fake.answer("getStatuses", with: [RequestGroup.fixture(requests)])
     let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     await window.project.ideas.refresh()

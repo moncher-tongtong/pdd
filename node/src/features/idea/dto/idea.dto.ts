@@ -1,15 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NamedMapPlaceDto, MapPlaceDto } from '../../product-definition/dto/product-definition.dto.js';
-import { IDEA_ACTIONS, IDEA_STAGES, SUMMARY_STATES } from '../constants/idea.constant.js';
-import type {
-  IdeaAction,
-  IdeaProposal,
-  IdeaStage,
-  IdeaSummary,
-  SummaryState,
-} from '../entities/idea.entity.js';
+import { IDEA_ACTIONS, IDEA_STAGES } from '../constants/idea.constant.js';
+import type { IdeaAction, IdeaProposal, IdeaStage, IdeaSummary } from '../entities/idea.entity.js';
 import type {
   IdeaActionResponse,
+  IdeaGroup,
   IdeaResponse,
   OpinionResponse,
 } from '../interfaces/idea-response.interface.js';
@@ -53,6 +48,7 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   @ApiProperty() author!: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ enum: IDEA_STAGES, enumName: 'IdeaStage' }) stage!: IdeaStage;
+  @ApiProperty({ description: '단계의 이름이에요.' }) stageLabel!: string;
   @ApiProperty({ type: [OpinionDto] }) opinions!: OpinionDto[];
   @ApiProperty({
     description:
@@ -61,7 +57,6 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   mine!: boolean;
   @ApiProperty({ type: [String] }) participants!: string[];
   @ApiProperty({ description: '내가 참여하고 있는지예요.' }) joined!: boolean;
-  @ApiProperty({ enum: SUMMARY_STATES, enumName: 'SummaryState' }) summaryState!: SummaryState;
   @ApiPropertyOptional({ description: '정리하고 있으면 시작한 때예요. 1970년부터 센 초예요.' })
   summarizingSince?: number;
   @ApiPropertyOptional() summary?: IdeaSummaryDto;
@@ -72,6 +67,11 @@ export class IdeaDto extends IdeaProposalDto implements Pick<IdeaResponse, keyof
   actions!: IdeaActionDto[];
 }
 
+export class IdeaGroupDto implements Pick<IdeaGroup, keyof IdeaGroupDto> {
+  @ApiProperty({ description: '단계의 이름이에요.' }) label!: string;
+  @ApiProperty({ type: [IdeaDto] }) ideas!: IdeaDto[];
+}
+
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
@@ -80,4 +80,5 @@ export const COVERED: [
   Covers<IdeaSummaryDto, IdeaSummary>,
   Covers<IdeaActionDto, IdeaActionResponse>,
   Covers<IdeaDto, IdeaResponse>,
-] = [true, true, true, true, true];
+  Covers<IdeaGroupDto, IdeaGroup>,
+] = [true, true, true, true, true, true];

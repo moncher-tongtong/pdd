@@ -6,14 +6,14 @@ struct IdeaRow: View {
 
   var body: some View {
     ListLine {
-      StatusGlyph(idea.stage.value1)
+      StatusGlyph(idea.stage.value1, label: idea.stageLabel)
     } title: {
       Text(idea.label)
     } note: {
       if let since = idea.summarizingSince {
         BusyNote(text: "AI가 정리하고 있어요", since: since)
-      } else if let trouble = idea.trouble {
-        Text(trouble.firstLine.inlineMarkdown).foregroundStyle(Theme.returned)
+      } else if let problem = idea.problem {
+        Text(problem.firstLine.inlineMarkdown).foregroundStyle(Theme.returned)
       } else {
         Text(idea.summary?.proposal ?? idea.body).foregroundStyle(.secondary)
       }

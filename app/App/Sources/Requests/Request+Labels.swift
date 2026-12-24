@@ -19,18 +19,6 @@ extension Components.Schemas.RequestPhase {
   }
 }
 
-extension Components.Schemas.RequestGroup {
-  var label: String {
-    switch self {
-    case .review: "보고 합칠 것"
-    case .making: "구현"
-    case .deciding: "확정 대기"
-    case .drafting: "PRD 작성 중"
-    case .merged: "합침"
-    }
-  }
-}
-
 extension Request {
   /// 멈춘 것은 하던 데서 이어서 만들어요.
   var buildTitle: String {

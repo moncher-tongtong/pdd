@@ -1,9 +1,9 @@
 import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { BuildStepDto, FileChangeDto, RequestBuildDto } from './dto/request-build.dto.js';
-import type { BuildStep, FileChange } from './entities/request-build.entity.js';
-import type { RequestBuildResponse } from './interfaces/request-build-response.interface.js';
+import { BuildChangesDto, BuildStepDto, RequestBuildDto } from './dto/request-build.dto.js';
+import type { BuildStep } from './entities/request-build.entity.js';
+import type { BuildChanges, RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 import { RequestBuildService } from './request-build.service.js';
 
 @ApiTags('request-build')
@@ -31,8 +31,8 @@ export class RequestBuildController {
   /** GET /api/requests/:id/build/changes 로 만들면서 바뀐 파일을 내줘요. */
   @Get('changes')
   @ApiOperation({ operationId: 'getBuildChanges', summary: '만들면서 바뀐 파일과 줄을 내놓아요.' })
-  @ApiOkResponse({ type: [FileChangeDto] })
-  getBuildChanges(@Param('id') id: string): Promise<FileChange[]> {
+  @ApiOkResponse({ type: BuildChangesDto })
+  getBuildChanges(@Param('id') id: string): Promise<BuildChanges> {
     return this.requestBuildService.changes(id);
   }
 

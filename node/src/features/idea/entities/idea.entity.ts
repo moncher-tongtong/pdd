@@ -1,4 +1,4 @@
-import type { IDEA_ACTIONS, IDEA_STAGES, SUMMARY_STATES } from '../constants/idea.constant.js';
+import type { IDEA_ACTIONS, IDEA_STAGES } from '../constants/idea.constant.js';
 import type { NamedPlace, Place } from '../../product-definition/entities/product-definition.entity.js';
 
 /** 사람이 처음 적는 생각이에요. */
@@ -53,5 +53,4 @@ export interface Idea extends IdeaProposal {
 }
 
 export type IdeaAction = (typeof IDEA_ACTIONS)[number];
-export type SummaryState = (typeof SUMMARY_STATES)[number];
 export type IdeaStage = (typeof IDEA_STAGES)[number];

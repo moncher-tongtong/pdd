@@ -6,7 +6,7 @@ import type { RequestDeployService } from '../request-deploy/request-deploy.serv
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { TaskService } from '../task/task.service.js';
 import type { TeamService } from '../team/team.service.js';
-import type { RequestStatusResponse } from './interfaces/request-status-response.interface.js';
+import type { RequestStatusResponse, StatusGroup } from './interfaces/request-status-response.interface.js';
 import { RequestStatusService } from './request-status.service.js';
 
 const stub = <Service>(service: object): Service => service as Service;
@@ -19,8 +19,8 @@ interface Facts {
   build?: object;
 }
 
-/** 요청마다 흩어진 상태가 이럴 때 보여 줄 모습이에요. 나는 `owner`예요. */
-function told(facts: Record<string, Facts>): RequestStatusResponse[] {
+/** 요청마다 흩어진 상태가 이럴 때 목록에서 묶어 보여 줄 모습이에요. 나는 `owner`예요. */
+function grouped(facts: Record<string, Facts>): StatusGroup[] {
   const members = [
     { id: 'owner', name: '나', roles: [] },
     { id: 'minji', name: '민지', roles: [] },
@@ -41,25 +41,39 @@ function told(facts: Record<string, Facts>): RequestStatusResponse[] {
     stub<RequestPrdService>({ find: (id: string) => ({ left: [], waiting: [], ...facts[id].prd }) }),
     stub<TaskService>({ prdStage: (id: string) => facts[id].stage ?? 'drafting' }),
     stub<TeamService>({ find: () => ({ me: 'owner', members }) }),
-  ).list();
+  ).groups();
 }
+const told = (facts: Record<string, Facts>): RequestStatusResponse[] =>
+  grouped(facts).flatMap(({ requests }) => requests);
 const kinds = ({ actions }: RequestStatusResponse): string[] => actions.map(({ kind }) => kind);
 
 describe('요청의 상태', () => {
   it('사람이 볼 것부터 묶고, 확정한 뒤에는 구현의 상태를 따라가요', () => {
-    const shown = told({
+    const shown = grouped({
       merged: { stage: 'settled', build: { state: 'merged' } },
       drafting: {},
       deciding: { stage: 'deciding' },
       asking: { stage: 'settled', build: { state: 'asking', problem: '답을 기다려요' } },
       built: { stage: 'settled', build: { state: 'built', held: '보고 합쳐요' } },
     });
-    expect(shown.map(({ phase, group, note }) => [phase, group, note?.tone])).toEqual([
-      ['built', 'review', 'waiting'],
-      ['asking', 'making', 'waiting'],
-      ['deciding', 'deciding', 'waiting'],
-      ['drafting', 'drafting', 'waiting'],
-      ['merged', 'merged', undefined],
+    expect(shown.map(({ label, requests: [{ phase, note }] }) => [label, phase, note?.tone])).toEqual([
+      ['보고 합칠 것', 'built', 'waiting'],
+      ['구현', 'asking', 'waiting'],
+      ['확정 대기', 'deciding', 'waiting'],
+      ['PRD 작성 중', 'drafting', 'waiting'],
+      ['합침', 'merged', undefined],
+    ]);
+  });
+
+  it('빈 묶음은 빼고, 묶음 안의 차례는 그대로 둬요', () => {
+    const shown = grouped({
+      stopped: { stage: 'settled', build: { state: 'stopped' } },
+      drafting: {},
+      building: { stage: 'settled', build: { state: 'building' } },
+    });
+    expect(shown.map(({ label, requests }) => [label, requests.map(({ id }) => id)])).toEqual([
+      ['구현', ['stopped', 'building']],
+      ['PRD 작성 중', ['drafting']],
     ]);
   });
 
@@ -68,10 +82,10 @@ describe('요청의 상태', () => {
       stage: 'settled',
       build: { state: 'canceling', cancelingMerge },
     });
-    const shown = told({ build: canceling(false), merge: canceling(true) });
-    expect(shown.map(({ id, phase, group }) => [id, phase, group])).toEqual([
-      ['merge', 'canceling', 'review'],
-      ['build', 'canceling', 'making'],
+    const shown = grouped({ build: canceling(false), merge: canceling(true) });
+    expect(shown.map(({ label, requests: [{ id, phase }] }) => [label, id, phase])).toEqual([
+      ['보고 합칠 것', 'merge', 'canceling'],
+      ['구현', 'build', 'canceling'],
     ]);
   });
 

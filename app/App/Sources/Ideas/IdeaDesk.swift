@@ -24,10 +24,10 @@ final class IdeaDesk {
   private var opinions: [Idea.ID: String] = [:]
 
   @ObservationIgnored private let client: Client
-  @ObservationIgnored private let ideas: Feed<[Idea]>
+  @ObservationIgnored private let ideas: Feed<[IdeaGroup]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(client: Client, ideas: Feed<[Idea]>, toaster: Toaster) {
+  init(client: Client, ideas: Feed<[IdeaGroup]>, toaster: Toaster) {
     self.client = client
     self.ideas = ideas
     self.toaster = toaster
@@ -51,7 +51,7 @@ final class IdeaDesk {
   func opine(on id: Idea.ID) async -> Bool {
     let form = Components.Schemas.OpinionFormDto(text: opinion(on: id))
     let isAdded = await change(Deed(id: id, action: .opine)) {
-      try await $0.postOpinion(path: .init(id: id), body: .json(form)).created.body.json
+      _ = try await $0.postOpinion(path: .init(id: id), body: .json(form)).created
     }
     if isAdded {
       opinions[id] = nil
@@ -62,33 +62,35 @@ final class IdeaDesk {
   /// 넣은 의견은 빼고, 뺀 의견은 다시 넣어요.
   func toggle(_ opinion: Opinion, on id: Idea.ID) async {
     await change(Deed(id: id, action: .choose, opinion: opinion.id)) { client in
-      opinion.dropped
-        ? try await client.putOpinion(path: .init(id: id, opinion: opinion.id)).ok.body.json
-        : try await client.deleteOpinion(path: .init(id: id, opinion: opinion.id)).ok.body.json
+      if opinion.dropped {
+        _ = try await client.putOpinion(path: .init(id: id, opinion: opinion.id)).ok
+      } else {
+        _ = try await client.deleteOpinion(path: .init(id: id, opinion: opinion.id)).ok
+      }
     }
   }
 
   func summarize(_ id: Idea.ID) async {
     await change(Deed(id: id, action: .summarize)) {
-      try await $0.postSummary(path: .init(id: id)).ok.body.json
+      _ = try await $0.postSummary(path: .init(id: id)).ok
     }
   }
 
   func join(_ id: Idea.ID) async {
     await change(Deed(id: id, action: .join)) {
-      try await $0.putParticipant(path: .init(id: id)).ok.body.json
+      _ = try await $0.putParticipant(path: .init(id: id)).ok
     }
   }
 
   func leave(_ id: Idea.ID) async {
     await change(Deed(id: id, action: .leave)) {
-      try await $0.deleteParticipant(path: .init(id: id)).ok.body.json
+      _ = try await $0.deleteParticipant(path: .init(id: id)).ok
     }
   }
 
   func confirm(_ idea: Idea) async {
     let isConfirmed = await change(Deed(id: idea.id, action: .confirm)) {
-      try await $0.postConfirmation(path: .init(id: idea.id)).created.body.json
+      _ = try await $0.postConfirmation(path: .init(id: idea.id)).created
     }
     if isConfirmed {
       toaster.show("컨펌했어요", detail: idea.label, at: Spot(page: .requests, item: idea.id))
@@ -104,31 +106,31 @@ final class IdeaDesk {
       figma: draft.figma,
     )
     let isSaved = await change(Deed(id: id, action: .edit)) {
-      try await $0.putIdea(path: .init(id: id), body: .json(form)).ok.body.json
+      _ = try await $0.putIdea(path: .init(id: id), body: .json(form)).ok
     }
     if isSaved {
       edits[id] = nil
     }
   }
 
-  /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
+  /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요. 돌아간 목록에 지운 것이 남아 보이지 않게 목록부터 다시 받아요.
   func remove(_ idea: Idea, from window: WindowDesk) async {
     await errand.run(Deed(id: idea.id, action: .remove)) {
       _ = try await client.deleteIdea(path: .init(id: idea.id)).noContent
+      await ideas.refresh()
       if window.trail.current == Spot(page: .ideas, item: idea.id) {
         window.go(to: .ideas)
       }
-      ideas.replace(with: (ideas.value ?? []).filter { $0.id != idea.id })
       toaster.show("아이디어를 지웠어요", detail: idea.label)
     }
   }
 
-  /// 서버가 돌려준 아이디어로 목록의 것을 바꿔요. 바꿨으면 참이에요.
+  /// 바꿨으면 참이에요. 목록까지 다시 받아야 끝나요. 그 전에 끝내면 방금 누른 버튼을 다시 누를 수 있어요.
   @discardableResult
-  private func change(_ deed: Deed, _ ask: (Client) async throws -> Idea) async -> Bool {
+  private func change(_ deed: Deed, _ ask: (Client) async throws -> Void) async -> Bool {
     await errand.run(deed) {
-      let changed = try await ask(client)
-      ideas.replace(with: (ideas.value ?? []).map { $0.id == changed.id ? changed : $0 })
+      try await ask(client)
+      await ideas.refresh()
     }
   }
 }

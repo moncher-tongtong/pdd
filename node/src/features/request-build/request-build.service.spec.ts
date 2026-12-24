@@ -121,6 +121,7 @@ function started(): RequestBuildService {
       range: async (id) => ({ base: 'main', head: id }),
       changes: async ({ base, head }) => [
         { path: `${base}..${head}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
+        { path: 'Hello.swift', kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
       ],
       discard: async (id) => void discarded.push(id),
       branch: (id) => `request/${id}`,
@@ -186,7 +187,12 @@ describe('확정한 PRD 만들기', () => {
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(mapped).toEqual(['a', passing()]);
     expect(started().find('a')).toMatchObject({ state: 'merged', cancelable: false });
-    expect(await started().changes('a')).toMatchObject([{ path: 'main..a' }]);
+    expect(await started().changes('a')).toMatchObject({
+      count: 2,
+      added: 3,
+      removed: 3,
+      files: [{ path: 'main..a' }, { path: 'Hello.swift' }],
+    });
   });
 
   it('셀 행동을 남기는 이벤트가 없거나 코드가 부르지 않으면 고치게 해요', async () => {
@@ -418,7 +424,7 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.cancel('a')).toMatchObject({ state: 'canceling', cancelingMerge: true });
     await vi.waitFor(() => expect(state()).toBe('built'));
     expect(builds.find('a').held).toBe('합치기를 취소했어요.');
-    expect(await builds.changes('a')).toMatchObject([{ path: 'main..a' }]);
+    expect(await builds.changes('a')).toMatchObject({ files: [{ path: 'main..a' }, {}] });
     expect(mapped).toEqual([]);
     builds.merge('a');
     await vi.waitFor(() => expect(state()).toBe('merged'));

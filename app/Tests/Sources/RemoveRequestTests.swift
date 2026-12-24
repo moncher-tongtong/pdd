@@ -9,7 +9,7 @@ struct RemoveRequestTests {
   private let window: WindowDesk
 
   init() throws {
-    try fake.answer("getStatuses", with: [Request]())
+    try fake.answer("getStatuses", with: [RequestGroup]())
     try fake.answer("deleteRequest", status: 204, with: "")
     window = WindowDesk(fake)
     window.open("a", on: .requests)

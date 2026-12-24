@@ -102,6 +102,22 @@ describe('요청의 PRD', () => {
     expect(prds.find(id)).toMatchObject({ state: 'writing', prd: SETTLED });
   });
 
+  it('들어갈 제품의 이름을 제품군부터 이어 적어요', async () => {
+    await written(EMPTY);
+    expect(prds.find(id).place).toBeUndefined();
+    await written({ ...EMPTY, product: PRODUCT });
+    expect(prds.find(id).place).toEqual({ kind: 'product', id: 'share', label: '공유' });
+    await written(SETTLED);
+    expect(prds.find(id).place!.label).toBe('사진 › 공유');
+  });
+
+  it('답한 물음은 모아서 보여 주고, 에이전트에게 줄 것에는 붙이지 않아요', async () => {
+    await written({ ...SETTLED, asks: [ASK, { ...ASK, id: 'refund', question: '환불하나요?' }] });
+    prds.settle(id, 'price', '무료로 시작해요.');
+    expect(prds.find(id).prd!.answered).toEqual([{ question: '돈을 받나요?', answer: '무료로 시작해요.' }]);
+    expect(prds.latest(id)).not.toHaveProperty('answered');
+  });
+
   it('화면으로 확인하기로 한 규칙만 맵에 알려요', async () => {
     expect(prds.screenRules()).toEqual([]);
     const seen = { id: 'near-photo', text: '버튼이 사진 옆에 보여요.', check: 'screen' };

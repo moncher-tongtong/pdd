@@ -13,13 +13,13 @@ struct MapDetail: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         if let part = desk.part {
-          PartDetail(part: part, map: map)
+          PartDetail(part: part)
           Divider().overlay(Theme.hairline)
         }
         switch target {
         case .bond(let indices):
           ForEach(indices, id: \.self) { index in
-            BondDetail(bond: map.bonds[index], map: map, desk: desk)
+            BondDetail(bond: map.bonds[index], desk: desk)
           }
 
         case .node(let key):

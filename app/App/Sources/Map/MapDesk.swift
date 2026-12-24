@@ -49,8 +49,7 @@ final class MapDesk {
 
   /// 고른 기능 안에서 고른 구성요소예요.
   var part: Part? {
-    guard let feature else { return nil }
-    return map?.parts.first { $0.id == chosenPart && $0.area == feature.id }
+    feature?.parts.first { $0.id == chosenPart }
   }
 
   /// 아이디어나 작업을 붙일 자리예요. 이름은 서버가 붙여요.

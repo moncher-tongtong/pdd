@@ -22,5 +22,6 @@ import { RequestStatusService } from './request-status.service.js';
   ],
   controllers: [RequestStatusController],
   providers: [RequestStatusService],
+  exports: [RequestStatusService],
 })
 export class RequestStatusModule {}

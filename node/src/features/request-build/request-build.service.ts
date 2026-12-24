@@ -13,17 +13,11 @@ import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repo
 import { heldBy, TeamService } from '../team/team.service.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_SPECS, LOCKED_PATHS, MAX_REWORKS } from './constants/request-build.constant.js';
-import type {
-  Build,
-  BuildOutcome,
-  BuildStep,
-  ChangeRange,
-  FileChange,
-} from './entities/request-build.entity.js';
+import type { Build, BuildOutcome, BuildStep, ChangeRange } from './entities/request-build.entity.js';
 import { AppWorkspace } from './interfaces/app-workspace.interface.js';
 import type { BuildAgent, BuildTurn } from './interfaces/build-agent.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
-import type { RequestBuildResponse } from './interfaces/request-build-response.interface.js';
+import type { BuildChanges, RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 
 const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
@@ -110,10 +104,16 @@ export class RequestBuildService implements OnModuleDestroy {
   }
 
   /** 마지막으로 만들면서 바뀐 파일이에요. `main`에 합친 뒤에도 그대로 볼 수 있어요. */
-  async changes(requestId: string): Promise<FileChange[]> {
+  async changes(requestId: string): Promise<BuildChanges> {
     this.featureRequestService.find(requestId);
     const range = this.requestBuildRepository.latest(requestId)?.range;
-    return range ? this.appWorkspace.changes(range) : [];
+    const files = range ? await this.appWorkspace.changes(range) : [];
+    return {
+      count: files.length,
+      added: files.reduce((total, file) => total + file.added, 0),
+      removed: files.reduce((total, file) => total + file.removed, 0),
+      files,
+    };
   }
 
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */

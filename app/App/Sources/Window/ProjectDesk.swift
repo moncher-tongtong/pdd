@@ -2,11 +2,15 @@ import Observation
 import PDDApi
 
 typealias Idea = Components.Schemas.IdeaDto
+typealias IdeaGroup = Components.Schemas.IdeaGroupDto
 typealias Request = Components.Schemas.RequestStatusDto
+typealias RequestGroup = Components.Schemas.StatusGroupDto
 typealias Team = Components.Schemas.TeamDto
 typealias Work = Components.Schemas.WorkDto
 /// 아이디어나 작업이 붙은 기능 맵의 자리예요.
 typealias MapPlace = Components.Schemas.NamedMapPlaceDto
+/// 기능 맵의 한 자리에 붙은 아이디어와 바로 시작한 작업이에요.
+typealias PlacePlan = Components.Schemas.PlacePlanDto
 
 /// 프로젝트 하나에서 받은 것과, 그 프로젝트의 화면들이 함께 쓰는 것을 들고 있어요.
 @MainActor
@@ -18,8 +22,9 @@ final class ProjectDesk {
   let ideaDesk: IdeaDesk
   let requestDesk: RequestDesk
   let composer: Composer
-  let ideas: Feed<[Idea]>
-  let requests: Feed<[Request]>
+  let ideas: Feed<[IdeaGroup]>
+  let requests: Feed<[RequestGroup]>
+  let plans: Feed<[PlacePlan]>
   let works: Feed<[Work]>
   let team: Feed<Team>
   /// 화면마다 마지막으로 연 것이에요. 목록으로 돌아오면 거기부터 이어 봐요.
@@ -35,6 +40,9 @@ final class ProjectDesk {
     requests = Feed([.request, .prd, .task, .build, .chat, .team]) {
       try await client.getStatuses().ok.body.json
     }
+    plans = Feed([.idea, .request, .prd, .task, .build]) {
+      try await client.getPlans().ok.body.json
+    }
     works = Feed([.idea, .request, .chat, .prd, .build]) {
       try await client.getWorks().ok.body.json
     }
@@ -45,7 +53,7 @@ final class ProjectDesk {
   }
 
   func request(_ id: String) -> Request? {
-    requests.value?.first { $0.id == id }
+    requests.value?.flatMap(\.requests).first { $0.id == id }
   }
 
   /// 요청 하나의 대화예요. 처음 찾을 때 만들어서 창이 떠 있는 동안 남겨요.
@@ -60,8 +68,9 @@ final class ProjectDesk {
     async let map: Void = map.feed.follow(live)
     async let ideas: Void = ideas.follow(live)
     async let requests: Void = requests.follow(live)
+    async let plans: Void = plans.follow(live)
     async let works: Void = works.follow(live)
     async let team: Void = team.follow(live)
-    _ = await (map, ideas, requests, works, team)
+    _ = await (map, ideas, requests, plans, works, team)
   }
 }

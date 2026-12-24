@@ -44,13 +44,9 @@ struct PrdHeader: View {
       if let blocked = edit?.blocked {
         Text(blocked).font(.callout).foregroundStyle(.secondary)
       }
-      if let product = desk.feed.value?.prd?.value1.product {
-        let line = desk.feed.value?.prd?.value1.line
-        Button { window.open(product.id, on: .map) } label: {
-          Chip(
-            text: [line?.label, product.label].compactMap(\.self).joined(separator: " › "),
-            symbol: Page.map.symbol,
-          )
+      if let place = desk.feed.value?.place?.value1 {
+        Button { window.open(place.id, on: .map) } label: {
+          Chip(text: place.label, symbol: Page.map.symbol)
         }
         .buttonStyle(.touch(.plain))
         .help("기능 맵에서 보기")

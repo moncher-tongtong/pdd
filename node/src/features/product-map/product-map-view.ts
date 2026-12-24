@@ -1,9 +1,8 @@
-import type { CodeStructure, Signal } from '../code-structure/entities/code-structure.entity.js';
+import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import type {
   ProductMapResponse,
   ProductMap,
   ProductMapContent,
-  SignalView,
 } from './interfaces/product-map-response.interface.js';
 import type { Model } from './entities/product-map-model.entity.js';
 import {
@@ -16,10 +15,10 @@ import {
   worst,
 } from './product-map-abstract.js';
 import type { FeatureMap } from './entities/feature-map.entity.js';
+import { details } from './product-map-details.js';
 import { merge } from './product-map-merge.js';
 import { roster } from './product-map-roster.js';
 import { mapShape, opened } from './product-map-shape.js';
-import { treeShape } from './product-map-tree.js';
 import { validate } from './product-map-validate.js';
 
 /** 스캐너가 읽은 구조에 제품 정의를 입혀 맵과 문제 목록을 만들어요. `screenRules`는 사람이 화면으로 확인하는 규칙의 id예요. */
@@ -60,20 +59,6 @@ export function mapView(
   { results, flags = [], events = [] }: Partial<CodeStructure> = {},
   screenRules: string[] = [],
 ): ProductMap {
-  const features = new Set(model.features.map((feature) => feature.id));
-  const placed =
-    (pick: (node: Model['nodes'][number]) => string[] | undefined) =>
-    (signal: Signal): SignalView => ({
-      ...signal,
-      features: [
-        ...new Set(
-          model.nodes
-            .filter((node) => pick(node)?.includes(signal.name))
-            .map((node) => fmap.areas.get(node.id)!)
-            .filter((area) => features.has(area)),
-        ),
-      ],
-    });
   const rules = (model.rules ?? []).map((rule) => ({
     id: rule.id,
     text: rule.text,
@@ -81,31 +66,25 @@ export function mapView(
     state: ruleState(rule, results, screenRules.includes(rule.id)),
   }));
   const states = new Map(rules.map((rule) => [rule.id, rule.state]));
-  const stated = model.features.map((feature) => {
+  const features = model.features.map((feature) => {
     const owes = owed(feature.id, model, fmap);
-    return { ...feature, state: worst(owes.map((id) => states.get(id)!)) ?? 'none', rules: owes };
+    return {
+      ...feature,
+      state: worst(owes.map((id) => states.get(id)!)) ?? 'none',
+      flags: ownSwitches(feature, fmap),
+      rules: owes,
+    };
   });
   const content: ProductMapContent = {
-    title: model.title,
-    ...(results ? { ranAt: results.ranAt } : {}),
     lines: model.lines,
     products: model.products.map((product) => ({
       ...product,
       state:
-        worst(stated.filter((feature) => feature.product === product.id).map(({ state }) => state)) ?? 'none',
+        worst(features.filter((feature) => feature.product === product.id).map(({ state }) => state)) ??
+        'none',
       flags: fmap.withdraws.get(product.id)!,
     })),
-    features: stated.map((feature) => ({
-      ...feature,
-      flags: ownSwitches(feature, fmap),
-      events: [
-        ...new Set(
-          model.nodes
-            .filter((node) => fmap.areas.get(node.id) === feature.id)
-            .flatMap((node) => node.events ?? []),
-        ),
-      ],
-    })),
+    features,
     outside: model.nodes
       .filter((node) => node.kind === 'external')
       .map((node) => ({
@@ -124,13 +103,23 @@ export function mapView(
       rules: bond.rules,
     })),
     rules,
-    decisions: model.decisions ?? [],
-    flags: flags.map(placed((node) => node.flags)),
-    events: events.map(placed((node) => node.events)),
   };
   return {
-    ...content,
-    features: content.features.map((feature) => ({ ...feature, tree: treeShape(feature, content) })),
+    title: model.title,
+    ...(results ? { ranAt: results.ranAt } : {}),
+    lines: content.lines.map((line) => ({
+      ...line,
+      products: content.products
+        .filter((product) => product.line === line.id)
+        .map(({ id, label, state }) => ({
+          id,
+          label,
+          state,
+          featureCount: features.filter((feature) => feature.product === id).length,
+        })),
+    })),
+    featureCount: features.length,
+    ...details(content, { decisions: model.decisions ?? [], flags, events }),
     opened: opened(content),
     shapes: {
       line: mapShape(content, 'line'),

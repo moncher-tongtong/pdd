@@ -1,4 +1,15 @@
-import type { BuildState, BuildStep } from '../entities/request-build.entity.js';
+import type { BuildState, BuildStep, FileChange } from '../entities/request-build.entity.js';
+
+/** 만들면서 바뀐 것이에요. */
+export interface BuildChanges {
+  /** 바뀐 파일의 수예요. */
+  count: number;
+  /** 모든 파일에서 더한 줄이에요. */
+  added: number;
+  /** 모든 파일에서 지운 줄이에요. */
+  removed: number;
+  files: FileChange[];
+}
 
 export interface RequestBuildResponse {
   state: BuildState;

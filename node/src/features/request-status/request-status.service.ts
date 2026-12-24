@@ -11,11 +11,12 @@ import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
 import { nameOf, notAuthor, TeamService } from '../team/team.service.js';
-import { GROUPS } from './constants/request-status.constant.js';
+import { GROUP_LABELS, GROUPS } from './constants/request-status.constant.js';
 import type { Group, Phase } from './entities/request-status.entity.js';
 import type {
   RequestStatusResponse,
   StatusAction,
+  StatusGroup,
   StatusNote,
 } from './interfaces/request-status-response.interface.js';
 
@@ -47,20 +48,29 @@ export class RequestStatusService {
     private readonly teamService: TeamService,
   ) {}
 
-  /** 묶음의 차례대로, 묶음 안에서는 나중에 시작한 것부터 돌려줘요. */
-  list(): RequestStatusResponse[] {
+  /** 묶음의 차례대로 돌려주고, 비어 있는 묶음은 빼요. 묶음 안에서는 나중에 시작한 것부터예요. */
+  groups(): StatusGroup[] {
     const team = this.teamService.find();
-    return this.featureRequestService
-      .list()
-      .map((request) => this.told(request, team))
-      .toSorted((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+    const groups = new Map<Group, RequestStatusResponse[]>(GROUPS.map((group) => [group, []]));
+    for (const request of this.featureRequestService.list()) {
+      const build = this.requestBuildService.find(request.id);
+      const phase = this.phase(request.id, build);
+      const group = build.cancelingMerge ? GROUP.merging : GROUP[phase];
+      groups.get(group)!.push(this.told(request, team, phase, build));
+    }
+    return [...groups]
+      .filter(([, requests]) => requests.length)
+      .map(([group, requests]) => ({ label: GROUP_LABELS[group], requests }));
   }
 
-  private told(request: FeatureRequest, team: TeamResponse): RequestStatusResponse {
+  private told(
+    request: FeatureRequest,
+    team: TeamResponse,
+    phase: Phase,
+    build: RequestBuildResponse,
+  ): RequestStatusResponse {
     const { id, author, participants } = request;
-    const build = this.requestBuildService.find(id);
     const prd = this.requestPrdService.find(id);
-    const phase = this.phase(id, build);
     return {
       ...request,
       author: nameOf(author, team),
@@ -68,7 +78,6 @@ export class RequestStatusService {
       mine: author === team.me,
       joined: participants.includes(team.me),
       phase,
-      group: build.cancelingMerge ? GROUP.merging : GROUP[phase],
       note: working(this.requestChatService.find(id)) ?? noteOn(phase, build, prd),
       actions: this.actions(request, team, phase, build, prd),
     };

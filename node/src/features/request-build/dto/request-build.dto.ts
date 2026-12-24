@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 import type { BuildState, BuildStep, FileChange } from '../entities/request-build.entity.js';
-import type { RequestBuildResponse } from '../interfaces/request-build-response.interface.js';
+import type { BuildChanges, RequestBuildResponse } from '../interfaces/request-build-response.interface.js';
 
 export class BuildDoingDto implements Pick<BuildStep, keyof BuildDoingDto> {
   @ApiProperty({ enum: STEP_KINDS, enumName: 'BuildStepKind' }) kind!: BuildStep['kind'];
@@ -40,10 +40,18 @@ export class FileChangeDto implements Pick<FileChange, keyof FileChangeDto> {
   @ApiProperty({ description: '줄마다 첫 글자가 `+`, `-`, 빈칸, `@`예요.' }) patch!: string;
 }
 
+export class BuildChangesDto implements Pick<BuildChanges, keyof BuildChangesDto> {
+  @ApiProperty({ type: 'integer', description: '바뀐 파일의 수예요.' }) count!: number;
+  @ApiProperty({ type: 'integer', description: '모든 파일에서 더한 줄이에요.' }) added!: number;
+  @ApiProperty({ type: 'integer', description: '모든 파일에서 지운 줄이에요.' }) removed!: number;
+  @ApiProperty({ type: [FileChangeDto] }) files!: FileChangeDto[];
+}
+
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
   Covers<RequestBuildDto, RequestBuildResponse>,
   Covers<BuildStepDto, BuildStep>,
   Covers<FileChangeDto, FileChange>,
-] = [true, true, true];
+  Covers<BuildChangesDto, BuildChanges>,
+] = [true, true, true, true];

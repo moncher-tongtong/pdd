@@ -92,10 +92,10 @@ struct NarrowWindowTests {
     ))
     ask.prd = Self.prd.prd.map { .init(value1: $0.value1) }
     try fake.answer("getTasks", with: [ask])
-    try fake.answer("getIdeas", with: [Idea.fixture(
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(
       opinions: [.init(text: "달력처럼 보여 줘요.", id: 0, author: "하린", createdAt: 0, dropped: false)],
       actions: [.confirm, .opine, .leave].map { .init(kind: .init(value1: $0)) },
-    )])
+    )])])
     try fake.answer("getMap", with: Charted(
       problems: [],
       map: .init(value1: .fixture(features: ["a", "b"])),
@@ -116,11 +116,10 @@ struct NarrowWindowTests {
   }
 
   private func answerRequest() throws {
-    try fake.answer("getStatuses", with: [Request.fixture(
+    try fake.answer("getStatuses", with: [RequestGroup.fixture([.fixture(
       phase: .built,
-      group: .review,
       actions: [.edit, .deploy, .leave, .merge, .remove],
-    )])
+    )])])
     try fake.answer("getPrd", with: Self.prd)
     try fake.answer("getBuild", with: RequestBuild(
       state: .init(value1: .built),
@@ -133,13 +132,18 @@ struct NarrowWindowTests {
       text: "Features/Greeting/Sources/GreetingPicker.swift",
       detail: "+import SwiftUI",
     )])
-    try fake.answer("getBuildChanges", with: [Components.Schemas.FileChangeDto(
-      path: "Features/Greeting/Sources/GreetingPicker.swift",
-      kind: .init(value1: .added),
+    try fake.answer("getBuildChanges", with: Components.Schemas.BuildChangesDto(
+      count: 1,
       added: 1,
       removed: 0,
-      patch: "@@ -0,0 +1 @@\n+import SwiftUI",
-    )])
+      files: [.init(
+        path: "Features/Greeting/Sources/GreetingPicker.swift",
+        kind: .init(value1: .added),
+        added: 1,
+        removed: 0,
+        patch: "@@ -0,0 +1 @@\n+import SwiftUI",
+      )],
+    ))
   }
 
   /// `offered`만큼의 폭을 받은 화면이 실제로 차지하는 폭과, 높이를 다 받지 못해서 글자가 잘린 칸의 글이에요. 내용이 줄지 못하면 받은 폭보다 넓어요.
@@ -199,7 +203,7 @@ struct NarrowWindowTests {
     #expect(try await measure(detail, offered: 280).width <= 280)
     let ofDecision = DecisionProperties(decision: decision, window: window, project: window.project)
     #expect(try await measure(ofDecision, offered: 280).width <= 280)
-    let idea = try #require(window.project.ideas.value?.first)
+    let idea = try #require(window.project.ideas.value?.first?.ideas.first)
     let ofIdea = IdeaProperties(idea: idea, window: window, project: window.project)
     #expect(try await measure(ofIdea, offered: 280).width <= 280)
     let request = try #require(window.project.request("a"))

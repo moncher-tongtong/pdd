@@ -18,7 +18,7 @@ struct RequestCommandsTests {
     blocked: [RequestAction] = [],
   ) async throws {
     try fake.answer("getStatuses", with: [
-      Request.fixture(phase: phase, actions: actions, blocked: blocked)
+      RequestGroup.fixture([.fixture(phase: phase, actions: actions, blocked: blocked)])
     ])
     await window.project.requests.refresh()
     window.open("a", on: .requests)

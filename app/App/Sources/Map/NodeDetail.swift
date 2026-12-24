@@ -10,12 +10,12 @@ struct NodeDetail: View {
 
   var body: some View {
     if let feature = map.features.first(where: { $0.id == key }) {
-      FeatureDetail(feature: feature, map: map, window: window, project: project)
+      FeatureDetail(feature: feature, window: window, project: project)
     } else if let outside = map.outside.first(where: { $0.id == key }) {
       DetailHead(kicker: CardSort.external.label, title: outside.label)
       Text(outside.summary).lineSpacing(3)
-      RuleList(rules: map.rules(outside.rules))
-      BondEnds(id: outside.id, map: map, desk: project.map)
+      RuleList(rules: outside.rules)
+      BondEnds(incoming: outside.incoming, outgoing: outside.outgoing, desk: project.map)
     } else if let line = map.lines.first(where: { "line:\($0.id)" == key }) {
       DetailHead(kicker: Level.line.label, title: line.label)
       DetailSection(title: "목적") { Text(line.goal).lineSpacing(3) }

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { NamedMapPlaceDto } from '../../product-definition/dto/product-definition.dto.js';
 import { PRD_STATES, RULE_CHECKS } from '../constants/request-prd.constant.js';
 import type {
   EditedRule,
@@ -10,7 +11,7 @@ import type {
   PrdScreen,
   PrdState,
 } from '../entities/request-prd.entity.js';
-import type { RequestPrdResponse } from '../interfaces/request-prd-response.interface.js';
+import type { PrdResponse, RequestPrdResponse } from '../interfaces/request-prd-response.interface.js';
 
 export class PrdLineDto implements Pick<NonNullable<Prd['line']>, keyof PrdLineDto> {
   @ApiProperty() id!: string;
@@ -75,12 +76,14 @@ export class PrdEditDto extends PrdWrittenDto implements Pick<PrdEdit, keyof Prd
   @ApiProperty({ type: [EditedRuleDto] }) rules!: EditedRuleDto[];
 }
 
-export class PrdDto extends PrdWrittenDto implements Pick<Prd, keyof PrdDto> {
+export class PrdDto extends PrdWrittenDto implements Pick<PrdResponse, keyof PrdDto> {
   @ApiPropertyOptional({ type: PrdLineDto }) line?: PrdLineDto;
   @ApiPropertyOptional({ type: PrdProductDto }) product?: PrdProductDto;
   @ApiProperty({ type: [PrdRuleDto] }) rules!: PrdRuleDto[];
   @ApiProperty({ type: [PrdAskDto], description: '역할에게 넘긴 물음과 구현하다 막혀서 물은 것이에요.' })
   asks!: PrdAskDto[];
+  @ApiPropertyOptional({ type: [PrdDecisionDto], description: '`asks` 가운데 사람이 답한 것이에요.' })
+  answered?: PrdDecisionDto[];
 }
 
 export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdDto> {
@@ -93,6 +96,11 @@ export class RequestPrdDto implements Pick<RequestPrdResponse, keyof RequestPrdD
     description: '마지막으로 적은 것이에요. 다시 적는 동안에도 내놓아요.',
   })
   prd?: PrdDto;
+  @ApiPropertyOptional({
+    type: NamedMapPlaceDto,
+    description: '기능이 들어갈 제품이에요. 아직 정하지 않았으면 없어요.',
+  })
+  place?: NamedMapPlaceDto;
   @ApiPropertyOptional({ description: '내놓은 PRD를 가리켜요. 내용이 바뀌면 달라져요.' }) version?: number;
   @ApiPropertyOptional({ description: '지금 내가 바로 고칠 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({ type: [String], description: '만들기 전에 이야기해서 정해야 하는 것이에요.' })
@@ -115,6 +123,6 @@ export const COVERED: [
   Covers<PrdAskDto, PrdAsk>,
   Covers<EditedRuleDto, EditedRule>,
   Covers<PrdEditDto, PrdEdit>,
-  Covers<PrdDto, Prd>,
+  Covers<PrdDto, PrdResponse>,
   Covers<RequestPrdDto, RequestPrdResponse>,
 ] = [true, true, true, true, true, true, true, true, true, true];

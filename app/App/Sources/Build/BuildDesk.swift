@@ -16,9 +16,9 @@ final class BuildDesk {
 
   @ObservationIgnored private let id: Request.ID
   @ObservationIgnored private let client: Client
-  @ObservationIgnored private let requests: Feed<[Request]>
+  @ObservationIgnored private let requests: Feed<[RequestGroup]>
 
-  init(id: Request.ID, client: Client, requests: Feed<[Request]>) {
+  init(id: Request.ID, client: Client, requests: Feed<[RequestGroup]>) {
     self.id = id
     self.client = client
     self.requests = requests

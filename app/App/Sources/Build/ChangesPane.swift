@@ -6,7 +6,7 @@ struct ChangesPane: View {
   let window: WindowDesk
   let project: ProjectDesk
   let build: Feed<RequestBuild>
-  @State private var files: Feed<[ChangedFile]>
+  @State private var changes: Feed<BuildChanges>
 
   init(request: Request, window: WindowDesk, project: ProjectDesk) {
     self.window = window
@@ -14,16 +14,15 @@ struct ChangesPane: View {
     let client = project.client
     let id = request.id
     build = project.requestDesk.build(of: id).build
-    _files = State(initialValue: Feed([.build]) {
-      try await client.getBuildChanges(path: .init(id: id)).ok.body.json
-        .map(ChangedFile.init)
+    _changes = State(initialValue: Feed([.build]) {
+      try await BuildChanges(client.getBuildChanges(path: .init(id: id)).ok.body.json)
     })
   }
 
   var body: some View {
     Group {
-      if let files = files.value, let build = build.value {
-        if files.isEmpty {
+      if let changes = changes.value, let build = build.value {
+        if changes.files.isEmpty {
           ContentUnavailableView {
             Text("아직 바뀐 파일이 없어요")
           } description: {
@@ -32,12 +31,12 @@ struct ChangesPane: View {
             Button("구현 과정 보기") { project.requestDesk.section = .steps }
           }
         } else {
-          ChangedFiles(files: files, build: build, window: window)
+          ChangedFiles(changes: changes, build: build, window: window)
         }
       } else {
-        FeedNotice(problem: files.problem ?? build.problem)
+        FeedNotice(problem: changes.problem ?? build.problem)
       }
     }
-    .task { await files.follow(project.live) }
+    .task { await changes.follow(project.live) }
   }
 }

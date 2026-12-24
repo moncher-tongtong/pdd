@@ -2,7 +2,7 @@ import PDDApi
 
 extension WindowDesk {
   var requestCommands: [PaletteCommand] {
-    let requests = project.requests.value ?? []
+    let requests = (project.requests.value ?? []).flatMap(\.requests)
     let open = requests.map { request in
       PaletteCommand(
         id: "request \(request.id)",

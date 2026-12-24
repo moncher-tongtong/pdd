@@ -8,10 +8,7 @@ struct IdeasScreen: View {
   let opened: Idea.ID?
 
   private var groups: [ListGroup<Idea>] {
-    Components.Schemas.IdeaStage.allCases.compactMap { stage in
-      let ideas = (project.ideas.value ?? []).filter { $0.stage.value1 == stage }
-      return ideas.isEmpty ? nil : ListGroup(title: stage.label, items: ideas)
-    }
+    (project.ideas.value ?? []).map { ListGroup(title: $0.label, items: $0.ideas) }
   }
 
   var body: some View {

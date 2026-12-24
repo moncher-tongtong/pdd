@@ -7,7 +7,7 @@ struct IdeaDeskTests {
   private let fake: FakeServer = .init()
 
   private func window(_ ideas: [Idea]) async throws -> WindowDesk {
-    try fake.answer("getIdeas", with: ideas)
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture(ideas)])
     let window = WindowDesk(fake)
     await window.project.ideas.refresh()
     return window
@@ -25,14 +25,12 @@ struct IdeaDeskTests {
     try fake.refuse("postOpinion", status: 409, because: "이미 컨펌했어요.")
     #expect(await !desk.opine(on: "a"))
     #expect(desk.opinion(on: "a") == "달력처럼 보이면 좋겠어요.")
-    try fake.answer(
-      "postOpinion",
-      status: 201,
-      with: Idea.fixture(id: "a", opinions: [opinion(1, dropped: false)]),
-    )
+    let opined = Idea.fixture(id: "a", opinions: [opinion(1, dropped: false)])
+    try fake.answer("postOpinion", status: 201, with: opined)
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture([opined, .fixture(id: "b")])])
     #expect(await desk.opine(on: "a"))
     #expect(desk.opinion(on: "a").isEmpty)
-    #expect(window.project.ideas.value?.map(\.opinions.count) == [1, 0])
+    #expect(window.project.ideas.value?.first?.ideas.map(\.opinions.count) == [1, 0])
   }
 
   @Test
@@ -79,6 +77,17 @@ struct IdeaDeskTests {
   }
 
   @Test
+  func `명령 메뉴의 아이디어는 단계와 상관없이 나중에 올린 것부터예요`() async throws {
+    try fake.answer("getIdeas", with: [
+      IdeaGroup.fixture([.fixture(id: "old", createdAt: 1)]),
+      IdeaGroup.fixture([.fixture(id: "new", stage: .drafting, createdAt: 2)]),
+    ])
+    let window = WindowDesk(fake)
+    await window.project.ideas.refresh()
+    #expect(window.ideaCommands.map(\.id) == ["idea new", "idea old"])
+  }
+
+  @Test
   func `고치던 글은 아이디어마다 남고, 저장해야 사라져요`() async throws {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     let desk = window.project.ideaDesk
@@ -98,6 +107,7 @@ struct IdeaDeskTests {
   func `지우면 목록으로 돌아가지만, 지우는 동안 다른 곳으로 갔으면 그 자리에 둬요`() async throws {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     try fake.answer("deleteIdea", status: 204, with: "")
+    try fake.answer("getIdeas", with: [IdeaGroup]())
     window.open("a", on: .ideas)
     await window.project.ideaDesk.remove(.fixture(id: "a"), from: window)
     #expect(window.trail.current == Spot(page: .ideas))
@@ -106,5 +116,17 @@ struct IdeaDeskTests {
     await window.project.ideaDesk.remove(.fixture(id: "b"), from: window)
     #expect(window.trail.current == Spot(page: .map))
     #expect(window.project.ideas.value?.isEmpty == true)
+  }
+
+  @Test
+  func `지운 것이 보이지 않게 목록을 다시 받은 뒤에 돌아가요`() async throws {
+    let window = try await window([.fixture(id: "a")])
+    try fake.answer("deleteIdea", status: 204, with: "")
+    window.open("a", on: .ideas)
+    fake.whileAnswering("getIdeas") {
+      #expect(await window.trail.current == Spot(page: .ideas, item: "a"))
+    }
+    await window.project.ideaDesk.remove(.fixture(id: "a"), from: window)
+    #expect(window.trail.current == Spot(page: .ideas))
   }
 }

@@ -75,8 +75,8 @@ describe('화면으로 확인하는 규칙', () => {
     });
     made.structure.results = { ranAt: 0, outcomes: { 'StoreTests/keeps order': 'passed' } };
     const states = (screenRules: string[]): string[] => {
-      const { features, rules } = chartedOf(made, screenRules).map!;
-      return [features[1].state, ...rules.map(({ state }) => state)];
+      const [, style] = chartedOf(made, screenRules).map!.features;
+      return [style.state, ...style.rules.map(({ state }) => state)];
     };
     expect(states([])).toEqual(['none', 'pass', 'none']);
     expect(states(['dots'])).toEqual(['pass', 'pass', 'screen']);
@@ -97,18 +97,17 @@ describe('플래그와 이벤트', () => {
     return chartedOf(made);
   };
 
-  it('코드에서 쓴 곳이 놓인 기능을 붙여 내놓아요', () => {
-    const { map } = charted();
-    expect(map!.flags).toEqual([
-      { name: 'dial', key: 'dial_on', uses: [{ file: 'Camera.swift', line: 3 }], features: ['style'] },
-    ]);
-    expect(map!.events.map(({ name, features }) => ({ name, features }))).toEqual([
-      { name: 'developed', features: ['shoot'] },
-      { name: 'shared', features: [] },
-    ]);
-    expect(map!.features.map(({ id, events }) => ({ id, events }))).toEqual([
-      { id: 'shoot', events: ['developed'] },
-      { id: 'style', events: [] },
+  it('쓰는 기능에 코드에서 쓴 곳과 함께 붙여 내놓아요', () => {
+    const dial = { name: 'dial', key: 'dial_on', uses: [{ file: 'Camera.swift', line: 3 }] };
+    const developed = {
+      name: 'developed',
+      key: 'film_developed',
+      uses: [{ file: 'Develop.swift', line: 9 }],
+    };
+    const features = charted().map!.features.map(({ id, usedFlags, events }) => ({ id, usedFlags, events }));
+    expect(features).toEqual([
+      { id: 'shoot', usedFlags: [], events: [developed] },
+      { id: 'style', usedFlags: [dial], events: [] },
     ]);
   });
 

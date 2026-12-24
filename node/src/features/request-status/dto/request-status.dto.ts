@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeatureRequestDto } from '../../feature-request/dto/feature-request.dto.js';
-import { ACTIONS, GROUPS, PHASES, TONES } from '../constants/request-status.constant.js';
-import type { Action, Group, Phase, Tone } from '../entities/request-status.entity.js';
+import { ACTIONS, PHASES, TONES } from '../constants/request-status.constant.js';
+import type { Action, Phase, Tone } from '../entities/request-status.entity.js';
 import type {
   RequestStatusResponse,
   StatusAction,
+  StatusGroup,
   StatusNote,
 } from '../interfaces/request-status-response.interface.js';
 
@@ -29,12 +30,15 @@ export class RequestStatusDto
   @ApiProperty({ description: '내가 시작했는지예요.' }) mine!: boolean;
   @ApiProperty({ description: '내가 참여하고 있는지예요.' }) joined!: boolean;
   @ApiProperty({ enum: PHASES, enumName: 'RequestPhase' }) phase!: Phase;
-  @ApiProperty({ enum: GROUPS, enumName: 'RequestGroup', description: '목록에서 함께 보여 줄 묶음이에요.' })
-  group!: Group;
   @ApiPropertyOptional({ type: StatusNoteDto, description: '지금 무엇을 하거나 기다리는지예요.' })
   note?: StatusNoteDto;
   @ApiProperty({ type: [StatusActionDto], description: '지금 이 요청에 할 수 있는 일이에요.' })
   actions!: StatusActionDto[];
+}
+
+export class StatusGroupDto implements Pick<StatusGroup, keyof StatusGroupDto> {
+  @ApiProperty({ description: '묶음의 이름이에요.' }) label!: string;
+  @ApiProperty({ type: [RequestStatusDto] }) requests!: RequestStatusDto[];
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
@@ -43,4 +47,5 @@ export const COVERED: [
   Covers<RequestStatusDto, RequestStatusResponse>,
   Covers<StatusNoteDto, StatusNote>,
   Covers<StatusActionDto, StatusAction>,
-] = [true, true, true];
+  Covers<StatusGroupDto, StatusGroup>,
+] = [true, true, true, true];

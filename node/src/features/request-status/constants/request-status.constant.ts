@@ -18,6 +18,14 @@ export const PHASES = [
  */
 export const GROUPS = ['review', 'making', 'deciding', 'drafting', 'merged'] as const;
 
+export const GROUP_LABELS: Record<(typeof GROUPS)[number], string> = {
+  review: '보고 합칠 것',
+  making: '구현',
+  deciding: '확정 대기',
+  drafting: 'PRD 작성 중',
+  merged: '합침',
+};
+
 /**
  * - `busy`: 에이전트나 서버가 일하고 있어요.
  * - `stuck`: 멈춰서 사람이 다시 시켜야 해요.

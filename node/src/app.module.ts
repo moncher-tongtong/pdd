@@ -9,6 +9,7 @@ import { FeatureRequestModule } from './features/feature-request/feature-request
 import { IdeaModule } from './features/idea/idea.module.js';
 import { LiveModule } from './features/live/live.module.js';
 import { NoticeModule } from './features/notice/notice.module.js';
+import { PlacePlanModule } from './features/place-plan/place-plan.module.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
@@ -43,6 +44,7 @@ import { Place } from './place.js';
     RequestDeployModule,
     NoticeModule,
     RequestStatusModule,
+    PlacePlanModule,
     WorkModule,
   ],
 })

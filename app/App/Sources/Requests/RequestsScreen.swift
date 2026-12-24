@@ -8,10 +8,7 @@ struct RequestsScreen: View {
   let opened: Request.ID?
 
   private var groups: [ListGroup<Request>] {
-    Components.Schemas.RequestGroup.allCases.compactMap { group in
-      let requests = (project.requests.value ?? []).filter { $0.group.value1 == group }
-      return requests.isEmpty ? nil : ListGroup(title: group.label, items: requests)
-    }
+    (project.requests.value ?? []).map { ListGroup(title: $0.label, items: $0.requests) }
   }
 
   var body: some View {

@@ -68,7 +68,9 @@ struct MainWindowTests {
   @Test
   func `아이디어를 고치다 다른 아이디어로 가면 고치는 창이 따라오지 않고, 돌아오면 이어 적어요`() async throws {
     let edit = Components.Schemas.IdeaActionDto(kind: .init(value1: .edit))
-    try fake.answer("getIdeas", with: ["a", "b"].map { Idea.fixture(id: $0, actions: [edit]) })
+    try fake.answer("getIdeas", with: [
+      IdeaGroup.fixture(["a", "b"].map { .fixture(id: $0, actions: [edit]) })
+    ])
     await windowDesk.project.ideas.refresh()
     windowDesk.open("a", on: .ideas)
     let window = try await open()
@@ -105,7 +107,7 @@ struct MainWindowTests {
 
   @Test
   func `요청을 열거나 볼 것을 바꾸면 한 번만 받아요`() async throws {
-    try fake.answer("getStatuses", with: [Request.fixture()])
+    try fake.answer("getStatuses", with: [RequestGroup.fixture([.fixture()])])
     let window = try await open()
     windowDesk.open("a", on: .requests)
     for _ in 1 ... 5 {
@@ -161,7 +163,9 @@ struct MainWindowTests {
 
   @Test
   func `합칠지 묻다가 다른 곳으로 가면 돌아와도 다시 묻지 않아요`() async throws {
-    try fake.answer("getStatuses", with: [Request.fixture(phase: .built, actions: [.merge])])
+    try fake.answer("getStatuses", with: [
+      RequestGroup.fixture([.fixture(phase: .built, actions: [.merge])])
+    ])
     await windowDesk.project.requests.refresh()
     windowDesk.open("a", on: .requests)
     let window = try await open()

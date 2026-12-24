@@ -9,13 +9,16 @@ struct PlacePlans: View {
 
   var body: some View {
     // 목록이 늦게 와서 버튼이 밀리면 누르던 것이 빗나가요.
-    if let place, let ideas = project.ideas.value, let requests = project.requests.value {
-      let plans = Plans(at: place, ideas: ideas, requests: requests)
+    if let place, let plans = project.plans.value {
+      let plan = plans.first { $0.kind.value1 == place.kind.value1 && $0.id == place.id }
       PlanList(title: "아이디어", add: "아이디어 올리기") {
         window.composing = Composing(kind: .idea, place: place)
       } content: {
-        ForEach(plans.ideas) { idea in
-          PlanRow(title: idea.label, status: StatusGlyph(idea.stage.value1)) {
+        ForEach(plan?.ideas ?? []) { idea in
+          PlanRow(
+            title: idea.label,
+            status: StatusGlyph(idea.stage.value1, label: idea.stageLabel),
+          ) {
             window.open(idea.id, on: .ideas)
           }
         }
@@ -23,9 +26,9 @@ struct PlacePlans: View {
       PlanList(title: "작업", add: "작업 바로 시작") {
         window.composing = Composing(kind: .work, place: place)
       } content: {
-        ForEach(plans.works) { request in
-          PlanRow(title: request.label, status: StatusGlyph(request.phase.value1)) {
-            window.open(request.id, on: .requests)
+        ForEach(plan?.works ?? []) { work in
+          PlanRow(title: work.label, status: StatusGlyph(work.phase.value1)) {
+            window.open(work.id, on: .requests)
           }
         }
       }

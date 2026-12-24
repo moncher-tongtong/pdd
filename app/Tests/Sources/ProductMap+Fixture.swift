@@ -14,16 +14,11 @@ extension ProductMap {
     return ProductMap(
       title: "맵",
       lines: [],
+      featureCount: features.count,
       products: [],
       features: features.map(Feature.fixture),
       outside: [],
-      parts: [],
-      links: [],
       bonds: [],
-      rules: [],
-      decisions: [],
-      flags: [],
-      events: [],
       opened: .init(value1: .feature),
       shapes: .init(value1: .init(line: line, product: product, feature: feature)),
       roster: [],
@@ -35,14 +30,18 @@ extension Feature {
   static func fixture(id: String) -> Feature {
     Feature(
       id: id,
-      product: "p",
       label: "기능 \(id)",
       can: "",
       hypothesis: "",
+      productLabel: "제품군 › 제품",
       state: .init(value1: .pass),
       flags: [],
-      events: [],
       rules: [],
+      incoming: [],
+      outgoing: [],
+      usedFlags: [],
+      events: [],
+      parts: [],
       tree: .init(value1: .init(bounds: .zero, nodes: [], branches: [], links: [])),
     )
   }

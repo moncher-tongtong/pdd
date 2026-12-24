@@ -16,10 +16,10 @@ import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { TaskService } from '../task/task.service.js';
 import type { TeamResponse } from '../team/interfaces/team-response.interface.js';
 import { heldBy, nameOf, notAuthor, TeamService } from '../team/team.service.js';
-import { IDEA_SPECS } from './constants/idea.constant.js';
+import { IDEA_SPECS, IDEA_STAGES, STAGE_LABELS } from './constants/idea.constant.js';
 import type { Idea, IdeaProposal, IdeaSummary, Opinion } from './entities/idea.entity.js';
 import { IdeaRepository } from './interfaces/idea-repository.interface.js';
-import type { IdeaActionResponse, IdeaResponse } from './interfaces/idea-response.interface.js';
+import type { IdeaActionResponse, IdeaGroup, IdeaResponse } from './interfaces/idea-response.interface.js';
 
 const SCHEMA = jsonSchema(IDEA_SPECS, 'summary');
 const now = (): number => Date.now() / 1000;
@@ -52,6 +52,15 @@ export class IdeaService {
       .findAll()
       .toReversed()
       .map((idea) => this.told(idea, team));
+  }
+
+  /** 단계의 차례대로 묶고, 비어 있는 묶음은 빼요. 묶음 안에서는 나중에 올린 것부터예요. */
+  groups(): IdeaGroup[] {
+    const ideas = this.list();
+    return IDEA_STAGES.map((stage) => ({
+      label: STAGE_LABELS[stage],
+      ideas: ideas.filter((idea) => idea.stage === stage),
+    })).filter((group) => group.ideas.length);
   }
 
   /** 올린 사람은 참여자가 돼요. */
@@ -189,19 +198,22 @@ export class IdeaService {
 
   private told(idea: Idea, team: TeamResponse): IdeaResponse {
     const { confirmation, author, opinions, participants, ...rest } = idea;
-    const summaryState = this.summaryState(idea);
+    const state = this.summaryState(idea);
+    const writing = this.writings.get(idea.id);
+    const unwritten = state === 'stale' ? '아이디어를 정리하지 못했어요.' : undefined;
+    const stage = confirmation ? this.taskService.prdStage(idea.id) : 'gathering';
     return {
       ...rest,
       author: nameOf(author, team),
       mine: heldBy([author], team).includes(team.me),
-      stage: confirmation ? this.taskService.prdStage(idea.id) : 'gathering',
+      stage,
+      stageLabel: STAGE_LABELS[stage],
       opinions: opinions.map((opinion) => ({ ...opinion, author: nameOf(opinion.author, team) })),
       participants: participants.map((member) => nameOf(member, team)),
       joined: participants.includes(team.me),
-      summaryState,
-      summarizingSince: summaryState === 'writing' ? this.writings.get(idea.id)!.startedAt : undefined,
+      summarizingSince: state === 'writing' ? writing!.startedAt : undefined,
       summary: this.ideaRepository.latestSummary(idea.id),
-      problem: this.writings.get(idea.id)?.problem,
+      problem: confirmation ? undefined : (writing?.problem ?? unwritten),
       blocked: confirmation ? undefined : this.blocked(idea, team),
       confirmedBy: confirmation && nameOf(confirmation.member, team),
       actions: confirmation ? [] : this.actions(idea, team),
@@ -221,7 +233,7 @@ export class IdeaService {
     ];
   }
 
-  private summaryState({ id }: Idea): IdeaResponse['summaryState'] {
+  private summaryState({ id }: Idea): 'writing' | 'stale' | 'ready' {
     const writing = this.writings.get(id);
     if (writing && !writing.problem) return 'writing';
     return this.ideaRepository.latestSummary(id) ? 'ready' : 'stale';

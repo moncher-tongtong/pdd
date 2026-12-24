@@ -20,9 +20,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { IdeaDto, IdeaEditDto, IdeaProposalDto, OpinionFormDto } from './dto/idea.dto.js';
+import { IdeaDto, IdeaEditDto, IdeaGroupDto, IdeaProposalDto, OpinionFormDto } from './dto/idea.dto.js';
 import { IdeaService } from './idea.service.js';
-import type { IdeaResponse } from './interfaces/idea-response.interface.js';
+import type { IdeaGroup, IdeaResponse } from './interfaces/idea-response.interface.js';
 
 /** 무엇을 바꾸든 바뀐 아이디어를 내줘요. */
 @ApiTags('idea')
@@ -32,10 +32,10 @@ export class IdeaController {
   constructor(private readonly ideaService: IdeaService) {}
 
   @Get()
-  @ApiOperation({ operationId: 'getIdeas', summary: '아이디어를 나중에 올린 것부터 내놓아요.' })
-  @ApiOkResponse({ type: [IdeaDto] })
-  getIdeas(): IdeaResponse[] {
-    return this.ideaService.list();
+  @ApiOperation({ operationId: 'getIdeas', summary: '아이디어를 단계마다 묶어 내놓아요.' })
+  @ApiOkResponse({ type: [IdeaGroupDto] })
+  getIdeas(): IdeaGroup[] {
+    return this.ideaService.groups();
   }
 
   @Post()

@@ -6,9 +6,11 @@ typealias Charted = Components.Schemas.ChartedDto
 typealias Feature = Components.Schemas.FeatureViewDto
 typealias Part = Components.Schemas.PartDto
 typealias Bond = Components.Schemas.BondDto
+typealias BondEnd = Components.Schemas.BondEndDto
+typealias Connection = Components.Schemas.ConnectionDto
 typealias BondLine = Components.Schemas.BondLineDto
 typealias Rule = Components.Schemas.RuleViewDto
-typealias Signal = Components.Schemas.SignalViewDto
+typealias Signal = Components.Schemas.SignalDto
 typealias RuleState = Components.Schemas.State
 typealias Card = Components.Schemas.CardDto
 typealias CardSort = Components.Schemas.NodeSort
@@ -27,15 +29,6 @@ extension ProductMap {
     case .product: shapes.value1.product
     case .feature: shapes.value1.feature
     }
-  }
-
-  /// 기능이나 바깥의 이름이에요.
-  func label(of id: String) -> String? {
-    features.first { $0.id == id }?.label ?? outside.first { $0.id == id }?.label
-  }
-
-  func rules(_ ids: [String]) -> [Rule] {
-    ids.compactMap { id in rules.first { $0.id == id } }
   }
 }
 

@@ -364,7 +364,7 @@ node/src/
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
 │   ├── product-map/                   GET /api/map  둘을 합쳐 맵을 계산해요
-│   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, view)
+│   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, details, view)
 │   ├── remote-flag/                   GET /api/flags       코드의 플래그를 FlagSource 포트로 원격에 물어요
 │   ├── idea/                          /api/ideas  아이디어를 IdeaWriter 포트로 정리해 의견을 모으고, 올린 사람이 컨펌한 것만 요청으로 넘겨요
 │   ├── feature-request/               컨펌한 아이디어와 바로 시작한 작업을 PRD를 쓸 요청으로 쌓아 둬요
@@ -375,7 +375,8 @@ node/src/
 │   ├── agent/                         /api/agent  일을 맡길 에이전트를 고르고, 지금 쓸 수 있는지 봐요
 │   ├── account/                       /api/session, /api/account  로그인한 사람을 알아보고, 초대받은 사람의 계정을 만들어요
 │   ├── task/                          /api/tasks  사람이 결정해야 하는 일을 올리고, 결정할 수 있는 사람의 결정만 받아요
-│   ├── request-status/                /api/requests/statuses  흩어진 상태를 모아 요청이 어디까지 왔고 무엇을 할 수 있는지 정해요
+│   ├── request-status/                /api/requests/statuses  흩어진 상태를 모아 요청이 어디까지 왔고 무엇을 할 수 있는지 정하고, 목록에 보일 대로 묶어요
+│   ├── place-plan/                    GET /api/plans  맵의 자리마다 어떤 아이디어와 바로 시작한 작업이 붙었는지 모아요
 │   ├── live/                          GET /api/live       무엇이 바뀌었는지 열린 화면에 바로 알려요
 │   ├── notice/                        GET /api/notices  에이전트가 멈추고 사람을 기다리는 일 가운데 알릴 것을 정해요
 │   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
@@ -424,16 +425,17 @@ node/src/
 |---|---|
 | `PUT /api/definition` | 사람이 적은 제품 정의를 받아요 |
 | `PUT /api/structure` | 스캐너가 읽은 코드 구조를 검사해 받아요 |
-| `GET /api/map` | 마지막으로 받은 것으로 계산한 맵과 문제 목록을 내놓아요 |
+| `GET /api/map` | 마지막으로 받은 것으로 계산한 맵과 문제 목록을 내놓아요. 기능과 구성요소, 결합마다 걸린 규칙과 결정, 이어진 것의 이름이 들어 있어요 |
+| `GET /api/plans` | 맵의 자리마다 붙은 아이디어와 바로 시작한 작업을 내놓아요. 붙은 것이 없는 자리는 빼요 |
 | `GET /api/live` | 바뀐 것의 주제를 바로 알려요. 앱은 그 주제에 걸린 것만 다시 받아요 |
 | `GET /api/flags` | 코드에 있는 플래그의 원격 값을 읽어 내놓아요 |
 | `GET /api/metrics` | 코드에 있는 이벤트의 지표를 읽어 내놓아요 |
-| `GET /api/ideas`, `POST /api/ideas` | 아이디어를 내놓고 새로 받아요. `/opinions`, `/participants/me`로 의견과 참여를 바꿔요 |
+| `GET /api/ideas`, `POST /api/ideas` | 아이디어를 단계마다 묶어 내놓고 새로 받아요. `/opinions`, `/participants/me`로 의견과 참여를 바꿔요 |
 | `DELETE`, `PUT /api/ideas/:id/opinions/:opinion` | 의견을 PRD로 넘기지 않게 빼거나 다시 넣어요 |
 | `POST /api/ideas/:id/summary` | 아이디어를 다시 정리해요 |
 | `POST /api/ideas/:id/confirmation` | 컨펌하고 같은 id의 요청을 열어요 |
 | `POST /api/requests/direct` | 아이디어 없이 작업을 바로 시작해요. `/:id/participants/me`로 참여를 바꿔요 |
-| `GET /api/requests/statuses` | 요청이 어디까지 왔는지와 지금 할 수 있는 일을 내놓아요 |
+| `GET /api/requests/statuses` | 요청이 어디까지 왔는지와 지금 할 수 있는 일을 목록에 보일 대로 묶어 내놓아요 |
 | `DELETE /api/requests/:id` | PRD와 대화, 만들던 것을 지워요. 아이디어에서 나왔으면 컨펌하기 전으로 돌아가요 |
 | `GET /api/requests/:id/chat` | 요청을 두고 나눈 대화를 내놓아요. 쓰고 있는 답도 쓴 만큼 들어 있어요 |
 | `POST /api/requests/:id/chat/messages` | 할 말을 보내고 답을 받기 시작해요 |
@@ -442,7 +444,7 @@ node/src/
 | `POST /api/requests/:id/prd` | 지금까지의 대화를 PRD로 다시 옮겨 적어요 |
 | `GET /api/requests/:id/build` | 확정한 PRD를 어디까지 만들었는지 내놓아요 |
 | `GET /api/requests/:id/build/steps` | 만들면서 한 일을 차례로 내놓아요 |
-| `GET /api/requests/:id/build/changes` | 만들면서 바뀐 파일과 줄을 내놓아요 |
+| `GET /api/requests/:id/build/changes` | 만들면서 바뀐 파일과, 모두 몇 줄을 더하고 지웠는지 내놓아요 |
 | `POST /api/requests/:id/build` | 만들기 시작하거나 멈춘 것을 이어서 만들어요 |
 | `POST /api/requests/:id/build/merge` | 저절로 합치지 않은 것을 사람이 보고 `main`에 합쳐요 |
 | `PUT /api/requests/:id/deploy` | 승인을 기다리지 않고 배포할지 골라요 |

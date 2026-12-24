@@ -8,10 +8,6 @@ struct ProductHead: View {
   let project: ProjectDesk
   @Narrow private var isNarrow
 
-  private var line: Components.Schemas.LineDto? {
-    project.map.map?.lines.first { $0.id == product.line }
-  }
-
   var body: some View {
     let layout = isNarrow
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -19,12 +15,10 @@ struct ProductHead: View {
     layout {
       VStack(alignment: .leading, spacing: 4) {
         Text(product.problem).lineSpacing(3)
-        if let line {
-          Text("\(line.label) · \(line.goal)")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .lineSpacing(2)
-        }
+        Text("\(product.line.label) · \(product.line.goal)")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .lineSpacing(2)
       }
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)

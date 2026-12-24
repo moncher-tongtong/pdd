@@ -19,21 +19,23 @@ struct BuildDeskTests {
     let project = ProjectDesk(fake)
     let desk = project.requestDesk.build(of: "a")
     try fake.answer("postBuild", status: 201, with: building())
-    try fake.answer("getStatuses", with: [Request.fixture(phase: .building, actions: [.cancel])])
+    try fake.answer("getStatuses", with: [
+      RequestGroup.fixture([.fixture(phase: .building, actions: [.cancel])])
+    ])
     fake.whileAnswering("getStatuses") {
       #expect(await desk.errand.running == .build)
     }
     await desk.start()
     #expect(desk.errand.running == nil)
     #expect(desk.build.value == building())
-    let updated = try #require(project.requests.value?.first)
+    let updated = try #require(project.request("a"))
     #expect(desk.action(on: updated)?.kind.value1 == .cancel)
   }
 
   @Test
   func `서버가 합치기를 받지 않으면 묻던 창에 까닭을 남기고, 받으면 닫아요`() async throws {
     let desk = ProjectDesk(fake).requestDesk.build(of: "a")
-    try fake.answer("getStatuses", with: [Request]())
+    try fake.answer("getStatuses", with: [RequestGroup]())
     try fake.refuse("postBuildMerge", status: 409, because: "만든 것만 합칠 수 있어요.")
     desk.isConfirming = true
     await desk.merge()
