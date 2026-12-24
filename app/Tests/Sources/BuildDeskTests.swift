@@ -69,7 +69,7 @@ struct BuildDeskTests {
       iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEE\
       lEQVR42mMw7vgPQQxwFgBi5Apd4m+UtQAAAABJRU5ErkJggg==
       """
-    try fake.answer("getBuildShot", withPNG: #require(Data(base64Encoded: png)))
+    try fake.answer("getBuildShot", of: "near-photo", withPNG: #require(Data(base64Encoded: png)))
     await desk.loadShots()
     guard case .taken(let image) = desk.shots["near-photo"] else {
       Issue.record("찍은 화면을 받지 못했어요.")

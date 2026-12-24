@@ -54,8 +54,8 @@ final class FakeServer: ClientTransport {
     state.withLock { $0.answers[key] = .success(status: status, body: data) }
   }
 
-  func answer(_ operation: String, withPNG image: Data) {
-    state.withLock { $0.answers[operation] = .image(image) }
+  func answer(_ operation: String, of id: String, withPNG image: Data) {
+    state.withLock { $0.answers["\(operation) \(id)"] = .image(image) }
   }
 
   func refuse(_ operation: String, status: Int = 400, because message: some Encodable) throws {
