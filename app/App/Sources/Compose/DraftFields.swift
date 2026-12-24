@@ -46,6 +46,6 @@ struct DraftFields: View {
         FigmaChip(address: $draft.figma)
       }
     }
-    .onAppear { focused = draft.label.isBlank ? .label : .body }
+    .onPlaced { focused = draft.label.isBlank ? .label : .body }
   }
 }

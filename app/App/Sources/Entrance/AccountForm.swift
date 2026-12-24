@@ -56,6 +56,7 @@ struct AccountForm: View {
           TextField("초대 코드", text: $invite)
             .field(for: .code)
             .focused($focused, equals: .invite)
+            .onPlaced { focused = blank }
             .fieldBox()
         }
         if purpose != .signIn {

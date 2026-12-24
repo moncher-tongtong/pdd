@@ -7,6 +7,10 @@ custom_rules:
     excluded: '/Font\+\w+\.swift$'
     excluded_match_kinds: &not_code [comment, doccomment, string]
     message: "숫자로 적은 글자 크기는 시스템의 글자 크기 설정을 따르지 않아요. `Font+Sizes`의 이름을 쓰거나 `@Fitted`로 받은 크기를 넣어요."
+  focus_on_appear:
+    regex: '\.(?:onAppear|task(?:\(id:[^{]*\))?)\s*\{[^}]*\b\w*[fF]ocused\s*=(?!=)'
+    excluded_match_kinds: *not_code
+    message: "맥에서는 칸이 창에 놓이기 전에 불려서 초점이 버려질 때가 있어요. `onPlaced`에서 줘요."
   hidden_dialog_title:
     regex: '\.confirmationDialog\((?![^{]*\btitleVisibility:\s*\.visible)'
     excluded_match_kinds: *not_code

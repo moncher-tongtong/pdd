@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// 화면 하나로 가는 줄이에요. 이미 보고 있으면 연 것을 닫고 처음으로 돌아가요.
+/// 화면 하나로 가는 줄이에요.
 struct PageRow: View {
   let page: Page
   let workspace: Workspace
   var count = 0
 
   var body: some View {
-    Button {
-      if page == .decisions, workspace.page == page {
-        workspace.desk.open(.mine)
-      }
-      workspace.go(to: page)
-    } label: {
+    Button { workspace.choose(page) } label: {
       HStack(spacing: 8) {
         Image(systemName: page.symbol).glyphColumn().foregroundStyle(.secondary)
           .accessibilityHidden(true)

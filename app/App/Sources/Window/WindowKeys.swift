@@ -11,7 +11,7 @@ struct WindowKeys: ViewModifier {
         if awaitsPage {
           awaitsPage = false
           if let page = Page.allCases.first(where: { $0.letter == key.character }) {
-            workspace.go(to: page)
+            workspace.choose(page)
           }
           return true
         }
