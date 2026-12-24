@@ -10,7 +10,6 @@ struct AppearanceSettings: View {
         Picker("화면 밝기", selection: $appearance) {
           ForEach(Appearance.allCases, id: \.self) { Text($0.label) }
         }
-        .pickerStyle(.menu)
         .labelsHidden()
         .fixedSize()
       }

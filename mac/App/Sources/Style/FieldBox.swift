@@ -12,6 +12,8 @@ private struct FieldBox: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      // 여러 줄을 적는 칸은 옆에 놓인 것의 높이까지 눌려서 글자가 잘려요.
+      .fixedSize(horizontal: false, vertical: true)
       .focused($isFocused)
       .padding(.horizontal, 10)
       .padding(.vertical, 7)

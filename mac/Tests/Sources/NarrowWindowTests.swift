@@ -48,7 +48,7 @@ struct NarrowWindowTests {
     prd: .init(value1: .init(
       can: "사용자가 인사말의 글자 크기를 고를 수 있어요.",
       hypothesis: "글자가 작아 불편하던 사용자가 인사를 더 자주 눌러 볼 거예요.",
-      screens: [.init(label: "글자 크기 고르기", place: "환영 화면", states: ["고른 크기에 체크가 있어요."])],
+      screens: [.init(label: "글자 크기 고르기", place: "환영 화면", states: ["고른 것에 체크"])],
       excluded: ["시스템 글자 크기 따라가기"],
       events: ["글자 크기를 골라요."],
       decided: [.init(question: "몇 가지로 나눌까요?", answer: "세 가지로 나눠요.")],
@@ -139,18 +139,19 @@ struct NarrowWindowTests {
     )])
   }
 
-  /// `offered`만큼의 폭을 받은 화면이 실제로 차지하는 폭이에요. 내용이 줄지 못하면 받은 폭보다 넓어요.
-  private func width(
-    of view: some View,
+  /// `offered`만큼의 폭을 받은 화면이 실제로 차지하는 폭과, 높이를 다 받지 못해서 글자가 잘린 칸의 글이에요. 내용이 줄지 못하면 받은 폭보다 넓어요.
+  private func measure(
+    _ view: some View,
     offered: Double,
     after asks: [String] = [],
-  ) async throws -> Double {
+  ) async throws -> (width: Double, cut: [String]) {
     let live = Task { await workspace.live.run() }
     defer { live.cancel() }
     let notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NarrowWindowTests")))
     let controller = NSHostingController(rootView: view.environment(notifier))
     let window = NSWindow(contentViewController: controller)
     window.isReleasedWhenClosed = false
+    window.setContentSize(CGSize(width: offered, height: 560))
     window.layoutIfNeeded()
     for operation in asks {
       while fake.receivedCount(of: operation) == 0 {
@@ -159,19 +160,28 @@ struct NarrowWindowTests {
     }
     // 받은 것이 화면에 놓일 때까지 기다려요.
     try await Task.sleep(for: .milliseconds(50))
-    return controller.sizeThatFits(in: CGSize(width: offered, height: 560)).width
+    let width = controller.sizeThatFits(in: CGSize(width: offered, height: 560)).width
+    // macOS 27은 글자의 폭을 반 포인트까지 재서, 딱 맞는 화면도 반 포인트 넓게 나와요.
+    return (width.rounded(.down), cut(in: controller.view))
+  }
+
+  private func cut(in view: NSView) -> [String] {
+    let field = view as? NSTextField
+    let isCut = field.map { $0.frame.height < $0.intrinsicContentSize.height } ?? false
+    return (isCut ? [field?.stringValue ?? ""] : []) + view.subviews.flatMap(cut)
   }
 
   @Test(.timeLimit(.minutes(1)), arguments: scenes)
-  func `창을 가장 좁혀도 화면이 옆으로 넘치지 않아요`(scene: Scene) async throws {
+  func `창을 가장 좁혀도 화면이 옆으로 넘치거나 글자가 잘리지 않아요`(scene: Scene) async throws {
     // 대화가 속성보다 넓어서, 펼쳐 두면 본문이 가장 좁아요.
     workspace.requestDesk.panel.show(.chat)
     scene.open(workspace)
     let page = PageView(session: Session { _ in fake.server }, workspace: workspace)
       .environment(\.nearbyHost, OpenHost())
     // 창의 최소 폭 900에서 사이드바의 최대 폭 320을 뺀 폭이에요.
-    let width = try await width(of: page, offered: 580, after: scene.asks)
+    let (width, cut) = try await measure(page, offered: 580, after: scene.asks)
     #expect(width <= 580)
+    #expect(cut == [])
   }
 
   /// 폭을 정해 두고 놓는 칸은 내용이 넘쳐도 화면의 폭이 그대로라 따로 재요.
@@ -179,15 +189,15 @@ struct NarrowWindowTests {
   func `결정의 본문과 오른쪽 칸의 내용도 제 폭을 넘지 않아요`() async throws {
     let decision = try #require(workspace.desk.current)
     let detail = DecisionDetail(decision: decision, workspace: workspace)
-    #expect(try await width(of: detail, offered: 280) <= 280)
+    #expect(try await measure(detail, offered: 280).width <= 280)
     let ofDecision = DecisionProperties(decision: decision, workspace: workspace)
-    #expect(try await width(of: ofDecision, offered: 280) <= 280)
+    #expect(try await measure(ofDecision, offered: 280).width <= 280)
     let idea = try #require(workspace.ideas.value?.first)
     let ofIdea = IdeaProperties(idea: idea, workspace: workspace)
-    #expect(try await width(of: ofIdea, offered: 280) <= 280)
+    #expect(try await measure(ofIdea, offered: 280).width <= 280)
     let request = try #require(workspace.request("a"))
     let ofRequest = RequestProperties(request: request, workspace: workspace)
-    #expect(try await width(of: ofRequest, offered: 280) <= 280)
+    #expect(try await measure(ofRequest, offered: 280).width <= 280)
   }
 }
 

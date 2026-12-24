@@ -20,6 +20,8 @@ struct ProseField: View {
       .overlay {
         TextEditor(text: $text)
           .scrollContentBackground(.hidden)
+          // 스크롤 막대가 늘 보이는 Mac에서는 한 줄인 칸에도 막대가 점처럼 생겨요.
+          .scrollIndicators(.never)
           .padding(.horizontal, -5)
           .accessibilityLabel(title)
           .accessibilityHint(prompt)
