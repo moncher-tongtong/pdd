@@ -1,6 +1,6 @@
 # PDD 맵 서버에 Firebase 잇기
 
-`mise run map:live`가 띄운 맵 서버가 아래 값을 보고 Firebase를 읽어요.
+PDD 서버가 앱 저장소의 `mise.local.toml`에서 아래 값을 보고 Firebase를 읽어요. 값을 바꿔도 서버를 다시 띄우지 않아요.
 
 1. 사용자에게 Firebase 프로젝트 ID와 GA4 속성 ID(숫자)를 받아요. 지어내지 않아요.
 2. 읽을 권한을 사용자가 준비해요. 둘 중 하나예요.

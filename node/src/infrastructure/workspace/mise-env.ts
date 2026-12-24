@@ -1,0 +1,10 @@
+import { must } from './command.js';
+
+export type Env = Partial<Record<string, string>>;
+
+const TIMEOUT_MS = 10_000;
+
+/** 앱 저장소의 mise 설정에 적힌 환경 변수예요. 서버가 다른 앱의 환경에서 떴어도 그 앱의 것만 나와요. */
+export async function miseEnv(app: string): Promise<Env> {
+  return JSON.parse(await must(['mise', 'env', '--json'], app, AbortSignal.timeout(TIMEOUT_MS))) as Env;
+}

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../app.module.js';
+import { appAt } from '../app.module.js';
 import { CodeStructureService } from '../features/code-structure/code-structure.service.js';
 import { ProductDefinitionService } from '../features/product-definition/product-definition.service.js';
 import { ProductMapService } from '../features/product-map/product-map.service.js';
+import { here } from '../place.js';
 
 function read(path: string | number, name: string): { value?: unknown; problems: string[] } {
   try {
@@ -23,7 +24,7 @@ export async function check(definitionPath: string, structurePath?: string): Pro
   const structure = read(structurePath ?? 0, structurePath ?? '표준 입력');
   const unread = [...definition.problems, ...structure.problems];
   if (unread.length) return unread;
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+  const app = await NestFactory.createApplicationContext(appAt(here()), { logger: false });
   try {
     app.get(ProductDefinitionService).receive(definition.value);
     const broken = app.get(CodeStructureService).receive(structure.value);

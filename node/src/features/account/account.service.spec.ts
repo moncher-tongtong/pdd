@@ -3,6 +3,7 @@ import { SqliteDatabase } from '../../infrastructure/sqlite/sqlite-database.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { OWNER } from '../team/constants/team.constant.js';
 import { acting, TeamService } from '../team/team.service.js';
+import { Place } from '../../place.js';
 import { AccountService } from './account.service.js';
 
 const owner = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
@@ -13,7 +14,7 @@ let accounts: AccountService;
 beforeEach(() => {
   const database = new SqliteDatabase(':memory:');
   team = new TeamService(new SqliteTeamRepository(database));
-  accounts = new AccountService(new SqliteAccountRepository(database), team);
+  accounts = new AccountService(new SqliteAccountRepository(database), team, new Place('/Shop', '/data'));
 });
 
 const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);

@@ -22,7 +22,7 @@ import {
 import type { CookieOptions, Request, Response } from 'express';
 import { isLocal, OriginGuard, TeamGuard } from '../team/team.guard.js';
 import { acting } from '../team/team.service.js';
-import { COOKIE, tokenIn } from './account.middleware.js';
+import { tokenIn } from './account.middleware.js';
 import { AccountService } from './account.service.js';
 import { SESSION_SECONDS } from './constants/account.constant.js';
 import {
@@ -62,7 +62,7 @@ export class AccountController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionResponse> {
-    return kept(await this.accountService.login(body, addressOf(request)), request, response);
+    return this.kept(await this.accountService.login(body, addressOf(request)), request, response);
   }
 
   @Delete('session')
@@ -70,8 +70,8 @@ export class AccountController {
   @ApiOperation({ operationId: 'deleteSession', summary: '로그아웃해요.' })
   @ApiNoContentResponse()
   deleteSession(@Req() request: Request, @Res({ passthrough: true }) response: Response): void {
-    this.accountService.logout(tokenIn(request));
-    response.clearCookie(COOKIE, cookie(request));
+    this.accountService.logout(tokenIn(request, this.accountService.cookie));
+    response.clearCookie(this.accountService.cookie, cookie(request));
   }
 
   @Post('account')
@@ -83,7 +83,7 @@ export class AccountController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionResponse> {
-    return kept(
+    return this.kept(
       await this.accountService.open(body, addressOf(request), isLocal(request)),
       request,
       response,
@@ -100,7 +100,7 @@ export class AccountController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionResponse> {
-    return kept(await this.accountService.changePassword(body), request, response);
+    return this.kept(await this.accountService.changePassword(body), request, response);
   }
 
   @Get('team/accounts')
@@ -121,6 +121,12 @@ export class AccountController {
   postInvite(@Param('id') id: string): InviteResponse {
     return this.accountService.invite(id);
   }
+
+  private kept({ token, session }: SignedIn, request: Request, response: Response): SessionResponse {
+    const maxAge = SESSION_SECONDS * 1000;
+    response.cookie(this.accountService.cookie, token, { ...cookie(request), maxAge });
+    return session;
+  }
 }
 
 /** 부르는 쪽이 적는 `X-Forwarded-For`는 꾸밀 수 있어서 보지 않아요. */
@@ -128,8 +134,3 @@ const addressOf = ({ socket }: Request): string => socket.remoteAddress ?? '';
 
 /** 화면의 스크립트가 읽지 못하고, 다른 웹사이트에서 부를 때는 실리지 않는 쿠키예요. */
 const cookie = ({ secure }: Request): CookieOptions => ({ httpOnly: true, sameSite: 'strict', secure });
-
-function kept({ token, session }: SignedIn, request: Request, response: Response): SessionResponse {
-  response.cookie(COOKIE, token, { ...cookie(request), maxAge: SESSION_SECONDS * 1000 });
-  return session;
-}
