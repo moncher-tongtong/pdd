@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-CONFIGS = [REPOSITORY / "template/swift/dot-swiftlint.yml", REPOSITORY / "mac/swiftlint.yml"]
+CONFIGS = [REPOSITORY / "template/swift/dot-swiftlint.yml", REPOSITORY / "app/swiftlint.yml"]
 
 CAUGHT = [
     ("fixed_font_size", "Row.swift", "let a = Text(title).font(.system(size: 12, weight: .bold))"),

@@ -26,8 +26,8 @@ __pycache__/
 *.swp
 xcuserdata/
 
-# 맥앱에서 만든 것. `mac` 폴더에서 `mise run generate`로 다시 만들어요.
-mac/Api/Generated/
+# 맥앱에서 만든 것. `app` 폴더에서 `mise run generate`로 다시 만들어요.
+app/Api/Generated/
 *.xcodeproj
 *.xcworkspace
 Derived/
