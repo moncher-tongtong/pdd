@@ -17,14 +17,7 @@ describe('init', () => {
     const { written, kept } = await init(TEMPLATE, into, NAMES);
     expect(kept).toEqual([]);
     expect(written).toEqual(
-      expect.arrayContaining([
-        '.gitignore',
-        '.npmrc',
-        'App/Sources/ShopApp.swift',
-        'mise.toml',
-        'package.json',
-        'product/map.json',
-      ]),
+      expect.arrayContaining(['.gitignore', 'App/Sources/ShopApp.swift', 'mise.toml', 'product/map.json']),
     );
     expect(written.filter((path) => /^dot-|\.tmpl$|__/.test(path))).toEqual([]);
   });
@@ -38,7 +31,7 @@ describe('init', () => {
     expect(readFileSync(join(into, 'Tuist/ProjectDescriptionHelpers/Modules.swift'), 'utf8')).toContain(
       'bundlePrefix = "dev.shop"',
     );
-    expect(readFileSync(join(into, 'package.json'), 'utf8')).toContain('"@moncher-tongtong/pdd": "1.2.3"');
+    expect(readFileSync(join(into, 'mise.toml'), 'utf8')).toContain('"http:pdd" = { version = "1.2.3"');
   });
 
   it('git 훅은 실행할 수 있게 적어요', async () => {

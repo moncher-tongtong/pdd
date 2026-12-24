@@ -7,7 +7,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | 자리 | 무엇 | 도는 곳 |
 |---|---|---|
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
-| `node/` | npm 패키지 `@moncher-tongtong/pdd`예요. `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
+| `node/` | `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `app/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. iPhone과 iPad에서도 돌고, 그때는 Mac에 뜬 서버에 붙어요. SwiftUI로 만들었고 macOS 26과 iOS 26부터 돌아요 | 쓰는 사람의 Mac, iPhone, iPad |
 | `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
@@ -17,16 +17,14 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 
 ## 새 앱 시작하기
 
-PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. 지금은 Swift 앱만 돼요.
+PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. 지금은 Swift 앱만 되고, Apple silicon이 필요해요.
 
-1. [mise](https://mise.jdx.dev)와 Node 24를 설치해요. mise로 Node를 깔려면 `mise use -g node@24`를 돌려요.
-2. PDD를 설치해요.
+1. [mise](https://mise.jdx.dev)를 설치해요.
+2. mise로 `pdd`와 `pdd`가 쓰는 Node를 설치해요. 버전은 [GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 골라요.
 
    ```sh
-   npm install -g @moncher-tongtong/pdd
+   mise use -g node@24 'http:pdd[url=https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz]@0.0.5'
    ```
-
-   전역에 깔지 않으려면 3번에서 `pdd init` 대신 `npx @moncher-tongtong/pdd init`을 돌려요.
 
 3. 앱을 둘 빈 폴더에서 뼈대를 깔아요.
 
@@ -40,7 +38,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 4. 워크스페이스를 만들어 Xcode로 열어요.
 
    ```sh
-   pdd start
+   mise run start
    ```
 
 5. [맥앱](#맥앱)을 깔고 이 폴더를 열어요. 기능 맵이 나오고, 코드나 `product/map.json`을 고치면 따라 바뀌어요.
@@ -50,19 +48,11 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 명령 | 하는 일 |
 |---|---|
 | `git init -b main` | git 저장소가 아닐 때만 돌려요 |
-| `mise trust`, `mise install` | 앱의 `mise.toml`에 고정한 Tuist, xcsift, Node, 스캐너를 받아요 |
-| `mise exec -- npm install` | 앱의 `package.json`에 고정한 서버를 받아요 |
+| `mise trust`, `mise install` | 앱의 `mise.toml`에 고정한 PDD, Tuist, xcsift, Node를 받아요 |
 | `claude plugin marketplace add`, `claude plugin install` | 같은 버전의 플러그인 `pdd-swift`를 프로젝트 설정에 깔아요 |
 | `git add --all`, `git commit` | 아직 커밋이 없을 때만 돌려요. PRD로 앱을 만들 때 이 커밋에서 갈라져 나와요 |
 
-`pdd start`는 앱의 mise 태스크 `start`를 불러요.
-
-앱이 쓰는 도구는 모두 앱 저장소 안에 버전이 고정돼요. 앱 저장소에서 전역에 깐 `pdd`를 불러도, 앱의 `node_modules`에 있는 버전이 대신 돌아요.
-
-| 도구 | 고정하는 곳 |
-|---|---|
-| `pdd` (`start`, `serve`, `check`) | 앱의 `package.json` |
-| 스캐너 `codemap`, Tuist, xcsift, SwiftFormat, SwiftLint, Periphery, Node | 앱의 `mise.toml` |
+앱이 쓰는 도구는 `pdd`와 스캐너 `codemap`까지 모두 앱의 `mise.toml`에 버전이 고정돼요.
 
 깔리는 것은 다음과 같아요. 이미 있는 파일은 덮어쓰지 않아요.
 
@@ -72,7 +62,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
 | `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하는 테스트예요 |
 | `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
-| `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `pdd start`가 켜요 |
+| `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `mise run start`가 켜요 |
 | `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
 | `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `structure`, `map`, `check` 태스크예요 |
@@ -81,22 +71,16 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 
 `pdd init`이 만든 앱에는 이미 들어 있어요. 이미 있는 앱 저장소에 넣을 때 써요.
 
-서버는 npm 패키지로, 스캐너와 맥앱은 GitHub Release에서 받아요. 모두 같은 버전으로 나가요.
+모두 GitHub Release에서 같은 버전으로 받아요.
 
-### 서버
+### 명령
 
-```sh
-npm install --save-dev @moncher-tongtong/pdd
-npx pdd serve
-```
-
-### 스캐너
-
-앱 저장소의 `mise.toml`에 적으면 mise가 GitHub Release에서 받아 `codemap`을 쓸 수 있게 해요. 지금은 Apple silicon용만 있어요.
+앱 저장소의 `mise.toml`에 적으면 mise가 받아 `pdd`와 스캐너 `codemap`을 쓸 수 있게 해요. 지금은 Apple silicon용만 있어요.
 
 ```toml
 [tools]
-"http:codemap" = { version = "0.0.4", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
+node = "24.24.0"
+"http:pdd" = { version = "0.0.5", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 ```
 
 ### 맥앱
@@ -227,7 +211,12 @@ PRD는 이렇게 결정해요.
 SIMULATOR = "iPhone 18 Pro"
 ```
 
-0.0.4까지의 `pdd init`으로 만든 앱에는 서버가 읽을 `structure` 태스크가 없어요. [템플릿의 `mise.toml.tmpl`](template/swift/mise.toml.tmpl)에서 `structure`와 `map` 태스크를 옮겨 적고 `.gitignore`에 `mise.local.toml`을 더해요.
+0.0.4까지의 `pdd init`으로 만든 앱은 다음을 한 번 고쳐요.
+
+1. [템플릿의 `mise.toml.tmpl`](template/swift/mise.toml.tmpl)에서 `structure`와 `map` 태스크를 옮겨 적어요.
+2. `[tools]`의 `http:codemap`을 `http:pdd`로 바꿔요. 적는 법은 [명령](#명령)에 있어요.
+3. `package.json`, `package-lock.json`, `.npmrc`를 지워요.
+4. `.gitignore`에 `mise.local.toml`을 더해요.
 
 ## 일을 맡길 에이전트 고르기
 
@@ -319,9 +308,9 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 | 이름이 `.tmpl`로 끝나는 파일 | `.tmpl`을 떼요 |
 | `__NAME__` | 앱 이름 |
 | `__BUNDLE__` | 번들 ID의 앞부분 |
-| `__PDD_VERSION__` | `pdd init`을 돌린 서버 패키지의 버전. 앱은 같은 버전의 `@moncher-tongtong/pdd`, 스캐너, 플러그인을 받아요 |
+| `__PDD_VERSION__` | `pdd init`을 돌린 PDD의 버전. 앱은 같은 버전의 `pdd`, 스캐너, 플러그인을 받아요 |
 
-`dot-`과 `.tmpl`은 이 저장소에서 git, npm, mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
+`dot-`과 `.tmpl`은 이 저장소에서 git과 mise가 템플릿을 설정으로 읽지 않게 하려고 써요.
 
 앱의 `.swiftlint.yml`에 커스텀 규칙을 더하면 `template/tests/test_swiftlint_rules.py`에 잡을 줄과 두어야 할 줄을 함께 적어요. 하나라도 빠지면 테스트가 실패해요.
 
@@ -488,4 +477,4 @@ open ../.build/mac/Build/Products/Release/PDD.app
    git push origin v0.1.0
    ```
 
-태그가 올라오면 `.github/workflows/release.yml`이 npm 패키지, 스캐너, 맥앱을 만들고, 모두 되면 서버를 npm에, 스캐너와 맥앱을 GitHub Release에 올려요. 태그와 `version`이 다르면 올리지 않아요.
+태그가 올라오면 `.github/workflows/release.yml`이 `pdd`와 스캐너의 묶음, 맥앱을 만들고, 모두 되면 GitHub Release에 올려요. 태그와 `version`이 다르면 올리지 않아요.

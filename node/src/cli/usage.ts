@@ -2,7 +2,6 @@ const USAGE = `쓰는 법:
   pdd init [--platform swift] [--name <이름>] [--bundle <번들 ID>] [--template <폴더>] [--no-install]
                                                빈 폴더에 PDD로 만드는 앱의 뼈대를 깔아요. 템플릿은 이 버전의 태그에서
                                                받고, --template을 주면 그 폴더의 것을 써요
-  pdd start                                    Xcode 워크스페이스를 만들어 열어요
   pdd serve [--port 3000] [--host 127.0.0.1] [--name <도메인>]
                                                맥앱과 iPhone 앱이 붙을 서버를 띄워요. --port 0이면 빈 포트를 고르고,
                                                --host 0.0.0.0이면 같은 네트워크의 기기에도 열어요. IP 주소와

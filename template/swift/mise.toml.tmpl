@@ -26,9 +26,9 @@ node = "24.24.0"
 swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
 periphery = "3.8.0"
-# Swift 코드에서 맵의 구조를 읽는 codemap이에요. package.json의 @moncher-tongtong/pdd와 같은 버전으로 맞춰요.
+# 맵을 검사하는 `pdd`와 Swift 코드에서 맵의 구조를 읽는 `codemap`이 함께 들어 있어요. `pdd`는 위의 node로 돌아요.
 # mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
-"http:codemap" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/codemap-{{ version }}-macos-arm64.tar.gz" }
+"http:pdd" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 
 # ---------------------------------------------------------------------------------------------------
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.
@@ -96,11 +96,11 @@ codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$lates
 description = "코드에서 구조를 읽어 product/map.json과 맞는지 검사해요. 설명이 없거나 코드에 없는 노드가 있으면 실패해요."
 run = """
 set -o pipefail
-mise run --quiet structure | npx --no-install pdd check product/map.json
+mise run --quiet structure | pdd check product/map.json
 """
 
 [tasks.start]
-description = "워크스페이스를 만들어 Xcode로 열어요. `pdd start`가 이 태스크를 불러요."
+description = "워크스페이스를 만들어 Xcode로 열어요."
 depends = ["hooks"]
 run = "tuist generate"
 
