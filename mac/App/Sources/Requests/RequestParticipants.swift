@@ -5,9 +5,9 @@ import SwiftUI
 struct RequestParticipants: View {
   let request: Request
   let workspace: Workspace
-  @State private var errand: Errand<RequestAction> = .init()
 
   var body: some View {
+    let errand = workspace.requestDesk.errand(on: request.id)
     PropertyGroup(title: "참여자 \(request.participants.count)명") {
       ForEach(request.participants, id: \.self) { name in
         PropertyLine(title: "참여자", value: name) { Avatar(name: name) }
@@ -25,7 +25,9 @@ struct RequestParticipants: View {
         }
       }
       .disabled(errand.running != nil)
-      RefusalLabel(reason: errand.refusal).font(.subheadline).padding(.horizontal, 8)
+      RefusalLabel(reason: errand.refusal(of: .join) ?? errand.refusal(of: .leave))
+        .font(.subheadline)
+        .padding(.horizontal, 8)
     }
   }
 }

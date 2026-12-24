@@ -38,11 +38,11 @@ export function RequestPrd({
   }, [editing]);
   const working = chat && <ChatWork chat={chat} />;
   if (!data || data.state === 'new') return working;
-  const { state, problem, prd, version, left } = data;
-  const waiting = tasks?.some(
+  const { state, problem, prd, version, left, waiting } = data;
+  const confirming = tasks?.some(
     (item) => item.requestId === requestId && item.kind === 'prd' && item.state === 'waiting',
   );
-  const shown = state === 'settled' ? waiting && 'waiting' : state;
+  const shown = state === 'settled' ? confirming && 'waiting' : state;
   return (
     <>
       {working}
@@ -52,7 +52,7 @@ export function RequestPrd({
           {shown && (
             <span className="chip">
               {shown === 'writing' && <Spinner />}
-              {shown === 'open' ? UI.prd.leftCount(left.length) : UI.prd.states[shown]}
+              {shown === 'open' ? UI.prd.leftCount(left.length + waiting.length) : UI.prd.states[shown]}
             </span>
           )}
         </summary>
@@ -76,6 +76,12 @@ export function RequestPrd({
               title={UI.prd.left}
               items={left.map((text) => (
                 <li key={text}>{text}</li>
+              ))}
+            />
+            <ListSection
+              title={UI.prd.waiting}
+              items={waiting.map((question) => (
+                <li key={question}>{question}</li>
               ))}
             />
             {prd && (

@@ -11,6 +11,7 @@ import type { Specs } from '../../../utils/shape.util.js';
  * - `built`: 검사를 모두 통과했지만 아직 `main`에 합치지 않았어요.
  * - `merging`: `main`에 합치고 있어요. 그사이 `main`이 바뀌었으면 합친 것을 다시 검사하느라 오래 걸려요.
  * - `merged`: `main`에 합쳐서 맵에도 나와요.
+ * - `canceling`: 취소를 받고, 하던 일이 모두 꺼지기를 기다려요. 꺼지면 `stopped`나 `built`가 돼요.
  * - `stopped`: 만들지 못하고 멈췄어요.
  */
 export const BUILD_STATES = [
@@ -23,6 +24,7 @@ export const BUILD_STATES = [
   'built',
   'merging',
   'merged',
+  'canceling',
   'stopped',
 ] as const;
 

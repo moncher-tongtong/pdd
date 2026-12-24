@@ -19,7 +19,7 @@ const QUESTION = { author: 'agent', mine: false, text: '누구에게 **먼저** 
 /** 서버 대신 `chats`를 차례로, `prds`는 무엇을 보낸 뒤부터 차례로 내놓아요. 하나가 남으면 그것을 되풀이해요. */
 function serve(
   chats: RequestChat[],
-  prds: RequestPrd[] = [{ state: 'new', left: [] }],
+  prds: RequestPrd[] = [{ state: 'new', left: [], waiting: [] }],
 ): { sent: [string, unknown][] } {
   const sent: [string, unknown][] = [];
   const next = (): RequestChat => (chats.length > 1 ? chats.shift()! : chats[0]);
@@ -153,9 +153,9 @@ describe('AI와 이야기하는 패널', () => {
         },
       ],
       [
-        { state: 'new', left: [] },
-        { state: 'writing', writingSince: 1, left: [] },
-        { state: 'open', left, prd: PRD },
+        { state: 'new', left: [], waiting: [] },
+        { state: 'writing', writingSince: 1, left: [], waiting: [] },
+        { state: 'open', left, waiting: ['돈을 받나요?'], prd: PRD },
       ],
     );
     render(<App />);
@@ -167,14 +167,15 @@ describe('AI와 이야기하는 패널', () => {
     await card.findByText('PRD에 옮겨 적고 있어요');
     await card.findByText('정리 중');
     await waitFor(() => expect(screen.queryByText('PRD에 옮겨 적고 있어요')).toBeNull());
-    await card.findByText('정할 것 1개', undefined, { timeout: 2000 });
-    for (const told of ['언제 보내나요?', '한 명에게 보내요.', '테스트로 확인']) card.getByText(told);
+    await card.findByText('정할 것 2개', undefined, { timeout: 2000 });
+    for (const told of ['언제 보내나요?', '돈을 받나요?', '한 명에게 보내요.', '테스트로 확인'])
+      card.getByText(told);
   });
 
   it('PRD로 옮겨 적지 못하면 까닭을 보여 주고 다시 적을 수 있어요', async () => {
     const { sent } = serve(
       [{ state: 'ready', messages: [QUESTION] }],
-      [{ state: 'stopped', problem: '로그인해요', left: [] }],
+      [{ state: 'stopped', problem: '로그인해요', left: [], waiting: [] }],
     );
     render(<App />);
     expect((await screen.findByRole('alert')).textContent).toBe('로그인해요');

@@ -10,8 +10,13 @@ struct RequestProperties: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        BuildActions(request: request, workspace: workspace, place: .properties)
-          .padding(.horizontal, 8)
+        BuildActions(
+          request: request,
+          place: .properties,
+          toaster: workspace.toaster,
+          desk: workspace.requestDesk.build(of: request.id),
+        )
+        .padding(.horizontal, 8)
         VStack(alignment: .leading, spacing: 24) {
           PropertyGroup(title: "속성") {
             PropertyLine(title: "단계", value: request.phase.value1.label) {
@@ -54,7 +59,7 @@ struct RequestProperties: View {
               .textSelection(.enabled)
               .padding(.horizontal, 8)
           }
-          RemoveRequest(request: request, workspace: workspace)
+          RemoveRequest(request: request, desk: workspace.requestDesk)
         }
       }
       .padding(.horizontal, 8)

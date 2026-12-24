@@ -8,6 +8,8 @@ export interface RequestBuildResponse {
   startedAt?: number;
   /** 지금 취소할 수 있는지예요. */
   cancelable: boolean;
+  /** 취소하는 것이 합치기인지예요. 취소를 마치면 만든 것을 다시 볼 차례로 돌아가요. */
+  cancelingMerge?: boolean;
   /** 만들지 못했거나 이어 가지 못하는 까닭이에요. */
   problem?: string;
   /** 만들었지만 아직 `main`에 합치지 않은 까닭이에요. */

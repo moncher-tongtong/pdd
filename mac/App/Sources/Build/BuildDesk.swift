@@ -18,11 +18,13 @@ final class BuildDesk {
   @ObservationIgnored private let server: Server
   @ObservationIgnored private let requests: Feed<[Request]>
 
-  init(id: Request.ID, workspace: Workspace) {
+  init(id: Request.ID, server: Server, requests: Feed<[Request]>) {
     self.id = id
-    server = workspace.server
-    requests = workspace.requests
-    build = .build(of: id, on: workspace.server)
+    self.server = server
+    self.requests = requests
+    build = Feed([.build, .prd, .task]) {
+      try await server.client.getBuild(path: .init(id: id)).ok.body.json
+    }
   }
 
   /// 만들고 합치는 일 가운데 서버가 지금 내놓은 것이에요.

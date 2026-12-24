@@ -10,6 +10,8 @@ struct IdeaRow: View {
       Text(idea.label).layoutPriority(1)
       if let since = idea.summarizingSince {
         BusyNote(text: "AI가 정리하고 있어요", since: since).font(.callout)
+      } else if let trouble = idea.trouble {
+        Text(trouble.firstLine.inlineMarkdown).font(.callout).foregroundStyle(Theme.returned)
       } else {
         Text(idea.summary?.proposal ?? idea.body).font(.callout).foregroundStyle(.secondary)
       }

@@ -13,8 +13,8 @@ struct Entrance: View {
     Group {
       if let visit = session.visit {
         switch visit.state.value1 {
-        case .signedIn: MainWindow(session: session)
-        case .new where session.postponesAccount: MainWindow(session: session)
+        case .signedIn: window
+        case .new where session.postponesAccount: window
         case .new: AccountForm(session: session, purpose: .first)
         case .signedOut: AccountForm(session: session, purpose: .signIn)
         }
@@ -29,5 +29,11 @@ struct Entrance: View {
       }
     }
     .task { await session.follow() }
+  }
+
+  private var window: some View {
+    // 다른 사람이 들어오면 지켜보던 것까지 새로 시작해요.
+    MainWindow(session: session, workspace: session.workspace)
+      .id(ObjectIdentifier(session.workspace))
   }
 }

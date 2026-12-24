@@ -17,6 +17,12 @@ struct PrdEditing: Equatable {
     draft != seen
   }
 
+  /// 저장하는 동안 이어 적은 것을 계속 고쳐요. 보낸 뒤에 고친 칸은 적던 대로 두고, 나머지는 저장한 것으로 채워요.
+  mutating func carryOn(from sent: PrdEditing, to saved: PrdEditing) {
+    seen = sent.draft
+    catchUp(with: saved)
+  }
+
   /// 그사이 바뀐 PRD를 보고 이어서 고쳐요. 내가 고친 칸은 적던 대로 두고, 나머지는 바뀐 것으로 채워요.
   mutating func catchUp(with latest: PrdEditing) {
     let mine = self

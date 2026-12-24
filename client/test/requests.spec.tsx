@@ -98,13 +98,18 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
     if (init?.method === 'PUT') {
       edited = JSON.parse(init.body as string);
       const prd = { ...PRD, excluded: ['영상'] };
-      return { ok: true, status: 200, json: async () => ({ state: 'settled', left: [], prd, version: 4 }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ state: 'settled', left: [], waiting: [], prd, version: 4 }),
+      };
     }
     if (url === 'api/requests/a') {
       removed = true;
       return { ok: true, status: 204 };
     }
-    if (init?.method === 'DELETE') build = { ...WORKING, state: 'merging', cancelable: false };
+    if (init?.method === 'DELETE')
+      build = { ...WORKING, state: 'canceling', cancelingMerge: true, cancelable: false };
     const bodies: Record<string, unknown> = {
       'api/map': { problems: [], map: view() },
       'api/flags': { flags: [], stale: [], notes: [] },
@@ -113,7 +118,7 @@ function serve(requests: { ok: boolean; status: number; json: () => Promise<unkn
       'api/requests/direct': works,
       'api/tasks': tasks,
       'api/requests/a/chat': { state: 'new', messages: [] },
-      'api/requests/a/prd': { state: 'settled', left: [], prd: PRD, version: 3 },
+      'api/requests/a/prd': { state: 'settled', left: [], waiting: [], prd: PRD, version: 3 },
       'api/requests/a/build': { ...build, kept },
       'api/requests/a/build/steps': STEPS,
       'api/requests/a/build/changes': CHANGES,
@@ -351,6 +356,7 @@ describe('PRD 화면', () => {
     fireEvent.click(await made.findByRole('button', { name: '합치기 취소' }));
     const canceling = await made.findByRole<HTMLButtonElement>('button', { name: '취소하는 중' });
     expect(canceling.disabled).toBe(true);
+    made.getByRole('link', { name: '변경 보기' });
     expect(posted).toEqual(['api/requests/a/build/merge']);
   });
 });

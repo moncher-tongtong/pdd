@@ -5,15 +5,15 @@ import SwiftUI
 struct StepsPane: View {
   let request: Request
   let workspace: Workspace
+  let build: Feed<RequestBuild>
   @State private var steps: Feed<[BuildStep]>
-  @State private var build: Feed<RequestBuild>
 
   init(request: Request, workspace: Workspace) {
     self.request = request
     self.workspace = workspace
     let server = workspace.server
     let id = request.id
-    _build = State(initialValue: .build(of: id, on: server))
+    build = workspace.requestDesk.build(of: id).build
     _steps = State(initialValue: Feed([.build]) {
       try await server.client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
         .map { BuildStep($1, id: $0) }
@@ -41,6 +41,5 @@ struct StepsPane: View {
       }
     }
     .task { await steps.follow(workspace.live) }
-    .task { await build.follow(workspace.live) }
   }
 }

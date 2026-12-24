@@ -7,4 +7,8 @@ extension Request {
   func action(_ kind: RequestAction) -> Components.Schemas.StatusActionDto? {
     actions.first { $0.kind.value1 == kind }
   }
+
+  func allows(_ kind: RequestAction) -> Bool {
+    action(kind).map { $0.blocked == nil } ?? false
+  }
 }

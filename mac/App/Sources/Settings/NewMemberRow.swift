@@ -19,6 +19,7 @@ struct NewMemberRow: View {
       }
       .textFieldStyle(.plain)
       .onSubmit(add)
+      .disabled(desk.isSaving(.newMember))
       RefusalLabel(reason: desk.refusals[.newMember])
     }
     .padding(.horizontal, 16)

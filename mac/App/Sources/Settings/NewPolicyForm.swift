@@ -46,7 +46,9 @@ struct NewPolicyForm: View {
       RefusalLabel(reason: desk.refusals[.newPolicy])
       HStack {
         Spacer()
-        Button("취소", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("취소", role: .cancel) { dismiss() }
+          .keyboardShortcut(.cancelAction)
+          .disabled(isSaving)
         Button(action: add) { BusyLabel(title: "더하기", isBusy: isSaving) }
           .buttonStyle(.borderedProminent)
           .keyboardShortcut(.defaultAction)
@@ -55,6 +57,7 @@ struct NewPolicyForm: View {
     }
     .padding(24)
     .frame(width: 440)
+    .interactiveDismissDisabled(isSaving)
     .onAppear { desk.dismissRefusal(.newPolicy) }
   }
 

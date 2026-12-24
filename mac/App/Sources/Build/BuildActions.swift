@@ -11,16 +11,9 @@ struct BuildActions: View {
   }
 
   let request: Request
-  let workspace: Workspace
   let place: Place
-  @State private var desk: BuildDesk
-
-  init(request: Request, workspace: Workspace, place: Place) {
-    self.request = request
-    self.workspace = workspace
-    self.place = place
-    _desk = State(initialValue: BuildDesk(id: request.id, workspace: workspace))
-  }
+  let toaster: Toaster
+  @Bindable var desk: BuildDesk
 
   /// 합치기 전에 묻는 창에서는 까닭도 그 창에서 보여 줘요.
   private var showsRefusal: Binding<Bool> {
@@ -49,10 +42,10 @@ struct BuildActions: View {
       }
     }
     .buttonBorderShape(.capsule)
-    .task { await desk.build.follow(workspace.live) }
     .sheet(isPresented: $desk.isConfirming, onDismiss: desk.errand.dismissRefusal) {
-      MergeSheet(desk: desk, toaster: workspace.toaster)
+      MergeSheet(desk: desk, toaster: toaster)
     }
+    .onDisappear { desk.isConfirming = false }
   }
 
   private var isIdle: Bool {
@@ -61,7 +54,7 @@ struct BuildActions: View {
 
   private var button: some View {
     let action = desk.action(on: request)
-    return BuildButton(phase: request.phase.value1, action: action?.kind.value1, desk: desk)
+    return BuildButton(request: request, action: action?.kind.value1, desk: desk)
       .disabled(action?.blocked != nil || desk.errand.running != nil)
       .popover(isPresented: showsRefusal, arrowEdge: .bottom) {
         RefusalLabel(reason: desk.errand.refusal).padding(14).frame(maxWidth: 360)
@@ -76,7 +69,7 @@ struct BuildActions: View {
         .lineLimit(place == .bar ? 1 : nil)
         .help(blocked)
     }
-    if let build = desk.build.value, build.doing != nil {
+    if let build = desk.build.value, build.doing != nil, request.phase.value1 != .canceling {
       ViewThatFits(in: .horizontal) {
         BusyNote(text: request.phase.value1.label, since: build.startedAt).font(.callout)
         ProgressView().controlSize(.mini)

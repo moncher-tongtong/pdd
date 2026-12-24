@@ -12,6 +12,8 @@ export interface RequestPrdResponse {
   version?: number;
   /** 지금 내가 바로 고칠 수 없는 까닭이에요. */
   locked?: string;
-  /** 만들기 전에 정해야 하는 것이에요. */
+  /** 만들기 전에 이야기해서 정해야 하는 것이에요. */
   left: string[];
+  /** 만들기 전에 역할이나 참여자의 결정을 받아야 하는 물음이에요. 이야기로 정하지 않아요. */
+  waiting: string[];
 }

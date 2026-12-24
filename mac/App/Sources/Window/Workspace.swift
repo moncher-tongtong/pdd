@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import PDDApi
 
@@ -17,7 +18,7 @@ final class Workspace {
   let desk: DecisionDesk
   let map: MapDesk
   let ideaDesk: IdeaDesk
-  let requestDesk: RequestDesk = .init()
+  let requestDesk: RequestDesk
   let composer: Composer
   let toaster: Toaster
   let ideas: Feed<[Idea]>
@@ -29,7 +30,15 @@ final class Workspace {
   private(set) var lastOpened: [Page: String] = [:]
   /// 새로 올리려고 적고 있는 것이에요.
   var composing: Composing?
-  var showsCommands = false
+  /// 명령 메뉴가 뜨면 뒤의 화면이 꺼져요. 그때 적던 칸에 초점이 남아 있으면 명령 메뉴의 칸이 초점을 받지 못해서 먼저 거둬요.
+  var showsCommands = false {
+    willSet {
+      if newValue {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+      }
+    }
+  }
+
   @ObservationIgnored private var chats: [String: ChatDesk] = [:]
 
   init(server: Server) {
@@ -49,6 +58,7 @@ final class Workspace {
     }
     team = Feed([.team]) { try await client.getTeam().ok.body.json }
     ideaDesk = IdeaDesk(server: server, ideas: ideas, toaster: toaster)
+    requestDesk = RequestDesk(server: server, requests: requests, toaster: toaster)
     composer = Composer(server: server, ideas: ideas, requests: requests, toaster: toaster)
   }
 
@@ -140,7 +150,8 @@ final class Workspace {
     case .queued,
          .building,
          .checking,
-         .merging: openRequest(work.id, showing: .steps)
+         .merging,
+         .canceling: openRequest(work.id, showing: .steps)
     }
   }
 

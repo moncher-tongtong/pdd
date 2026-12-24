@@ -1,6 +1,7 @@
 import Observation
+import PDDApi
 
-/// 연 요청에서 무엇을 보고 있는지예요. 다른 요청으로 옮겨 가도 보던 자리를 지켜요.
+/// 연 요청에서 무엇을 보고 있는지와, 요청마다 받은 것과 시킨 일을 들고 있어요. 다른 요청으로 옮겨 가도 보던 자리를 지켜요.
 @MainActor
 @Observable
 final class RequestDesk {
@@ -22,11 +23,56 @@ final class RequestDesk {
 
   var section: Section = .prd
   let panel: SidePanel = .init()
-  /// 요청마다 고치고 있는 PRD예요.
-  var edits: [String: PrdEditing] = [:]
+  /// 지울지 묻고 있는 요청이에요.
+  var removing: Request.ID?
+  @ObservationIgnored private var prds: [Request.ID: PrdDesk] = [:]
+  @ObservationIgnored private var builds: [Request.ID: BuildDesk] = [:]
+  @ObservationIgnored private var errands: [Request.ID: Errand<RequestAction>] = [:]
+
+  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let requests: Feed<[Request]>
+  @ObservationIgnored private let toaster: Toaster
+
+  init(server: Server, requests: Feed<[Request]>, toaster: Toaster) {
+    self.server = server
+    self.requests = requests
+    self.toaster = toaster
+  }
+
+  func prd(of id: Request.ID) -> PrdDesk {
+    let prd = prds[id] ?? PrdDesk(id: id, server: server, toaster: toaster)
+    prds[id] = prd
+    return prd
+  }
+
+  func build(of id: Request.ID) -> BuildDesk {
+    let build = builds[id] ?? BuildDesk(id: id, server: server, requests: requests)
+    builds[id] = build
+    return build
+  }
+
+  /// 참여하거나 그만두고 지우는 일이에요. 속성에서 시키든 명령 메뉴에서 시키든 같은 자리에 보여요.
+  func errand(on id: Request.ID) -> Errand<RequestAction> {
+    let errand = errands[id] ?? Errand()
+    errands[id] = errand
+    return errand
+  }
 
   /// 고치는 양식이 지금 보이는지예요.
-  func isEditing(_ id: String) -> Bool {
-    section == .prd && edits[id] != nil
+  func isEditing(_ id: Request.ID) -> Bool {
+    section == .prd && prd(of: id).editing != nil
+  }
+
+  /// 지운 요청의 것을 버려요. 같은 아이디어를 다시 컨펌하면 같은 id로 다시 시작해요.
+  func forget(_ id: Request.ID) {
+    prds[id] = nil
+    builds[id] = nil
+  }
+
+  /// 연 요청의 PRD와 구현을 서버가 바뀔 때마다 다시 받아요.
+  func follow(_ id: Request.ID, on live: Live) async {
+    async let prd: Void = prd(of: id).feed.follow(live)
+    async let build: Void = build(of: id).build.follow(live)
+    _ = await (prd, build)
   }
 }

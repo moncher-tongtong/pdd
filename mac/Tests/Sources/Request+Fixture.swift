@@ -9,6 +9,7 @@ extension Components.Schemas.RequestStatusDto {
     phase: Components.Schemas.RequestPhase = .drafting,
     group: Components.Schemas.RequestGroup = .drafting,
     actions: [RequestAction] = [],
+    blocked: [RequestAction] = [],
   ) -> Self {
     .init(
       id: id,
@@ -24,7 +25,8 @@ extension Components.Schemas.RequestStatusDto {
       joined: true,
       phase: .init(value1: phase),
       group: .init(value1: group),
-      actions: actions.map { .init(kind: .init(value1: $0)) },
+      actions: actions.map { .init(kind: .init(value1: $0)) }
+        + blocked.map { .init(kind: .init(value1: $0), blocked: "참여자만 할 수 있어요.") },
     )
   }
 }

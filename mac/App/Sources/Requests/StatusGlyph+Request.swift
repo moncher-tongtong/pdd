@@ -14,6 +14,7 @@ extension StatusGlyph {
     case .built: self.init(form: .pie(0.9), color: Theme.passed, label: phase.label)
     case .merging: self.init(form: .pie(0.95), color: Theme.passed, label: phase.label)
     case .merged: self.init(form: .mark("checkmark"), color: Theme.passed, label: phase.label)
+    case .canceling: self.init(form: .mark("xmark"), color: .secondary, label: phase.label)
     case .stopped: self.init(
         form: .mark("exclamationmark"),
         color: Theme.returned,

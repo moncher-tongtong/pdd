@@ -41,6 +41,7 @@ struct PrdSaveBar: View {
           Button(action: cancel) { KeyLabel(title: "취소", keys: "Esc") }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
+            .disabled(isBusy)
           SubmitButton(title: "저장하기", isBusy: isBusy) { await desk.save() }
             .buttonStyle(.borderedProminent)
             .disabled(!desk.isFilled || isBusy)

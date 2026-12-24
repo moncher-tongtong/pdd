@@ -29,7 +29,8 @@ struct StepsTimeline: View {
             ProgressView().controlSize(.mini)
           } content: {
             HStack(spacing: 6) {
-              Text(label(doing))
+              // 만들고 있을 때 방금 한 일은 바로 위에 있어서, 지금이 어느 단계인지를 알려요.
+              Text(build.state.value1 == .queued ? doing.text : request.phase.value1.label)
               if let since = build.startedAt {
                 ElapsedTime(since: since)
               }
@@ -87,17 +88,6 @@ struct StepsTimeline: View {
         .help("맨 아래로", keys: "⌘↓")
         .padding(.bottom, 16)
       }
-    }
-  }
-
-  /// 만들고 있을 때 방금 한 일은 바로 위에 있어서, 지금이 어느 단계인지를 알려요.
-  private func label(_ doing: Components.Schemas.BuildDoingDto) -> String {
-    if build.isCanceling {
-      "취소하는 중"
-    } else if build.state.value1 == .queued {
-      doing.text
-    } else {
-      request.phase.value1.label
     }
   }
 }

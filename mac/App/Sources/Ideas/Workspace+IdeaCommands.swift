@@ -47,13 +47,13 @@ extension Workspace {
         title: "아이디어 수정",
         glyph: .symbol("pencil"),
         shortcut: "E",
-      ) { desk.editing = idea }),
+      ) { desk.edits[idea.id] = Draft(idea) }),
       (.remove, PaletteCommand(
         id: "remove",
         section: .now,
         title: "아이디어 지우기",
         glyph: .symbol("trash"),
-      ) { desk.asksRemoval = true }),
+      ) { desk.removing = idea.id }),
     ]
     return commands.filter { idea.allows($0.action) }.map(\.command)
   }

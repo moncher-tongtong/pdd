@@ -61,4 +61,28 @@ struct LiveTests {
     #expect(feed.problem == nil)
     #expect(live.status == .connected)
   }
+
+  @Test
+  func `그만 잇다가 다시 이어도 이어졌을 때 한 번만 받아요`() async throws {
+    let live = Live(server: fake.server)
+    let feed = notices(["task"])
+    for (count, ids) in [["a"], ["b"]].enumerated() {
+      try answer(ids)
+      let window = Task {
+        async let run: Void = live.run()
+        async let follow: Void = feed.follow(live)
+        _ = await (run, follow)
+      }
+      while fake.receivedCount(of: "getLive") == count {
+        await Task.yield()
+      }
+      await wait(until: feed, holds: ids)
+      try answer(["next"])
+      fake.tell(.task)
+      await wait(until: feed, holds: ["next"])
+      window.cancel()
+      await window.value
+      #expect(fake.receivedCount(of: "getTasks") == (count + 1) * 2)
+    }
+  }
 }

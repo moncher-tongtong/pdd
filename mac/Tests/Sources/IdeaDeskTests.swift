@@ -77,4 +77,34 @@ struct IdeaDeskTests {
     workspace.open("a", on: .ideas)
     #expect(workspace.ideaCommands.map(\.id) == ["join", "idea a"])
   }
+
+  @Test
+  func `고치던 글은 아이디어마다 남고, 저장해야 사라져요`() async throws {
+    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
+    let desk = workspace.ideaDesk
+    let draft = Draft(label: "기록", body: "달력으로 보고 싶어요.")
+    desk.edits["a"] = draft
+    workspace.open("b", on: .ideas)
+    try fake.refuse("putIdea", status: 409, because: "이미 컨펌했어요.")
+    await desk.saveEdit(of: "a")
+    #expect(desk.edits == ["a": draft])
+    #expect(desk.refusal(of: .edit, on: "a") == "이미 컨펌했어요.")
+    try fake.answer("putIdea", with: Idea.fixture(id: "a"))
+    await desk.saveEdit(of: "a")
+    #expect(desk.edits.isEmpty)
+  }
+
+  @Test
+  func `지우면 목록으로 돌아가지만, 지우는 동안 다른 곳으로 갔으면 그 자리에 둬요`() async throws {
+    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
+    try fake.answer("deleteIdea", status: 204, with: "")
+    workspace.open("a", on: .ideas)
+    await workspace.ideaDesk.remove(.fixture(id: "a"), from: workspace)
+    #expect(workspace.trail.current == Spot(page: .ideas))
+    workspace.open("b", on: .ideas)
+    fake.whileAnswering("deleteIdea") { await workspace.go(to: .map) }
+    await workspace.ideaDesk.remove(.fixture(id: "b"), from: workspace)
+    #expect(workspace.trail.current == Spot(page: .map))
+    #expect(workspace.ideas.value?.isEmpty == true)
+  }
 }

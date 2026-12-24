@@ -19,6 +19,7 @@ struct NewRoleRow: View {
         }
         .disabled(label.isBlank)
       }
+      .disabled(desk.isSaving(.newRole))
       RefusalLabel(reason: desk.refusals[.newRole])
     }
     .padding(.horizontal, 16)

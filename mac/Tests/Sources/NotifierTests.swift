@@ -72,4 +72,21 @@ struct NotifierTests {
     async let _: Void = notifier.follow(NoticeWatch(third), in: other)
     await wait(untilCount: 5)
   }
+
+  @Test
+  func `같은 프로젝트를 두 창에서 열어도 한 번만 알리고, 앞 창에서 보고 있으면 알리지 않아요`() async throws {
+    let front = NoticeWatch(try await workspace(waiting: 1))
+    let behind = NoticeWatch(try await workspace(waiting: 1))
+    behind.workspace.go(to: .map)
+    front.isFront = true
+    async let _: Void = notifier.follow(front, in: shop)
+    async let _: Void = notifier.follow(behind, in: shop)
+    async let _: Void = notifier.follow(NoticeWatch(workspace(waiting: 1)), in: other)
+    await wait(untilCount: 2)
+    #expect(!notifier.isNews(.init(project: shop, notice: .fixture(id: "seen"))))
+    #expect(notifier.isNews(.init(project: other, notice: .fixture(id: "seen"))))
+    front.workspace.go(to: .ideas)
+    #expect(notifier.isNews(.init(project: shop, notice: .fixture(id: "new"))))
+    #expect(!notifier.isNews(.init(project: shop, notice: .fixture(id: "new"))))
+  }
 }

@@ -32,7 +32,7 @@ struct NarrowWindowTests {
     Scene("PRD 목록") { $0.go(to: .requests) },
     Scene("PRD", asks: ["getPrd"]) { $0.openRequest("a", showing: .prd) },
     Scene("PRD 고치기", asks: ["getPrd"]) {
-      $0.requestDesk.edits["a"] = PrdEditing(prd)
+      $0.requestDesk.prd(of: "a").editing = PrdEditing(prd)
       $0.openRequest("a", showing: .prd)
     },
     Scene("구현 과정", asks: ["getBuild", "getBuildSteps"]) { $0.openRequest("a", showing: .steps) },
@@ -62,6 +62,7 @@ struct NarrowWindowTests {
     )),
     version: 1,
     left: ["글자 크기마다 붙일 이름"],
+    waiting: ["모든 버튼의 색을 초록으로 바꿀까요?"],
   )
 
   private let fake: FakeServer = .init()

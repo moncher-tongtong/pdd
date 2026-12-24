@@ -24,4 +24,16 @@ export class SqliteRequestPrdRepository extends RequestPrdRepository {
     // 물음을 역할에게 넘기기 전에 적은 PRD에는 asks가 없어요.
     return row && { version: row.id as number, prd: { asks: [], ...JSON.parse(row.body as string) } as Prd };
   }
+
+  beginWriting(requestId: string): void {
+    this.database.run('INSERT OR IGNORE INTO prd_writing (request_id) VALUES (?)', requestId);
+  }
+
+  endWriting(requestId: string): void {
+    this.database.run('DELETE FROM prd_writing WHERE request_id = ?', requestId);
+  }
+
+  isWriting(requestId: string): boolean {
+    return this.database.all('SELECT 1 FROM prd_writing WHERE request_id = ?', requestId).length > 0;
+  }
 }

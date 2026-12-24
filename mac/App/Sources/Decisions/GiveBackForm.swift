@@ -24,6 +24,12 @@ struct GiveBackForm: View {
     }
     .padding(16)
     .frame(width: 360)
+    // 팝오버에 있는 버튼은 ⌘ 단축키를 듣지 못할 때가 있어서 여기서 들어요.
+    .onKeyPress(.return, phases: .down) { press in
+      guard press.modifiers.contains(.command), !reason.isBlank else { return .ignored }
+      send(reason)
+      return .handled
+    }
     .onAppear { isFocused = true }
   }
 

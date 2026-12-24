@@ -21,7 +21,9 @@ struct PasswordForm: View {
       RefusalLabel(reason: session.errand.refusal)
       HStack {
         Spacer()
-        Button("취소", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("취소", role: .cancel) { dismiss() }
+          .keyboardShortcut(.cancelAction)
+          .disabled(isBusy)
         Button(action: change) { BusyLabel(title: "바꾸기", isBusy: isBusy) }
           .buttonStyle(.borderedProminent)
           .keyboardShortcut(.defaultAction)
@@ -30,6 +32,7 @@ struct PasswordForm: View {
     }
     .padding(24)
     .frame(width: 380)
+    .interactiveDismissDisabled(isBusy)
     .onAppear { session.errand.dismissRefusal() }
   }
 

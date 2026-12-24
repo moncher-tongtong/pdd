@@ -45,11 +45,12 @@ struct RemoveRequestTests {
       prd: .init(value1: blank),
       version: 1,
       left: [],
+      waiting: [],
     )
-    workspace.requestDesk.edits["a"] = PrdEditing(prd)
+    workspace.requestDesk.prd(of: "a").editing = PrdEditing(prd)
     #expect(workspace.requestDesk.isEditing("a"))
     await errand.remove(.fixture(), from: workspace)
-    #expect(workspace.requestDesk.edits.isEmpty)
+    #expect(!workspace.requestDesk.isEditing("a"))
   }
 
   @Test

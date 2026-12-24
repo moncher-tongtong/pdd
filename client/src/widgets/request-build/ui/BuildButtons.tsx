@@ -26,7 +26,7 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
   const merge = usePostBuildMerge({ mutation });
   const cancel = useDeleteBuild({ mutation });
   if (!data || data.state === 'none') return null;
-  const { state, doing, cancelable, locked, toSee = [] } = data;
+  const { state, doing, cancelable, cancelingMerge, locked, toSee = [] } = data;
   const sending = build.isPending || merge.isPending || cancel.isPending;
   const disabled = sending || !!locked;
   const error = build.error ?? merge.error ?? cancel.error;
@@ -39,7 +39,11 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
           title={locked}
           onClick={() => cancel.mutate({ id: requestId })}
         >
-          {!cancelable ? UI.build.canceling : state === 'merging' ? UI.build.cancelMerge : UI.build.cancel}
+          {state === 'canceling'
+            ? UI.build.states.canceling
+            : state === 'merging'
+              ? UI.build.cancelMerge
+              : UI.build.cancel}
         </ActionButton>
       )}
       {(state === 'ready' || state === 'stopped') && (
@@ -71,7 +75,7 @@ export function BuildButtons({ requestId, open }: { requestId: string; open?: Bu
           onClose={() => setAsking(false)}
         />
       )}
-      {(state === 'built' || state === 'merging' || state === 'merged') && (
+      {(state === 'built' || state === 'merging' || cancelingMerge || state === 'merged') && (
         <PanelLink
           icon={FileDiff}
           label={UI.build.seeChanges}

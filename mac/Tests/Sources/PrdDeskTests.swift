@@ -31,12 +31,13 @@ struct PrdDeskTests {
       )),
       version: version,
       left: left,
+      waiting: [],
     )
   }
 
   private func editing(_ prd: RequestPrd) async throws -> PrdDesk {
     try fake.answer("getPrd", with: prd)
-    let desk = PrdDesk(requestId: "a", workspace: workspace)
+    let desk = workspace.requestDesk.prd(of: "a")
     await desk.feed.refresh()
     desk.edit()
     return desk
@@ -98,20 +99,18 @@ struct PrdDeskTests {
   func `다른 곳에 다녀와도 적던 것이 남아 있어요`() async throws {
     let desk = try await editing(written(version: 1))
     desk.editing?.draft.can = "인사말을 골라요."
-    #expect(PrdDesk(requestId: "a", workspace: workspace).editing == desk.editing)
-    #expect(PrdDesk(requestId: "b", workspace: workspace).editing == nil)
+    #expect(workspace.requestDesk.prd(of: "b").editing == nil)
+    #expect(workspace.requestDesk.prd(of: "a").editing == desk.editing)
   }
 
   @Test
-  func `더한 줄의 꼭 적어야 하는 칸이 비어 있으면 보내지 않아요`() async throws {
+  func `더한 줄의 꼭 적어야 하는 칸이 비어 있으면 저장할 수 없어요`() async throws {
     let desk = try await editing(written(version: 1))
-    try fake.answer("putPrd", with: written(version: 2))
+    #expect(desk.isFilled)
     desk.editing?.draft.screens.append(.init(value: .init(label: "글자 크기 고르기", place: " ")))
-    await desk.save()
-    #expect(fake.receivedCount(of: "putPrd") == 0)
+    #expect(!desk.isFilled)
     desk.editing?.draft.screens.removeAll()
-    await desk.save()
-    #expect(fake.receivedCount(of: "putPrd") == 1)
+    #expect(desk.isFilled)
   }
 
   @Test
@@ -137,5 +136,21 @@ struct PrdDeskTests {
     #expect(workspace.requestDesk.isEditing("a"))
     workspace.requestDesk.section = .steps
     #expect(!workspace.requestDesk.isEditing("a"))
+  }
+
+  @Test
+  func `저장하는 동안 이어 적은 글은 남아서 저장한 PRD 위에 이어 고쳐요`() async throws {
+    let desk = try await editing(written(version: 1))
+    desk.editing?.draft.can = "인사말을"
+    try fake.answer("putPrd", with: written(version: 2, hypothesis: "서버가 다듬었어요."))
+    fake.whileAnswering("putPrd") {
+      await MainActor.run { desk.editing?.draft.can = "인사말을 골라요." }
+    }
+    await desk.save()
+    let editing = try #require(desk.editing)
+    #expect(editing.draft.can == "인사말을 골라요.")
+    #expect(editing.draft.hypothesis == "서버가 다듬었어요.")
+    #expect(editing.version == 2)
+    #expect(editing.isChanged)
   }
 }

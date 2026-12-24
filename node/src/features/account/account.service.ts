@@ -58,7 +58,7 @@ export class AccountService {
     const project = basename(process.cwd());
     if (member && this.accountRepository.isEmpty()) return { state: 'new', project };
     const { name, email } = this.teamService.member(member) ?? {};
-    return name ? { state: 'signed-in', project, name, email } : { state: 'signed-out', project };
+    return name ? { state: 'signed-in', project, member, name, email } : { state: 'signed-out', project };
   }
 
   /** 첫 계정이거나 초대받았을 때만 만들어요. 이미 계정이 있는 사람이 초대받으면 비밀번호를 새로 정해요. */

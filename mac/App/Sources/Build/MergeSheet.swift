@@ -54,7 +54,7 @@ struct MergeSheet: View {
         }
         .buttonStyle(.borderedProminent)
         .keyboardShortcut(.defaultAction)
-        .disabled(desk.errand.running != nil)
+        .disabled(desk.build.value == nil || desk.errand.running != nil)
       }
     }
     .padding(20)

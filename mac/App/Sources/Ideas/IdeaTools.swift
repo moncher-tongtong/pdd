@@ -11,14 +11,14 @@ struct IdeaTools: ToolbarContent {
     ToolbarItemGroup {
       if let edit = idea.action(.edit), let remove = idea.action(.remove) {
         Menu("더 보기", systemImage: "ellipsis") {
-          Button { desk.editing = idea } label: {
+          Button { desk.edits[idea.id] = Draft(idea) } label: {
             Text("수정…")
             if let blocked = edit.blocked {
               Text(blocked)
             }
           }
           .disabled(edit.blocked != nil)
-          Button(role: .destructive) { desk.asksRemoval = true } label: {
+          Button(role: .destructive) { desk.removing = idea.id } label: {
             Text("지우기…")
             if let blocked = remove.blocked {
               Text(blocked)

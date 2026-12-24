@@ -16,19 +16,33 @@ final class Session {
   }
 
   /// 아직 서버에 묻지 못했으면 없어요.
-  private(set) var visit: Visit?
+  private(set) var visit: Visit? {
+    didSet {
+      guard let member = visit?.member else { return }
+      if let owner, owner != member {
+        workspace = Workspace(server: server)
+      }
+      owner = member
+    }
+  }
+
   private(set) var problem: String?
+  /// 로그인이 풀려도 남아 있어서, 같은 사람이 돌아오면 적던 것부터 이어 써요. 다른 사람이 들어오면 새로 만들어요.
+  private(set) var workspace: Workspace
   /// 계정을 만들지 않고 둘러보기로 했어요.
   var postponesAccount = false
   let server: Server
   let errand: Errand<Deed> = .init()
 
+  /// `workspace`를 쓰던 사람이에요. 계정이 없이 둘러보고 있으면 없어요.
+  @ObservationIgnored private var owner: String?
   @ObservationIgnored private let signedOut: AsyncStream<Void>
 
   init(server: (_ onSignedOut: @escaping @Sendable () -> Void) -> Server) {
     let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     signedOut = stream
     self.server = server { continuation.yield() }
+    workspace = Workspace(server: self.server)
   }
 
   /// 서버가 답할 때까지 묻고, 로그인이 풀릴 때마다 다시 물어요.

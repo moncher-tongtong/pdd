@@ -31,11 +31,16 @@ final class NoticeWatch {
     await received
   }
 
-  /// 알릴 것만 골라요. 처음 받은 것은 창을 열기 전부터 있던 것이라 고르지 않고, 지금 보고 있는 자리의 일도 고르지 않아요.
+  /// 사람이 이 창에서 그 일을 지금 보고 있는지예요.
+  func isShowing(_ notice: Notice) -> Bool {
+    isFront && workspace.shows(notice)
+  }
+
+  /// 새로 생긴 것만 골라요. 처음 받은 것은 창을 열기 전부터 있던 것이라 고르지 않아요.
   func pick(from notices: [Notice]) -> [Notice] {
     let ids = Set(notices.map(\.id))
     defer { known = ids.union(known ?? []) }
     guard let known else { return [] }
-    return notices.filter { !known.contains($0.id) && !(isFront && workspace.shows($0)) }
+    return notices.filter { !known.contains($0.id) }
   }
 }

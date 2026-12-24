@@ -384,7 +384,14 @@ describe('확정한 PRD 만들기', () => {
     builds.start('a');
     builds.start('b');
     await asked(1);
-    expect(builds.cancel('a')).toMatchObject({ state: 'building', cancelable: false });
+    const canceling = {
+      state: 'canceling',
+      cancelable: false,
+      doing: { text: '하던 일을 취소하고 있어요.' },
+    };
+    expect(builds.cancel('a')).toMatchObject(canceling);
+    turns[0].step({ kind: 'say', text: '꺼지기 전에 한 말' });
+    expect(builds.find('a')).toMatchObject(canceling);
     expect(() => builds.cancel('a')).toThrow(ConflictException);
     await asked(2);
     expect(turns[1].turn.requestId).toBe('b');
@@ -406,7 +413,7 @@ describe('확정한 PRD 만들기', () => {
     checks = [{ problem: '충돌했어요' }];
     builds.merge('a');
     await asked(2);
-    builds.cancel('a');
+    expect(builds.cancel('a')).toMatchObject({ state: 'canceling', cancelingMerge: true });
     await vi.waitFor(() => expect(state()).toBe('built'));
     expect(builds.find('a').held).toBe('합치기를 취소했어요.');
     expect(await builds.changes('a')).toMatchObject([{ path: 'main..a' }]);
