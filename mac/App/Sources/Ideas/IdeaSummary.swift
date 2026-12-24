@@ -41,12 +41,20 @@ struct IdeaSummary: View {
 private struct SummaryLine: View {
   let title: String
   let text: String?
+  @Narrow private var isNarrow
 
   var body: some View {
     if let text {
-      GridRow {
+      let line = Group {
         Text(title).foregroundStyle(.secondary)
         Text(text).font(.title3).lineSpacing(5)
+      }
+      Group {
+        if isNarrow {
+          VStack(alignment: .leading, spacing: 4) { line }
+        } else {
+          GridRow { line }
+        }
       }
       .accessibilityElement(children: .combine)
     }

@@ -5,10 +5,14 @@ struct NewRoleRow: View {
   let desk: TeamDesk
   @State private var label = ""
   @FocusState private var isNaming: Bool
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    let row = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(spacing: 8))
     VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 8) {
+      row {
         TextField("역할 이름", text: $label)
           .textFieldStyle(.plain)
           .focused($isNaming)

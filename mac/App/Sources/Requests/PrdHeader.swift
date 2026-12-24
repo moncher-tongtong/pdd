@@ -52,7 +52,7 @@ struct PrdHeader: View {
             symbol: Page.map.symbol,
           )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.plain))
         .help("기능 맵에서 보기")
       }
     }

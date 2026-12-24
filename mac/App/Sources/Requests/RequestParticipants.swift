@@ -10,7 +10,7 @@ struct RequestParticipants: View {
     let errand = workspace.requestDesk.errand(on: request.id)
     PropertyGroup(title: "참여자 \(request.participants.count)명") {
       ForEach(request.participants, id: \.self) { name in
-        PropertyLine(title: "참여자", value: name) { Avatar(name: name) }
+        PropertyLine(title: "참여자", value: name, showsTitle: false) { Avatar(name: name) }
       }
       Group {
         if request.action(.join) != nil {

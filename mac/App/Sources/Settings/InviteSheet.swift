@@ -30,7 +30,7 @@ struct InviteSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    SheetForm(width: 440, padding: 24, spacing: 18) {
       VStack(alignment: .leading, spacing: 6) {
         Text(isReset ? "\(name) 님의 비밀번호 다시 정하기" : "\(name) 님 초대하기")
           .font(.title2.weight(.semibold))
@@ -68,13 +68,12 @@ struct InviteSheet: View {
         Text(guide).foregroundStyle(.secondary)
       }
       .fixedSize(horizontal: false, vertical: true)
+    } actions: {
       HStack {
         Spacer()
         Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
       }
     }
-    .padding(24)
-    .frame(width: 440)
   }
 }
 

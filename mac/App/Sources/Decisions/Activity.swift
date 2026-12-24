@@ -11,7 +11,8 @@ struct Activity: View {
       Divider().overlay(Theme.hairline)
       Text("활동").font(.headline)
       HStack(spacing: 8) {
-        Image(systemName: "sparkle").font(.caption).frame(width: 18).foregroundStyle(.secondary)
+        Image(systemName: "sparkle").font(.caption).glyphColumn(width: 18)
+          .foregroundStyle(.secondary)
           .accessibilityHidden(true)
         Text("AI가 올렸어요")
         AgoText(date: createdAt)

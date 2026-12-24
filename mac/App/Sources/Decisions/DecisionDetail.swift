@@ -16,7 +16,7 @@ struct DecisionDetail: View {
             Button { workspace.openRequest(of: decision) } label: {
               KeyLabel(title: "PRD 열기", keys: "↩")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.touch(.borderless))
           }
           DetailTitle(text: decision.label)
           if decision.state != .waiting {
@@ -32,10 +32,7 @@ struct DecisionDetail: View {
         Activity(createdAt: decision.createdAt, votes: decision.votes)
       }
       .textSelection(.enabled)
-      .frame(maxWidth: 680, alignment: .leading)
-      .padding(.horizontal, 36)
-      .padding(.vertical, 24)
-      .frame(maxWidth: .infinity)
+      .readingColumn()
     }
     .safeAreaBar(edge: .bottom) {
       if decision.state == .waiting {

@@ -6,6 +6,7 @@ struct DeployToggle: View {
   let request: Request
   let workspace: Workspace
   @State private var errand: Errand<RequestAction> = .init()
+  @Fitted private var iconWidth = 18
 
   private var blocked: String? {
     request.action(.deploy)?.blocked
@@ -22,7 +23,7 @@ struct DeployToggle: View {
       Toggle(isOn: isOn) {
         HStack(spacing: 10) {
           Image(systemName: "bolt")
-            .frame(width: 18)
+            .glyphColumn(width: 18)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
           Text("즉시 배포")
@@ -41,7 +42,7 @@ struct DeployToggle: View {
         RefusalLabel(reason: errand.refusal)
       }
       .font(.subheadline)
-      .padding(.leading, 28)
+      .padding(.leading, iconWidth + 10)
     }
     .padding(.horizontal, 8)
     .padding(.vertical, 6)

@@ -4,7 +4,7 @@ import SwiftUI
 struct SidePanelView<Properties: View>: ViewModifier {
   let requestId: String
   let chatTitle: String
-  let panel: SidePanel
+  @Bindable var panel: SidePanel
   let workspace: Workspace
   @ContentBuilder let properties: Properties
 
@@ -12,19 +12,23 @@ struct SidePanelView<Properties: View>: ViewModifier {
     content
       .modifier(
         SideColumn(
-          isOpen: panel.isOpen,
+          title: panel.kind == .chat ? chatTitle : "속성",
+          isOpen: $panel.isOpen,
           width: panel.kind == .chat
             ? 300 ... 400
             : 280 ... 280,
         ) {
           switch panel.kind {
-          case .properties: properties.id(requestId)
+          case .properties: properties.id(requestId).presentationDetents([.medium, .large])
 
           case .chat:
             HStack(spacing: 0) {
-              Theme.hairline.frame(width: 1).ignoresSafeArea()
+              if workspace.arrangement == .sidebar {
+                Theme.hairline.frame(width: 1).ignoresSafeArea()
+              }
               ChatPane(requestId: requestId, workspace: workspace)
             }
+            .presentationDetents([.large])
           }
         }
       )

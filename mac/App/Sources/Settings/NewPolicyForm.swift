@@ -19,7 +19,7 @@ struct NewPolicyForm: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    SheetForm(width: 440, padding: 24) {
       Text("결정 더하기").font(.title2.weight(.semibold))
       VStack(alignment: .leading, spacing: 10) {
         TextField("결정 이름", text: $label, prompt: Text("결정 이름. 예: 디자인")).fieldBox()
@@ -44,6 +44,7 @@ struct NewPolicyForm: View {
         }
       }
       RefusalLabel(reason: desk.refusals[.newPolicy])
+    } actions: {
       HStack {
         Spacer()
         Button("취소", role: .cancel) { dismiss() }
@@ -55,8 +56,6 @@ struct NewPolicyForm: View {
           .disabled(!canAdd)
       }
     }
-    .padding(24)
-    .frame(width: 440)
     .interactiveDismissDisabled(isSaving)
     .onAppear { desk.dismissRefusal(.newPolicy) }
   }

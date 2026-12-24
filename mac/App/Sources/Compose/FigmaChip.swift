@@ -13,7 +13,7 @@ struct FigmaChip: View {
           .frame(maxWidth: 260, alignment: .leading)
           .fixedSize()
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.touch(.plain))
       .popover(isPresented: $isWriting, arrowEdge: .bottom) {
         VStack(alignment: .leading, spacing: 8) {
           TextField(
@@ -30,6 +30,7 @@ struct FigmaChip: View {
         }
         .padding(14)
         .frame(width: 380)
+        .presentationCompactAdaptation(.popover)
       }
       if !address.isBlank {
         DetachButton(title: "Figma 떼기") { address = "" }

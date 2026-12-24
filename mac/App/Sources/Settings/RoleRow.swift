@@ -23,7 +23,11 @@ struct RoleRow: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .confirmationDialog("\(role.label) 역할을 지울까요?", isPresented: $isRemoving) {
+    .confirmationDialog(
+      "\(role.label) 역할을 지울까요?",
+      isPresented: $isRemoving,
+      titleVisibility: .visible,
+    ) {
       Button("지우기", role: .destructive) { Task { await desk.remove(role) } }
     } message: {
       Text(holders.isEmpty ? "맡은 사람이 없어요." : "맡은 사람에게서도 빠져요: \(holders.joined(separator: ", "))")

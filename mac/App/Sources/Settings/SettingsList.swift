@@ -2,7 +2,8 @@ import SwiftUI
 
 /// 설정의 묶음을 골라요. J와 K, 화살표로도 옮겨요.
 struct SettingsList: View {
-  let current: SettingsSection
+  /// 옆에 펼쳐 둔 묶음이에요. 목록만 보이면 없어요.
+  let current: SettingsSection?
   let open: (SettingsSection) -> Void
   @Environment(\.nearbyHost) private var nearbyHost
 
@@ -17,9 +18,16 @@ struct SettingsList: View {
         ForEach(group.sections, id: \.self) { section in
           Button { open(section) } label: {
             HStack(spacing: 8) {
-              Image(systemName: section.symbol).frame(width: 16).foregroundStyle(.secondary)
+              Image(systemName: section.symbol).glyphColumn().foregroundStyle(.secondary)
                 .accessibilityHidden(true)
               Text(section.title)
+              if current == nil {
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.footnote.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+                  .accessibilityHidden(true)
+              }
             }
           }
           .buttonStyle(.quietRow(isSelected: section == current))
@@ -27,7 +35,7 @@ struct SettingsList: View {
       }
       Spacer()
     }
-    .padding(.horizontal, 10)
+    .padding(.horizontal, current == nil ? 12 : 10)
     .onKey { key in
       switch key {
       case "j",
@@ -42,7 +50,7 @@ struct SettingsList: View {
 
   private func move(by offset: Int) {
     let sections = groups.flatMap(\.sections)
-    guard let index = sections.firstIndex(of: current) else { return }
+    guard let index = sections.firstIndex(where: { $0 == current }) else { return }
     if sections.indices.contains(index + offset) {
       open(sections[index + offset])
     }

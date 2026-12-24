@@ -10,8 +10,8 @@ struct DecisionProgress: View {
     if let doing = decision.doing {
       BusyNote(text: doing)
     } else if decision.kind == .prd, let request = workspace.request(decision.requestId) {
-      HStack(spacing: 8) {
-        StatusGlyph(request.phase.value1)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        StatusGlyph(request.phase.value1).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
         Text(request.phase.value1.label)
         if let note = request.note?.value1 {
           RequestNote(note: note)

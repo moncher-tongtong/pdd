@@ -11,7 +11,7 @@ struct PasswordForm: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    SheetForm(width: 380, padding: 24) {
       Text("비밀번호 바꾸기").font(.title2.weight(.semibold))
       VStack(spacing: 10) {
         SecureField("지금 비밀번호", text: $current).textContentType(.password).fieldBox()
@@ -19,6 +19,7 @@ struct PasswordForm: View {
       }
       .textFieldStyle(.plain)
       RefusalLabel(reason: session.errand.refusal)
+    } actions: {
       HStack {
         Spacer()
         Button("취소", role: .cancel) { dismiss() }
@@ -30,8 +31,6 @@ struct PasswordForm: View {
           .disabled(current.isEmpty || next.isEmpty || isBusy)
       }
     }
-    .padding(24)
-    .frame(width: 380)
     .interactiveDismissDisabled(isBusy)
     .onAppear { session.errand.dismissRefusal() }
   }

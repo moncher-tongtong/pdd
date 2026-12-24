@@ -14,12 +14,12 @@ struct IdeaEditor: View {
 
   var body: some View {
     let isBusy = desk.errand.running?.action == .edit
-    VStack(alignment: .leading, spacing: 16) {
+    SheetForm(width: 750, narrowTitle: "아이디어 고치기", isDivided: true) {
       Text("저장하면 AI가 다시 정리해요. 의견과 참여자는 그대로예요.")
         .font(.callout)
         .foregroundStyle(.secondary)
       DraftFields(draft: draft, kind: .idea).disabled(isBusy)
-      Theme.hairline.frame(height: 1).padding(.horizontal, -20)
+    } actions: {
       HStack(spacing: 10) {
         RefusalLabel(reason: desk.refusal(of: .edit, on: idea.id))
         Spacer()
@@ -34,8 +34,6 @@ struct IdeaEditor: View {
         .disabled(!draft.wrappedValue.isReady || isBusy)
       }
     }
-    .padding(20)
-    .frame(width: 750)
     .interactiveDismissDisabled(isBusy)
   }
 }

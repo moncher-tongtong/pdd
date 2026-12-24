@@ -10,7 +10,7 @@ struct PropertyButton: View {
   var body: some View {
     Button { Task { await perform() } } label: {
       HStack(spacing: 10) {
-        Image(systemName: symbol).frame(width: 18).accessibilityHidden(true)
+        Image(systemName: symbol).glyphColumn(width: 18).accessibilityHidden(true)
         BusyLabel(title: title, isBusy: isBusy)
       }
     }

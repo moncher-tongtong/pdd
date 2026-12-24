@@ -6,14 +6,12 @@ struct AppearanceSettings: View {
 
   var body: some View {
     SettingsCard {
-      SettingsRow(title: "화면 밝기", guide: "이 Mac에서 여는 모든 창에 적용해요.") {
+      SettingsRow(title: "화면 밝기", guide: "이 \(Device.name)에서 여는 모든 창에 적용해요.") {
         Picker("화면 밝기", selection: $appearance) {
           ForEach(Appearance.allCases, id: \.self) { Text($0.label) }
         }
-        .labelsHidden()
-        .fixedSize()
+        .menuLine()
       }
     }
-    .onChange(of: appearance) { appearance.apply() }
   }
 }

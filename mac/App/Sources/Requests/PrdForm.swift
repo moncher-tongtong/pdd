@@ -5,6 +5,7 @@ import SwiftUI
 struct PrdForm: View {
   let editing: PrdEditing
   let desk: PrdDesk
+  @Narrow private var isNarrow
 
   /// 저장하거나 그만두면 고치던 것이 사라져서, 화면이 바뀌기 전까지는 마지막 것을 보여 줘요.
   private var draft: Binding<PrdDraft> {
@@ -12,18 +13,20 @@ struct PrdForm: View {
   }
 
   var body: some View {
+    let ruleLine = isNarrow
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+      : AnyLayout(WrapRow(alignment: .top))
     VStack(alignment: .leading, spacing: 28) {
       field(.can, draft.can, prompt: "누가 무엇을 할 수 있게 되는지 적어요")
       field(.hypothesis, draft.hypothesis, prompt: "만들면 무엇이 달라질지 적어요")
       rows(.rules, draft.rules, blank: .init(text: "", check: .init(value1: .test))) { rule in
-        WrapRow(alignment: .top) {
+        ruleLine {
           TextField("꼭 지켜야 하는 것", text: rule.text, axis: .vertical).fieldBox()
             .frame(minWidth: 160)
           Picker("확인하는 방법", selection: rule.check.value1) {
             ForEach(RuleCheck.allCases, id: \.self) { Text($0.label) }
           }
-          .labelsHidden()
-          .fixedSize()
+          .menuLine()
           .padding(.top, 4)
         }
       }

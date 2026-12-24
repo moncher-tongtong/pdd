@@ -18,6 +18,7 @@ struct QuorumRow: View {
           onDecrement: count > 1 ? { change(by: -1) } : nil,
         )
         .monospacedDigit()
+        .fixedSize()
       }
       RefusalLabel(reason: desk.refusals[.quorum])
         .padding(.horizontal, 16)

@@ -4,6 +4,7 @@ import SwiftUI
 /// 한 사람이 내린 결정이에요. 적은 말이 있으면 아래에 붙여요.
 struct ActivityVote: View {
   let vote: Decision.Vote
+  @Fitted private var faceSize = 18
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -21,7 +22,7 @@ struct ActivityVote: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(12)
           .raisedBox(cornerRadius: 8)
-          .padding(.leading, 26)
+          .padding(.leading, faceSize + 8)
       }
     }
   }

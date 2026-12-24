@@ -21,17 +21,16 @@ struct IdeaConfirmation: View {
         .keyboardShortcut(.return, modifiers: [.shift, .command])
         .disabled(confirm.blocked != nil || desk.errand.running != nil)
         .help("컨펌하기", keys: "⇧⌘↩")
-        Text(confirm.blocked ?? "컨펌하면 AI와 PRD를 쓰기 시작해요.")
+        Text(confirm.blocked ?? "컨펌하면 AI와 PRD를 쓰기 시작해요.").foregroundStyle(.secondary)
         RefusalLabel(reason: desk.refusal(of: .confirm, on: idea.id))
       } else if let name = idea.confirmedBy {
         Button { workspace.openChat(of: idea.id) } label: {
           Text("PRD 보기").frame(maxWidth: .infinity)
         }
-        Text("\(name) 님이 컨펌했어요. 이제 PRD에서 이어 가요.")
+        Text("\(name) 님이 컨펌했어요. 이제 PRD에서 이어 가요.").foregroundStyle(.secondary)
       }
     }
     .controlSize(.large)
     .font(.callout)
-    .foregroundStyle(.secondary)
   }
 }

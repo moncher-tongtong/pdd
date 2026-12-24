@@ -8,7 +8,7 @@ struct ThreadHead: View {
   var at: Double?
 
   var body: some View {
-    HStack(spacing: 6) {
+    TextRow(spacing: 6) {
       Text(name).fontWeight(.medium)
       if !deed.isEmpty {
         Text(deed).foregroundStyle(.secondary)

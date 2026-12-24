@@ -1,9 +1,8 @@
-import AppKit
 import Observation
 import PDDApi
 import UserNotifications
 
-/// 새로 생긴 일을 Mac 알림으로 띄우고, 누르면 그 프로젝트의 창에서 열어요. 앱에 하나만 있어요.
+/// 새로 생긴 일을 시스템 알림으로 띄우고, 누르면 그 프로젝트의 창에서 열어요. 앱에 하나만 있어요.
 @MainActor
 @Observable
 final class Notifier: NSObject {
@@ -101,10 +100,10 @@ final class Notifier: NSObject {
       }
   }
 
-  /// 알림을 켰으면 내가 결정할 일의 수를 Dock 아이콘에 보여 줘요.
+  /// 알림을 켰으면 내가 결정할 일의 수를 앱 아이콘에 보여 줘요.
   func followBadge() async {
     for await count in Observations({ self.isOn ? self.decisionCount : 0 }) {
-      NSApp.dockTile.badgeLabel = count > 0 ? count.formatted() : nil
+      await AppIcon.badge(count)
     }
   }
 

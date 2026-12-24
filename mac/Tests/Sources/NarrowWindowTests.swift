@@ -176,8 +176,12 @@ struct NarrowWindowTests {
     // 대화가 속성보다 넓어서, 펼쳐 두면 본문이 가장 좁아요.
     workspace.requestDesk.panel.show(.chat)
     scene.open(workspace)
-    let page = PageView(session: Session { _ in fake.server }, workspace: workspace)
-      .environment(\.nearbyHost, OpenHost())
+    let page = PageView(
+      spot: workspace.trail.current,
+      session: Session { _ in fake.server },
+      workspace: workspace,
+    )
+    .environment(\.nearbyHost, OpenHost())
     // 창의 최소 폭 900에서 사이드바의 최대 폭 320을 뺀 폭이에요.
     let (width, cut) = try await measure(page, offered: 580, after: scene.asks)
     #expect(width <= 580)

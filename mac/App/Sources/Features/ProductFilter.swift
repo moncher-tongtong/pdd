@@ -1,0 +1,28 @@
+import PDDApi
+import SwiftUI
+
+/// 사이드바가 없는 배치에서 볼 제품을 추려요.
+struct ProductFilter: View {
+  let workspace: Workspace
+
+  var body: some View {
+    let spot = workspace.root(of: .features)
+    if spot.page == .features {
+      Menu("제품 추리기", systemImage: "line.3.horizontal.decrease") {
+        Picker(
+          "제품",
+          selection: Binding { spot.item } set: {
+            workspace.go(to: Spot(page: .features, item: $0))
+          },
+        ) {
+          Text("모든 제품").tag(String?.none)
+          ForEach(workspace.map.map?.products ?? []) { product in
+            Text(product.label).tag(String?.some(product.id))
+          }
+        }
+        .pickerStyle(.inline)
+      }
+      .symbolVariant(spot.item == nil ? .none : .fill)
+    }
+  }
+}

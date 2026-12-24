@@ -48,6 +48,7 @@ struct DecisionProperties: View {
               PropertyLine(
                 title: need.label,
                 value: "\(need.label) \(need.done.formatted())/\(need.count.formatted())",
+                showsTitle: false,
               ) {
                 Avatar(name: need.label)
               }

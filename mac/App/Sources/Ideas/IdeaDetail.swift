@@ -25,6 +25,7 @@ struct IdeaDetail: View {
 
   var body: some View {
     let desk = workspace.ideaDesk
+    @Bindable var panel = desk.panel
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
         VStack(alignment: .leading, spacing: 10) {
@@ -32,6 +33,9 @@ struct IdeaDetail: View {
           RefusalLabel(reason: desk.refusal(of: .remove, on: idea.id))
         }
         IdeaSummary(idea: idea, desk: desk)
+        if workspace.arrangement == .tabs {
+          IdeaConfirmation(idea: idea, workspace: workspace)
+        }
         DetailSection(title: "처음 적은 것") {
           Text(idea.body).font(.title3).lineSpacing(5)
         }
@@ -39,10 +43,7 @@ struct IdeaDetail: View {
         IdeaThread(idea: idea, desk: desk)
       }
       .textSelection(.enabled)
-      .frame(maxWidth: 680, alignment: .leading)
-      .padding(.horizontal, 36)
-      .padding(.vertical, 24)
-      .frame(maxWidth: .infinity)
+      .readingColumn()
     }
     .scrollPosition($scroll)
     .safeAreaBar(edge: .bottom) {
@@ -52,8 +53,9 @@ struct IdeaDetail: View {
         }
       }
     }
-    .modifier(SideColumn(isOpen: desk.panel.isOpen, width: 280 ... 280) {
+    .modifier(SideColumn(title: "속성", isOpen: $panel.isOpen, width: 280 ... 280) {
       IdeaProperties(idea: idea, workspace: workspace)
+        .presentationDetents([.medium, .large])
     })
     .toolbar { IdeaTools(idea: idea, desk: desk) }
     .onKey { key in
@@ -62,7 +64,11 @@ struct IdeaDetail: View {
       return true
     }
     .sheet(isPresented: isEditing) { IdeaEditor(idea: idea, desk: desk) }
-    .confirmationDialog("이 아이디어를 지울까요?", isPresented: isRemoving) {
+    .confirmationDialog(
+      "이 아이디어를 지울까요?",
+      isPresented: isRemoving,
+      titleVisibility: .visible,
+    ) {
       Button("지우기", role: .destructive) {
         Task { await desk.remove(idea, from: workspace) }
       }

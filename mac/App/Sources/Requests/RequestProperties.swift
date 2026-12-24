@@ -10,19 +10,25 @@ struct RequestProperties: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        BuildActions(
-          request: request,
-          place: .properties,
-          toaster: workspace.toaster,
-          desk: workspace.requestDesk.build(of: request.id),
-        )
-        .padding(.horizontal, 8)
+        if workspace.arrangement == .sidebar {
+          BuildActions(
+            request: request,
+            place: .properties,
+            toaster: workspace.toaster,
+            desk: workspace.requestDesk.build(of: request.id),
+          )
+          .padding(.horizontal, 8)
+        }
         VStack(alignment: .leading, spacing: 24) {
           PropertyGroup(title: "속성") {
             PropertyLine(title: "단계", value: request.phase.value1.label) {
               StatusGlyph(request.phase.value1)
             }
-            PropertyLine(title: "시작한 사람", value: "\(request.author) 님이 시작") {
+            PropertyLine(
+              title: "시작한 사람",
+              value: "\(request.author) 님이 시작",
+              showsTitle: false,
+            ) {
               Avatar(name: request.author)
             }
             PropertyDate(
@@ -37,8 +43,12 @@ struct RequestProperties: View {
               }
             }
             if let figma = request.figma.flatMap(URL.init(string:)) {
-              PropertyLine(title: figma.absoluteString, value: "Figma 화면") { openURL(figma)
-              } icon: {
+              PropertyLine(
+                title: figma.absoluteString,
+                value: "Figma 화면",
+                open: { openURL(figma) },
+                showsTitle: false,
+              ) {
                 Image(systemName: "rectangle.on.rectangle.angled").accessibilityHidden(true)
               }
             }
@@ -65,5 +75,6 @@ struct RequestProperties: View {
       .padding(.horizontal, 8)
       .padding(.vertical, 16)
     }
+    .modifier(RemovalDialog(request: request, workspace: workspace, isInProperties: true))
   }
 }

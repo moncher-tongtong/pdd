@@ -10,7 +10,7 @@ struct IdeaParticipants: View {
     let running = desk.errand.running?.action
     PropertyGroup(title: "참여자 \(idea.participants.count)명") {
       ForEach(idea.participants, id: \.self) { name in
-        PropertyLine(title: "참여자", value: name) { Avatar(name: name) }
+        PropertyLine(title: "참여자", value: name, showsTitle: false) { Avatar(name: name) }
       }
       Group {
         if idea.allows(.join) {

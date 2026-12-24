@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 목록과 고른 결정이에요. 옆 패널까지 펼쳐서 좁아지면 목록을 감추고 읽던 것을 보여 줘요.
+/// 목록과 고른 결정이에요. 옆 패널까지 펼쳐서 좁아지면 목록을 감추고 읽던 것을 보여 줘요. 탭 배치에서는 목록 위로 밀려 들어온 것이라 결정만 보여요.
 struct DecisionColumns: View {
   let decision: Decision
   let workspace: Workspace
@@ -8,8 +8,8 @@ struct DecisionColumns: View {
   var body: some View {
     GeometryReader { geometry in
       HStack(spacing: 0) {
-        if geometry.size.width >= 620 {
-          DecisionList(desk: workspace.desk)
+        if workspace.arrangement == .sidebar, geometry.size.width >= 620 {
+          DecisionList(workspace: workspace)
             .overlay {
               if workspace.desk.shown.isEmpty {
                 Text(workspace.desk.tab.emptyLabel).foregroundStyle(.secondary)

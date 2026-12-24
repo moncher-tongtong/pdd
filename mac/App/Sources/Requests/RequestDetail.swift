@@ -6,18 +6,17 @@ struct RequestDetail: View {
   let request: Request
   let workspace: Workspace
   let desk: RequestDesk
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @Narrow private var isNarrow
 
-  private var isRemoving: Binding<Bool> {
-    Binding { desk.removing == request.id } set: { isRemoving in
-      if !isRemoving {
-        desk.removing = nil
-      }
+  private var bar: AnyLayout {
+    if typeSize.isAccessibilitySize {
+      AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+    } else if isNarrow {
+      AnyLayout(HStackLayout(spacing: 6))
+    } else {
+      AnyLayout(WrapRow(alignment: .center))
     }
-  }
-
-  private var warning: String {
-    let gone = "PRD와 AI와 나눈 이야기, 만들던 코드가 사라지고 되살릴 수 없어요."
-    return request.direct ? gone : "\(gone) 아이디어와 의견은 남아서 다듬은 뒤 다시 컨펌할 수 있어요."
   }
 
   var body: some View {
@@ -31,17 +30,19 @@ struct RequestDetail: View {
     .id(request.id)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .safeAreaBar(edge: .top) {
-      WrapRow(alignment: .center) {
-        HStack(spacing: 6) {
+      bar {
+        PillRow {
           ForEach(RequestDesk.Section.allCases, id: \.self) { section in
             Button(section.label) { desk.section = section }
               .buttonStyle(.pill(isSelected: section == desk.section))
               .help(section.label, keys: "⌥⌘\(section.number)")
           }
         }
-        .fixedSize()
+        .fixedSize(horizontal: !isNarrow, vertical: false)
+        .layoutPriority(1)
         HStack {
-          if !desk.panel.isShowing(.properties) {
+          // 탭 배치에서는 속성이 본문을 덮는 시트라서 여기에만 둬요.
+          if workspace.arrangement == .tabs || !desk.panel.isShowing(.properties) {
             BuildActions(
               request: request,
               place: .bar,
@@ -51,6 +52,7 @@ struct RequestDetail: View {
             .id(request.id)
           }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
       }
       .padding(.horizontal, 20)
       .padding(.vertical, 8)
@@ -65,13 +67,6 @@ struct RequestDetail: View {
     })
     .navigationTitle(request.label)
     .task(id: request.id) { await desk.follow(request.id, on: workspace.live) }
-    .confirmationDialog("‘\(request.label)’ PRD를 지울까요?", isPresented: isRemoving) {
-      Button("지우기", role: .destructive) {
-        Task { await desk.errand(on: request.id).remove(request, from: workspace) }
-      }
-      Button("취소", role: .cancel) {}
-    } message: {
-      Text(warning)
-    }
+    .modifier(RemovalDialog(request: request, workspace: workspace, isInProperties: false))
   }
 }

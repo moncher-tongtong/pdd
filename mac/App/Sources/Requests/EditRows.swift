@@ -8,6 +8,8 @@ struct EditRows<Value: Equatable, Fields: View>: View {
   let blank: Value
   @ContentBuilder let fields: (Binding<Value>) -> Fields
   @FocusState private var focused: UUID?
+  /// 빼는 버튼이 옆 칸의 첫 줄과 나란해지는 만큼이에요.
+  private let drop: Double = Device.hitSize == nil ? 7 : 12
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -18,14 +20,14 @@ struct EditRows<Value: Equatable, Fields: View>: View {
             rows.removeAll { $0.id == row.id }
           }
           .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
+          .buttonStyle(.touch(.borderless))
           .help("\(title) 빼기")
-          .padding(.top, 7)
+          .padding(.top, drop)
         }
         .onSubmit { add(after: row.id) }
       }
       Button("\(title) 더하기", systemImage: "plus") { add(after: rows.last?.id) }
-        .buttonStyle(.borderless)
+        .buttonStyle(.touch(.borderless))
     }
     .submitScope()
   }

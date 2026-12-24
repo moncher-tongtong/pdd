@@ -7,23 +7,33 @@ struct GiveBackForm: View {
   let send: (String) -> Void
   @State private var reason = ""
   @FocusState private var isFocused: Bool
+  @Low private var isLow
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .trailing, spacing: 12) {
+    SheetForm(width: 360, padding: 16, spacing: 12, narrowTitle: "돌려보내기") {
       TextField(prompt, text: $reason, axis: .vertical)
         .lineLimit(3 ... 8)
         .focused($isFocused)
+        .bezeled()
         .onSubmit {
           if !reason.isBlank {
             send(reason)
           }
         }
-      Button(kind == .prd ? "고칠 것 보내기" : "대화로 돌려보내기") { send(reason) }
-        .keyboardShortcut(.defaultAction)
-        .disabled(reason.isBlank)
+    } actions: {
+      HStack {
+        // 낮은 화면에서는 시트가 화면을 다 덮어서 바깥을 눌러 닫을 수 없어요.
+        if isLow {
+          Button("취소", role: .cancel) { dismiss() }
+        }
+        Spacer()
+        Button(kind == .prd ? "고칠 것 보내기" : "대화로 돌려보내기") { send(reason) }
+          .mainButton()
+          .keyboardShortcut(.defaultAction)
+          .disabled(reason.isBlank)
+      }
     }
-    .padding(16)
-    .frame(width: 360)
     // 팝오버에 있는 버튼은 ⌘ 단축키를 듣지 못할 때가 있어서 여기서 들어요.
     .onKeyPress(.return, phases: .down) { press in
       guard press.modifiers.contains(.command), !reason.isBlank else { return .ignored }

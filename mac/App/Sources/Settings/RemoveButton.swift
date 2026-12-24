@@ -8,7 +8,7 @@ struct RemoveButton: View {
   var body: some View {
     Button(title, systemImage: "trash", action: remove)
       .labelStyle(.iconOnly)
-      .buttonStyle(.borderless)
+      .buttonStyle(.touch(.borderless))
       .tint(.secondary)
       .help(title)
   }

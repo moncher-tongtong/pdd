@@ -7,20 +7,23 @@ struct FeatureRow: View {
   let showsProduct: Bool
 
   var body: some View {
-    HStack(spacing: 10) {
-      RuleGlyph(state: entry.state).frame(width: 16)
-      Text(entry.feature.label).layoutPriority(1)
-      Text(entry.feature.text).font(.callout).foregroundStyle(.secondary)
-      Spacer(minLength: 12)
-      FlagChips(flags: entry.feature.flags)
+    ListLine {
+      RuleGlyph(state: entry.state).glyphColumn()
+    } title: {
+      Text(entry.feature.label)
+    } note: {
+      Text(entry.feature.text).foregroundStyle(.secondary)
+    } details: {
+      WideOnly { FlagChips(flags: entry.feature.flags) }
       if showsProduct {
         Chip(text: entry.feature.product.label, symbol: "shippingbox")
       }
+    } tail: {
       Text(entry.feature.ruleCount == 0 ? "" : "규칙 \(entry.feature.ruleCount)개")
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .monospacedDigit()
-        .frame(width: 60, alignment: .trailing)
+        .tailColumn(width: 60)
     }
     .accessibilityElement(children: .combine)
   }

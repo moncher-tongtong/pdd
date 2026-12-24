@@ -10,7 +10,7 @@ struct PrdLine: View {
       Image(systemName: symbol)
         .font(.callout)
         .foregroundStyle(.tertiary)
-        .frame(width: 16)
+        .glyphColumn()
         .accessibilityHidden(true)
       Text(text)
     }

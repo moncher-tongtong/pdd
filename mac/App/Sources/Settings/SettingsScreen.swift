@@ -1,54 +1,41 @@
 import SwiftUI
 
-/// 왼쪽에서 묶음을 고르고 오른쪽에서 바꿔요.
+/// 왼쪽에서 묶음을 고르고 오른쪽에서 바꿔요. 탭 배치에서는 묶음의 목록만 보이고, 고른 묶음이 그 위로 밀려 들어와요.
 struct SettingsScreen: View {
   let session: Session
   let workspace: Workspace
-  @Environment(\.nearbyHost) private var nearbyHost
+  /// 연 묶음의 이름이에요.
+  let opened: String?
 
-  private var section: SettingsSection {
-    workspace.trail.current.item.flatMap(SettingsSection.init) ?? .account
+  private var section: SettingsSection? {
+    opened.flatMap(SettingsSection.init)
   }
 
   var body: some View {
-    HStack(spacing: 0) {
-      SettingsList(current: section, open: open).frame(width: 200)
-      Theme.hairline.frame(width: 1).ignoresSafeArea()
-      ScrollView {
-        VStack(alignment: .leading, spacing: 20) {
-          Text(section.title).font(.title.weight(.semibold))
-          switch section {
-          case .account: AccountSettings(session: session)
-
-          case .appearance: AppearanceSettings()
-
-          case .notices: NoticeSettings()
-
-          case .people: TeamSettings(workspace: workspace) {
-              PeopleSettings(team: $0, desk: $1, workspace: workspace)
-            }
-
-          case .roles: TeamSettings(workspace: workspace) { RoleSettings(team: $0, desk: $1) }
-
-          case .deciders: TeamSettings(workspace: workspace) { DeciderSettings(team: $0, desk: $1) }
-
-          case .agent: AgentSettings(workspace: workspace)
-
-          case .nearby:
-            if let nearbyHost {
-              NearbySettings(host: nearbyHost, session: session, workspace: workspace)
-            }
-          }
+    Group {
+      switch workspace.arrangement {
+      case .sidebar:
+        let section = section ?? .account
+        HStack(spacing: 0) {
+          SettingsList(current: section, open: open).frame(width: 200)
+          Theme.hairline.frame(width: 1).ignoresSafeArea()
+          SettingsPane(section: section, session: session, workspace: workspace).id(section)
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .padding(.horizontal, 36)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
+        .navigationTitle(section.title)
+
+      case .tabs:
+        if let section {
+          SettingsPane(section: section, session: session, workspace: workspace)
+            .navigationTitle(section.title)
+        } else {
+          ScrollView {
+            SettingsList(current: nil) { workspace.open($0.rawValue, on: .settings) }
+          }
+          .navigationTitle(Page.settings.title)
+        }
       }
-      .id(section)
     }
     .endsEditingOutside()
-    .navigationTitle(section.title)
   }
 
   /// 묶음을 고르지 않고 설정에 들어오면 첫 묶음이 보여요. 첫 묶음을 다른 자리로 세면 뒤로 가도 그대로 보여요.

@@ -9,7 +9,7 @@ struct ReplyButton: View {
     Button { Task { await desk.askForReply() } } label: {
       BusyLabel(title: title, isBusy: desk.errand.running == .reply)
     }
-    .buttonStyle(.borderedProminent)
+    .mainButton()
     .buttonBorderShape(.capsule)
     .disabled(desk.errand.running != nil)
   }

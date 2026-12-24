@@ -6,7 +6,7 @@ struct PrdHeading: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Image(systemName: part.symbol).frame(width: 18).accessibilityHidden(true)
+      Image(systemName: part.symbol).glyphColumn(width: 18).accessibilityHidden(true)
       Text(part.title)
     }
     .font(.callout.weight(.medium))

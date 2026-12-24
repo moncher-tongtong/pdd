@@ -5,13 +5,17 @@ import SwiftUI
 struct ProductHead: View {
   let product: Components.Schemas.ProductViewDto
   let workspace: Workspace
+  @Narrow private var isNarrow
 
   private var line: Components.Schemas.LineDto? {
     workspace.map.map?.lines.first { $0.id == product.line }
   }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 16) {
+    let layout = isNarrow
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+    layout {
       VStack(alignment: .leading, spacing: 4) {
         Text(product.problem).lineSpacing(3)
         if let line {
@@ -22,7 +26,7 @@ struct ProductHead: View {
         }
       }
       .textSelection(.enabled)
-      Spacer(minLength: 0)
+      .frame(maxWidth: .infinity, alignment: .leading)
       Button("맵에서 보기") { workspace.open("product:\(product.id)", on: .map) }
         .buttonStyle(.pill(isSelected: false))
         .fixedSize()

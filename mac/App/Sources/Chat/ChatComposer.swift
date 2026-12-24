@@ -4,6 +4,8 @@ import SwiftUI
 struct ChatComposer: View {
   @Bindable var desk: ChatDesk
   @FocusState private var isFocused: Bool
+  /// 마지막으로 누른 것이 줄을 바꾸는 ⇧Return인지예요.
+  @State private var breaksLine = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -14,7 +16,7 @@ struct ChatComposer: View {
           .lineLimit(1 ... 10)
           .lineSpacing(3)
           .focused($isFocused)
-          .onSubmit { Task { await desk.say() } }
+          .onSubmit(submit)
           .onKeyPress(keys: [.return], action: pressReturn)
           .onKeyPress(.escape) {
             isFocused = false
@@ -30,12 +32,13 @@ struct ChatComposer: View {
         }
       }
       .labelStyle(.iconOnly)
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.touch(.borderedProminent))
       .buttonBorderShape(.circle)
     }
     .padding(.leading, 14)
     .padding(.trailing, 8)
     .padding(.vertical, 8)
+    .fieldRoom { isFocused = true }
     .glassEffect(in: .rect(cornerRadius: 20))
     .padding(12)
     .focusedValue(desk)
@@ -47,18 +50,24 @@ struct ChatComposer: View {
     }
   }
 
-  private func pressReturn(_ press: KeyPress) -> KeyPress.Result {
-    guard
-      press.modifiers.contains(.shift),
-      let editor = NSApp.currentEvent?.window?.firstResponder as? NSTextView
-    else {
-      // 보내지 못하는 동안 그대로 두면 적던 글이 모두 골라져서, 다음 글자를 누를 때 지워져요.
-      return desk.isReplying ? .handled : .ignored
+  /// iPad의 자판에서는 ⇧Return으로 줄을 바꾼 뒤에도 불리고, 불린 뒤에는 칸이 초점을 잃어요.
+  private func submit() {
+    if breaksLine {
+      breaksLine = false
+    } else {
+      Task { await desk.say() }
     }
-    // 조합하던 글자를 먼저 확정해야 줄을 바꿀 때 사라지지 않아요.
-    editor.inputContext?.discardMarkedText()
-    editor.unmarkText()
-    editor.insertNewlineIgnoringFieldEditor(nil)
-    return .handled
+    isFocused = true
+  }
+
+  private func pressReturn(_ press: KeyPress) -> KeyPress.Result {
+    if press.modifiers.contains(.shift) {
+      #if !os(macOS)
+      breaksLine = true
+      #endif
+      return LineBreak.insert()
+    }
+    // 보내지 못하는 동안 그대로 두면 적던 글이 모두 골라져서, 다음 글자를 누를 때 지워져요.
+    return desk.isReplying ? .handled : .ignored
   }
 }

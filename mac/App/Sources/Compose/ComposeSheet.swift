@@ -5,28 +5,37 @@ struct ComposeSheet: View {
   let composing: Composing
   let workspace: Workspace
   @Environment(\.dismiss) private var dismiss
+  @Narrow private var isNarrow
 
   var body: some View {
     @Bindable var composer = workspace.composer
     let isBusy = composer.errand.running != nil
-    VStack(alignment: .leading, spacing: 16) {
+    SheetForm(width: 750, isDivided: true) {
       HStack(spacing: 6) {
-        ForEach(Composing.Kind.allCases, id: \.self) { kind in
-          Button(kind.label, systemImage: kind.symbol) { workspace.composing?.kind = kind }
-            .buttonStyle(.pill(isSelected: kind == composing.kind))
-            .disabled(isBusy)
+        PillRow {
+          ForEach(Composing.Kind.allCases, id: \.self) { kind in
+            Button(kind.label, systemImage: kind.symbol) { workspace.composing?.kind = kind }
+              .buttonStyle(.pill(isSelected: kind == composing.kind))
+              .disabled(isBusy)
+          }
         }
-        Text(composing.kind.guide).font(.callout).foregroundStyle(.secondary).padding(.leading, 6)
+        .layoutPriority(1)
+        if !isNarrow {
+          guide.padding(.leading, 6)
+        }
         Spacer()
         Button("닫기", systemImage: "xmark") { dismiss() }
           .labelStyle(.iconOnly)
-          .buttonStyle(.plain)
+          .buttonStyle(.touch(.plain))
           .foregroundStyle(.secondary)
           .keyboardShortcut(.cancelAction)
           .disabled(isBusy)
       }
+      if isNarrow {
+        guide
+      }
       DraftFields(draft: $composer.draft, kind: composing.kind).disabled(isBusy)
-      Theme.hairline.frame(height: 1).padding(.horizontal, -20)
+    } actions: {
       HStack {
         RefusalLabel(reason: composer.errand.refusal)
         Spacer()
@@ -35,10 +44,12 @@ struct ComposeSheet: View {
           .disabled(!composer.draft.isReady || isBusy)
       }
     }
-    .padding(20)
-    .frame(width: 750)
     .interactiveDismissDisabled(isBusy)
     .onAppear { composer.open(at: composing.place) }
+  }
+
+  private var guide: some View {
+    Text(composing.kind.guide).font(.callout).foregroundStyle(.secondary)
   }
 
   private func submit() async {

@@ -25,6 +25,8 @@ struct SavedField: View {
     }
     .padding(.horizontal, 6)
     .padding(.vertical, 4)
+    .frame(minHeight: Device.hitSize)
+    .fieldRoom { isFocused = true }
     .background(isHovered && isEnabled ? Theme.hovered : .clear, in: .rect(cornerRadius: 6))
     .overlay {
       if isFocused {
@@ -32,6 +34,7 @@ struct SavedField: View {
       }
     }
     .onHover { isHovered = $0 }
+    .followsTyping(while: isFocused)
   }
 
   private var field: some View {

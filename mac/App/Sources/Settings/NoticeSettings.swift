@@ -19,20 +19,20 @@ struct NoticeSettings: View {
   var body: some View {
     SettingsCard {
       SettingsRow(
-        title: "Mac 알림",
-        guide: "AI가 답하거나 결정할 일이 올라오면 알려요. Dock 아이콘에는 내가 결정할 일의 수를 보여 줘요.",
+        title: "\(Device.name) 알림",
+        guide: SystemNotices.guide,
       ) {
-        Toggle("Mac 알림", isOn: isOn).toggleStyle(.switch).labelsHidden()
+        Toggle("\(Device.name) 알림", isOn: isOn).toggleStyle(.switch).labelsHidden()
       }
       if notifier.isWanted, notifier.permission == .asking {
-        SettingsRow(title: "허락을 기다리고 있어요", guide: "화면 오른쪽 위에 뜬 물음에서 허용을 눌러요.") {
+        SettingsRow(title: "허락을 기다리고 있어요", guide: SystemNotices.askingGuide) {
           ProgressView().controlSize(.small)
         }
       }
       if notifier.isWanted, notifier.permission == .blocked {
         SettingsRow(
           title: "시스템이 PDD의 알림을 막고 있어요",
-          guide: "시스템 설정의 알림에서 PDD를 고르고 ‘알림 허용’을 켜면 바로 알리기 시작해요.",
+          guide: SystemNotices.blockedGuide,
         ) {
           Button("시스템 설정 열기", action: openSystemSettings)
         }
@@ -41,8 +41,7 @@ struct NoticeSettings: View {
   }
 
   private func openSystemSettings() {
-    let pane = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-    if let url = URL(string: "\(pane)?id=\(Bundle.main.bundleIdentifier ?? "")") {
+    if let url = SystemNotices.settings {
       openURL(url)
     }
   }

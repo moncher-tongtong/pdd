@@ -11,7 +11,7 @@ struct InviteButton: View {
     if account.opened {
       Button("\(member.name)의 비밀번호 다시 정하기", systemImage: "key", action: invite)
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
+        .buttonStyle(.touch(.borderless))
         .tint(.secondary)
         .help("비밀번호를 잊었을 때 다시 정할 코드를 만들어요")
     } else {

@@ -28,7 +28,7 @@ struct WaitingDecisions: View {
           }
           Spacer(minLength: 12)
           if decision.mine {
-            Text("결정하러 가기").font(.callout)
+            WideOnly { Text("결정하러 가기").font(.callout) }
           }
           Image(systemName: "chevron.right")
             .font(.caption.weight(.semibold))
@@ -45,7 +45,7 @@ struct WaitingDecisions: View {
         }
         .contentShape(.rect)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.touch(.plain))
     }
   }
 

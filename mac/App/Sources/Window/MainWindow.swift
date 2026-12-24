@@ -11,7 +11,7 @@ struct MainWindow: View {
       Sidebar(session: session, workspace: workspace)
         .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
     } detail: {
-      PageView(session: session, workspace: workspace)
+      PageView(spot: workspace.trail.current, session: session, workspace: workspace)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.surface)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)

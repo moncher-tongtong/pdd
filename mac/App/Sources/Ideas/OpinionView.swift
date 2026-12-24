@@ -24,7 +24,7 @@ struct OpinionView: View {
           Button { Task { await desk.toggle(opinion, on: idea.id) } } label: {
             BusyLabel(title: opinion.dropped ? "다시 넣기" : "빼기", isBusy: isBusy)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.touch(.plain))
           .font(.callout)
           .foregroundStyle(.secondary)
           .disabled(desk.errand.running != nil)

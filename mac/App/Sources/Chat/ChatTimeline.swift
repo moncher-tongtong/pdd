@@ -23,7 +23,7 @@ struct ChatTimeline: View {
             hiddenCount = max(0, hiddenCount - 60)
             position.scrollTo(id: first.id, anchor: .bottom)
           }
-          .buttonStyle(.borderless)
+          .buttonStyle(.touch(.borderless))
           .frame(maxWidth: .infinity)
         }
         ForEach(shown) { ChatRow(line: $0) }
@@ -51,7 +51,7 @@ struct ChatTimeline: View {
     .overlay(alignment: .bottom) {
       if !isAtEnd {
         Button("맨 아래로", systemImage: "arrow.down") { position.scrollTo(edge: .bottom) }
-          .buttonStyle(.glass)
+          .buttonStyle(.touch(.glass))
           .tint(nil)
           .buttonBorderShape(.capsule)
           .padding(.bottom, 12)

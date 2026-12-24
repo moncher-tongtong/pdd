@@ -8,7 +8,7 @@ struct DetachButton: View {
   var body: some View {
     Button(title, systemImage: "xmark.circle.fill", action: detach)
       .labelStyle(.iconOnly)
-      .buttonStyle(.plain)
+      .buttonStyle(.touch(.plain))
       .foregroundStyle(.secondary)
       .help(title)
   }

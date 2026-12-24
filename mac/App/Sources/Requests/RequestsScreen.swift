@@ -4,6 +4,7 @@ import SwiftUI
 /// PRD를 쓰고 만들고 합치는 요청이에요. 하나를 열면 그 안을 봐요.
 struct RequestsScreen: View {
   let workspace: Workspace
+  let opened: Request.ID?
 
   private var groups: [ListGroup<Request>] {
     Components.Schemas.RequestGroup.allCases.compactMap { group in
@@ -15,18 +16,29 @@ struct RequestsScreen: View {
   var body: some View {
     let groups = groups
     let requests = groups.flatMap(\.items)
-    if let request = requests.first(where: { $0.id == workspace.trail.current.item }) {
+    if let request = requests.first(where: { $0.id == opened }) {
       RequestDetail(request: request, workspace: workspace, desk: workspace.requestDesk)
         .modifier(OpenedItem(
           ids: requests.map(\.id),
           workspace: workspace,
           isEditing: workspace.requestDesk.isEditing(request.id),
         ))
+    } else if opened != nil, workspace.arrangement == .tabs, workspace.requests.value != nil {
+      ContentUnavailableView {
+        Text("PRD를 찾을 수 없어요")
+      } description: {
+        Text("지워졌거나 아직 받아 오지 못했어요.")
+      }
+      .navigationTitle(Page.requests.title)
     } else if !requests.isEmpty {
       GroupedList(groups, last: workspace.lastOpened[.requests]) { request in
         workspace.open(request.id, on: .requests)
       } row: { request in
         RequestRow(request: request)
+      } actions: { request in
+        Button("AI와 이야기하기", systemImage: "bubble.left.and.text.bubble.right") {
+          workspace.openChat(of: request.id)
+        }
       }
       .navigationTitle(Page.requests.title)
       .toolbar {

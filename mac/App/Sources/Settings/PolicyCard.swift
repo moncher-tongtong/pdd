@@ -37,7 +37,11 @@ struct PolicyCard: View {
     .padding(.horizontal, 10)
     .padding(.vertical, 12)
     .raisedBox()
-    .confirmationDialog("\(policy.label) 결정을 지울까요?", isPresented: $isRemoving) {
+    .confirmationDialog(
+      "\(policy.label) 결정을 지울까요?",
+      isPresented: $isRemoving,
+      titleVisibility: .visible,
+    ) {
       Button("지우기", role: .destructive) { Task { await desk.remove(policy) } }
     } message: {
       Text("이런 일이 나와도 역할에게 넘기지 않고 이야기하는 사람끼리 정해요.")
