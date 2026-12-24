@@ -25,9 +25,9 @@ description: 제품 맵에 새 기능을 더할 때 써요. 기능 모듈, 뷰�
 | 순서 | 하는 일 | 스킬 |
 |---|---|---|
 | 1 | 받은 것을 `product/map.json`에 옮겨 적어요 | `pdd-swift:product-map` |
-| 2 | 기능 모듈을 만들고 `mise run generate`를 돌려요 | `pdd-swift:structure` |
-| 3 | 규칙마다 모델을 부르는 테스트를 써요 | `pdd-swift:testing` |
-| 4 | 테스트를 통과시키는 모델을 써요 | `pdd-swift:slop`, `pdd-swift:swift` |
+| 2 | 규칙마다 실패하는 테스트를 써요 | `pdd-swift:testing`, `pdd-swift:structure` |
+| 3 | 저장하거나 판단할 것이 있으면 서버를 써요 | `pdd-swift:server` |
+| 4 | 앱의 모델을 써요 | `pdd-swift:slop`, `pdd-swift:swift` |
 | 5 | 모델을 보여 주는 뷰를 써요 | `pdd-swift:swiftui` |
 | 6 | 기능을 원격으로 끌 플래그와 가설을 확인할 이벤트를 이어요 | `pdd-swift:structure` |
 | 7 | App이 구현을 만들어 화면의 모델에 넣고 화면에 뷰를 놓아요 | `pdd-swift:structure` |

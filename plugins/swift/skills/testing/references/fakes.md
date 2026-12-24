@@ -1,18 +1,31 @@
 # 가짜
 
+## 서버의 가짜
+
+`import ApiTesting`이면 서버의 태그마다 `Fake<태그>Api`가 있어요. 만들지 않고 테스트가 부를 함수의 답만 정해요.
+
+```swift
+let api = FakeHelloApi()
+api.onSayHello = { throw ApiError(status: 409, message: "오늘은 그만 인사해요.") }
+```
+
+## 직접 만드는 가짜
+
 ```swift
 public import PhotoLibraryInterface
 
 /// 메모리에만 사진을 두는 사진 보관함이에요.
 @MainActor
 public final class FakePhotoLibrary: PhotoLibrary {
-  public var saveError: (any Error)?
+  public var saveError: any Error?
   public private(set) var photos: [Photo] = []
 
   public init() {}
 
   public func save(_ photo: Photo) async throws {
-    if let saveError { throw saveError }
+    if let saveError {
+      throw saveError
+    }
     photos.append(photo)
   }
 }

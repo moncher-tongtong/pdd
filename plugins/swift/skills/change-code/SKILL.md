@@ -1,6 +1,6 @@
 ---
 name: change-code
-description: 이미 있는 Swift 코드를 고칠 때 써요. 버그를 잡거나, 동작과 화면을 바꾸거나, 구조를 정리하거나, 받은 지적을 반영해요. "이 버그 고쳐 줘", "버튼을 아래로 옮겨 줘", "리팩터링해 줘" 같은 요청에 써요.
+description: 이미 있는 앱이나 서버의 코드를 고칠 때 써요. 버그를 잡거나, 동작과 화면을 바꾸거나, 구조를 정리하거나, 받은 지적을 반영해요. "이 버그 고쳐 줘", "버튼을 아래로 옮겨 줘", "리팩터링해 줘" 같은 요청에 써요.
 ---
 
 # 있는 코드 고치기
@@ -22,7 +22,7 @@ description: 이미 있는 Swift 코드를 고칠 때 써요. 버그를 잡거�
 | 1 | 고칠 코드와 그것을 부르는 쪽을 함께 열어요. 같은 화면이 지금 하는 일 가운데 고친 뒤에도 그대로여야 할 것을 적어 둬요 | |
 | 2 | 규칙이 바뀌면 맵을 고쳐요 | `pdd-swift:product-map` |
 | 3 | 위 표대로 테스트를 쓰고 실패하는 것을 봐요 | `pdd-swift:testing` |
-| 4 | 테스트를 통과시키는 가장 작은 변경을 써요 | `pdd-swift:slop`, 모델과 타입은 `pdd-swift:swift`, 뷰는 `pdd-swift:swiftui`, 파일이나 모듈을 옮기거나 만들면 `pdd-swift:structure` |
+| 4 | 테스트를 통과시키는 가장 작은 변경을 써요 | `pdd-swift:slop`, 모델과 타입은 `pdd-swift:swift`, 뷰는 `pdd-swift:swiftui`, 서버는 `pdd-swift:server`, 파일이나 모듈을 옮기거나 만들면 `pdd-swift:structure` |
 | 5 | 이번 변경 전체를 슬롭 목록과 대조해요 | `pdd-swift:slop` |
 | 6 | 화면, 버튼, 처리, 테스트가 늘거나 이름이 바뀌었으면 맵을 맞춰요 | `pdd-swift:product-map` |
 
