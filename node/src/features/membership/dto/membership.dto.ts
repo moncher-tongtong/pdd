@@ -5,6 +5,7 @@ import type { Grade } from '../../directory/entities/directory.entity.js';
 import { RANKS } from '../constants/membership.constant.js';
 import type {
   MembershipResponse,
+  NewPersonResponse,
   Rank,
   WorkspacePersonResponse,
   WorkspaceProjectResponse,
@@ -56,10 +57,16 @@ export class MembershipDto implements Pick<MembershipResponse, keyof MembershipD
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiPropertyOptional({ description: '정하기 전에는 없어요.' }) name?: string;
+  @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
   @ApiPropertyOptional({ description: '이름과 사람을 내가 바꿀 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({ type: [WorkspacePersonDto] }) people!: WorkspacePersonDto[];
   @ApiProperty({ type: [WorkspaceProjectDto], description: '내가 있는 줄 아는 프로젝트예요.' })
   projects!: WorkspaceProjectDto[];
+}
+
+export class NewPersonDto implements Pick<NewPersonResponse, keyof NewPersonDto> {
+  @ApiProperty({ description: '더한 사람의 id예요.' }) id!: string;
+  @ApiProperty() workspace!: MembershipDto;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
@@ -68,4 +75,5 @@ export const COVERED: [
   Covers<WorkspacePersonDto, WorkspacePersonResponse>,
   Covers<WorkspaceProjectDto, WorkspaceProjectResponse>,
   Covers<MembershipDto, MembershipResponse>,
-] = [true, true, true];
+  Covers<NewPersonDto, NewPersonResponse>,
+] = [true, true, true, true];

@@ -4,8 +4,14 @@ import PDDServerApi
 typealias Directory = Components.Schemas.DirectoryDto
 
 extension Directory {
-  /// 들어가지 못하는 프로젝트면 없어요.
+  /// 아직 들어가지 않은 프로젝트면 없어요.
   func project(_ id: String?) -> Components.Schemas.ProjectDto? {
     workspaces.lazy.flatMap(\.projects).first { $0.id == id }
   }
+
+  func workspace(of project: String) -> Components.Schemas.WorkspaceDto? {
+    workspaces.first { $0.projects.contains { $0.id == project } }
+  }
 }
+
+extension Components.Schemas.WorkspaceDto: @retroactive Identifiable {}

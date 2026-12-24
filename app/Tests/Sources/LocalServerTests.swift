@@ -75,7 +75,7 @@ struct LocalServerTests {
   @Test
   func `폴더를 열면 서버를 띄워서 열쇠와 함께 맡기고, 그 프로젝트의 자리를 돌려줘요`() async throws {
     defer { defaults.removePersistentDomain(forName: name) }
-    let shop = Components.Schemas.ProjectDto(id: "shop", name: "Shop")
+    let shop = Components.Schemas.ProjectDto.fixture()
     try fake.answer("postProject", status: 201, with: shop)
     let local = server(running: Self.up)
     let folder = URL(filePath: "/tmp/가게/Shop", directoryHint: .isDirectory)
@@ -106,10 +106,8 @@ struct LocalServerTests {
   func `붙어 있던 서버가 같은 포트로 다시 뜨면, 새 열쇠를 받을 때까지 기다렸다가 폴더를 맡겨요`() async throws {
     try fake.answer("getSession", with: Self.visit)
     try fake.answer("getWorkCount", with: Components.Schemas.WorkCountDto(count: 0))
-    try fake.answer("postProject", status: 201, with: Components.Schemas.ProjectDto(
-      id: "shop",
-      name: "Shop",
-    ))
+    let shop = Components.Schemas.ProjectDto.fixture()
+    try fake.answer("postProject", status: 201, with: shop)
     // 터미널에서 띄운 서버가 있으면 주소만 알리고 바로 끝나요.
     let server = server(running: """
       [ $1 = 0 ] && key=앞 || key=새; echo "{\\"pdd\\":\\"http://127.0.0.1:4321\\",\\"key\\":\\"$key\\"}"

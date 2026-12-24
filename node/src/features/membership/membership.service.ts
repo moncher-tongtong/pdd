@@ -18,6 +18,7 @@ import { TeamRepository } from '../team/interfaces/team-repository.interface.js'
 import { MEMBERSHIP_SPECS } from './constants/membership.constant.js';
 import type {
   MembershipResponse,
+  NewPersonResponse,
   Rank,
   WorkspacePersonResponse,
   WorkspaceProjectResponse,
@@ -55,8 +56,9 @@ export class MembershipService {
     });
     return {
       id,
-      title: this.directoryService.title(workspace, known),
+      title: this.directoryService.title(workspace),
       name,
+      me,
       locked: lockedFor(workspace, me),
       people: [
         ...members.map((member) => told(member.id, member.manages ? 'manager' : 'member')),
@@ -73,7 +75,7 @@ export class MembershipService {
   }
 
   /** 계정을 만들면 열린 프로젝트를 보고 들어가는 구성원이 돼요. */
-  add(id: string, form: unknown): MembershipResponse {
+  add(id: string, form: unknown): NewPersonResponse {
     const { name } = shaped<{ name: string }>(form, 'newcomer');
     const workspace = this.managed(id);
     const person = randomUUID().slice(0, 8);
@@ -82,7 +84,7 @@ export class MembershipService {
       const members = [...workspace.members, { id: person, manages: false }];
       this.directoryRepository.keepWorkspace({ ...workspace, members });
     });
-    return this.find(id);
+    return { id: person, workspace: this.find(id) };
   }
 
   regrade(id: string, person: string, form: unknown): MembershipResponse {

@@ -7,6 +7,7 @@ import PDDServerApi
 @Observable
 final class Session {
   typealias Visit = Components.Schemas.SessionDto
+  typealias Acceptance = Components.Schemas.AcceptanceDto
 
   enum Deed {
     case signIn
@@ -122,17 +123,19 @@ final class Session {
     }
   }
 
-  /// 초대받은 프로젝트에 들어가요. 들어갔으면 참이에요.
-  func accept(_ code: String) async -> Bool {
+  /// 초대받은 곳에 들어가요. 들어가지 못했으면 답이 없어요.
+  func accept(_ code: String) async -> Acceptance? {
+    var acceptance: Acceptance?
     await errand.run(.accept) {
-      _ = try await server.client.postAcceptance(body: .json(.init(code: code))).noContent
+      acceptance = try await server.client.postAcceptance(body: .json(.init(code: code)))
+        .ok.body.json
       await directory.refresh()
     }
+    return acceptance
   }
 
   private func followDirectory() async {
-    let topic = Components.Schemas.OverviewTopic.directory.rawValue
-    for await _ in live.changes(of: [topic], in: nil) {
+    for await _ in live.directoryChanges() {
       await directory.refresh()
     }
   }

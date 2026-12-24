@@ -16,7 +16,7 @@ extension Composing.Kind {
   /// 다른 종류와 무엇이 다른지예요.
   var guide: String {
     switch self {
-    case .idea: "팀의 의견을 모아 컨펌하면 PRD를 써요."
+    case .idea: "의견을 모아 컨펌하면 PRD를 써요."
     case .work: "의견을 모으지 않고 바로 AI와 PRD를 써요."
     }
   }

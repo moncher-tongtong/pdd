@@ -15,11 +15,11 @@ struct RoleRow: View {
         SavedField(title: "역할 이름", value: role.label) { await desk.rename(role, to: $0) }
           .fontWeight(.medium)
           .padding(.leading, -6)
-        SavingMark(isSaving: desk.isSaving(.role(role.id)))
+        SavingMark(isSaving: desk.errands.isRunning(.role(role.id)))
         AvatarStack(names: holders)
         RemoveButton(title: "\(role.label) 지우기") { isRemoving = true }
       }
-      RefusalLabel(reason: desk.refusals[.role(role.id)])
+      RefusalLabel(reason: desk.errands.refusals[.role(role.id)])
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)

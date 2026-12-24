@@ -10,7 +10,6 @@ import { AccountService, acting } from '../account/account.service.js';
 import { OWNER } from '../account/constants/account.constant.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import type { Project } from '../directory/entities/directory.entity.js';
-import type { WorkspacePersonResponse } from './interfaces/membership-response.interface.js';
 import { MembershipService } from './membership.service.js';
 
 let root: string;
@@ -41,13 +40,7 @@ afterEach(() => rmSync(root, { recursive: true }));
 
 const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);
 
-/** 워크스페이스에 더한 사람의 id예요. */
-const added = (name: string): string => membership.add(id, { name }).people.findLast(isNamed(name))!.id;
-
-const isNamed =
-  (name: string) =>
-  (person: WorkspacePersonResponse): boolean =>
-    person.name === name;
+const added = (name: string): string => membership.add(id, { name }).id;
 
 /** 프로젝트에만 초대한 사람이에요. */
 function guest(person: string, project: Project): void {
@@ -73,7 +66,7 @@ describe('워크스페이스', () => {
         [OWNER, 'manager', []],
         [minji, 'member', []],
       ]);
-      expect(membership.find(id)).toMatchObject({ projects: [], locked: expect.any(String) });
+      expect(membership.find(id)).toMatchObject({ me: minji, projects: [], locked: expect.any(String) });
     });
     directory.edit(cafe.id, { name: 'Cafe', private: false }, OWNER);
     as(minji, () => {
@@ -100,6 +93,15 @@ describe('워크스페이스', () => {
       expect(directory.join(shop.id, minji)).toMatchObject({ id: shop.id, locked: undefined });
     });
     expect(membership.find(id).projects[0].managers).toHaveLength(2);
+  });
+
+  it('서버를 띄운 사람이 계정을 만들기 전이어도 다른 관리자가 그 자리의 초대 코드를 만들지 못해요', () => {
+    const minji = added('민지');
+    membership.regrade(id, minji, { manages: true });
+    as(minji, () => {
+      expect(membership.find(id).people[0]).toMatchObject({ id: OWNER, blocked: expect.any(String) });
+      expect(() => membership.invite(id, OWNER)).toThrow('초대 코드가 필요 없어요');
+    });
   });
 
   it('내보내면 이 워크스페이스의 모든 프로젝트에서도 빠지고, 서버를 띄운 사람은 내보내지 못해요', () => {

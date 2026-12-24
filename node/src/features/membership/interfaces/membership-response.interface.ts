@@ -31,9 +31,17 @@ export interface MembershipResponse {
   title: string;
   /** 정하기 전에는 없어요. */
   name?: string;
+  /** 지금 쓰고 있는 사람의 id예요. */
+  me: string;
   /** 이름과 사람을 내가 바꿀 수 없는 까닭이에요. */
   locked?: string;
   people: WorkspacePersonResponse[];
   /** 내가 있는 줄 아는 프로젝트예요. */
   projects: WorkspaceProjectResponse[];
+}
+
+export interface NewPersonResponse {
+  /** 더한 사람의 id예요. */
+  id: string;
+  workspace: MembershipResponse;
 }

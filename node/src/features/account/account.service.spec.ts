@@ -30,7 +30,7 @@ const login = ({ email, password }: typeof owner, address = PHONE): Promise<unkn
 
 /** 프로젝트에만 들어올 자리를 하나 더하고 그 자리의 초대 코드를 만들어요. */
 function seat(name: string): { id: string; code: string } {
-  const { id } = team.addMember({ name, roles: [], manages: false, guest: true }).members.at(-1)!;
+  const { id } = team.addMember({ name, roles: [], manages: false, guest: true });
   return { id, code: accounts.invite(id, OWNER).code };
 }
 
@@ -69,7 +69,7 @@ describe('계정', () => {
 
   it('누가 계정을 만들었고 누구의 초대가 아직 남았는지 알려요', async () => {
     const { id } = await joined();
-    const late = team.addMember({ name: '하린', roles: [], manages: false }).members[2].id;
+    const late = team.addMember({ name: '하린', roles: [], manages: false }).id;
     const { expiresAt } = accounts.invite(late, OWNER);
     expect(team.people().people).toMatchObject([
       { id: OWNER, opened: true },

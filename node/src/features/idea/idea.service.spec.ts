@@ -116,7 +116,7 @@ describe('아이디어', () => {
     for (const kept of ['친구에게만요', '하루에 한 번만요']) expect(idea).toContain(kept);
     expect(idea).not.toContain('유료로 해요');
 
-    const author = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
+    const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
     const [{ id: said }] = ideas.addOpinion('a', { text: '좋아요' }).opinions;
     expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 뺄 수 있어요.');
@@ -208,7 +208,7 @@ describe('아이디어', () => {
   });
 
   it('다른 사람이 올린 아이디어에는 참여만 하고 컨펌하지 못해요', async () => {
-    const author = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
+    const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
     repository.join('a', author);
     ideas.summarize('a');
@@ -220,7 +220,7 @@ describe('아이디어', () => {
   });
 
   it('올린 사람이 팀에서 나가면 서버를 띄운 사람이 이어받아 고치고 컨펌해요', async () => {
-    const author = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
+    const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
     repository.join('a', author);
     team.removeMember(author);
@@ -232,7 +232,7 @@ describe('아이디어', () => {
   it('참여자가 정한 수만큼 모여야 컨펌할 수 있고, 올린 사람은 늘 참여자예요', async () => {
     const { id } = ideas.propose(PROPOSAL);
     await summarized();
-    const minji = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
+    const minji = team.addMember({ name: '민지', roles: [], manages: false }).id;
     team.editIdeaQuorum({ count: 2 });
     expect(ideas.list()[0].blocked).toBe('참여자가 1명 더 있어야 컨펌할 수 있어요.');
     expect(() => ideas.confirm(id)).toThrow(ConflictException);

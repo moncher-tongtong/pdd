@@ -39,9 +39,24 @@ struct NarrowWindowTests {
     Scene("변경", asks: ["getBuild", "getBuildChanges"]) { $0.openRequest("a", showing: .changes) },
     Scene("기능") { $0.go(to: .features) },
     Scene("기능 맵") { $0.open("a", on: .map) },
-  ] + SettingsSection.groups(isHost: true).flatMap(\.sections).map { section in
-    Scene("설정의 \(section.title)") { $0.open(section.rawValue, on: .settings) }
+  ] + sections.map { section in
+    Scene("설정의 \(section.title)", asks: asks[section].map { [$0] } ?? []) {
+      $0.open(section.rawValue, on: .settings)
+    }
   }
+
+  private nonisolated static let sections = SettingsSection.groups(
+    of: FakeServer.project,
+    in: .fixture([.fixture()]),
+    isHost: true,
+  )
+  .flatMap(\.sections)
+
+  private nonisolated static let asks: [SettingsSection: String] = [
+    .people: "getPeople",
+    .workspace: "getWorkspace",
+    .members: "getWorkspace",
+  ]
 
   private nonisolated static let prd: RequestPrd = .init(
     state: .init(value1: .open),
@@ -75,6 +90,8 @@ struct NarrowWindowTests {
     window = WindowDesk(fake, live: session.live)
     try answerLists()
     try answerRequest()
+    try answerPeople()
+    await session.directory.refresh()
     await window.desk.queue.refresh()
     await window.project.ideas.refresh()
     await window.project.requests.refresh()
@@ -102,7 +119,13 @@ struct NarrowWindowTests {
     ))
     try fake.answer("getTeam", with: Team(
       roles: [.init(label: "디자인", id: "design")],
-      members: [.init(roles: ["design"], name: "민지", id: "a", email: "minji@example.com")],
+      members: [.init(
+        id: "a",
+        name: "민지",
+        email: "minji@example.com",
+        roles: ["design"],
+        manages: true,
+      )],
       policies: [.init(
         label: "디자인",
         when: "모든 화면에 걸리는 색을 바꾸는 것",
@@ -112,6 +135,48 @@ struct NarrowWindowTests {
       ideaQuorum: 2,
       me: "a",
       short: ["컨펌하려면 참여자 2명이 모여야 하는데 사람이 1명이에요."],
+    ))
+  }
+
+  private func answerPeople() throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    try fake.answer("getWorkspace", with: Workspace.crowded)
+    try fake.answer("getPeople", with: TeamPeople(
+      people: [
+        .init(
+          id: "a",
+          name: "민지",
+          email: "minji@example.com",
+          roles: ["design"],
+          manages: true,
+          opened: true,
+          guest: false,
+          kept: "하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.",
+        ),
+        .init(
+          id: "b",
+          name: "디자인을 맡은 하린",
+          email: "harin.with.a.long.address@example.com",
+          roles: [],
+          manages: false,
+          opened: false,
+          invitedUntil: 0,
+          guest: true,
+        ),
+        .init(
+          id: "c",
+          name: "지민",
+          roles: [],
+          manages: false,
+          opened: false,
+          blocked: "이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.",
+          guest: false,
+        ),
+      ],
+      candidates: [
+        .init(id: "d", name: "도윤", email: "doyun.with.a.long.address@example.com")
+      ],
+      newcomer: .init(value1: .choice),
     ))
   }
 
@@ -209,6 +274,37 @@ struct NarrowWindowTests {
     let request = try #require(window.project.request("a"))
     let ofRequest = RequestProperties(request: request, window: window, project: window.project)
     #expect(try await measure(ofRequest, offered: 280).width <= 280)
+  }
+
+  /// 맥의 창은 이만큼 좁아지지 않아서, 폭이 좁을 때의 배치로 바꿔 iPhone의 폭에서 재요. 글자를 아주 크게 키웠을 때의 배치도 재요.
+  @Test(.timeLimit(.minutes(1)), arguments: [DynamicTypeSize.large, .accessibility5])
+  func `iPhone에서도 사람과 프로젝트를 고르는 화면이 옆으로 넘치지 않아요`(typeSize: DynamicTypeSize) async throws {
+    let team = TeamDesk(window.project)
+    await team.people.refresh()
+    let workspace = WorkspaceDesk("a", of: session)
+    let roles = try #require(window.project.team.value).roles
+    let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린", isReset: false)
+    let screens: [(name: String, view: any View)] = [
+      ("사람 더하기", NewMemberForm(roles: roles, desk: team)),
+      ("구성원 더하기", NewPersonForm(desk: workspace)),
+      ("초대 코드", InviteSheet(invitation: invitation, server: fake.server.url)),
+      ("둘러보기", ProjectBrowser(workspace: .fixture(open: 1), session: session) { _ in }),
+      ("프로젝트 고르기", ProjectChooser(session: session, directory: .fixture([], open: 1)) { _ in }),
+    ] + [.project, .people, .workspace, .members].map { section in
+      (section.title, SettingsPane(
+        section: section,
+        session: session,
+        window: window,
+        project: window.project,
+      ))
+    }
+    for (name, view) in screens {
+      let screen = view.environment(\.nearbyHost, OpenHost())
+        .environment(\.horizontalSizeClass, .compact)
+        .dynamicTypeSize(typeSize)
+      let width = try await measure(screen, offered: 375).width
+      #expect(width <= 375, "\(name)")
+    }
   }
 }
 

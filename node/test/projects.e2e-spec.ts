@@ -47,7 +47,7 @@ async function opened(form: object): Promise<string> {
 async function invited(at: string, Cookie: string): Promise<string> {
   const add = request(on.server).post(`${at}/api/team/members`).set({ Cookie });
   const { body } = await add.send({ name: '지민', roles: [], manages: false }).expect(201);
-  const { id } = (body as { members: { id: string }[] }).members.at(-1)!;
+  const { id } = body as { id: string };
   const invite = request(on.server).post(`${at}/api/team/members/${id}/invite`).set({ Cookie });
   return ((await invite.expect(201)).body as { code: string }).code;
 }
@@ -80,7 +80,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
     const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
     const mine = await request(on.server).get('/api/directory').set({ Cookie }).expect(200);
-    expect(mine.body.workspaces).toMatchObject([{ title: 'Shop', projects: [{ name: 'Shop' }] }]);
+    expect(mine.body.workspaces).toMatchObject([{ projects: [{ name: 'Shop' }] }]);
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
 
     for (const call of byPeople(calls(describeApi(await projectAt(on, cafe))))) {
@@ -109,9 +109,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
       .workspaces;
     const people = `/api/workspaces/${workspace.id}/people`;
     const { body } = await request(on.server).post(people).set({ Cookie: Owner }).send({ name: '지민' });
-    const invite = request(on.server)
-      .post(`${people}/${body.people.at(-1).id}/invite`)
-      .set({ Cookie: Owner });
+    const invite = request(on.server).post(`${people}/${body.id}/invite`).set({ Cookie: Owner });
     const Cookie = await opened({ ...guest, invite: (await invite.expect(201)).body.code });
 
     const project = `/api${cafe}`;
@@ -170,6 +168,19 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(url).delete(`${on.at}/api/team/members/${member}`).set({ Cookie: Owner }).expect(200);
     await expect(shop.next()).resolves.toMatchObject({ done: true });
     await expect(all.next()).resolves.toEqual({ value: { topic: 'directory' }, done: false });
+  });
+
+  it('다른 프로젝트를 모두에게 열면, 새 사람을 손님으로 둘지 고를 수 있게 됐다고 알려요', async () => {
+    const [cafe, Cookie] = [on.register('Cafe'), await opened(owner)];
+    const url = await listening();
+    const shop = told(await fetch(`${url}${on.at}/api/live`, { headers: { Cookie } }));
+    const newcomer = async (): Promise<string> =>
+      (await request(url).get(`${on.at}/api/team/people`).set({ Cookie }).expect(200)).body.newcomer;
+    expect(await newcomer()).toBe('member');
+    const form = { name: 'Cafe', private: false };
+    await request(url).put(`/api${cafe}`).set({ Cookie }).send(form).expect(200);
+    await expect(shop.next()).resolves.toEqual({ value: { topic: 'team' }, done: false });
+    expect(await newcomer()).toBe('choice');
   });
 
   it('앱 저장소를 옮기고 다시 맡기면 서버를 끄지 않아도 옮긴 자리에서 일해요', async () => {

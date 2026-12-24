@@ -130,7 +130,7 @@ describe('PRD 지우기', () => {
     kept = '만들고 있어서 지울 수 없어요.';
     await expect(intake.remove(id)).rejects.toThrow(kept);
     kept = undefined;
-    const author = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
+    const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     requests.open({ id: 'b', label: WORK.label, idea: WORK.body, ...FROM_IDEA, author });
     await expect(intake.remove('b')).rejects.toThrow('민지 님만 PRD를 지울 수 있어요.');
     expect(requests.list()).toHaveLength(2);

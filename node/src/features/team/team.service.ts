@@ -15,7 +15,11 @@ import type { Workspace } from '../directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
 import { FIRST_POLICIES, TEAM_SPECS } from './constants/team.constant.js';
 import type { Member, Newcomer, Policy, Role, Team } from './entities/team.entity.js';
-import type { TeamPeopleResponse, TeamResponse } from './interfaces/team-response.interface.js';
+import type {
+  NewMemberResponse,
+  TeamPeopleResponse,
+  TeamResponse,
+} from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
 
 const newId = (): string => randomUUID().slice(0, 8);
@@ -38,7 +42,7 @@ export class TeamService {
     return {
       ...team,
       me,
-      locked: notManager({ ...team, me }, '팀을 바꿀'),
+      locked: notManager({ ...team, me }, '바꿀'),
       short: shortagesIn(team).map(({ told }) => told),
     };
   }
@@ -95,17 +99,17 @@ export class TeamService {
   }
 
   /** 이 서버를 처음 쓰는 사람을 더해요. 워크스페이스의 관리자가 더하면 워크스페이스에도 들어가요. */
-  addMember(form: unknown): TeamResponse {
+  addMember(form: unknown): NewMemberResponse {
     const { guest, ...seat } = shaped<Omit<Member, 'id'> & { guest?: boolean }>(form, 'member');
     const member = { ...seat, id: newId() };
     return this.directoryRepository.atomically(() => {
-      const saved = this.save((team) => ({ ...team, members: [...team.members, member] }));
+      const team = this.save((team) => ({ ...team, members: [...team.members, member] }));
       const workspace = this.workspace();
       if (!guest && this.newcomer(workspace) !== 'guest') {
         const members = [...workspace.members, { id: member.id, manages: false }];
         this.directoryRepository.keepWorkspace({ ...workspace, members });
       }
-      return saved;
+      return { id: member.id, team };
     });
   }
 

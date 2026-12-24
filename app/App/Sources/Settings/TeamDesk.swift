@@ -1,10 +1,13 @@
 import Observation
 import PDDApi
 
-typealias Member = Components.Schemas.MemberDto
 typealias Role = Components.Schemas.RoleDto
 typealias Policy = Components.Schemas.PolicyDto
-typealias Invite = Components.Schemas.InviteDto
+typealias Seat = Components.Schemas.SeatFormDto
+typealias TeamPeople = Components.Schemas.TeamPeopleDto
+typealias TeamPerson = Components.Schemas.TeamPersonDto
+/// 워크스페이스에 있어서 바로 더할 수 있는 사람이에요.
+typealias Candidate = Components.Schemas.PersonDto
 
 /// 팀을 줄마다 따로 바꿔요. 서버가 팀을 통째로 주고받아서, 앞서 시킨 것이 끝난 뒤의 팀에 다음 것을 고쳐 보내요.
 @MainActor
@@ -21,55 +24,76 @@ final class TeamDesk {
     case newPolicy
   }
 
-  private(set) var refusals: [Row: String] = [:]
-  private var saving: [Row] = []
+  let people: Feed<TeamPeople>
+  let errands: RowErrands<Row> = .init()
+  var sheet: PeopleSheet?
 
   @ObservationIgnored private let client: Client
   @ObservationIgnored private let team: Feed<Team>
-  @ObservationIgnored private var last: Task<Void, Never>?
 
   init(_ project: ProjectDesk) {
-    client = project.client
+    let client = project.client
+    self.client = client
     team = project.team
+    people = Feed([.team]) { try await client.getPeople().ok.body.json }
   }
 
-  func isSaving(_ row: Row) -> Bool {
-    saving.contains(row)
-  }
-
-  func dismissRefusal(_ row: Row) {
-    refusals[row] = nil
-  }
-
-  func addMember(name: String) async -> Bool {
-    await add(.newMember) { client, _ in
-      let form = Components.Schemas.MemberFormDto(roles: [], name: name)
-      return try await client.postMember(body: .json(form)).created.body.json
+  /// 새 사람을 더하고 바로 초대 코드를 보여 줘요. 코드를 만들지 못했으면 까닭을 더한 사람의 줄에 남겨요.
+  func addMember(_ form: Components.Schemas.MemberFormDto) async {
+    await errands.runOnce(.newMember) { [self] in
+      let added = try await client.postMember(body: .json(form)).created.body.json
+      team.replace(with: added.team)
+      await people.refresh()
+      do {
+        sheet = try await .invited(invitation(to: added.id, named: form.name, isReset: false))
+      } catch {
+        sheet = nil
+        errands.refuse(.member(added.id), because: error)
+      }
     }
   }
 
-  func edit(_ member: Member, _ change: @escaping (inout [String]) -> Void) async {
-    await save(.member(member.id)) { client, team in
-      var roles = (team?.members.first { $0.id == member.id } ?? member).roles
-      change(&roles)
-      return try await client.putMember(
-        path: .init(id: member.id),
-        body: .json(.init(roles: roles)),
+  /// 맡을 역할은 더한 뒤에 그 사람의 줄에서 골라요.
+  func add(_ candidate: Candidate) async {
+    await seat(candidate.id) { client, _ in
+      try await client.putMember(
+        path: .init(id: candidate.id),
+        body: .json(.init(roles: [], manages: false)),
       )
       .ok.body.json
     }
   }
 
-  func remove(_ member: Member) async {
-    await save(.member(member.id)) { client, _ in
-      try await client.deleteMember(path: .init(id: member.id)).ok.body.json
+  func edit(_ person: TeamPerson, _ change: @escaping (inout Seat) -> Void) async {
+    await seat(person.id) { client, team in
+      let member = team?.members.first { $0.id == person.id }
+      var seat = Seat(
+        roles: member?.roles ?? person.roles,
+        manages: member?.manages ?? person.manages,
+      )
+      change(&seat)
+      return try await client.putMember(path: .init(id: person.id), body: .json(seat)).ok.body.json
     }
   }
 
-  /// 프로젝트에 들어오거나 비밀번호를 다시 정할 코드를 받아요. 서버는 코드를 다시 보여 주지 않아요.
-  func invite(_ member: Member) async -> Invite? {
-    await send(.member(member.id)) { client in
-      try await client.postInvite(path: .init(id: member.id)).created.body.json
+  func remove(_ person: TeamPerson) async {
+    await seat(person.id) { client, _ in
+      try await client.deleteMember(path: .init(id: person.id)).ok.body.json
+    }
+  }
+
+  /// 내가 이 프로젝트에서 나가요. 나간 뒤에는 여기서 받을 것이 없어요. 나갔으면 참이에요.
+  func leave(as me: String) async -> Bool {
+    await errands.run(.member(me)) { [client] in
+      _ = try await client.deleteMember(path: .init(id: me)).ok
+    }
+  }
+
+  func invite(_ person: TeamPerson) async {
+    await errands.run(.member(person.id)) { [self] in
+      sheet = try await .invited(
+        invitation(to: person.id, named: person.name, isReset: person.opened)
+      )
     }
   }
 
@@ -124,46 +148,50 @@ final class TeamDesk {
     }
   }
 
-  /// 더했으면 참이에요. 앞서 더한 것이 끝나지 않았으면 같은 것이 둘 생기지 않게 보내지 않아요.
+  private func invitation(
+    to id: String,
+    named name: String,
+    isReset: Bool,
+  ) async throws -> Invitation {
+    let invite = try await client.postInvite(path: .init(id: id)).created.body.json
+    await people.refresh()
+    return Invitation(
+      code: invite.code,
+      expiresAt: invite.expiresAt,
+      name: name,
+      isReset: isReset,
+    )
+  }
+
+  /// 사람의 자리를 바꿔요. 사람의 줄은 `people`을 보고 그려서 저장이 끝나기 전에 그것까지 다시 받아요.
+  private func seat(
+    _ id: String,
+    _ change: @escaping (Client, Team?) async throws -> Team,
+  ) async {
+    await save(.member(id)) { [people] client, team in
+      let changed = try await change(client, team)
+      await people.refresh()
+      return changed
+    }
+  }
+
+  private func save(
+    _ row: Row,
+    _ change: @escaping (Client, Team?) async throws -> Team,
+  ) async {
+    await errands.run(row) { [client, team] in
+      try await team.replace(with: change(client, team.value))
+    }
+  }
+
   private func add(
     _ row: Row,
     _ change: @escaping (Client, Team?) async throws -> Team,
   ) async -> Bool {
-    guard !isSaving(row) else { return false }
-    return await save(row, change)
-  }
-
-  /// 저장했으면 참이에요.
-  @discardableResult
-  private func save(
-    _ row: Row,
-    _ change: @escaping (Client, Team?) async throws -> Team,
-  ) async -> Bool {
-    await send(row) { client in
-      let changed = try await change(client, self.team.value)
-      self.team.replace(with: changed)
-      return true
-    } ?? false
-  }
-
-  private func send<Answer: Sendable>(
-    _ row: Row,
-    _ work: @escaping (Client) async throws -> Answer,
-  ) async -> Answer? {
-    let before = last
-    saving.append(row)
-    let sending = Task { () -> Answer? in
-      await before?.value
-      defer { saving.remove(at: 0) }
-      refusals[row] = nil
-      do {
-        return try await work(client)
-      } catch {
-        refusals[row] = error.reason
-        return nil
-      }
+    await errands.runOnce(row) { [client, team] in
+      try await team.replace(with: change(client, team.value))
     }
-    last = Task { _ = await sending.value }
-    return await sending.value
   }
 }
+
+extension TeamPerson: ListedPerson {}

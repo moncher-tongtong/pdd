@@ -1,104 +1,98 @@
 import PDDApi
 import SwiftUI
 
-/// 팀의 한 사람이에요.
+/// 프로젝트의 한 사람이에요. 관리자인지와 맡은 역할은 누르면 바뀌고, 내 줄에서는 나가요.
 struct MemberRow: View {
-  let member: Member
-  /// 계정을 만들었는지예요. 아직 서버에 묻지 못했으면 없어요.
-  let account: PeopleSettings.Account?
+  let person: TeamPerson
   let team: Team
   let desk: TeamDesk
-  let server: URL
-  @State private var invite: Invite?
+  let session: Session
   @State private var isRemoving = false
-  @Environment(\.dynamicTypeSize) private var typeSize
-  @Fitted private var faceSize = 18
+  @State private var isSteppingDown = false
+  @Environment(\.openedPlace) private var place
 
   private var isMe: Bool {
-    member.id == team.me
+    person.id == team.me
   }
 
   var body: some View {
-    let row = typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(spacing: 8))
-    let roles = typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 24))
-    VStack(alignment: .leading, spacing: 8) {
-      row {
-        HStack(spacing: 8) {
-          Avatar(name: member.name)
-          VStack(alignment: .leading, spacing: 0) {
-            Text(member.name).fontWeight(.medium)
-            if let email = member.email {
-              Text(email).foregroundStyle(.secondary)
-            }
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        HStack(spacing: 8) {
-          SavingMark(isSaving: desk.isSaving(.member(member.id)))
-          if isMe {
-            Text("나").foregroundStyle(.secondary)
+    let isLocked = team.locked != nil
+    PersonRow(
+      person: person,
+      isMe: isMe,
+      isGuest: person.guest,
+      isLocked: isLocked,
+      isSaving: desk.errands.isRunning(.member(person.id)),
+      refusal: desk.errands.refusals[.member(person.id)],
+      invite: { Task { await desk.invite(person) } },
+    ) {
+      WrapLayout {
+        Button {
+          if isMe, person.manages {
+            isSteppingDown = true
           } else {
-            if let account {
-              InviteButton(member: member, account: account) {
-                Task { invite = await desk.invite(member) }
-              }
-            }
-            RemoveButton(title: "\(member.name) 지우기") { isRemoving = true }
+            edit { $0.manages.toggle() }
           }
+        } label: {
+          Label("관리자", systemImage: "person.badge.key").imageScale(.small)
+        }
+        .buttonStyle(.pill(isSelected: person.manages))
+        .disabled(person.kept != nil)
+        ForEach(team.roles, id: \.id) { role in
+          Button(role.label) { edit { $0.toggle(role.id) } }
+            .buttonStyle(.pill(isSelected: person.roles.contains(role.id)))
         }
       }
-      roles {
-        WrapLayout {
-          ForEach(team.roles, id: \.id) { role in
-            Button(role.label) { toggle(role) }
-              .buttonStyle(.pill(isSelected: member.roles.contains(role.id)))
-          }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(member.name)의 역할")
-        .frame(maxWidth: .infinity, alignment: .leading)
-        if let account, let until = account.invitedUntil {
-          let day = Text(Date(timeIntervalSince1970: until), format: .dateTime.month().day())
-          Text(account.opened ? "비밀번호를 다시 정할 코드 · \(day)까지" : "초대함 · \(day)까지")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        }
+      .disabled(isLocked)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("\(person.name) 님이 맡은 것")
+      .confirmationDialog(
+        "관리자에서 내려올까요?",
+        isPresented: $isSteppingDown,
+        titleVisibility: .visible,
+      ) {
+        Button("내려오기", role: .destructive) { edit { $0.manages = false } }
+      } message: {
+        Text("사람과 역할, 누가 결정하는지를 바꿀 수 없게 돼요. 여기서 스스로 되돌리지는 못해요.")
       }
-      .padding(.leading, faceSize + 14)
-      RefusalLabel(reason: desk.refusals[.member(member.id)]).padding(.leading, faceSize + 14)
+    } removal: {
+      if isMe {
+        Button("나가기") { isRemoving = true }.disabled(person.kept != nil)
+      } else {
+        RemoveButton(title: "\(person.name) 빼기") { isRemoving = true }
+          .disabled(isLocked || person.kept != nil)
+      }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
-    .sheet(item: $invite) { InviteSheet(
-      invite: $0,
-      name: member.name,
-      isReset: account?.opened == true,
-      server: server,
-    ) }
     .confirmationDialog(
-      "\(member.name) 님을 팀에서 지울까요?",
+      isMe ? "이 프로젝트에서 나갈까요?" : "\(person.name) 님을 이 프로젝트에서 뺄까요?",
       isPresented: $isRemoving,
       titleVisibility: .visible,
     ) {
-      Button("지우기", role: .destructive) { Task { await desk.remove(member) } }
+      Button(isMe ? "나가기" : "빼기", role: .destructive) {
+        Task {
+          if isMe {
+            await leave()
+          } else {
+            await desk.remove(person)
+          }
+        }
+      }
     } message: {
-      Text("이 프로젝트를 바로 볼 수 없게 돼요. 그동안 적은 것은 ‘나간 사람’의 것으로 남고, 혼자 맡던 일은 내가 이어받아요.")
+      Text(
+        "이 프로젝트를 바로 볼 수 없게 돼요. 모두에게 연 프로젝트면 구성원은 스스로 다시 들어올 수 있어요. 다른 프로젝트에는 그대로 있어요. 그동안 적은 것은 ‘나간 사람’의 것으로 남고, 혼자 맡던 일은 프로젝트의 관리자가 이어받아요."
+      )
     }
   }
 
-  private func toggle(_ role: Role) {
-    Task {
-      await desk.edit(member) { roles in
-        if let index = roles.firstIndex(of: role.id) {
-          roles.remove(at: index)
-        } else {
-          roles.append(role.id)
-        }
-      }
+  private func edit(_ change: @escaping (inout Seat) -> Void) {
+    Task { await desk.edit(person, change) }
+  }
+
+  /// 목록을 먼저 다시 받아야 나온 프로젝트가 목록에 남아 있지 않아요.
+  private func leave() async {
+    if await desk.leave(as: person.id) {
+      await session.directory.refresh()
+      place.wrappedValue?.project = nil
     }
   }
 }

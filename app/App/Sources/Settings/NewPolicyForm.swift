@@ -11,7 +11,7 @@ struct NewPolicyForm: View {
   @Environment(\.dismiss) private var dismiss
 
   private var isSaving: Bool {
-    desk.isSaving(.newPolicy)
+    desk.errands.isRunning(.newPolicy)
   }
 
   private var canAdd: Bool {
@@ -43,7 +43,7 @@ struct NewPolicyForm: View {
           }
         }
       }
-      RefusalLabel(reason: desk.refusals[.newPolicy])
+      RefusalLabel(reason: desk.errands.refusals[.newPolicy])
     } actions: {
       HStack {
         Spacer()
@@ -57,7 +57,7 @@ struct NewPolicyForm: View {
       }
     }
     .interactiveDismissDisabled(isSaving)
-    .onAppear { desk.dismissRefusal(.newPolicy) }
+    .onAppear { desk.errands.dismissRefusal(.newPolicy) }
   }
 
   private func add() {

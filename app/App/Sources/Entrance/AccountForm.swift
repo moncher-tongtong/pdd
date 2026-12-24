@@ -165,7 +165,7 @@ extension AccountForm.Purpose {
   fileprivate func guide(to server: String) -> String {
     switch self {
     case .signIn: "\(server)에서 쓰는 계정으로 로그인해요."
-    case .first: "\(server)의 첫 계정이에요. 팀을 꾸리고 사람을 초대할 수 있어요."
+    case .first: "\(server)의 첫 계정이에요. 만들면 함께 일할 사람을 초대할 수 있어요."
     case .invited: "\(server)에 초대한 사람에게 받은 코드를 적어요."
     }
   }

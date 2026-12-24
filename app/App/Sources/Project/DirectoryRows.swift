@@ -1,11 +1,14 @@
 import PDDServerApi
 import SwiftUI
 
-/// 한 서버에서 들어간 프로젝트예요. 초대 코드를 넣으면 늘어나요. 열 수 있는 프로젝트가 없어도 다른 계정으로 바꿀 수 있게 로그아웃도 여기에 둬요.
+/// 한 서버에서 들어간 프로젝트예요. 둘러보고 들어가거나 초대 코드를 넣으면 늘어나요. 열 수 있는 프로젝트가 없어도 다른 계정으로 바꿀 수 있게 로그아웃도 여기에 둬요.
 struct DirectoryRows: View {
+  private static let uninvited = "아직 들어간 프로젝트가 없어요. 받은 초대 코드를 넣으면 여기에 나와요."
+
   let session: Session
   let directory: Directory
   let open: (String) -> Void
+  @State private var browsed: Components.Schemas.WorkspaceDto?
   @State private var isEnteringCode = false
 
   var body: some View {
@@ -22,11 +25,18 @@ struct DirectoryRows: View {
             .buttonStyle(.quietRow(isSelected: false))
         }
         if workspace.projects.isEmpty {
-          nothing
+          nothing(
+            workspace.open > 0
+              ? "아직 들어간 프로젝트가 없어요. 프로젝트를 둘러보고 들어가거나, 받은 초대 코드를 넣어요."
+              : Self.uninvited
+          )
+        }
+        if workspace.open > 0 {
+          row("프로젝트 둘러보기", symbol: "square.grid.2x2") { browsed = workspace }
         }
       }
       if directory.workspaces.isEmpty {
-        nothing
+        nothing(Self.uninvited)
       }
       if let name = session.visit?.name {
         row("초대 코드 넣기", symbol: "ticket") { isEnteringCode = true }
@@ -37,11 +47,12 @@ struct DirectoryRows: View {
       }
     }
     .padding(.horizontal, -8)
-    .sheet(isPresented: $isEnteringCode) { InviteCodeForm(session: session) }
+    .sheet(item: $browsed) { ProjectBrowser(workspace: $0, session: session, open: open) }
+    .sheet(isPresented: $isEnteringCode) { InviteCodeForm(session: session, open: open) }
   }
 
-  private var nothing: some View {
-    Text("아직 들어간 프로젝트가 없어요. 받은 초대 코드를 넣으면 여기에 나와요.")
+  private func nothing(_ guide: String) -> some View {
+    Text(guide)
       .foregroundStyle(.secondary)
       .padding(.horizontal, 8)
       .padding(.vertical, 6)

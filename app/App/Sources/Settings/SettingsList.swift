@@ -4,16 +4,23 @@ import SwiftUI
 struct SettingsList: View {
   /// 옆에 펼쳐 둔 묶음이에요. 목록만 보이면 없어요.
   let current: SettingsSection?
+  let session: Session
+  let project: ProjectDesk
   let open: (SettingsSection) -> Void
   @Environment(\.nearbyHost) private var nearbyHost
 
   private var groups: [(title: String, sections: [SettingsSection])] {
-    SettingsSection.groups(isHost: nearbyHost != nil)
+    guard let directory = session.directory.value else { return [] }
+    return SettingsSection.groups(
+      of: project.live.project,
+      in: directory,
+      isHost: nearbyHost != nil,
+    )
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 1) {
-      ForEach(groups, id: \.title) { group in
+      ForEach(groups, id: \.sections) { group in
         SidebarHeading(title: group.title)
         ForEach(group.sections, id: \.self) { section in
           Button { open(section) } label: {

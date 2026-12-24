@@ -77,6 +77,11 @@ final class Live {
     return stream
   }
 
+  /// 들어간 워크스페이스와 프로젝트, 거기에 있는 사람이 바뀔 때마다 알려요.
+  func directoryChanges() -> AsyncStream<Void> {
+    changes(of: [Components.Schemas.OverviewTopic.directory.rawValue], in: nil)
+  }
+
   private func tell(_ isFollowing: (Follower) -> Bool) {
     for follower in followers.values where isFollowing(follower) {
       follower.continuation.yield()

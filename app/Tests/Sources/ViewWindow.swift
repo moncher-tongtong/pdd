@@ -35,6 +35,28 @@ struct ViewWindow {
     try await settle()
   }
 
+  /// 시트가 떠 있으면 시트에서 눌러요.
+  func click(_ point: CGPoint) async throws {
+    let front = window.attachedSheet ?? window
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = NSEvent.mouseEvent(
+        with: type,
+        location: point,
+        modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: front.windowNumber,
+        context: nil,
+        eventNumber: 0,
+        clickCount: 1,
+        pressure: 1,
+      )
+      if let event {
+        front.sendEvent(event)
+      }
+    }
+    try await settle()
+  }
+
   /// 지금 누른 키예요.
   func event(
     _ key: String,

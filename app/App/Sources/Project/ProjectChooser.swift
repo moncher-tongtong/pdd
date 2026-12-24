@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 서버 하나에서 볼 프로젝트를 골라요. 들어간 프로젝트가 하나뿐이면 고르게 하지 않고 바로 열어요.
+/// 서버 하나에서 볼 프로젝트를 골라요. 볼 수 있는 프로젝트가 하나뿐이고 이미 들어가 있으면 고르게 하지 않고 바로 열어요.
 struct ProjectChooser: View {
   let session: Session
   let directory: Directory

@@ -15,7 +15,7 @@ struct PolicyCard: View {
           await desk.edit(policy) { $0.label = label }
         }
         .font(.headline)
-        SavingMark(isSaving: desk.isSaving(.policy(policy.id)))
+        SavingMark(isSaving: desk.errands.isRunning(.policy(policy.id)))
         RemoveButton(title: "\(policy.label) 지우기") { isRemoving = true }
       }
       VStack(alignment: .leading, spacing: 2) {
@@ -32,7 +32,7 @@ struct PolicyCard: View {
         }
       }
       .padding(.leading, 6)
-      RefusalLabel(reason: desk.refusals[.policy(policy.id)]).padding(.leading, 6)
+      RefusalLabel(reason: desk.errands.refusals[.policy(policy.id)]).padding(.leading, 6)
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 12)

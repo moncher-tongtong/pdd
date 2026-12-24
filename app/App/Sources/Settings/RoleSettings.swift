@@ -7,7 +7,7 @@ struct RoleSettings: View {
   let desk: TeamDesk
 
   var body: some View {
-    Text("팀에서 부르는 이름으로 만들어요. 지우면 맡은 사람에게서도 빠져요.").foregroundStyle(.secondary)
+    Text("평소에 부르는 이름으로 만들어요. 지우면 맡은 사람에게서도 빠져요.").foregroundStyle(.secondary)
     SettingsCard {
       ForEach(team.roles, id: \.id) { role in
         RoleRow(
@@ -18,5 +18,6 @@ struct RoleSettings: View {
       }
       NewRoleRow(desk: desk)
     }
+    .disabled(team.locked != nil)
   }
 }

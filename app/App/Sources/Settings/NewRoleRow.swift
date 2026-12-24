@@ -19,12 +19,12 @@ struct NewRoleRow: View {
           .fieldBox()
           .onSubmit(add)
         Button(action: add) {
-          BusyLabel(title: "역할 더하기", isBusy: desk.isSaving(.newRole))
+          BusyLabel(title: "역할 더하기", isBusy: desk.errands.isRunning(.newRole))
         }
         .disabled(label.isBlank)
       }
-      .disabled(desk.isSaving(.newRole))
-      RefusalLabel(reason: desk.refusals[.newRole])
+      .disabled(desk.errands.isRunning(.newRole))
+      RefusalLabel(reason: desk.errands.refusals[.newRole])
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)

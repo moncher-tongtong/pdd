@@ -1,3 +1,4 @@
+import PDDServerApi
 import SwiftUI
 
 /// 설정의 묶음 하나를 바꿔요.
@@ -8,6 +9,10 @@ struct SettingsPane: View {
   let project: ProjectDesk
   @Environment(\.nearbyHost) private var nearbyHost
   @Narrow private var isNarrow
+
+  private var directory: Directory? {
+    session.directory.value
+  }
 
   var body: some View {
     FieldScroll {
@@ -22,8 +27,13 @@ struct SettingsPane: View {
 
         case .notices: NoticeSettings()
 
+        case .project:
+          if let project = directory?.project(project.live.project) {
+            ProjectSettings(project: project, session: session)
+          }
+
         case .people: TeamSettings(project: project) {
-            PeopleSettings(team: $0, desk: $1, project: project, server: session.server.url)
+            PeopleSettings(team: $0, desk: $1, project: project, session: session)
           }
 
         case .roles: TeamSettings(project: project) { RoleSettings(team: $0, desk: $1) }
@@ -31,6 +41,12 @@ struct SettingsPane: View {
         case .deciders: TeamSettings(project: project) { DeciderSettings(team: $0, desk: $1) }
 
         case .agent: AgentSettings(project: project)
+
+        case .workspace: inWorkspace { WorkspaceNameSettings(workspace: $0, desk: $1) }
+
+        case .members: inWorkspace {
+            MembersSettings(workspace: $0, desk: $1, server: session.server.url)
+          }
 
         case .nearby:
           if let nearbyHost {
@@ -42,6 +58,15 @@ struct SettingsPane: View {
       .padding(.horizontal, isNarrow ? 20 : 36)
       .padding(.vertical, 24)
       .frame(maxWidth: .infinity)
+    }
+  }
+
+  @ContentBuilder
+  private func inWorkspace(
+    @ContentBuilder rows: @escaping (Workspace, WorkspaceDesk) -> some View
+  ) -> some View {
+    if let id = directory?.workspace(of: project.live.project)?.id {
+      WorkspaceSettings(id: id, session: session, rows: rows)
     }
   }
 }

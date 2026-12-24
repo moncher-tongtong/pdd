@@ -218,11 +218,11 @@ describe('요청의 PRD', () => {
     expect(() => prds.edit(id, {})).toThrow(ConflictException);
     writer.calls.at(-1)!.finish(SETTLED);
     await vi.waitFor(() => expect(prds.find(id).locked).toBeUndefined());
-    const [, { id: other }] = teamIn(new SharedDatabase(join(root, 'shared.db'))).addMember({
+    const { id: other } = teamIn(new SharedDatabase(join(root, 'shared.db'))).addMember({
       name: '민지',
       roles: [],
       manages: false,
-    }).members;
+    });
     database.run('UPDATE feature_request SET participants = ?', JSON.stringify([other]));
     expect(() => prds.edit(id, {})).toThrow('참여자만 고칠 수 있어요.');
   });

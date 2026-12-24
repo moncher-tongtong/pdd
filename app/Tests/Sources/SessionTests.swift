@@ -86,7 +86,7 @@ struct SessionTests {
     let second = Task { await session.follow() }
     first.cancel()
     await first.value
-    let shop = Directory.fixture([.init(id: "shop", name: "Shop")])
+    let shop = Directory.fixture([.fixture()])
     try fake.answer("getDirectory", with: shop)
     fake.tellDirectory()
     await wait { session.directory.value == shop }
@@ -101,13 +101,13 @@ struct SessionTests {
   }
 
   @Test
-  func `초대 코드를 넣으면 들어간 프로젝트가 목록에 나오고, 쓸 수 없는 코드면 까닭을 보여 줘요`() async throws {
+  func `초대 코드를 넣으면 들어간 프로젝트를 알려 주고, 쓸 수 없는 코드면 까닭을 보여 줘요`() async throws {
     try fake.refuse("postAcceptance", status: 403, because: "쓸 수 없는 초대 코드예요. 새로 받아요.")
-    #expect(await !session.accept("old"))
+    #expect(await session.accept("old") == nil)
     #expect(session.errand.refusal == "쓸 수 없는 초대 코드예요. 새로 받아요.")
-    try fake.answer("postAcceptance", status: 204, with: "")
-    try fake.answer("getDirectory", with: Directory.fixture([.init(id: "shop", name: "Shop")]))
-    #expect(await session.accept("new"))
+    try fake.answer("postAcceptance", with: Session.Acceptance(project: "shop"))
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    #expect(await session.accept("new")?.project == "shop")
     #expect(session.directory.value?.project("shop")?.name == "Shop")
     let codes = try fake.received("postAcceptance", as: Components.Schemas.CodeFormDto.self)
     #expect(codes.map(\.code) == ["old", "new"])
@@ -115,7 +115,7 @@ struct SessionTests {
 
   @Test
   func `로그인이 풀렸다가 같은 사람이 돌아오면 목록을 그대로 두고, 다른 사람이면 새로 받아요`() async throws {
-    try fake.answer("getDirectory", with: Directory.fixture([.init(id: "shop", name: "Shop")]))
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     await session.directory.refresh()
     try answer(.signedIn, to: "postAccount", status: 201, member: "minji")
     await session.join(.init(email: "", password: "", name: "민지"))

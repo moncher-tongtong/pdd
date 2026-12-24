@@ -1,8 +1,10 @@
+import PDDServerApi
 import SwiftUI
 
-/// 이미 로그인한 사람이 초대 코드로 다른 프로젝트에 들어가요.
+/// 이미 로그인한 사람이 초대 코드로 다른 프로젝트에 들어가요. 들어간 프로젝트는 바로 열어요.
 struct InviteCodeForm: View {
   let session: Session
+  let open: (String) -> Void
   @State private var code = ""
   @FocusState private var isFocused: Bool
   @Environment(\.dismiss) private var dismiss
@@ -15,7 +17,7 @@ struct InviteCodeForm: View {
     SheetForm(width: 380, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
         Text("초대 코드 넣기").font(.title2.weight(.semibold))
-        Text("초대한 사람에게 받은 코드를 적으면 그 프로젝트가 목록에 나와요.").foregroundStyle(.secondary)
+        Text("초대한 사람에게 받은 코드를 적으면 초대받은 곳에 들어가요.").foregroundStyle(.secondary)
       }
       TextField("초대 코드", text: $code)
         .field(for: .code)
@@ -44,8 +46,10 @@ struct InviteCodeForm: View {
   private func accept() {
     guard !code.isBlank else { return }
     Task {
-      if await session.accept(code) {
-        dismiss()
+      guard let acceptance = await session.accept(code) else { return }
+      dismiss()
+      if let project = acceptance.project {
+        open(project)
       }
     }
   }

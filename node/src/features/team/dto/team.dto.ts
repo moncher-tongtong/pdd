@@ -3,6 +3,7 @@ import { AccountDto, PersonDto } from '../../account/dto/account.dto.js';
 import { NEWCOMERS } from '../constants/team.constant.js';
 import type { Member, Need, Newcomer, Policy, Role } from '../entities/team.entity.js';
 import type {
+  NewMemberResponse,
   TeamPeopleResponse,
   TeamPersonResponse,
   TeamResponse,
@@ -86,12 +87,17 @@ export class TeamDto implements Pick<TeamResponse, keyof TeamDto> {
   })
   ideaQuorum!: number;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
-  @ApiPropertyOptional({ description: '내가 팀을 바꿀 수 없는 까닭이에요.' }) locked?: string;
+  @ApiPropertyOptional({ description: '내가 바꿀 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({
     type: [String],
     description: '사람이 빠져서 끝낼 수 없게 된 결정이에요. 사람을 더하거나 규칙을 바꿔야 해요.',
   })
   short!: string[];
+}
+
+export class NewMemberDto implements Pick<NewMemberResponse, keyof NewMemberDto> {
+  @ApiProperty({ description: '더한 사람의 id예요.' }) id!: string;
+  @ApiProperty() team!: TeamDto;
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
@@ -102,6 +108,7 @@ export const COVERED: [
   Covers<NeedDto, Need>,
   Covers<PolicyDto, Policy>,
   Covers<TeamDto, TeamResponse>,
+  Covers<NewMemberDto, NewMemberResponse>,
   Covers<TeamPersonDto, TeamPersonResponse>,
   Covers<TeamPeopleDto, TeamPeopleResponse>,
-] = [true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true];

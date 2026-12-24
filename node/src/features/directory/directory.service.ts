@@ -57,9 +57,9 @@ export class DirectoryService {
       return [
         {
           id: workspace.id,
-          title: this.title(workspace, known),
+          title: this.title(workspace),
           projects: mine.map(({ project, standing }) => told(project, standing)),
-          open: known.length - mine.length,
+          open: known.filter(({ enters }) => enters).length,
           guest,
         },
       ];
@@ -176,12 +176,9 @@ export class DirectoryService {
     return project;
   }
 
-  /** 이름을 정하기 전에는, 하나뿐인 프로젝트의 이름이나 누구의 것인지로 불러요. */
-  title({ name, members }: Workspace, known: KnownProject[]): string {
-    if (name) return name;
-    if (known.length === 1) return known[0].project.name;
-    const [{ id }] = members;
-    return `${this.accountRepository.person(id)!.name}의 워크스페이스`;
+  /** 이름을 정하기 전에는 누구의 것인지로 불러요. */
+  title({ name, members: [{ id }] }: Workspace): string {
+    return name ?? `${this.accountRepository.person(id)!.name}의 워크스페이스`;
   }
 
   /** 처음 맡을 때 서버를 띄운 사람과 그 사람의 워크스페이스를 만들어요. */

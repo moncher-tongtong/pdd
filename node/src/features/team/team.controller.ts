@@ -4,6 +4,7 @@ import { InviteDto } from '../account/dto/account.dto.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import {
   MemberFormDto,
+  NewMemberDto,
   PolicyFormDto,
   QuorumFormDto,
   RoleFormDto,
@@ -11,7 +12,11 @@ import {
   TeamDto,
   TeamPeopleDto,
 } from './dto/team.dto.js';
-import type { TeamPeopleResponse, TeamResponse } from './interfaces/team-response.interface.js';
+import type {
+  NewMemberResponse,
+  TeamPeopleResponse,
+  TeamResponse,
+} from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
 import { TeamService } from './team.service.js';
 
@@ -55,8 +60,8 @@ export class TeamController {
   @Post('members')
   @ApiOperation({ operationId: 'postMember', summary: '이 서버를 처음 쓰는 사람을 더해요.' })
   @ApiBody({ type: MemberFormDto })
-  @ApiCreatedResponse({ type: TeamDto })
-  postMember(@Body() body: unknown): TeamResponse {
+  @ApiCreatedResponse({ type: NewMemberDto })
+  postMember(@Body() body: unknown): NewMemberResponse {
     return this.teamService.addMember(body);
   }
 

@@ -11,7 +11,7 @@ struct QuorumRow: View {
         title: "컨펌에 필요한 참여자",
         guide: "이만큼 모여야 아이디어를 컨펌하고, 바로 시작한 작업을 확정할 수 있어요.",
       ) {
-        SavingMark(isSaving: desk.isSaving(.quorum))
+        SavingMark(isSaving: desk.errands.isRunning(.quorum))
         Stepper(
           "\(count, format: .number)명",
           onIncrement: { change(by: 1) },
@@ -20,9 +20,9 @@ struct QuorumRow: View {
         .monospacedDigit()
         .fixedSize()
       }
-      RefusalLabel(reason: desk.refusals[.quorum])
+      RefusalLabel(reason: desk.errands.refusals[.quorum])
         .padding(.horizontal, 16)
-        .padding(.bottom, desk.refusals[.quorum] == nil ? 0 : 12)
+        .padding(.bottom, desk.errands.refusals[.quorum] == nil ? 0 : 12)
     }
   }
 

@@ -199,6 +199,7 @@ export class AccountService {
   private uninvitable(person: string, inviter: string): string | undefined {
     if (inviter === OWNER) return undefined;
     if (this.isOpened(person)) return '비밀번호는 서버를 띄운 사람만 다시 정하게 해 줄 수 있어요.';
+    if (person === OWNER) return '서버를 띄운 컴퓨터에서 계정을 만들어서 초대 코드가 필요 없어요.';
     const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
     const isManaged = (members: { id: string; manages: boolean }[]): boolean =>
       members.some(({ id, manages }) => id === inviter && manages);

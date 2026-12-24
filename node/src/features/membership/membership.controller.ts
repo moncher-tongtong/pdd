@@ -3,8 +3,8 @@ import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } fro
 import { InviteDto } from '../account/dto/account.dto.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import { TeamGuard } from '../team/team.guard.js';
-import { GradeFormDto, MembershipDto, NameFormDto } from './dto/membership.dto.js';
-import type { MembershipResponse } from './interfaces/membership-response.interface.js';
+import { GradeFormDto, MembershipDto, NameFormDto, NewPersonDto } from './dto/membership.dto.js';
+import type { MembershipResponse, NewPersonResponse } from './interfaces/membership-response.interface.js';
 import { MembershipService } from './membership.service.js';
 
 /** 무엇을 바꾸든 바뀐 워크스페이스 전체를 내줘요. */
@@ -32,8 +32,8 @@ export class MembershipController {
   @Post('people')
   @ApiOperation({ operationId: 'postPerson', summary: '이 서버를 처음 쓰는 사람을 더해요.' })
   @ApiBody({ type: NameFormDto })
-  @ApiCreatedResponse({ type: MembershipDto })
-  postPerson(@Param('id') id: string, @Body() body: unknown): MembershipResponse {
+  @ApiCreatedResponse({ type: NewPersonDto })
+  postPerson(@Param('id') id: string, @Body() body: unknown): NewPersonResponse {
     return this.membershipService.add(id, body);
   }
 

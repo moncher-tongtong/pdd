@@ -36,7 +36,7 @@ struct OpenedProject: View {
     ContentUnavailableView {
       Label("이 프로젝트를 볼 수 없어요", systemImage: "person.crop.circle.badge.questionmark")
     } description: {
-      Text("팀에서 빠졌거나 없어진 프로젝트예요. 다시 들어오려면 팀에 있는 사람에게 초대 코드를 받아요.")
+      Text("빠졌거나 없어진 프로젝트예요. 다시 들어오려면 프로젝트 목록에서 둘러보고, 거기에 없으면 이 프로젝트의 관리자에게 부탁해요.")
     } actions: {
       Button("프로젝트 목록 보기", action: showList).mainButton()
     }
