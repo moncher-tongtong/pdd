@@ -8,6 +8,8 @@ struct ViewWindow {
   let window: NSWindow
 
   init(_ view: some View) async throws {
+    // 시트가 움직이는 동안 AppKit이 런 루프를 안에서 또 돌리는데, 그때 SwiftUI가 같은 시트를 다시 닫으면 가끔 죽어요.
+    UserDefaults.standard.register(defaults: ["NSWindowResizeTime": 0])
     window = NSWindow(
       contentRect: CGRect(x: 0, y: 0, width: 1240, height: 780),
       styleMask: [.titled],
