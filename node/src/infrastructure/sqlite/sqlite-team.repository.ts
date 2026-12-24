@@ -32,6 +32,13 @@ export class SqliteTeamRepository extends TeamRepository {
       this.database.run('DELETE FROM project_member WHERE project_id = ?', project);
       for (const { id } of members)
         this.database.run('INSERT INTO project_member (project_id, person) VALUES (?, ?)', project, id);
+      // 빠진 사람이 나중에 다시 들어와도, 이었던 Mac은 관리자가 다시 이을 때까지 일하지 않아요.
+      this.database.run(
+        `UPDATE project SET unlinked_at = ? WHERE id = ? AND unlinked_at IS NULL AND runner_person NOT IN (
+           SELECT person FROM project_member WHERE project_id = project.id)`,
+        now,
+        project,
+      );
     });
     this.database.tellOrganizationOf(project);
   }

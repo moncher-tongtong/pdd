@@ -215,6 +215,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       : undefined;
   }
 
+  /** 이 가운데 `main`에 합치고 쉬는 요청이에요. 다시 확정해서 만들 것이 생겼으면 넣지 않아요. */
+  merged(ids: string[]): string[] {
+    return ids.filter((id) => this.now(id).state === 'merged');
+  }
+
   /**
    * 만들던 사본이 앞의 Mac에만 있어서, 다른 Mac에 이으면 합치지 않은 것을 모두 다시 만들게 해요.
    *
@@ -385,7 +390,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const agent = (running.agent ??= this.agentService.chosen());
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
-    const clashed = await this.appWorkspace.open(requestId, prd, agent.id, abort.signal);
+    const checked = made ? running.range!.head : undefined;
+    const clashed = await this.appWorkspace.open(requestId, prd, agent.id, checked, abort.signal);
     // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
     this.assertSettled(running);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
@@ -472,7 +478,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   /** 앱의 서버를 고쳤는데 그것을 띄울 구성을 적지 않았거나 틀리게 적은 것이에요. */
   private async unplanned({ requestId, abort }: Running, hosting: MappedCopy['hosting']): Promise<string[]> {
     if (hosting === undefined) return [];
-    const { files } = await this.appWorkspace.made(requestId, [], abort.signal);
+    const { files } = await this.appWorkspace.made(requestId, abort.signal);
     if (!files.some(isServer)) return [];
     return readServerPlan(hosting).errors.map((error) => `서버 구성(\`${SERVER_PLAN_FILE}\`): ${error}`);
   }
@@ -481,9 +487,13 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private async passed(running: Running, prd: Prd): Promise<void> {
     const { requestId, abort } = running;
     const rules = screenRules(prd).map(({ id }) => id);
-    const made = await this.appWorkspace.made(requestId, rules, abort.signal);
+    const made = await this.appWorkspace.made(requestId, abort.signal);
     const shots: Made['shots'] = {};
-    for (const [rule, image] of Object.entries(made.shots)) shots[rule] = Buffer.from(image, 'base64');
+    // 받는 사이에 취소하거나 서버가 꺼져도 앞서 만든 것이 반만 바뀌지 않게, 모두 받은 뒤에 적어요.
+    for (const rule of rules) {
+      const image = await this.appWorkspace.shot(requestId, rule, abort.signal);
+      if (image !== null) shots[rule] = Buffer.from(image, 'base64');
+    }
     this.requestBuildRepository.pass(running, { ...made, shots });
     running.range = made.range;
   }

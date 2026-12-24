@@ -316,6 +316,34 @@ describe('App Store 배포', () => {
     expect(store.submissions).toMatchObject([{ build: store.uploads[1].build }]);
   });
 
+  it('이은 Mac이 올리는 동안만 돌고 있는 일로 봐요', async () => {
+    let end = (_error?: Error): void => {};
+    vi.spyOn(store, 'upload').mockImplementation(
+      () => new Promise((resolve, reject) => (end = (error) => (error ? reject(error) : resolve()))),
+    );
+    store.answers = ['processing'];
+    land('a');
+    land('b');
+    press('b');
+    await settle();
+    expect(service.deploying()).toEqual({ requestId: 'a', name: '1.0.0 버전', since: current().since });
+    away = 'Mac의 Nod를 켜요';
+    expect(service.deploying()).toBeUndefined();
+    away = undefined;
+    end(new Error('빌드가 깨졌어요.'));
+    await settle();
+    expect(current().stuck).toBe(true);
+    expect(service.deploying()).toBeUndefined();
+
+    service.retry();
+    await settle();
+    expect(service.deploying()).toMatchObject({ requestId: 'a' });
+    end();
+    await settle();
+    expect(current().text).toBe('Apple이 올린 빌드를 처리하기를 기다려요.');
+    expect(service.deploying()).toBeUndefined();
+  });
+
   it('빌드하지 못하면 까닭을 남기고 멈춰요', async () => {
     land('a');
     store.known = [{ version: '1.0.0', state: 'PREPARE_FOR_SUBMISSION' }];
@@ -419,6 +447,33 @@ describe('App Store 배포', () => {
     expect(JSON.stringify(database.all('SELECT * FROM release_setting'))).not.toContain(KEY.secret);
   });
 
+  it('관리자가 아니면 고른 앱만 보여 주고 다른 앱과 issuer는 알리지 않아요', async () => {
+    const apps = vi.spyOn(store, 'apps').mockResolvedValue([...APPS, { id: '2', name: '비밀 앱' }]);
+    const seen = await acting.run({ member: minji }, () => service.findSetting());
+    expect(seen).toEqual({
+      key: KEY.key,
+      app: APPS[0],
+      notes: '더 좋아졌어요.',
+      exempt: true,
+      apps: APPS,
+      locked: expect.stringContaining('배포를 설정할 수 있어요.'),
+    });
+    expect(apps).not.toHaveBeenCalled();
+  });
+
+  it('Mac의 답을 기다리는 사이에 관리자가 아니게 되면 배포를 설정하지 못하고 고른 앱만 봐요', async () => {
+    const { id: member } = team.addMember({ name: '지민', roles: [], manages: true });
+    vi.spyOn(store, 'apps').mockResolvedValue([...APPS, { id: '2', name: '비밀 앱' }]);
+    const wanted = { app: '1', notes: '새로워요.', exempt: true };
+    const changing = acting.run({ member }, () => service.change(wanted));
+    const finding = acting.run({ member }, () => service.findSetting());
+    team.editMember(member, { roles: [], manages: false });
+    await expect(changing).rejects.toThrow('배포를 설정할 수 있어요.');
+    const seen = await finding;
+    expect(seen).toMatchObject({ notes: '더 좋아졌어요.', apps: APPS });
+    expect(seen.issuer).toBeUndefined();
+  });
+
   it('잘못 옮긴 ID는 Mac에 보내지 않고 어디가 틀렸는지 알려요', async () => {
     await expect(service.connect({ ...KEY, issuer: KEY.key })).rejects.toThrow('Issuer ID는 UUID예요.');
     await expect(service.connect({ ...KEY, key: 'AuthKey_ABC' })).rejects.toThrow(
@@ -474,6 +529,19 @@ describe('App Store 배포', () => {
       await settle();
       expect(host.servings).toHaveLength(1);
       expect(service.requests().get('b')?.text).toContain('앱의 서버 구성이 틀려서');
+    });
+
+    it('서버를 띄우는 동안에도 돌고 있는 일로 봐요', async () => {
+      await hold();
+      let end = (): void => {};
+      vi.spyOn(host, 'serve').mockImplementation(() => new Promise((resolve) => (end = () => resolve(URL))));
+      land('a', true);
+      press('a');
+      await settle();
+      expect(service.deploying()).toMatchObject({ requestId: 'a', name: '서버' });
+      end();
+      await settle();
+      expect(service.deploying()).toBeUndefined();
     });
 
     it('서버를 띄우지 못하면 앱도 내지 않고, 다시 하면 이어서 내요', async () => {

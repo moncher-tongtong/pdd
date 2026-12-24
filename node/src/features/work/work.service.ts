@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { IdeaService } from '../idea/idea.service.js';
+import { ReleaseService } from '../release/release.service.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { WORK_KINDS, WORK_LABELS } from './constants/work.constant.js';
@@ -20,6 +21,7 @@ export class WorkService {
     private readonly featureRequestService: FeatureRequestService,
     private readonly requestChatService: RequestChatService,
     private readonly requestBuildService: RequestBuildService,
+    private readonly releaseService: ReleaseService,
   ) {}
 
   list(): Work[] {
@@ -38,6 +40,12 @@ export class WorkService {
         ...(building ? [{ kind: building, id, label, startedAt }] : []),
       ];
     });
-    return [...summaries, ...requests].map((work) => ({ ...work, doing: WORK_LABELS[work.kind] }));
+    const release = this.releaseService.deploying();
+    const works: Omit<Work, 'doing'>[] = [...summaries, ...requests];
+    if (release) {
+      const { requestId: id, name: label, since: startedAt } = release;
+      works.push({ kind: 'release', id, label, startedAt });
+    }
+    return works.map((work) => ({ ...work, doing: WORK_LABELS[work.kind] }));
   }
 }

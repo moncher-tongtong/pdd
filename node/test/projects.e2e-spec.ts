@@ -446,7 +446,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     const mac = macIn(on, await listening(on));
     const project = on.at.slice('/projects/'.length);
     mac.projects = [{ id: project, copies: ['share', 'print'] }];
-    expect((await mac.turn()).drop).toEqual([{ project, request: 'share' }]);
+    expect((await mac.turn()).drop).toEqual([{ project, request: 'share', removedAt: expect.any(Number) }]);
   });
 
   it('프로젝트의 앱이 뜨는 사이에 말과 보관이 함께 오면 먼저 온 것만 받아요', async () => {

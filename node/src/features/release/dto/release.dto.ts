@@ -85,14 +85,18 @@ export class ReleaseSettingFormDto {
 }
 
 export class ReleaseSettingDto implements Pick<ReleaseSettingResponse, keyof ReleaseSettingDto> {
-  @ApiPropertyOptional({ description: '이은 열쇠의 issuer ID예요.' }) issuer?: string;
+  @ApiPropertyOptional({ description: '이은 열쇠의 issuer ID예요. 바꿀 수 있는 사람에게만 알려요.' })
+  issuer?: string;
   @ApiPropertyOptional({ description: '이은 열쇠의 ID예요.' }) key?: string;
   @ApiPropertyOptional({ type: StoreAppDto, description: '배포할 앱이에요.' }) app?: StoreAppDto;
   @ApiPropertyOptional() notes?: string;
   @ApiProperty() exempt!: boolean;
   @ApiPropertyOptional({ description: '앱의 서버를 올릴 Fly.io의 조직이에요.' }) org?: string;
   @ApiPropertyOptional({ description: '앱이 부르는 서버의 주소예요. 처음 올리면 생겨요.' }) server?: string;
-  @ApiProperty({ type: [StoreAppDto], description: '이은 열쇠로 배포할 수 있는 앱이에요.' })
+  @ApiProperty({
+    type: [StoreAppDto],
+    description: '이은 열쇠로 배포할 수 있는 앱이에요. 바꿀 수 없는 사람에게는 고른 앱만 알려요.',
+  })
   apps!: StoreAppDto[];
   @ApiPropertyOptional({ description: 'App Store Connect를 읽지 못한 까닭이에요.' }) problem?: string;
   @ApiPropertyOptional({ description: '내가 바꿀 수 없는 까닭이에요.' }) locked?: string;

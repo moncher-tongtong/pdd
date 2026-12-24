@@ -16,7 +16,7 @@ export type Script = {
 
 const TEST = 'ShareTests/한 명에게만 보내요';
 /** 규칙이 모두 적힌 사본이에요. 확인할 규칙보다 많아도 돼요. */
-const COPY: Calls['workspace.map']['answer'] = {
+export const COPY: Calls['workspace.map']['answer'] = {
   definition: {
     rules: [
       { id: 'one-friend', text: '한 번에 한 명에게 보내요.', targets: [], tests: [TEST] },
@@ -41,11 +41,8 @@ export const COPIES: Script = {
   'workspace.commit': () => null,
   'workspace.check': () => COPY,
   'workspace.unseen': () => [],
-  'workspace.made': ({ rules }) => ({
-    range: { base: 'a'.repeat(40), head: 'b'.repeat(40) },
-    files: [],
-    shots: Object.fromEntries(rules.map((rule) => [rule, btoa('png')])),
-  }),
+  'workspace.made': () => ({ range: { base: 'a'.repeat(40), head: 'b'.repeat(40) }, files: [] }),
+  'workspace.shot': () => btoa('png'),
   'workspace.map': () => COPY,
   'workspace.merge': () => true,
 };
@@ -96,7 +93,7 @@ export class ScriptedMac {
     });
   }
 
-  /** 할 일이 있는지 한 번 물어요. 알릴 것이 없으면 서버가 답을 붙잡고 있어요. */
+  /** 할 일이 있는지 한 번 묻고, 지우라는 사본은 지워요. 알릴 것이 없으면 서버가 답을 붙잡고 있어요. */
   async turn(): Promise<Turn> {
     const response = await this.send('POST', 'turns', { projects: this.projects, holding: this.holding });
     if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
@@ -107,6 +104,12 @@ export class ScriptedMac {
         this.holding.push(call.id);
       }
     for (const id of turn.stop) this.stopped.add(id);
+    this.projects = this.projects.map((project) => ({
+      ...project,
+      copies: project.copies.filter(
+        (copy) => !turn.drop.some((drop) => drop.project === project.id && drop.request === copy),
+      ),
+    }));
     return turn;
   }
 

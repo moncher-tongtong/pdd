@@ -51,8 +51,8 @@ export interface Served extends Seed {
   macOf: (person: string) => string;
   /** 프로젝트를 하나 더 만들고 그것이 붙은 주소를 돌려줘요. */
   register: (name: string, seed?: Seed) => string;
-  /** 주소와 데이터는 그대로 두고 서버를 껐다가 다시 띄워요. */
-  restart: () => Promise<void>;
+  /** 주소는 그대로 두고 서버를 껐다가 다시 띄워요. `meanwhile`은 꺼져 있는 동안 할 것이에요. */
+  restart: (meanwhile?: () => void) => Promise<void>;
   /** 서버를 닫기 전에 할 것이에요. */
   closing: (() => void)[];
   close: () => Promise<void>;
@@ -97,8 +97,9 @@ export async function served({ url = 'http://127.0.0.1' }: { url?: string } = {}
     at: '',
     macOf,
     register,
-    restart: async () => {
+    restart: async (meanwhile) => {
       await on.app.close();
+      meanwhile?.();
       on.app = await prepared(settings);
     },
     closing: [],

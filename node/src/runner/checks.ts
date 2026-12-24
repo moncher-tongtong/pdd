@@ -2,7 +2,7 @@ import { AGENTS } from '../features/agent/constants/agent.constant.js';
 import { HOST_APP, HOST_URL, KEY_ID, ORG } from '../features/release/constants/release.constant.js';
 import { areTexts, isCommit, isText, isUuid, like, listOf, optional, shaped } from '../utils/check.util.js';
 import type { Check, Checks } from '../utils/check.util.js';
-import { isObject, shapeErrors } from '../utils/shape.util.js';
+import { id, isObject, shapeErrors } from '../utils/shape.util.js';
 import type { Call, CallKind, Calls } from './runner.contract.js';
 
 const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);
@@ -18,8 +18,7 @@ const isTier = like(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const isPositive: Check = (value) => Number.isInteger(value) && (value as number) > 0;
 const isVersion = like(/^\d+(\.\d+){0,2}$/);
 /** 이미지 파일의 이름이 돼요. */
-const areRules: Check = (value) =>
-  !shapeErrors({ rules: value }, { ask: { rules: { type: 'ids', low: 0 } } }, 'ask', '$').length;
+const isRule: Check = (value) => !shapeErrors({ rule: value }, { ask: { rule: id } }, 'ask', '$').length;
 
 /**
  * 서버가 준 것 가운데 명령의 인자나 경로가 되는 것은 모양까지 봐요. 나머지는 에이전트에게 글로 건네거나 파일에 적기만 해요.
@@ -57,12 +56,13 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
     }),
     schema: isObject,
   },
-  'workspace.open': { request: isRequest, prd: isObject, agent: isAgent },
+  'workspace.open': { request: isRequest, prd: isObject, agent: isAgent, checked: optional(isCommit) },
   'workspace.restore': { request: isRequest },
   'workspace.commit': { request: isRequest, message: isText },
   'workspace.check': { request: isRequest },
-  'workspace.unseen': { request: isRequest, rules: areRules },
-  'workspace.made': { request: isRequest, rules: areRules },
+  'workspace.unseen': { request: isRequest, rules: listOf(isRule) },
+  'workspace.made': { request: isRequest },
+  'workspace.shot': { request: isRequest, rule: isRule },
   'workspace.map': { request: isRequest },
   'workspace.merge': { request: isRequest, checked: isCommit },
   'flags.read': {},

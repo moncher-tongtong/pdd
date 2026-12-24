@@ -97,7 +97,9 @@ let merges: (() => boolean)[];
 let restores: string[][];
 /** 사본을 열 때마다 차례로 나올, `main`과 부딪힌 파일이에요. 다 쓰면 부딪히지 않아요. */
 let clashes: string[][];
-/** 사본을 연 요청과, 거기서 만들 에이전트예요. */
+/** 이미지를 하나 달라고 할 때마다 차례로 내놓을 것이에요. 다 쓰면 `png`예요. `null`이면 끊을 때까지 끝나지 않아요. */
+let shots: (string | null)[];
+/** 사본을 연 요청과, 거기서 만들 에이전트와, 합치기만 하면 되는 커밋이에요. */
 let opened: string[];
 /** 지금 고른 에이전트예요. */
 let chosen: AgentId;
@@ -129,6 +131,7 @@ beforeEach(() => {
   merges = [];
   restores = [];
   clashes = [];
+  shots = [];
   opened = [];
   chosen = 'claude';
   refusal = undefined;
@@ -169,8 +172,8 @@ function started(): RequestBuildService {
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
-      open: async (id, _prd, agent) => {
-        opened.push(`${agent} ${id}`);
+      open: async (id, _prd, agent, checked) => {
+        opened.push([agent, id, checked].filter(Boolean).join(' '));
         return clashes.shift() ?? [];
       },
       restore: async () => restores.shift() ?? [],
@@ -182,7 +185,7 @@ function started(): RequestBuildService {
         return 'problem' in result ? result : { ...result, hosting };
       },
       unseen: async () => unseen.shift() ?? [],
-      made: async (id, rules) => ({
+      made: async (id) => ({
         range: { base: 'main', head: id },
         files: hasCopies
           ? [
@@ -190,8 +193,12 @@ function started(): RequestBuildService {
               { path: changed, kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
             ]
           : [],
-        shots: hasCopies ? Object.fromEntries(rules.map((rule) => [rule, btoa('png')])) : {},
       }),
+      shot: async (_id, _rule, signal) => {
+        const image = shots.shift();
+        if (image === null) return cut(signal);
+        return hasCopies ? btoa(image ?? 'png') : null;
+      },
       map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
       merge: async () => (merges.shift() ?? (() => true))(),
     },
@@ -508,6 +515,7 @@ describe('확정한 PRD 만들기', () => {
     expect(state()).toBe('merging');
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
+    expect(opened).toEqual(['claude a', 'claude a a']);
   });
 
   it('바뀐 main과 부딪힌 파일이 있으면 검사가 통과할 것이라도 풀게 한 뒤에 합쳐요', async () => {
@@ -917,6 +925,39 @@ describe('만든 것 보기', () => {
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(builds.changes('a').count).toBe(0);
     expect(() => shot('near-photo')).toThrow(NotFoundException);
+  });
+
+  it('화면을 받다가 취소하거나 서버가 꺼지면 앞서 만든 것을 그대로 두고, 이어서 만들면 모두 새로 받아요', async () => {
+    const both = { ...SEEN, rules: SEEN.rules.map((rule) => ({ ...rule, check: 'screen' as const })) };
+    const seen = (): string[] => both.rules.map(({ id }) => shot(id));
+    const receiving = async (count: number): Promise<void> => {
+      await asked(count);
+      shots = ['new', null];
+      turns[count - 1].finish(MADE);
+      await vi.waitFor(() => expect(shots).toEqual([]));
+    };
+    prds.add('a', both);
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state()).toBe('built'));
+
+    decide('a', { note: '버튼을 더 크게요' });
+    await receiving(2);
+    builds.cancel('a');
+    await vi.waitFor(() => expect(state()).toBe('stopped'));
+    expect(seen()).toEqual(['png', 'png']);
+
+    builds.start('a');
+    await receiving(3);
+    builds.onModuleDestroy();
+    expect(seen()).toEqual(['png', 'png']);
+    builds = started();
+    await asked(4);
+    shots = ['new', 'new'];
+    turns[3].finish(MADE);
+    await vi.waitFor(() => expect(state()).toBe('built'));
+    expect(seen()).toEqual(['new', 'new']);
   });
 
   it('요청을 지우면 만든 것의 파일과 화면도 함께 지워요', async () => {

@@ -102,13 +102,22 @@ export class RunnerService {
     if (errors.length) throw new BadRequestException(`스캐너가 약속과 다른 모양을 보냈어요. ${errors[0]}`);
   }
 
-  /** 요청을 지워서 쓸 일이 없는 사본이에요. 데이터가 깨진 프로젝트 하나 때문에 그 Mac의 다른 일이 멈추지 않게 해요. */
+  /**
+   * 요청을 지웠거나 이미 `main`에 합쳐서 쓸 일이 없는 사본이에요. 서버를 백업으로 되돌리면 그 뒤에 받은 요청의 코드는
+   * Mac에만 남아서, 모르는 요청의 사본은 지우게 하지 않아요.
+   *
+   * 데이터가 깨진 프로젝트 하나 때문에 그 Mac의 다른 일이 멈추지 않게 해요.
+   */
   private async leftovers(project: string, copies: string[]): Promise<Turn['drop']> {
     try {
-      const requests = await this.runningProjects.ask(project, (app) =>
-        app.get(FeatureRequestService).missing(copies),
-      );
-      return requests.map((request) => ({ project, request }));
+      return await this.runningProjects.ask(project, (app) => {
+        const merged = app.get(RequestBuildService).merged(copies);
+        const drops = [
+          ...app.get(FeatureRequestService).removed(copies),
+          ...merged.map((request) => ({ request })),
+        ];
+        return drops.map((drop) => ({ project, ...drop }));
+      });
     } catch (error) {
       this.logger.error(`Mac이 맡은 프로젝트를 띄우지 못했어요: ${project}`, (error as Error).stack);
       return [];
@@ -126,9 +135,10 @@ export class RunnerService {
   }
 
   /**
-   * 일이 없는 것을 본 그 자리에서 바꿔서, 그사이에 새로 시작하는 일이 없게 해요.
+   * 일이 없는 것을 본 그 자리에서 바꿔서, 그사이에 새로 시작하는 일이 없게 해요. 기다리는 사이에 이을 수 없게 된 사람이면
+   * 바꾸지 않아요.
    *
-   * 일할 Mac이 없으면 남은 일도 Mac을 기다리기만 해서 있어도 바꿔요.
+   * 일할 Mac이 없거나 꺼졌으면 남은 일도 Mac을 기다리기만 해서 있어도 바꿔요.
    */
   private whenIdle(
     project: string,
@@ -138,7 +148,8 @@ export class RunnerService {
   ): Promise<void> {
     return this.runningProjects.askWhenIdle(project, (app) =>
       acting.run({ member: person }, () => {
-        if (this.runnerHub.linked(project)) assertIdle(app.get(WorkService).list(), then, true);
+        this.directoryService.linkable(project, person);
+        if (this.runnerHub.linked(project)?.online) assertIdle(app.get(WorkService).list(), then, true);
         change(app);
       }),
     );

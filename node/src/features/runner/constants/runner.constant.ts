@@ -24,6 +24,7 @@ export const WAITS: Record<CallKind, boolean> = {
   'workspace.check': true,
   'workspace.unseen': true,
   'workspace.made': true,
+  'workspace.shot': true,
   'workspace.map': true,
   'workspace.merge': true,
   'flags.read': false,

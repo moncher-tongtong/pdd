@@ -34,4 +34,17 @@ describe('기능 요청', () => {
     service.chooseDeploy('b', true);
     expect(started().list()).toEqual([{ ...opened[1], deployNow: true }, opened[0]]);
   });
+
+  it('지운 것만 지운 때와 함께 알려 주고, 받은 적이 없거나 다시 받은 것은 지운 것으로 치지 않아요', () => {
+    vi.useFakeTimers({ now: 1000 });
+    const service = started();
+    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', ...FROM_IDEA };
+    for (const removedAt of [2.5, 4]) {
+      service.open(share);
+      expect(service.removed(['a', 'unknown'])).toEqual([]);
+      vi.advanceTimersByTime(1500);
+      service.remove('a');
+      expect(started().removed(['a', 'unknown'])).toEqual([{ request: 'a', removedAt }]);
+    }
+  });
 });

@@ -1,3 +1,4 @@
+import Observation
 import PDDServerApi
 import Testing
 @testable import PDD
@@ -19,6 +20,12 @@ struct WindowDeskProjectsTests {
   private var projectCommands: [String] {
     window.commands(matching: "", workspaces: []).flatMap(\.items).map(\.id)
       .filter { $0.hasPrefix("project") }
+  }
+
+  private func wait(untilDoing works: [Work]) async {
+    for await doing in Observations({ [window] in window.works.value }) where doing == works {
+      break
+    }
   }
 
   @Test
@@ -71,6 +78,20 @@ struct WindowDeskProjectsTests {
     #expect(window.project.requestDesk.section == .steps)
     window.open(Work.fixture(.summary))
     #expect(window.trail.current == Spot(page: .ideas, project: "shop", item: "a"))
+    window.open(Work.fixture(.release, in: "cafe"))
+    #expect(window.trail.current == Spot(page: .release, project: "cafe"))
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `App Store에 올리기 시작하면 지금 하는 일에 바로 나와요`() async throws {
+    try fake.answer("getWorkspaceWorks", with: [Work]())
+    async let _: Void = window.session.live.run()
+    async let _: Void = window.follow()
+    await wait(untilDoing: [])
+    let upload = Work.fixture(.release)
+    try fake.answer("getWorkspaceWorks", with: [upload])
+    fake.tell(.release)
+    await wait(untilDoing: [upload])
   }
 
   @Test

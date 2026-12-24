@@ -34,14 +34,12 @@ export class AgentService {
   }
 
   async find(): Promise<AgentResponse> {
-    const team = this.teamService.find();
+    const statuses = await this.statuses();
     return {
       chosen: this.latest(),
-      agents: (await this.statuses()).map((status) => ({
-        ...status,
-        blocked: this.off(status.id) ?? status.blocked,
-      })),
-      locked: notManager(team, '에이전트를 고를'),
+      agents: statuses.map((status) => ({ ...status, blocked: this.off(status.id) ?? status.blocked })),
+      // Mac의 답을 기다리는 사이에 관리자가 아니게 됐을 수도 있어요.
+      locked: notManager(this.teamService.find(), '에이전트를 고를'),
     };
   }
 

@@ -14,8 +14,14 @@ export class MacAppWorkspace extends AppWorkspace {
     super();
   }
 
-  open(request: string, prd: Prd, agent: AgentId, signal: AbortSignal): Promise<string[]> {
-    return this.mac.call(this.project, 'workspace.open', { request, prd, agent }, { signal });
+  open(
+    request: string,
+    prd: Prd,
+    agent: AgentId,
+    checked: string | undefined,
+    signal: AbortSignal,
+  ): Promise<string[]> {
+    return this.mac.call(this.project, 'workspace.open', { request, prd, agent, checked }, { signal });
   }
 
   restore(request: string, signal: AbortSignal): Promise<string[]> {
@@ -34,8 +40,12 @@ export class MacAppWorkspace extends AppWorkspace {
     return this.mac.call(this.project, 'workspace.unseen', { request, rules }, { signal });
   }
 
-  made(request: string, rules: string[], signal: AbortSignal): Promise<Made<string>> {
-    return this.mac.call(this.project, 'workspace.made', { request, rules }, { signal });
+  made(request: string, signal: AbortSignal): Promise<Omit<Made, 'shots'>> {
+    return this.mac.call(this.project, 'workspace.made', { request }, { signal });
+  }
+
+  shot(request: string, rule: string, signal: AbortSignal): Promise<string | null> {
+    return this.mac.call(this.project, 'workspace.shot', { request, rule }, { signal });
   }
 
   map(request: string, signal: AbortSignal): Promise<MappedCopy> {

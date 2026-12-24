@@ -171,6 +171,22 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /**
+   * 이은 Mac이 지금 하고 있는 배포예요.
+   *
+   * 배포는 취소할 수 없어서, 멈췄거나 Mac이 꺼져 있을 때까지 넣으면 다른 Mac에 이을 길이 없어요.
+   */
+  deploying(): { requestId: string; name: string; since: number } | undefined {
+    if (this.mac.away(this.place.id)) return undefined;
+    const release = RELEASE_LANES.map((lane) => this.releaseRepository.current(lane)).find(
+      (current) =>
+        current && !current.problem && (current.stage === 'serving' || current.stage === 'uploading'),
+    );
+    if (!release) return undefined;
+    const [{ requestId }] = this.releaseRepository.items(release.id);
+    return { requestId, name: nameOf(release), since: release.stagedAt };
+  }
+
   /** 심사하는 것이 없거나 서버만 바뀌었으면 바로 내고, 아니면 심사가 끝날 때까지 기다리게 해요. */
   press(requestId: string): ReleaseResponse {
     this.featureRequestService.find(requestId);
@@ -211,15 +227,13 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async findSetting(): Promise<ReleaseSettingResponse> {
-    const locked = notManager(this.teamService.find(), '배포를 설정할');
     const { host, ...setting } = this.releaseRepository.setting() ?? { exempt: false };
-    const found = { ...setting, org: host?.org, server: this.releaseRepository.server()?.url, locked };
-    if (!setting.key) return { ...found, apps: [] };
-    try {
-      return { ...found, apps: await this.appStore.apps() };
-    } catch (error) {
-      return { ...found, apps: [], problem: (error as Error).message };
-    }
+    const found = { ...setting, org: host?.org, server: this.releaseRepository.server()?.url };
+    const read = !setting.key || this.lockedSetting() ? { apps: [] } : await this.apps();
+    // Mac의 답을 기다리는 사이에 관리자가 아니게 됐을 수도 있어요.
+    const locked = this.lockedSetting();
+    if (locked) return { ...found, issuer: undefined, apps: setting.app ? [setting.app] : [], locked };
+    return { ...found, ...read };
   }
 
   /** 열쇠는 이은 Mac에만 두고, 여기에는 어느 열쇠인지만 적어요. */
@@ -267,7 +281,8 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   async change(form: unknown): Promise<ReleaseSettingResponse> {
     const wanted = this.managed<{ app: string; notes: string; exempt: boolean }>(form, 'setting');
     const found = await this.findSetting();
-    const { apps, problem } = found;
+    const { apps, problem, locked } = found;
+    if (locked) throw new ForbiddenException(locked);
     const setting = this.releaseRepository.setting();
     if (!setting?.key || problem) throw new ConflictException(problem ?? '열쇠부터 이어야 해요.');
     const app = apps.find(({ id }) => id === wanted.app);
@@ -282,8 +297,20 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     return { ...found, app, notes: wanted.notes, exempt: wanted.exempt };
   }
 
+  private async apps(): Promise<Pick<ReleaseSettingResponse, 'apps' | 'problem'>> {
+    try {
+      return { apps: await this.appStore.apps() };
+    } catch (error) {
+      return { apps: [], problem: (error as Error).message };
+    }
+  }
+
+  private lockedSetting(): string | undefined {
+    return notManager(this.teamService.find(), '배포를 설정할');
+  }
+
   private managed<Form>(form: unknown, name: string): Form {
-    const locked = notManager(this.teamService.find(), '배포를 설정할');
+    const locked = this.lockedSetting();
     if (locked) throw new ForbiddenException(locked);
     const filled = tidied(form);
     const errors = shapeErrors(filled, RELEASE_SPECS, name, '$');

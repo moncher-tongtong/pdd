@@ -28,6 +28,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   release_look: 'release',
   release_server: 'release',
   release_setting: 'release',
+  removed_request: undefined,
 };
 
 export class SqliteStoredChanges extends StoredChanges {

@@ -60,11 +60,11 @@ export interface FileChange {
 }
 
 /** 검사를 통과한 것이에요. 사본을 지워도 볼 수 있게 적어 둬요. */
-export interface Made<Image = Uint8Array> {
+export interface Made {
   range: ChangeRange;
   files: FileChange[];
   /** 화면으로 확인할 규칙마다 그 규칙이 보이는 PNG예요. 키는 규칙의 id예요. */
-  shots: Record<string, Image>;
+  shots: Record<string, Uint8Array>;
 }
 
 /** 만들면서 한 일 하나예요. */

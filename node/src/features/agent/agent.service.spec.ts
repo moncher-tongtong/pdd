@@ -84,6 +84,15 @@ describe('일을 맡길 에이전트', () => {
     expect(service.chosen().id).toBe('claude');
   });
 
+  it('Mac의 답을 기다리는 사이에 관리자가 아니게 되면 고르지 못해요', async () => {
+    const service = started();
+    const { id: member } = team.addMember({ name: '민지', roles: [], manages: true });
+    const choosing = acting.run({ member }, () => service.choose({ agent: 'codex' }));
+    team.editMember(member, { roles: [], manages: false });
+    await expect(choosing).rejects.toThrow(ForbiddenException);
+    expect(service.chosen().id).toBe('claude');
+  });
+
   it('쓸 수 있는지는 잠깐 기억하고, 조금 지나거나 Mac이 켜지면 다시 물어요', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const service = started();

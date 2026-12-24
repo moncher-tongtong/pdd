@@ -119,10 +119,10 @@ export class Runner {
       held.stop.abort(new Error('서버가 멈추라고 해서 멈췄어요.'));
       isNew = true;
     }
-    for (const { project, request } of drop) {
+    for (const { project, request, removedAt } of drop) {
       const app = this.apps.get(project)?.app;
       if (!app?.requests().includes(request)) continue;
-      void app.drop(request);
+      void app.drop(request, removedAt);
       isNew = true;
     }
     for (const call of start) {

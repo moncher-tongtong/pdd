@@ -29,7 +29,7 @@ function inOrder<Answer>(copy: string, work: () => Promise<Answer>): Promise<Ans
 export class LinkedApp {
   readonly handlers: Handlers;
   private readonly workspace: GitAppWorkspace;
-  /** 지우고 있거나 지우지 못한 사본이에요. */
+  /** 지우라고 해서 지우고 있거나, 지우지 않고 남은 사본이에요. */
   private readonly dropped = new Set<string>();
 
   /** `copies`는 이 앱의 사본을, `keys`는 이 앱을 내놓는 열쇠를 두는 폴더예요. 열쇠는 에이전트가 쓰는 사본 밖에 둬요. */
@@ -43,16 +43,20 @@ export class LinkedApp {
     this.handlers = handlersIn(folder, copies, keys, workspace);
   }
 
-  /** 사본이 남아 있는 요청이에요. 지우지 못한 것까지 알리면 서버가 쉬지 않고 다시 지우라고 해요. */
+  /** 사본이 남아 있는 요청이에요. 지우라고 했는데 남은 것까지 알리면 서버가 쉬지 않고 다시 지우라고 해요. */
   requests(): string[] {
     if (!existsSync(this.copies)) return [];
     return readdirSync(this.copies).filter((name) => isRequest(name) && !this.dropped.has(name));
   }
 
-  async drop(request: string): Promise<void> {
+  async drop(request: string, removedAt?: number): Promise<void> {
     this.dropped.add(request);
     try {
-      await inOrder(join(this.copies, request), () => this.workspace.discard(request));
+      await inOrder(join(this.copies, request), async () => {
+        if (await this.workspace.isAhead(request, removedAt))
+          throw new Error('서버가 모르는 것이 있어서 그대로 둬요.');
+        await this.workspace.discard(request);
+      });
       this.dropped.delete(request);
     } catch (error) {
       console.error(`사본을 지우지 못했어요: ${join(this.copies, request)}\n${(error as Error).message}`);
@@ -87,8 +91,8 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
     },
     'build.build': ({ agent, turn, schema }, onTold, signal) =>
       inCopy(turn.request, () => agents[agent].build.build(turn, schema, onTold, signal)),
-    'workspace.open': ({ request, prd, agent }, _, signal) =>
-      inCopy(request, () => workspace.open(request, prd, agent, signal)),
+    'workspace.open': ({ request, prd, agent, checked }, _, signal) =>
+      inCopy(request, () => workspace.open(request, prd, agent, checked, signal)),
     'workspace.restore': ({ request }, _, signal) =>
       inCopy(request, () => workspace.restore(request, signal)),
     'workspace.commit': async ({ request, message }, _, signal) => {
@@ -98,8 +102,9 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
     'workspace.check': ({ request }, _, signal) => inCopy(request, () => workspace.check(request, signal)),
     'workspace.unseen': ({ request, rules }, _, signal) =>
       inCopy(request, () => workspace.unseen(request, rules, signal)),
-    'workspace.made': ({ request, rules }, _, signal) =>
-      inCopy(request, () => workspace.made(request, rules, signal)),
+    'workspace.made': ({ request }, _, signal) => inCopy(request, () => workspace.made(request, signal)),
+    'workspace.shot': ({ request, rule }, _, signal) =>
+      inCopy(request, () => workspace.shot(request, rule, signal)),
     'workspace.map': ({ request }, _, signal) => inCopy(request, () => workspace.map(request, signal)),
     'workspace.merge': ({ request, checked }, _, signal) =>
       inCopy(request, () => workspace.merge(request, checked, signal)),

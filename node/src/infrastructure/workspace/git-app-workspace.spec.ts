@@ -61,7 +61,8 @@ describe('앱 저장소의 사본', () => {
   const head = (): string => git('rev-parse', branchOf('a')).trim();
   /** 사본의 마지막 커밋까지 검사를 통과한 것으로 보고 합쳐요. */
   const merge = (): Promise<boolean> => workspace.merge('a', head(), signal);
-  const open = (agent: AgentId = 'codex'): Promise<string[]> => workspace.open('a', PRD, agent, signal);
+  const open = (agent: AgentId = 'codex', checked?: string): Promise<string[]> =>
+    workspace.open('a', PRD, agent, checked, signal);
   const calls = (): string => readFileSync(join(home, 'calls'), 'utf8');
 
   beforeEach(() => {
@@ -121,6 +122,16 @@ describe('앱 저장소의 사본', () => {
     await open();
     expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
     expect(git('log', '--format=%s', branchOf('a'))).toBe('.gitignore\n');
+  });
+
+  it('지우다 멈춘 사본은 이어 쓰지 않고 새로 만들어요', async () => {
+    await open();
+    put('Feature.swift', 'half');
+    chmodSync(copy, 0o300);
+    await expect(workspace.discard('a')).rejects.toThrow('EACCES');
+    chmodSync(copy, 0o700);
+    await open();
+    expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
   });
 
   it('만들다 멈춘 것은 남겨 두고 그사이 바뀐 main을 합쳐 이어 가요', async () => {
@@ -341,9 +352,95 @@ describe('앱 저장소의 사본', () => {
 
   it('앱이 막아 둔 경로와 화면의 이미지는 앱의 mise 설정이 정한 자리에서 읽어요', async () => {
     await open();
-    for (const file of ['Project.swift', 'Server/test/app.spec.ts', 'shots/near-photo.png']) put(file, '');
+    for (const file of ['Project.swift', 'Server/test/app.spec.ts']) put(file, '');
+    put('shots/near-photo.png', Buffer.from([0x89, 0x50]));
     expect(await workspace.restore('a', signal)).toEqual(['Project.swift', 'Server/test/app.spec.ts']);
     expect(await workspace.unseen('a', ['near-photo', 'on-top'], signal)).toEqual(['on-top']);
+    expect(await workspace.shot('a', 'near-photo', signal)).toBe('iVA=');
+    expect(await workspace.shot('a', 'on-top', signal)).toBe(null);
+  });
+
+  describe('앱 폴더를 다시 고르면', () => {
+    const ELSEWHERE = '만든 것이 지금 이은 앱 폴더에 없어서';
+    const choose = (folder: string): void => {
+      app = join(home, folder);
+      workspace = new GitAppWorkspace(app, join(home, 'builds'));
+      git('config', 'user.name', 't');
+      git('config', 'user.email', 't@t');
+    };
+
+    beforeEach(async () => {
+      commit('product/map.json', '{"title":"맵"}');
+      await open();
+      put('Feature.swift', 'made');
+      await workspace.commit('a', '공유 만듦', signal);
+      mkdirSync(join(copy, 'dd/Logs/Test/1.xcresult'), { recursive: true });
+    });
+
+    it.each([
+      ['옮긴', 'moved'],
+      ['이름의 대소문자만 바꾼', 'APP'],
+    ])('%s 폴더면 만들던 사본을 그대로 이어서 만들고 합쳐요', async (_, moved) => {
+      put('Half.swift', 'half');
+      renameSync(app, join(home, moved));
+      choose(moved);
+      expect((await workspace.map('a', signal)).definition).toEqual({ title: '맵' });
+      expect(await open()).toEqual([]);
+      expect(await merge()).toBe(true);
+      expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('made');
+      expect(readFileSync(join(app, 'Half.swift'), 'utf8')).toBe('half');
+    });
+
+    it.each(['둔', '지운'])(
+      '앞의 폴더를 %s 채 새로 받은 폴더면 만든 것 없이 합치지 않고, 다시 만들 때 main에서 새로 시작해요',
+      async (left) => {
+        const checked = head();
+        execFileSync('git', ['clone', '--quiet', '--single-branch', `file://${app}`, join(home, 'fresh')]);
+        if (left === '지운') rmSync(app, { recursive: true });
+        choose('fresh');
+        await expect(workspace.map('a', signal)).rejects.toThrow(ELSEWHERE);
+        await expect(open('codex', checked)).rejects.toThrow(ELSEWHERE);
+        expect(await open()).toEqual([]);
+        expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
+        expect(git('merge-base', 'main', branchOf('a'))).toBe(git('rev-parse', 'main'));
+      },
+    );
+
+    it.each(['둔', '지운'])(
+      '새로 받은 폴더에서 다시 만든 뒤 그 폴더를 %s 채 처음 폴더로 돌아오면, 거기서 만든 것을 섞지 않고 여기서 만들던 데서 이어 가요',
+      async (left) => {
+        const fresh = join(home, 'fresh');
+        execFileSync('git', ['clone', '--quiet', '--single-branch', `file://${app}`, fresh]);
+        commit('Merged.swift', 'merged');
+        choose('fresh');
+        await open();
+        put('Feature.swift', 'again');
+        await workspace.commit('a', '다시 만듦', signal);
+        if (left === '지운') rmSync(fresh, { recursive: true });
+        choose('app');
+        await expect(workspace.map('a', signal)).rejects.toThrow(ELSEWHERE);
+        await open();
+        expect(await open()).toEqual([]);
+        expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('made');
+        expect(git('diff', '--name-status', 'main', branchOf('a'))).toBe(
+          'A\tFeature.swift\nA\tproduct/prd/a.json\n',
+        );
+      },
+    );
+  });
+
+  it('앱 폴더를 복사해서 따로 이어도 앞의 앱의 사본과 사람이 만든 워크트리는 그대로 둬요', async () => {
+    commit('product/map.json', '{}');
+    await open();
+    const mine = join(home, 'mine');
+    git('worktree', 'add', '--quiet', mine);
+    execFileSync('cp', ['-R', app, join(home, 'second')]);
+    const copies = join(home, 'second builds');
+    await new GitAppWorkspace(join(home, 'second'), copies).open('b', PRD, 'codex', undefined, signal);
+    renameSync(join(home, 'second'), join(home, 'moved'));
+    await new GitAppWorkspace(join(home, 'moved'), copies).map('b', signal);
+    const repository = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
+    for (const folder of [copy, mine]) expect(git('-C', folder, ...repository)).toBe(git(...repository));
   });
 
   describe('main에 합치기', () => {
@@ -406,9 +503,26 @@ describe('앱 저장소의 사본', () => {
       expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
       expect(git('rev-parse', 'main')).toBe(git('rev-parse', branchOf('a')));
     });
+
+    it('main에 없는 것이 남은 사본은 커밋하지 않았어도 서버보다 앞선 것으로 봐요', async () => {
+      expect(await workspace.isAhead('a')).toBe(true);
+      await merge();
+      writeFileSync(join(copy, 'mise.local.toml'), '[env]');
+      expect(await workspace.isAhead('a')).toBe(false);
+      put('Half.swift', 'half');
+      expect(await workspace.isAhead('a')).toBe(true);
+      await workspace.commit('a', '더 만듦', signal);
+      expect(await workspace.isAhead('a')).toBe(true);
+    });
+
+    it('지운 요청이면 지운 뒤에 새로 만든 사본만 서버보다 앞선 것으로 봐요', async () => {
+      const now = Date.now() / 1000;
+      expect(await workspace.isAhead('a', now + 60)).toBe(false);
+      expect(await workspace.isAhead('a', now - 60)).toBe(true);
+    });
   });
 
-  it('사본에서 바뀐 파일과 화면을 한 번에 내놓아요', async () => {
+  it('사본에서 바뀐 파일을 한 번에 내놓아요', async () => {
     commit('한글 이름.swift', '하나\n둘\n셋\n');
     commit('Old.swift', 'old\n');
     await open();
@@ -421,10 +535,8 @@ describe('앱 저장소의 사본', () => {
     await open();
     const base = git('rev-parse', 'main').trim();
     commit('Later.swift', 'later');
-    put('shots/near-photo.png', Buffer.from([0x89, 0x50]));
-    const { range, files, shots } = await workspace.made('a', ['near-photo', 'on-top'], signal);
+    const { range, files } = await workspace.made('a', signal);
     expect(range).toEqual({ base, head: head() });
-    expect(shots).toEqual({ 'near-photo': 'iVA=' });
     expect(files.map(({ kind, was, path }) => [kind, was, path])).toEqual([
       ['added', undefined, 'App.swift'],
       ['added', undefined, 'Image.png'],

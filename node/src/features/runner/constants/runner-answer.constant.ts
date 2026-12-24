@@ -61,7 +61,7 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
   'workspace.check': { answer: (value) => hasProblem(value) || isMappedCopy(value), told: nothing },
   'workspace.unseen': { answer: areTexts, told: nothing },
   'workspace.made': {
-    answer: shaped<Made<string>>({
+    answer: shaped<Omit<Made, 'shots'>>({
       range: shaped<Made['range']>({ base: isCommit, head: isCommit }),
       files: listOf(
         shaped<FileChange>({
@@ -73,10 +73,10 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
           patch: isText,
         }),
       ),
-      shots: recordOf(isText),
     }),
     told: nothing,
   },
+  'workspace.shot': { answer: nullable(isText), told: nothing },
   'workspace.map': { answer: isMappedCopy, told: nothing },
   'workspace.merge': { answer: (value) => typeof value === 'boolean', told: nothing },
   'flags.read': {

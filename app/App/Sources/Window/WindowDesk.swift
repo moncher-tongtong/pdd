@@ -1,7 +1,7 @@
 import Observation
 import PDDServerApi
 
-/// 에이전트가 지금 하고 있는 일이에요.
+/// 지금 하고 있는 일이에요.
 typealias Work = Components.Schemas.OverviewWorkDto
 
 /// 창 하나에서 어느 워크스페이스의 무엇을 보고 있는지를 들고 있어요.
@@ -303,7 +303,7 @@ final class WindowDesk {
   }
 
   private static func works(in workspace: String, on server: Server) -> Feed<[Work]> {
-    Feed([.idea, .request, .chat, .prd, .build, .directory]) {
+    Feed([.idea, .request, .chat, .prd, .build, .release, .directory]) {
       try await server.client.getWorkspaceWorks(path: .init(id: workspace)).ok.body.json
     }
   }

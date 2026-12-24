@@ -77,6 +77,18 @@ describe('에이전트가 읽는 앱의 main', () => {
     expect(readFileSync(join(copy, 'App.swift'), 'utf8')).toBe('둘');
   });
 
+  it('앞의 폴더를 둔 채 새로 받은 폴더로 바꿔도 새 폴더의 것을 읽어요', async () => {
+    commit('App.swift', '하나');
+    await refresh();
+    execFileSync('git', ['clone', '--quiet', app, join(home, 'Fresh')]);
+    app = join(home, 'Fresh');
+    git('config', 'user.name', 't');
+    git('config', 'user.email', 't@t');
+    commit('App.swift', '둘');
+    await refresh();
+    expect(readFileSync(join(copy, 'App.swift'), 'utf8')).toBe('둘');
+  });
+
   it('사본의 폴더만 남아 있으면 바깥 저장소에서 고치던 것은 두고 새로 꺼내요', async () => {
     commit('App.swift', 'main');
     const outside = (...args: string[]): string => git('-C', home, ...args);

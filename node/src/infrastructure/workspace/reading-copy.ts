@@ -12,9 +12,10 @@ const GIT = ['git', '-c', 'core.hooksPath=/dev/null'];
  * `mise.local.toml`이나 `.env`는 에이전트에게 닿지 않아요.
  */
 export async function refreshReadingCopy(app: string, copy: string, signal: AbortSignal): Promise<void> {
-  if (!(await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], app, signal)).ok)
-    throw new Error('앱 폴더의 `main` 브랜치에 커밋이 있어야 AI가 앱을 읽을 수 있어요.');
-  await checkOut(app, copy, MAIN, signal);
+  const { ok, stdout } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], app, signal);
+  if (!ok) throw new Error('앱 폴더의 `main` 브랜치에 커밋이 있어야 AI가 앱을 읽을 수 있어요.');
+  // 사본이 앞서 이었던 저장소의 것일 수도 있어서, 이름이 아니라 지금 앱의 커밋으로 맞춰요.
+  await checkOut(app, copy, stdout.trim(), signal);
 }
 
 /** 앱 저장소의 사본 `copy`를 `commit`으로 맞춰요. 없으면 만들어요. */

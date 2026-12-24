@@ -53,12 +53,13 @@ export interface Calls {
     { outcome: unknown; session: string },
     Omit<BuildStep, 'at'>
   >;
-  'workspace.open': Workspace<'open', { prd: Prd; agent: AgentId }>;
+  'workspace.open': Workspace<'open', { prd: Prd; agent: AgentId; checked?: string }>;
   'workspace.restore': Workspace<'restore'>;
   'workspace.commit': Exchange<{ request: string; message: string }, null>;
   'workspace.check': Workspace<'check'>;
   'workspace.unseen': Workspace<'unseen', { rules: string[] }>;
-  'workspace.made': Workspace<'made', { rules: string[] }>;
+  'workspace.made': Workspace<'made'>;
+  'workspace.shot': Workspace<'shot', { rule: string }>;
   'workspace.map': Workspace<'map'>;
   'workspace.merge': Workspace<'merge', { checked: string }>;
   /** 원격을 잇지 않았으면 `null`이에요. */
@@ -96,8 +97,12 @@ export interface Turn {
   /** 이미 하고 있는 일이 다시 와도 돼요. */
   start: Call[];
   stop: string[];
-  /** 지울 사본이에요. */
-  drop: { project: string; request: string }[];
+  /**
+   * 요청을 지웠거나 합쳐서 지울 사본이에요. `removedAt`은 요청을 지운 때를 1970년부터 센 초이고, 없으면 합친 요청이에요.
+   *
+   * 서버를 백업으로 되돌렸으면 그 뒤에 만든 것을 서버가 몰라요. 그런 것이 있는 사본은 Mac이 지우지 않아요.
+   */
+  drop: { project: string; request: string; removedAt?: number }[];
 }
 
 /** 받았으면 204로, 서버가 모르는 일이면 410으로 답해요. 같은 것이 다시 와도 받아요. */

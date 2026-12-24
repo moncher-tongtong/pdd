@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { cpSync, renameSync, rmSync } from 'node:fs';
 import request from 'supertest';
 import { acting } from '../src/features/account/account.service.js';
+import { DirectoryService } from '../src/features/directory/directory.service.js';
 import type { ProjectResponse } from '../src/features/directory/interfaces/directory-response.interface.js';
 import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
@@ -10,8 +12,8 @@ import { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { RunnerService } from '../src/features/runner/runner.service.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { split } from './base.js';
-import { COPIES, MADE, macIn, ScriptedMac, SESSION } from './mac.js';
-import { listening, PRD, projectAt, served, signedIn } from './server.js';
+import { COPIES, COPY, MADE, macIn, ScriptedMac, SESSION } from './mac.js';
+import { listening, PRD, projectAt, scanned, served, signedIn } from './server.js';
 import type { Served } from './server.js';
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -90,11 +92,21 @@ async function opened(id = 'share', prd: Prd = PRD): Promise<void> {
 /** PRD를 확정해서 바로 만들기 시작해요. */
 async function building(id = 'share', prd: Prd = PRD): Promise<void> {
   await opened(id, prd);
-  const task = { id, requestId: id, prdVersion: 1, createdAt: 0, votes: [] };
+  await confirmed(id);
+}
+
+async function confirmed(requestId: string, prdVersion = 1): Promise<void> {
+  const id = `${requestId}-${prdVersion}`;
   (await projectAt(on, on.at))
     .get<TaskRepository>(TaskRepository)
-    .save({ ...task, kind: 'prd', state: 'waiting' });
+    .save({ id, requestId, prdVersion, createdAt: 0, votes: [], kind: 'prd', state: 'waiting' });
   await ask('post', `${on.at}/api/tasks/${id}/votes`, { approve: true }).expect(201);
+}
+
+/** 켜져 있는 Mac이 바로 한 번 더 묻고, 지우라는 사본을 지운 뒤에 남은 것이에요. */
+async function left(mac: ScriptedMac): Promise<string[]> {
+  await mac.turn();
+  return mac.projects[0].copies;
 }
 
 const say = (id = 'share'): request.Test =>
@@ -276,6 +288,33 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
     expect(await again.report(made, { end: { answer: MADE } })).toBe(410);
     expect((await shop(Jimin)).mac).toBeUndefined();
+
+    await ask('post', `/api${on.at}/join`).expect(201);
+    expect((await shop(Jimin)).mac).toBeUndefined();
+    expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
+    await ask('put', `/api${on.at}/runner`, { runner: id }).expect(200);
+    expect(await shop(Jimin)).toMatchObject({ mac: { id } });
+  });
+
+  it('기다리는 사이에 관리자가 아니게 된 사람의 Mac은 잇지 않아요', async () => {
+    const flags = [{ name: 'dial', key: 'dial', uses: [{ file: 'A.swift', line: 1 }] }];
+    await scanned(on, on.at, { ...split().structure, flags });
+    const mac = macIn(on, url);
+    mac.on();
+    await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true } }));
+    const Jimin = await joined({ manages: true });
+    const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
+    const reading = read(`${on.at}/api/flags`);
+    const { id } = await mac.take('flags.read');
+
+    const linkable = vi.spyOn(on.app.get(DirectoryService), 'linkable');
+    const linking = ask('put', `/api${on.at}/runner`, { runner: on.macOf(me.id) }, Jimin).then();
+    await vi.waitFor(() => expect(linkable).toHaveBeenCalled());
+    await ask('put', `${on.at}/api/team/members/${me.id}`, { roles: [], manages: false }).expect(200);
+    await mac.report(id, { end: { answer: { dial: 'on' } } });
+    await reading;
+    expect((await linking).status).toBe(403);
+    expect(await shop()).toMatchObject({ mac: { id: on.macOf(on.person), online: true } });
   });
 
   it('프로젝트의 관리자만 자기 Mac을 이어요', async () => {
@@ -383,6 +422,131 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await vi.waitFor(() => expect(next.stopped).toContain(id));
     const steps = await read<{ text: string }[]>(`${build()}/steps`, Jimin);
     expect(steps.map(({ text }) => text)).toContain('다른 Mac으로 옮겨서 처음부터 다시 만들어요.');
+  });
+
+  it('꺼진 Mac을 기다리는 일이 있어도 다른 Mac으로 바꿔서 거기서 만들어요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    await mac.take('build.build');
+    const Jimin = await joined({ manages: true });
+    const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
+    const next = macIn(on, url, { person: me.id, script: { ...COPIES, 'build.build': () => MADE } });
+    next.on();
+    const link = (): request.Test => ask('put', `/api${on.at}/runner`, { runner: on.macOf(me.id) }, Jimin);
+    await link().expect(409);
+    await quit(mac);
+    await link().expect(200);
+    await until(build(), { state: 'merged' });
+    expect(next.given.map(({ kind }) => kind)).toContain('build.build');
+  });
+
+  it('배포하는 동안에는 Mac을 바꾸거나 끊거나 보관하지 않고, Mac이 꺼지면 끊을 수 있어요', async () => {
+    const link = `/api${on.at}/runner`;
+    const mac = macIn(on, url, {
+      script: {
+        ...COPIES,
+        'build.build': () => MADE,
+        'store.connect': () => null,
+        'store.apps': () => [{ id: '1', name: 'Shop' }],
+        'store.versions': () => [],
+      },
+    });
+    mac.on();
+    await building();
+    await until(build(), { state: 'merged' });
+    const key = { issuer: randomUUID(), key: 'ABCDE12345', secret: 'p8' };
+    await ask('put', `${on.at}/api/release/key`, key).expect(200);
+    const setting = { app: '1', notes: '더 좋아졌어요.', exempt: true };
+    await ask('put', `${on.at}/api/release/setting`, setting).expect(200);
+    await ask('post', `${on.at}/api/release/requests/share`).expect(201);
+    await mac.take('store.upload');
+
+    const release = { kind: 'release', id: 'share', label: '1.0.0 버전', doing: '배포하는 중' };
+    expect(await read(`/api/workspaces/${on.workspace}/works`)).toMatchObject([release]);
+    const other = randomUUID();
+    macIn(on, url, { id: other });
+    const { body } = await ask('put', link, { runner: other }).expect(409);
+    expect((body as { message: string }).message).toContain('1.0.0 버전(배포하는 중)');
+    await ask('put', link, { runner: on.macOf(on.person) }).expect(409);
+    await ask('delete', link).expect(409);
+    await ask('post', `/api${on.at}/archive`).expect(409);
+    await quit(mac);
+    await ask('delete', link).expect(204);
+  });
+
+  it('찍은 화면을 모두 더하면 한 번에 받는 크기를 넘어도 다 만들어요', async () => {
+    const rules = Array.from({ length: 5 }, (_, at) => ({
+      id: `photo-${at}`,
+      text: `${at}번째 사진이 보여요.`,
+    }));
+    const image = Buffer.alloc(5_000_000, 'photo');
+    const mac = macIn(on, url, {
+      script: {
+        ...COPIES,
+        'build.build': () => MADE,
+        'workspace.check': () => ({ ...COPY, definition: { rules } }),
+        'workspace.shot': () => image.toString('base64'),
+      },
+    });
+    mac.on();
+    await building('share', { ...PRD, rules: rules.map((rule) => ({ ...rule, check: 'screen' })) });
+    await until(build(), { state: 'built' });
+    const { body } = await ask('get', `${build()}/shots/photo-4`).expect(200);
+    expect(image.equals(body as Buffer)).toBe(true);
+  });
+
+  it('지운 요청의 사본만 지우게 하고, 모르는 요청의 사본은 그대로 둬요', async () => {
+    const mac = macIn(on, url);
+    mac.projects[0].copies = ['share', 'unknown'];
+    mac.on();
+    await opened();
+    expect(await left(mac)).toEqual(['share', 'unknown']);
+    await ask('delete', `${on.at}/api/requests/share`).expect(204);
+    expect(await left(mac)).toEqual(['unknown']);
+  });
+
+  it('합친 요청의 사본은 지우게 하고, 다시 확정해서 만드는 요청의 사본은 합칠 때까지 둬요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    await mac.report((await mac.take('build.build')).id, { end: { answer: MADE } });
+    await until(build(), { state: 'merged' });
+
+    (await projectAt(on, on.at)).get<RequestPrdRepository>(RequestPrdRepository).add('share', SEEN);
+    await confirmed('share', 2);
+    const { id } = await mac.take('build.build', 2);
+    mac.projects[0].copies = ['share'];
+    expect(await left(mac)).toEqual(['share']);
+    await mac.report(id, { end: { answer: MADE } });
+    await until(build(), { state: 'built' });
+    expect(await left(mac)).toEqual(['share']);
+    const { head } = await read<{ head: string }>(build());
+    await ask('post', `${build()}/merge`, { head }).expect(201);
+    await until(build(), { state: 'merged' });
+    expect(await left(mac)).toEqual([]);
+  });
+
+  it('백업으로 되돌린 서버는 그 뒤에 다시 만든 것을 몰라서, 합친 요청의 사본이라고만 알려 Mac이 가리게 해요', async () => {
+    const mac = macIn(on, url, { script: { ...COPIES, 'build.build': () => MADE } });
+    mac.on();
+    await building();
+    await until(build(), { state: 'merged' });
+    mac.off();
+    const backup = `${on.settings.data}-backup`;
+    await on.restart(() => cpSync(on.settings.data, backup, { recursive: true }));
+    mac.on();
+    (await projectAt(on, on.at)).get<RequestPrdRepository>(RequestPrdRepository).add('share', SEEN);
+    await confirmed('share', 2);
+    await until(build(), { state: 'built' });
+    mac.off();
+    await on.restart(() => {
+      rmSync(on.settings.data, { recursive: true });
+      renameSync(backup, on.settings.data);
+    });
+    const again = macIn(on, url);
+    again.projects[0].copies = ['share'];
+    expect((await again.turn()).drop).toEqual([{ project: idOf(on.at), request: 'share' }]);
   });
 
   it('끊었다가 같은 Mac에 다시 이으면 만들어 둔 것과 대화하던 자리를 이어서 써요', async () => {

@@ -62,6 +62,7 @@ export interface ReleaseResponse {
 }
 
 export interface ReleaseSettingResponse {
+  /** 바꿀 수 있는 사람에게만 알려요. */
   issuer?: string;
   key?: string;
   app?: StoreApp;
@@ -71,7 +72,7 @@ export interface ReleaseSettingResponse {
   org?: string;
   /** 앱이 부르는 서버의 주소예요. 처음 올리면 생겨요. */
   server?: string;
-  /** 이은 열쇠로 배포할 수 있는 앱이에요. */
+  /** 이은 열쇠로 배포할 수 있는 앱이에요. 바꿀 수 없는 사람에게는 고른 앱만 알려요. */
   apps: StoreApp[];
   /** App Store Connect를 읽지 못한 까닭이에요. */
   problem?: string;

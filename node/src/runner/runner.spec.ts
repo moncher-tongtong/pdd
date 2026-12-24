@@ -300,12 +300,9 @@ describe('러너', () => {
     expect(await server.answered('workspace.check', { request })).toEqual(mapped);
     const rules = ['on-top', 'rule-0a'];
     expect(await server.answered('workspace.unseen', { request, rules })).toEqual(['rule-0a']);
-    const made = (await server.answered('workspace.made', {
-      request,
-      rules,
-    })) as Calls['workspace.made']['answer'];
+    const made = (await server.answered('workspace.made', { request })) as Calls['workspace.made']['answer'];
     expect(made.files.map(({ path }) => path)).toContain('Made.swift');
-    expect(made.shots).toEqual({ 'on-top': 'UE5H' });
+    expect(await server.answered('workspace.shot', { request, rule: 'on-top' })).toBe('UE5H');
     expect(await server.answered('workspace.map', { request })).toEqual(mapped);
     expect(existsSync(join(app, 'Made.swift'))).toBe(false);
     expect(await server.answered('workspace.merge', { request, checked: made.range.head })).toBe(true);
@@ -365,7 +362,9 @@ describe('러너', () => {
       ['workspace.check', { request: `--output=${path}` }],
       ['workspace.check', { request: `${REQUEST}\n` }],
       ['workspace.check', null],
-      ['workspace.made', { request: REQUEST, rules: ['../../../secret'] }],
+      ['workspace.unseen', { request: REQUEST, rules: ['../../../secret'] }],
+      ['workspace.shot', { request: REQUEST, rule: '../../../secret' }],
+      ['workspace.open', { request: REQUEST, prd: {}, agent: 'codex', checked: 'main' }],
       ['workspace.merge', { request: REQUEST, checked: `--output=${path}` }],
       ['workspace.merge', { request: REQUEST, checked: 'main' }],
       [
@@ -514,6 +513,18 @@ describe('러너', () => {
     await ended(await pidOf('claude'));
   });
 
+  it('합친 요청이라며 지우라고 해도 합치지 않은 것이 있는 사본은 두고 더 알리지 않아요', async () => {
+    order();
+    await open();
+    const [request, message] = [REQUEST, '공유 만듦'];
+    expect(await server.answered('workspace.commit', { request, message })).toBe(null);
+    server.drop.push({ project: PROJECT, request });
+    await vi.waitFor(() => expect(server.turns.at(-1)!.projects[0].copies).toEqual([]), PATIENCE);
+    expect(await server.answered('workspace.restore', { request })).toEqual([]);
+    expect(existsSync(join(copies, PROJECT, request, 'product/prd', `${request}.json`))).toBe(true);
+    expect(git('log', '-1', '--format=%s', `request/${request}`)).toBe(`${message}\n`);
+  });
+
   it('지우라고 한 사본과 그 브랜치만 지우고, 지우지 못한 사본은 더 알리지 않아요', async () => {
     order();
     await open();
@@ -523,7 +534,8 @@ describe('러너', () => {
     chmodSync(stuck, 0o500);
     const copiesTold = (): string[] => server.turns.at(-1)!.projects[0].copies;
     await vi.waitFor(() => expect(copiesTold()).toEqual([REQUEST, other]), PATIENCE);
-    server.drop.push({ project: PROJECT, request: REQUEST }, { project: PROJECT, request: other });
+    const removedAt = Date.now() / 1000;
+    for (const request of [REQUEST, other]) server.drop.push({ project: PROJECT, request, removedAt });
     await vi.waitFor(() => expect(copiesTold()).toEqual([]), PATIENCE);
     await vi.waitFor(() => expect(git('branch', '--format=%(refname:short)')).toBe('main\n'), PATIENCE);
     expect(readdirSync(join(copies, PROJECT))).toEqual([other]);
@@ -540,7 +552,7 @@ describe('러너', () => {
       path.startsWith('/runner/calls/') && body.includes('"range"')
         ? { status: 413, message: '너무 커요' }
         : undefined;
-    const id = server.give('workspace.made', { request: REQUEST, rules: [] });
+    const id = server.give('workspace.made', { request: REQUEST });
     expect(await server.end(id)).toEqual({ problem: '한 일의 결과가 너무 커서 서버가 받지 못했어요.' });
   });
 

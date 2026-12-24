@@ -1,6 +1,15 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import {
@@ -22,6 +31,9 @@ const DEFINITION = 'product/map.json';
 
 /** 이 컴퓨터에서만 쓰는 설정이에요. git에 없어서 사본에 따로 옮기고, 커밋하지도 않아요. */
 const LOCAL_SETTINGS = 'mise.local.toml';
+
+/** git이 앱 저장소에 워크트리마다 두는 폴더에 사본을 만든 때를 적는 파일이에요. */
+const BORN = 'pdd-born';
 
 /**
  * 맵의 스캐너는 앱 폴더의 마지막 테스트 결과를 읽어요. 사본에서 통과한 결과를 옮겨야 합친 규칙이 확인된 것으로 나와요.
@@ -46,6 +58,9 @@ const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 만�
 const OLD_APP =
   '앱의 뼈대가 예전 것이라 만들 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 이어서 만들어요.';
 
+const ELSEWHERE =
+  '만든 것이 지금 이은 앱 폴더에 없어서 합치지 못했어요. 만들 때 이었던 폴더를 다시 잇거나, 돌려보내서 다시 만들게 해요.';
+
 /** 요청마다 앱 저장소의 git 워크트리를 하나씩 둬요. */
 export class GitAppWorkspace extends AppWorkspace {
   /** `app`은 앱 저장소이고 `root`는 사본을 모아 두는 폴더예요. */
@@ -56,13 +71,20 @@ export class GitAppWorkspace extends AppWorkspace {
     super();
   }
 
-  async open(requestId: string, prd: Prd, agent: AgentId, signal: AbortSignal): Promise<string[]> {
+  async open(
+    requestId: string,
+    prd: Prd,
+    agent: AgentId,
+    checked: string | undefined,
+    signal: AbortSignal,
+  ): Promise<string[]> {
     const copy = this.copy(requestId);
-    // 폴더만 남은 사본에서 git을 부르면 위쪽 폴더의 저장소를 찾아 거기서 사람이 고치던 것을 커밋해요.
-    const resumed = existsSync(join(copy, '.git'));
+    const resumed = await this.follows(copy, signal);
     let clashed: string[] = [];
     if (resumed) clashed = await this.update(requestId, signal);
     else await this.create(requestId, signal);
+    const holds = ['git', 'merge-base', '--is-ancestor'];
+    if (checked && !(await run([...holds, checked, 'HEAD'], copy, signal)).ok) throw new Error(ELSEWHERE);
     const written = join(PRDS, `${requestId}.json`);
     mkdirSync(join(copy, PRDS), { recursive: true });
     writeFileSync(join(copy, written), `${JSON.stringify(prd, null, 2)}\n`);
@@ -124,26 +146,26 @@ export class GitAppWorkspace extends AppWorkspace {
     return shots ? rules.filter((rule) => !existsSync(join(shots, `${rule}.png`))) : [];
   }
 
-  async made(requestId: string, rules: string[], signal: AbortSignal): Promise<Made<string>> {
-    const copy = this.copy(requestId);
-    const head = await this.head(copy, signal);
+  async made(requestId: string, signal: AbortSignal): Promise<Omit<Made, 'shots'>> {
+    const head = await this.head(this.copy(requestId), signal);
     const base = (await must(['git', 'merge-base', MAIN, head], this.app, signal)).trim();
     const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
     const [counts, patches] = await Promise.all([
       must([...diff, '--numstat', '-z'], this.app, signal),
       must([...diff, '--patch'], this.app, signal),
     ]);
-    const folder = await this.shots(copy, signal);
-    const shots: Made<string>['shots'] = {};
-    for (const rule of rules) {
-      const file = folder && join(folder, `${rule}.png`);
-      if (file && existsSync(file)) shots[rule] = await readFile(file, 'base64');
-    }
-    return { range: { base, head }, files: fileChanges(counts, patches), shots };
+    return { range: { base, head }, files: fileChanges(counts, patches) };
+  }
+
+  async shot(requestId: string, rule: string, signal: AbortSignal): Promise<string | null> {
+    const shots = await this.shots(this.copy(requestId), signal);
+    const file = shots && join(shots, `${rule}.png`);
+    return file && existsSync(file) ? readFile(file, 'base64') : null;
   }
 
   async map(requestId: string, signal: AbortSignal): Promise<MappedCopy> {
     const copy = this.copy(requestId);
+    if (!(await this.follows(copy, signal))) throw new Error(ELSEWHERE);
     // `main`과 합치다 멈춘 사본의 파일에는 충돌 표시가 있어서, 합칠 커밋에 든 것을 읽어요.
     const definition = await must(['git', 'show', `HEAD:${DEFINITION}`], copy, signal);
     const { ok, stdout } = await run(['git', 'show', `HEAD:${SERVER_PLAN_FILE}`], copy, signal);
@@ -176,6 +198,23 @@ export class GitAppWorkspace extends AppWorkspace {
     return true;
   }
 
+  /**
+   * 사본에 서버가 모르는 것이 있는지예요. 서버를 백업으로 되돌리면 그 뒤에 만든 것은 이 Mac에만 있어요.
+   *
+   * `removedAt`은 요청을 지운 때를 1970년부터 센 초예요. 그 뒤에 만든 사본이면 다시 확정한 것을 서버가 잊은 것이에요. 없으면
+   * 합친 요청이라 `main`에 없는 것이 남았는지 보고, 지금 이은 앱의 사본이 아니면 알 수 없어서 남은 것으로 봐요.
+   */
+  async isAhead(requestId: string, removedAt?: number): Promise<boolean> {
+    const copy = this.copy(requestId);
+    if (removedAt !== undefined) return bornAt(copy) > removedAt * 1000;
+    const { signal } = new AbortController();
+    const unmerged = ['git', 'branch', '--no-merged', MAIN, '--list', branchOf(requestId)];
+    if (await must(unmerged, this.app, signal)) return true;
+    if (!(await this.follows(copy, signal))) return existsSync(join(copy, '.git'));
+    const changed = ['git', 'status', '--porcelain', '--', '.', `:(exclude)${LOCAL_SETTINGS}`];
+    return (await must(changed, copy, signal)) !== '';
+  }
+
   /** 사본과 거기서 만들던 것을 지워요. 앱 폴더에서 그 브랜치를 보고 있으면 브랜치는 남아요. */
   async discard(requestId: string): Promise<void> {
     const { signal } = new AbortController();
@@ -185,6 +224,28 @@ export class GitAppWorkspace extends AppWorkspace {
 
   private copy(requestId: string): string {
     return join(this.root, requestId);
+  }
+
+  /**
+   * 사본이 지금의 앱 폴더에서 나온 것인지예요. 앱 폴더를 옮겼으면 사본이 새 자리를 찾아가게 고쳐요.
+   *
+   * `git worktree repair`로 고치면 앱 폴더를 복사했을 때 앞의 앱의 사본과 사람이 만든 워크트리까지 이 앱의 것이 돼서,
+   * 이 사본만 고쳐요.
+   */
+  private async follows(copy: string, signal: AbortSignal): Promise<boolean> {
+    const link = join(copy, '.git');
+    // 폴더만 남은 사본에서 git을 부르면 위쪽 폴더의 저장소를 찾아 거기서 사람이 고치던 것을 커밋해요.
+    if (!existsSync(link)) return false;
+    const own = await repositoryOf(this.app, signal);
+    const its = await repositoryOf(copy, signal);
+    if (its) return its === own;
+    if (!own) return false;
+    // 다른 저장소에서 새로 만든 사본인데 그 저장소가 없어졌을 수도 있어요. 그때도 `place`는 남아 있어서 만든 때까지 봐요.
+    const place = join(own, 'worktrees', basename(readFileSync(link, 'utf8').trim()));
+    const born = join(place, BORN);
+    if (!existsSync(born) || readFileSync(born, 'utf8') !== String(bornAt(copy))) return false;
+    writeFileSync(link, `gitdir: ${place}\n`);
+    return true;
   }
 
   private async head(copy: string, signal: AbortSignal): Promise<string> {
@@ -215,10 +276,14 @@ export class GitAppWorkspace extends AppWorkspace {
     await this.clear(copy, signal);
     const from = left ? [copy, branch] : ['-b', branch, copy, MAIN];
     await must(['git', 'worktree', 'add', ...from], this.app, signal);
+    const place = (await must(['git', 'rev-parse', '--absolute-git-dir'], copy, signal)).trim();
+    writeFileSync(join(place, BORN), String(bornAt(copy)));
   }
 
   /** 폴더만 남았거나 git의 목록에만 남은 사본도 지워요. 목록에 없으면 git이 실패하지만 지울 것도 없어요. */
   private async clear(copy: string, signal: AbortSignal): Promise<void> {
+    // 지우다 꺼져서 반만 남은 사본을 만들던 것으로 보지 않게 `.git`부터 지워요.
+    await rm(join(copy, '.git'), { recursive: true, force: true });
     await rm(copy, { recursive: true, force: true });
     await run(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
   }
@@ -268,6 +333,16 @@ export class GitAppWorkspace extends AppWorkspace {
     if (moved.length) await must(reset, copy, signal);
     return this.clashed(copy, signal);
   }
+}
+
+/** 사본의 폴더를 만든 때를 1970년부터 센 밀리초예요. */
+const bornAt = (copy: string): number => statSync(copy).birthtimeMs;
+
+/** `folder`가 딸린 git 저장소예요. 저장소를 옮기거나 지웠으면 없어요. 이름의 대소문자만 바꾼 폴더는 같은 곳으로 봐요. */
+async function repositoryOf(folder: string, signal: AbortSignal): Promise<string | undefined> {
+  const asked = ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'];
+  const { ok, stdout } = await run(asked, folder, signal);
+  return ok ? realpathSync.native(stdout.trim()) : undefined;
 }
 
 export function bringLocalSettings(app: string, copy: string): void {

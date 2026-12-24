@@ -17,9 +17,12 @@ export class FeatureRequestService {
     return request;
   }
 
-  /** 이 가운데 지웠거나 만든 적이 없는 요청이에요. */
-  missing(ids: string[]): string[] {
-    return ids.filter((id) => !this.featureRequestRepository.find(id));
+  /** 이 가운데 지운 요청과, 지운 때를 1970년부터 센 초예요. 받은 적이 없는 것은 넣지 않아요. */
+  removed(ids: string[]): { request: string; removedAt: number }[] {
+    return ids.flatMap((request) => {
+      const removedAt = this.featureRequestRepository.removedAt(request);
+      return removedAt === undefined ? [] : [{ request, removedAt }];
+    });
   }
 
   open(request: Omit<FeatureRequest, 'createdAt' | 'deployNow'>): FeatureRequest {

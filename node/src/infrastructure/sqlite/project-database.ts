@@ -187,6 +187,12 @@ export const PROJECT_MIGRATIONS = [
   ALTER TABLE task ADD COLUMN hosting TEXT;
   ALTER TABLE build ADD COLUMN hosting TEXT;
 `,
+  `
+  CREATE TABLE removed_request (
+    id TEXT PRIMARY KEY,
+    removed_at REAL NOT NULL
+  ) STRICT;
+`,
 ];
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

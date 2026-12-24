@@ -26,8 +26,16 @@ export abstract class AppWorkspace {
   /**
    * `agent`가 만들 수 있게 사본을 마련하고, `main`과 합치다 부딪힌 파일을 돌려줘요. 만들던 사본이 있으면 그사이 바뀐
    * `main`을 합쳐서 이어 쓰고, 에이전트가 고칠 수 없는 파일은 `main`의 것으로 되돌려요.
+   *
+   * `checked`는 이미 검사를 통과해서 합치기만 하면 되는 커밋이에요. 사본에 그 커밋이 없으면 만든 것 없이 합치지 않게 던져요.
    */
-  abstract open(requestId: string, prd: Prd, agent: AgentId, signal: AbortSignal): Promise<string[]>;
+  abstract open(
+    requestId: string,
+    prd: Prd,
+    agent: AgentId,
+    checked: string | undefined,
+    signal: AbortSignal,
+  ): Promise<string[]>;
   /** 사본을 마련한 뒤로 에이전트가 고칠 수 없는 파일에서 바뀐 것을 되돌리고, 되돌린 파일을 돌려줘요. */
   abstract restore(requestId: string, signal: AbortSignal): Promise<string[]>;
   /** 사본에서 바뀐 것을 모두 커밋해요. */
@@ -36,8 +44,14 @@ export abstract class AppWorkspace {
   abstract check(requestId: string, signal: AbortSignal): Promise<{ problem: string } | MappedCopy>;
   /** `rules` 가운데 검사가 화면의 이미지를 남기지 않은 규칙이에요. 이미지를 남기지 않는 앱이면 비어 있어요. */
   abstract unseen(requestId: string, rules: string[], signal: AbortSignal): Promise<string[]>;
-  /** 아직 `main`에 없는 것과, `rules`가 보이는 화면을 찍은 PNG예요. PNG는 base64로 적어요. */
-  abstract made(requestId: string, rules: string[], signal: AbortSignal): Promise<Made<string>>;
+  /** 아직 `main`에 없는 것이에요. */
+  abstract made(requestId: string, signal: AbortSignal): Promise<Omit<Made, 'shots'>>;
+  /**
+   * `rule`이 보이는 화면을 찍은 PNG를 base64로 적은 것이에요. 찍은 것이 없으면 `null`이에요.
+   *
+   * 여러 장을 한 번에 보내면 서버가 받는 크기를 넘을 수 있어서 하나씩 받아요.
+   */
+  abstract shot(requestId: string, rule: string, signal: AbortSignal): Promise<string | null>;
   /** 제품 정의와 서버 구성은 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요. */
   abstract map(requestId: string, signal: AbortSignal): Promise<MappedCopy>;
   /**
