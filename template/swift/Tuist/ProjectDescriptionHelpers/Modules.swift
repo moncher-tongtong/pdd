@@ -11,6 +11,12 @@ let folders: Set<String> = {
 
 let features = Set(folders.map { String($0.split(separator: "/")[1]) }).sorted()
 
+/// Tuist가 기본으로 적는 `1.0` 대신 빌드 설정의 버전을 따라요.
+let versions: [String: Plist.Value] = [
+  "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+  "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+]
+
 extension [Target] {
   /// 기능이 함께 쓰는 것이에요. `Api`는 서버의 규격에서 `mise run api`가 만들어요.
   public static let shared: [Target] = [
@@ -47,7 +53,7 @@ extension [Target] {
         product: .app,
         bundleId: bundlePrefix,
         deploymentTargets: deployment,
-        infoPlist: .extendingDefault(with: infoPlist),
+        infoPlist: .extendingDefault(with: infoPlist.merging(versions) { $1 }),
         buildableFolders: ["App/Sources"],
         entitlements: entitlements.isEmpty ? nil : .dictionary(entitlements),
         dependencies: (["Core", "Api"] + parts + extensions.map(\.name)).map { .target(name: $0) }
@@ -59,7 +65,16 @@ extension [Target] {
         in: "Tests/Sources",
         dependencies: [name, "Core", "Api", "ApiTesting"] + parts + fakes(features),
       ),
-    ] + extensions
+    ] + extensions.map(versioned)
+  }
+
+  /// 위젯의 버전이 앱과 다르면 App Store가 받지 않아요.
+  private static func versioned(_ target: Target) -> Target {
+    var target = target
+    if case .extendingDefault(let own) = target.infoPlist {
+      target.infoPlist = .extendingDefault(with: own.merging(versions) { $1 })
+    }
+    return target
   }
 
   private static func has(_ feature: String, _ folder: String) -> Bool {

@@ -155,6 +155,15 @@ mise run --quiet structure | pdd check product/map.json
 description = "이 컴퓨터의 SDK와 Apple 문서에서 API를 찾아요. 이름(`mise run docs glassEffect`)이나 찾은 문서의 경로를 넘겨요."
 run = 'pdd docs --sdk "$SDK"'
 
+[tasks.archive]
+description = "App Store에 올릴 앱을 빌드해서 넘긴 자리에 남겨요. 배포를 누르면 PDD가 버전과 서명에 쓸 것을 함께 넘겨서 돌려요."
+depends = ["generate"]
+# 맥은 평소에 팀 없이 서명해서, 배포할 때만 개발자 인증서를 쓰게 해요.
+run = '''
+[ "$SDK" = macosx ] && platform=macOS || platform=iOS
+xcodebuild archive -quiet -workspace "$WORKSPACE" -scheme "__NAME__" -destination "generic/platform=$platform" \
+  -derivedDataPath "$DERIVED_DATA" CODE_SIGN_IDENTITY="Apple Development" -archivePath'''
+
 [tasks.serve]
 description = "앱이 부르는 서버를 띄워요. 코드를 고치면 다시 떠요."
 depends = ["packages"]

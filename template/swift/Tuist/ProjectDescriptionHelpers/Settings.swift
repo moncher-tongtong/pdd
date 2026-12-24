@@ -27,4 +27,7 @@ public let settings: SettingsDictionary = [
   "CODE_SIGN_STYLE": "Automatic",
   "CODE_SIGN_IDENTITY[sdk=macosx*]": "-",
   "DEVELOPMENT_TEAM": "",
+  // 배포할 때 PDD가 새 버전을 넘겨요.
+  "MARKETING_VERSION": "1.0.0",
+  "CURRENT_PROJECT_VERSION": "1",
 ]
