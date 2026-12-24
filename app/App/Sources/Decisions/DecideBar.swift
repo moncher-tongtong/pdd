@@ -20,6 +20,10 @@ struct DecideBar: View {
     Binding { desk.answer(to: decision) } set: { desk.write($0, to: decision.id) }
   }
 
+  private var reason: Binding<String> {
+    Binding { desk.reasons[decision.id] ?? "" } set: { desk.reasons[decision.id] = $0 }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if let blocked = decision.blocked {
@@ -80,9 +84,7 @@ struct DecideBar: View {
     .buttonStyle(.touch(.plain))
     .disabled(!desk.canDecide)
     .popover(isPresented: $desk.isGivingBack, arrowEdge: .top) {
-      GiveBackForm(kind: decision.kind) { reason in
-        Task { await desk.giveBack(reason) }
-      }
+      GiveBackForm(kind: decision.kind, reason: reason) { Task { await desk.giveBack() } }
     }
   }
 

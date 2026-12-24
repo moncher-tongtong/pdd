@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import PDDApi
 import Testing
@@ -88,7 +89,8 @@ struct DecisionDeskTests {
       vote: .fixture(id: "a", state: .returned, ask: ask),
       leaving: [.fixture(id: "b")],
     )
-    await desk.giveBack("먼저 이야기해요")
+    desk.reasons[.init("a")] = "먼저 이야기해요"
+    await desk.giveBack()
     #expect(desk.current?.id == .init("a"))
     #expect(desk.panel.isShowing(.chat))
   }
@@ -97,12 +99,26 @@ struct DecisionDeskTests {
   func `돌려보낸 PRD가 마지막 결정이면 AI가 고치는 것을 볼 수 있게 남아요`() async throws {
     let desk = try await desk([.fixture(id: "a"), .fixture(id: "b")])
     try answer(vote: .fixture(id: "a", state: .returned), leaving: [.fixture(id: "b")])
-    await desk.giveBack("소리도 적어 주세요")
+    desk.reasons[.init("a")] = "소리도 적어 주세요"
+    await desk.giveBack()
     #expect(desk.selection == .init("b"))
     try await open(on: desk)
     try answer(vote: .fixture(id: "b", state: .returned), leaving: [])
-    await desk.giveBack("소리도 적어 주세요")
+    desk.reasons[.init("b")] = "소리도 적어 주세요"
+    await desk.giveBack()
     #expect(desk.current?.id == .init("b"))
+  }
+
+  @Test
+  func `돌려보내지 못하면 적은 까닭이 남고, 보내고 나면 지워져요`() async throws {
+    let desk = try await desk([.fixture(id: "a", kind: .merge)])
+    desk.reasons[.init("a")] = "버튼을 더 크게 해 주세요"
+    fake.fail("postVote", with: URLError(.timedOut))
+    await desk.giveBack()
+    #expect(desk.reasons[.init("a")] == "버튼을 더 크게 해 주세요")
+    try answer(vote: .fixture(id: "a", kind: .merge, state: .returned), leaving: [])
+    await desk.giveBack()
+    #expect(desk.reasons[.init("a")] == nil)
   }
 
   @Test

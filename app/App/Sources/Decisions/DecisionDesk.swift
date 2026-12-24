@@ -18,6 +18,8 @@ final class DecisionDesk {
   /// 보내고 나서 다음 결정으로 막 넘어왔어요. 두 번 누른 ⌘↩가 읽지 않은 결정까지 보내지 않게 잠깐 막아요.
   private var isArriving = false
   private var drafts: [Decision.ID: String] = [:]
+  /// 돌려보내려고 적은 까닭이에요. 보내지 못했으면 창을 다시 열었을 때 그대로 있어요.
+  var reasons: [Decision.ID: String] = [:]
   @ObservationIgnored private let toaster: Toaster
 
   init(queue: DecisionQueue, toaster: Toaster) {
@@ -123,8 +125,8 @@ final class DecisionDesk {
     await send(current.ask == nil ? .approve : .answer(answer(to: current)), to: current)
   }
 
-  func giveBack(_ reason: String) async {
-    guard canDecide, let current else { return }
+  func giveBack() async {
+    guard canDecide, let current, let reason = reasons[current.id] else { return }
     isGivingBack = false
     await send(.giveBack(reason: reason), to: current)
   }
@@ -135,6 +137,7 @@ final class DecisionDesk {
     await queue.send(ballot, to: decision.id)
     guard queue.refusal == nil else { return }
     drafts[decision.id] = nil
+    reasons[decision.id] = nil
     if case .giveBack = ballot, decision.ask != nil {
       // 돌려보낸 물음은 AI와 이야기하며 정해서, 넘어가지 않고 그 대화를 이어 봐요.
       return panel.show(.chat)

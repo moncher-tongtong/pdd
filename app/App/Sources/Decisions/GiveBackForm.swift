@@ -3,8 +3,8 @@ import SwiftUI
 /// 돌려보내는 까닭을 적어요.
 struct GiveBackForm: View {
   let kind: Decision.Kind
-  let send: (String) -> Void
-  @State private var reason = ""
+  @Binding var reason: String
+  let send: () -> Void
   @FocusState private var isFocused: Bool
   @Low private var isLow
   @Environment(\.dismiss) private var dismiss
@@ -17,7 +17,7 @@ struct GiveBackForm: View {
         .bezeled()
         .onSubmit {
           if !reason.isBlank {
-            send(reason)
+            send()
           }
         }
     } actions: {
@@ -27,7 +27,7 @@ struct GiveBackForm: View {
           Button("취소", role: .cancel) { dismiss() }
         }
         Spacer()
-        Button(kind == .ask ? "대화로 돌려보내기" : "고칠 것 보내기") { send(reason) }
+        Button(kind == .ask ? "대화로 돌려보내기" : "고칠 것 보내기") { send() }
           .mainButton()
           .keyboardShortcut(.defaultAction)
           .disabled(reason.isBlank)
@@ -36,7 +36,7 @@ struct GiveBackForm: View {
     // 팝오버에 있는 버튼은 ⌘ 단축키를 듣지 못할 때가 있어서 여기서 들어요.
     .onKeyPress(.return, phases: .down) { press in
       guard press.modifiers.contains(.command), !reason.isBlank else { return .ignored }
-      send(reason)
+      send()
       return .handled
     }
     .onPlaced { isFocused = true }
