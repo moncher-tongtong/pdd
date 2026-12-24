@@ -5,9 +5,14 @@
 `import ApiTesting`이면 서버의 태그마다 `Fake<태그>Api`가 있어요. 만들지 않고 테스트가 부를 함수의 답만 정해요.
 
 ```swift
-let api = FakeHelloApi()
-api.onSayHello = { throw ApiError(status: 409, message: "오늘은 그만 인사해요.") }
+let api = FakeNotesApi()
+api.onDeleteNote = { id in
+  let left = notes.filter { $0.id != id }
+  api.onListNotes = { Notes(notes: left) }
+}
 ```
+
+- 받은 `id`를 버리지 않아요. 목록에 둘 이상 두고 첫째가 아닌 것을 눌러야 다른 것을 지우는 잘못이 드러나요.
 
 ## 직접 만드는 가짜
 
@@ -34,4 +39,4 @@ public final class FakePhotoLibrary: PhotoLibrary {
 - 진짜처럼 상태를 갖고 움직이게 만들어요. 저장하면 남고, 지우면 없어져요. 부른 횟수를 세는 변수는 두지 않아요.
 - 아무것도 정하지 않으면 성공하게 해요. 실패는 그것을 확인하는 테스트가 넣어요.
 - 테스트가 쓰지 않는 메서드도 진짜와 같은 뜻으로 움직이게 해요. `fatalError()`로 채우지 않아요.
-- `Core`에는 `Testing` 타깃이 없어요. `EventLog`, `RemoteFlags`의 가짜는 쓰는 테스트 파일에 `private`로 둬요.
+- `Core`에는 `Testing` 타깃이 없어요. `EventLog`의 가짜는 `Tests/Sources`의 `RecordedEvents`이고, `RemoteFlags`의 가짜도 만들면 그 옆에 둬요.

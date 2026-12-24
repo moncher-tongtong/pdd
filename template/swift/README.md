@@ -47,4 +47,4 @@ mise run serve
 
 첫 기능이 서버를 쓰지 않으면 `App/Sources/URL+Server.swift`도 지워요.
 
-셀 이벤트가 아직 없으면 `Core/Sources`의 `Event.swift`, `EventLog.swift`, `Log.swift`, `Adapters/ConsoleEventLog.swift`도 지우고, 이벤트가 처음 생길 때 git 기록에서 되살려요. case가 없는 `Event`는 빌드되지 않아요.
+셀 이벤트가 아직 없으면 `Core/Sources`의 `Event.swift`, `EventLog.swift`, `Log.swift`, `Adapters/ConsoleEventLog.swift`와 `Tests/Sources/RecordedEvents.swift`도 지우고, 이벤트가 처음 생길 때 git 기록에서 되살려요. case가 없는 `Event`는 빌드되지 않아요.
