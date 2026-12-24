@@ -1,13 +1,12 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import { isLocal } from '../../utils/loopback.util.js';
 import { acting } from '../account/account.service.js';
 
 const headersOf = (context: ExecutionContext): Request['headers'] =>
   context.switchToHttp().getRequest<Request>().headers;
 
-/** 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 앱과 스캐너는 Origin을 보내지 않아요. */
+/** 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 앱은 Origin을 보내지 않아요. */
 function assertNoWebsite({ origin }: Request['headers']): void {
   if (origin !== undefined) throw new ForbiddenException('웹사이트에서는 부를 수 없어요.');
 }
@@ -25,19 +24,7 @@ export class OriginGuard implements CanActivate {
 export class TeamGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     assertNoWebsite(headersOf(context));
-    const { member, refused } = acting.getStore() ?? {};
-    if (refused) throw refused;
-    if (member) return true;
+    if (acting.getStore()?.member) return true;
     throw new UnauthorizedException('로그인해야 해요.');
-  }
-}
-
-/** 스캐너처럼 서버를 띄운 컴퓨터에서 도는 도구만 들여보내요. */
-@Injectable()
-export class LocalGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    assertNoWebsite(headersOf(context));
-    if (isLocal(context.switchToHttp().getRequest<Request>())) return true;
-    throw new ForbiddenException('서버를 띄운 컴퓨터에서만 할 수 있어요.');
   }
 }

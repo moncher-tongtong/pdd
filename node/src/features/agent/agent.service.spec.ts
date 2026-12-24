@@ -5,7 +5,8 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { SqliteAgentRepository } from '../../infrastructure/sqlite/sqlite-agent.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
-import { teamIn } from '../../../test/base.js';
+import { NO_MAC, teamIn } from '../../../test/base.js';
+import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import type { TeamService } from '../team/team.service.js';
 import { AgentService } from './agent.service.js';
@@ -17,10 +18,13 @@ let team: TeamService;
 let signedOut: string | undefined;
 /** 쓸 수 있는지 물은 횟수예요. */
 let asked: number;
+/** 이은 Mac에 지금 일을 시킬 수 없는 까닭이에요. */
+let away: string | undefined;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-agent-'));
   signedOut = undefined;
   asked = 0;
+  away = undefined;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -40,7 +44,9 @@ function started(): AgentService {
       },
     } as Agent,
   } satisfies Agents;
-  return new AgentService(new SqliteAgentRepository(database), agents, team);
+  const mac = { ...NO_MAC, away: () => away };
+  const place = new Place('shop', 'maker', root);
+  return new AgentService(new SqliteAgentRepository(database), agents, team, mac, place);
 }
 
 describe('일을 맡길 에이전트', () => {
@@ -78,7 +84,7 @@ describe('일을 맡길 에이전트', () => {
     expect(service.chosen().id).toBe('claude');
   });
 
-  it('쓸 수 있는지는 잠깐 기억하고, 조금 지나면 다시 물어요', async () => {
+  it('쓸 수 있는지는 잠깐 기억하고, 조금 지나거나 Mac이 켜지면 다시 물어요', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const service = started();
     await Promise.all([service.find(), service.find()]);
@@ -87,5 +93,10 @@ describe('일을 맡길 에이전트', () => {
     expect(asked).toBe(1);
     vi.advanceTimersByTime(11_000);
     expect((await service.find()).agents[1].blocked).toBe('로그인해요');
+    [signedOut, away] = [undefined, 'Mac의 PDD를 켜요'];
+    await service.find();
+    away = undefined;
+    expect((await service.find()).agents[1].blocked).toBeUndefined();
+    expect(asked).toBe(4);
   });
 });

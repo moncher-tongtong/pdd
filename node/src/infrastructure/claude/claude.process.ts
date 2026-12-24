@@ -1,4 +1,3 @@
-import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
@@ -49,7 +48,7 @@ export function runClaude(
 
 /** 띄운 Claude Code에 말하고 마칠 때까지 기다려요. */
 export async function talkTo(
-  child: ChildProcessWithoutNullStreams,
+  child: ReturnType<typeof spawnGroup>,
   prompt: string,
   onEvent: (said: ClaudeEvent) => void,
 ): Promise<ClaudeResult> {

@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
@@ -54,14 +54,15 @@ export class GitAppWorkspace extends AppWorkspace {
 
   async open(requestId: string, prd: Prd, agent: AgentId, signal: AbortSignal): Promise<string[]> {
     const copy = this.copy(requestId);
-    const resumed = existsSync(copy);
+    // 폴더만 남은 사본에서 git을 부르면 위쪽 폴더의 저장소를 찾아 거기서 사람이 고치던 것을 커밋해요.
+    const resumed = existsSync(join(copy, '.git'));
     let clashed: string[] = [];
     if (resumed) clashed = await this.update(requestId, signal);
     else await this.create(requestId, signal);
     const written = join(PRDS, `${requestId}.json`);
     mkdirSync(join(copy, PRDS), { recursive: true });
     writeFileSync(join(copy, written), `${JSON.stringify(prd, null, 2)}\n`);
-    // 서버가 바꾼 것은 git의 인덱스에 올려 둬요. 그 뒤로 달라진 것이 에이전트가 바꾼 것이에요.
+    // 러너가 바꾼 것은 git의 인덱스에 올려 둬요. 그 뒤로 달라진 것이 에이전트가 바꾼 것이에요.
     await must(['git', 'add', '--', written], copy, signal);
     this.bringLocalSettings(copy);
     await must(['mise', 'trust'], copy, signal);
@@ -96,7 +97,7 @@ export class GitAppWorkspace extends AppWorkspace {
     const { ok: unchanged } = await run(['git', 'diff', '--cached', '--quiet'], copy, signal);
     // 충돌을 우리 쪽 그대로 풀면 바뀐 것이 없어도 병합은 커밋해야 끝나요.
     if (unchanged && !(await this.merging(copy, signal))) return;
-    // 만들다 만 것도 남겨야 해서 앱의 커밋 훅은 돌리지 않아요. 검사는 합치기 전에 서버가 해요.
+    // 만들다 만 것도 남겨야 해서 앱의 커밋 훅은 돌리지 않아요. 검사는 합치기 전에 따로 돌려요.
     await must(['git', 'commit', '--quiet', '--no-verify', '-m', message], copy, signal);
   }
 
@@ -165,12 +166,11 @@ export class GitAppWorkspace extends AppWorkspace {
     return true;
   }
 
+  /** 사본과 거기서 만들던 것을 지워요. 앱 폴더에서 그 브랜치를 보고 있으면 브랜치는 남아요. */
   async discard(requestId: string): Promise<void> {
-    const copy = this.copy(requestId);
-    if (!existsSync(copy)) return;
     const { signal } = new AbortController();
-    await must(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
-    await must(['git', 'branch', '--quiet', '-D', branchOf(requestId)], this.app, signal);
+    await this.clear(this.copy(requestId), signal);
+    await run(['git', 'branch', '--quiet', '-D', branchOf(requestId)], this.app, signal);
   }
 
   private copy(requestId: string): string {
@@ -201,8 +201,16 @@ export class GitAppWorkspace extends AppWorkspace {
       this.app,
       signal,
     );
-    const from = left ? [this.copy(requestId), branch] : ['-b', branch, this.copy(requestId), MAIN];
+    const copy = this.copy(requestId);
+    await this.clear(copy, signal);
+    const from = left ? [copy, branch] : ['-b', branch, copy, MAIN];
     await must(['git', 'worktree', 'add', ...from], this.app, signal);
+  }
+
+  /** 폴더만 남았거나 git의 목록에만 남은 사본도 지워요. 목록에 없으면 git이 실패하지만 지울 것도 없어요. */
+  private async clear(copy: string, signal: AbortSignal): Promise<void> {
+    await rm(copy, { recursive: true, force: true });
+    await run(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
   }
 
   private async merging(copy: string, signal: AbortSignal): Promise<boolean> {

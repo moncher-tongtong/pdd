@@ -65,4 +65,24 @@ struct SidebarTests {
       "민지",
     ])
   }
+
+  @Test
+  func `이은 Mac이 지금 일할 수 없는 프로젝트에만 그 까닭을 붙여요`() async throws {
+    let macs: [Components.Schemas.ProjectMacDto?] = [
+      .fixture(),
+      nil,
+      .fixture(online: false),
+      .fixture(problem: "폴더가 없어졌어요."),
+    ]
+    let projects = macs.enumerated().map { index, mac in
+      Components.Schemas.ProjectDto.fixture(id: "\(index)", name: "앱 \(index)", mac: mac)
+    }
+    let rows = try await rows(in: .fixture(projects))
+    #expect(rows.filter { $0.hasPrefix("앱 ") } == [
+      "앱 0",
+      "앱 1, 이은 Mac이 없어요",
+      "앱 2, 작업실 Mac · 꺼져 있어요",
+      "앱 3, 작업실 Mac · 폴더가 없어졌어요.",
+    ])
+  }
 }

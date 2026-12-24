@@ -1,10 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
+import { refuseOutdated, RunnerMiddleware } from './features/runner/runner.middleware.js';
 import { ProjectApps } from './project-apps.js';
 import { serverAt } from './server.module.js';
 import type { Settings } from './settings.js';
-import { isLoopback } from './utils/loopback.util.js';
 
 /** 아직 듣지 않는 서버예요. */
 export async function prepared(settings: Settings): Promise<NestExpressApplication> {
@@ -26,10 +26,16 @@ function protect(app: NestExpressApplication, url: string): void {
     if (URL.parse(`http://${headers.host}`)?.hostname === hostname) return next();
     response.status(403).json({ message: `이 서버는 ${url} 주소로만 열 수 있어요.` });
   });
-  // 기능이 많은 앱은 정의와 구조가 몇 MB예요. 로그인하지 않고 보내는 것은 이 컴퓨터의 스캐너뿐이라, 밖에서 온 큰 글은 읽지 않아요.
+  app.use(refuseOutdated);
+  const runners = app.get(RunnerMiddleware);
+  app.use('/runner', runners.use.bind(runners));
+  // 기능이 많은 앱은 정의와 구조가 몇 MB예요. 열쇠를 확인한 Mac이 보낸 것만 크게 받아요.
   app.useBodyParser('json', {
     limit: '20mb',
-    type: (request) => isLoopback(request.socket) && Boolean((request as Request).is('json')),
+    type: (message) => {
+      const request = message as Request;
+      return request.res!.locals.runner !== undefined && Boolean(request.is('json'));
+    },
   });
   app.useBodyParser('json', { limit: '1mb' });
 }

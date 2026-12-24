@@ -7,6 +7,7 @@ import { RunningProjects } from './features/directory/interfaces/running-project
 import { MembershipModule } from './features/membership/membership.module.js';
 import { OrganizationModule } from './features/organization/organization.module.js';
 import { OverviewModule } from './features/overview/overview.module.js';
+import { RunnerModule } from './features/runner/runner.module.js';
 import { SharedModule } from './infrastructure/sqlite/shared.module.js';
 import { ProjectApps } from './project-apps.js';
 import { Settings } from './settings.js';
@@ -20,6 +21,7 @@ import { Settings } from './settings.js';
     MembershipModule,
     OrganizationModule,
     OverviewModule,
+    RunnerModule,
   ],
   providers: [ProjectApps, { provide: RunningProjects, useExisting: ProjectApps }],
   exports: [RunningProjects],

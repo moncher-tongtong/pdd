@@ -43,6 +43,4 @@ export abstract class AppWorkspace {
    * 들어가 있으면 `true`라서, 답을 받지 못했으면 다시 불러도 돼요. 옮기기 시작한 뒤에는 멈추라고 해도 끝까지 옮겨요.
    */
   abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean>;
-  /** 사본과 거기서 만들던 것을 지워요. 사본을 만든 적이 없으면 아무 일도 하지 않아요. */
-  abstract discard(requestId: string): Promise<void>;
 }

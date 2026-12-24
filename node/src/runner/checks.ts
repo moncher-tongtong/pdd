@@ -1,34 +1,15 @@
 import { AGENTS } from '../features/agent/constants/agent.constant.js';
+import { areTexts, isCommit, isText, isUuid, like, optional, shaped } from '../utils/check.util.js';
+import type { Check, Checks } from '../utils/check.util.js';
 import { isObject, shapeErrors } from '../utils/shape.util.js';
 import type { Call, CallKind, Calls } from './runner.contract.js';
 
-type Check = (value: unknown) => boolean;
-
-/** 칸마다 하나씩 있어야 해요. 새 칸을 검사하지 않고 쓰면 컴파일되지 않아요. */
-type Checks<Shape> = { [Field in keyof Shape]-?: Check };
-
-const isText: Check = (value) => typeof value === 'string';
-const areTexts: Check = (value) => Array.isArray(value) && value.every(isText);
 const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);
-const like =
-  (shape: RegExp): Check =>
-  (value) =>
-    typeof value === 'string' && shape.test(value);
-const optional =
-  (check: Check): Check =>
-  (value) =>
-    value === undefined || check(value);
-const shaped =
-  <Shape = never>(checks: Checks<NoInfer<Shape>>): Check =>
-  (value) =>
-    isObject(value) && Object.entries<Check>(checks).every(([field, check]) => check(value[field]));
 
 /** 요청의 id예요. 사본의 폴더와 브랜치의 이름이 돼요. */
 export const isRequest = like(/^[0-9a-f]{8}$/);
 /** 사본을 모아 두는 폴더의 이름이 돼요. */
 export const isProject = like(/^[0-9a-f-]{8,36}$/);
-const isCommit = like(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
-const isSession = like(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 /** 이미지 파일의 이름이 돼요. */
 const areRules: Check = (value) =>
   !shapeErrors({ rules: value }, { ask: { rules: { type: 'ids', low: 0 } } }, 'ask', '$').length;
@@ -47,7 +28,7 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
     turn: shaped<Calls['chat.reply']['ask']['turn']>({
       request: isObject,
       messages: Array.isArray,
-      session: optional(isSession),
+      session: optional(isUuid),
       prd: optional(isObject),
       left: areTexts,
       policies: Array.isArray,
@@ -61,7 +42,7 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
       policies: Array.isArray,
       rework: optional(
         shaped<NonNullable<Calls['build.build']['ask']['turn']['rework']>>({
-          session: optional(isSession),
+          session: optional(isUuid),
           problem: isText,
         }),
       ),

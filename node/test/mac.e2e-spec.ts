@@ -1,0 +1,432 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { acting } from '../src/features/account/account.service.js';
+import type { ProjectResponse } from '../src/features/directory/interfaces/directory-response.interface.js';
+import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
+import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
+import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
+import { ONLINE_MILLISECONDS } from '../src/features/runner/constants/runner.constant.js';
+import { RunnerService } from '../src/features/runner/runner.service.js';
+import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
+import { split } from './base.js';
+import { COPIES, MADE, macIn, ScriptedMac, SESSION } from './mac.js';
+import { listening, PRD, projectAt, served, signedIn } from './server.js';
+import type { Served } from './server.js';
+
+type Method = 'get' | 'post' | 'put' | 'delete';
+
+const OFFLINE = expect.stringContaining('이은 Mac의 PDD가 꺼져 있어요.');
+/** 사람이 화면으로 확인해야 합칠 수 있는 PRD예요. */
+const SEEN: Prd = {
+  ...PRD,
+  rules: [...PRD.rules, { id: 'near-photo', text: '버튼이 사진 옆에 보여요.', check: 'screen' }],
+};
+const STEP = { kind: 'say', text: '테스트를 써요.' } as const;
+
+let on: Served;
+let url: string;
+let Cookie: string;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  on = await served();
+  url = await listening(on);
+  Cookie = await signedIn(on, 'minji');
+});
+afterEach(async () => {
+  await on.close();
+  vi.useRealTimers();
+});
+
+const idOf = (at: string): string => at.slice('/projects/'.length);
+
+const ask = (method: Method, path: string, body?: object, by = Cookie): request.Test =>
+  request(on.server)[method](path).set({ Cookie: by }).send(body);
+
+const chat = (id = 'share'): string => `${on.at}/api/requests/${id}/chat`;
+const build = (id = 'share'): string => `${on.at}/api/requests/${id}/build`;
+
+const read = async <Body>(path: string, by = Cookie): Promise<Body> =>
+  (await ask('get', path, undefined, by).expect(200)).body as Body;
+
+/** `path`를 다시 받아서 `shape`가 될 때까지 기다려요. */
+const until = (path: string, shape: object): Promise<void> =>
+  vi.waitFor(async () => expect(await read(path)).toMatchObject(shape), { timeout: 5000 });
+
+/** 민지가 보는 첫 프로젝트예요. */
+async function shop(by = Cookie): Promise<ProjectResponse> {
+  const { organizations } = await read<{
+    organizations: { workspaces: { projects: ProjectResponse[] }[] }[];
+  }>('/api/directory', by);
+  return organizations
+    .flatMap(({ workspaces }) => workspaces.flatMap(({ projects }) => projects))
+    .find(({ id }) => id === idOf(on.at))!;
+}
+
+/** 마지막으로 물은 지 오래돼서 서버가 꺼진 것으로 볼 때까지 기다려요. */
+async function quit(mac: ScriptedMac): Promise<void> {
+  mac.off();
+  await vi.waitFor(async () => {
+    vi.advanceTimersByTime(ONLINE_MILLISECONDS);
+    expect((await shop()).mac?.online).toBe(false);
+  });
+}
+
+/** 아이디어에서 나온 요청을 열어요. */
+async function opened(id = 'share', prd: Prd = PRD): Promise<void> {
+  const app = await projectAt(on, on.at);
+  app.get(FeatureRequestService).open({
+    id,
+    label: '공유',
+    idea: '보내고 싶어요.',
+    author: on.person,
+    participants: [on.person],
+    direct: false,
+  });
+  app.get<RequestPrdRepository>(RequestPrdRepository).add(id, prd);
+}
+
+/** PRD를 확정해서 바로 만들기 시작해요. */
+async function building(id = 'share', prd: Prd = PRD): Promise<void> {
+  await opened(id, prd);
+  const task = { id, requestId: id, prdVersion: 1, createdAt: 0, votes: [] };
+  (await projectAt(on, on.at))
+    .get<TaskRepository>(TaskRepository)
+    .save({ ...task, kind: 'prd', state: 'waiting' });
+  await ask('post', `${on.at}/api/tasks/${id}/votes`, { approve: true }).expect(201);
+}
+
+const say = (id = 'share'): request.Test =>
+  ask('post', `${chat(id)}/messages`, { text: '링크로 보내요.' }).expect(201);
+
+describe('프로젝트의 일을 맡은 Mac', () => {
+  it('Mac에 시킨 일의 답과 진행이 앱에 그대로 보여요', async () => {
+    const mac = macIn(on, url);
+    mac.on();
+    await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true, mine: true } }));
+    await opened();
+    await say();
+    const first = await mac.take('chat.reply');
+    expect(first.ask).toMatchObject({
+      agent: 'claude',
+      turn: { request: { id: 'share' }, messages: [{ text: '링크로 보내요.' }] },
+    });
+    await mac.report(first.id, { told: ['누구', '누구에게'] });
+    await until(chat(), { state: 'replying', messages: [{}, { author: 'agent', text: '누구에게' }] });
+    await mac.report(first.id, { from: 2, end: { answer: { text: '누구에게 보내요?', session: SESSION } } });
+    await until(chat(), { messages: [{}, { author: 'agent', text: '누구에게 보내요?' }] });
+
+    const { id: written } = await mac.take('prd.write');
+    await mac.report(written, { end: { problem: 'PRD를 적지 못했어요.' } });
+    await say();
+    const second = await mac.take('chat.reply', 2);
+    expect(second.ask.turn.session).toBe(SESSION);
+    await mac.report(second.id, { end: { problem: '사용량을 다 썼어요.' } });
+    await until(chat(), { state: 'stopped', problem: '사용량을 다 썼어요.' });
+  });
+
+  it('만들기는 Mac이 켜질 때까지 기다리고, 대화는 꺼져 있다고 바로 알려요', async () => {
+    const mac = macIn(on, url, { script: { ...COPIES, 'build.build': () => MADE } });
+    await building();
+    await until(build(), { state: 'building', doing: { text: OFFLINE }, cancelable: true });
+    await opened('cards');
+    await say('cards');
+    await until(chat('cards'), { state: 'stopped', problem: OFFLINE });
+    mac.on();
+    await until(build(), { state: 'merged' });
+    expect(mac.given.map(({ kind }) => kind)).not.toContain('chat.reply');
+    expect(await read(`${on.at}/api/map`)).toMatchObject({ problems: expect.any(Array) });
+  });
+
+  it('하던 일을 놓치고 다시 켜진 Mac에는 만들던 것을 이어서 시키고, 대화는 멈췄다고 알려요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    await opened('cards');
+    await say('cards');
+    const [made, said] = [await mac.take('build.build'), await mac.take('chat.reply')];
+    await mac.report(made.id, { told: [STEP] });
+    await mac.report(said.id, { told: ['누구'] });
+    mac.off();
+    mac.on();
+    const again = await mac.take('build.build', 2);
+    expect(again.id).not.toBe(made.id);
+    expect(again.ask).toEqual(made.ask);
+    await until(chat('cards'), { state: 'stopped', problem: expect.stringContaining('하던 일이 끊겨서') });
+    await mac.report(again.id, { end: { answer: MADE } });
+    await until(build(), { state: 'merged' });
+    const steps = await read<{ text: string }[]>(`${build()}/steps`);
+    expect(steps.map(({ text }) => text)).toContain('Mac에서 하던 일이 끊겨서 이어 해요.');
+  });
+
+  it('서버가 다시 떠도 만들던 것을 이어서 시켜요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    const { id } = await mac.take('build.build');
+    await on.restart();
+    const again = await mac.take('build.build', 2);
+    expect(mac.stopped).toContain(id);
+    expect(await mac.report(id, { end: { answer: MADE } })).toBe(410);
+    await until(build(), { state: 'building' });
+    await mac.report(again.id, { end: { answer: MADE } });
+    await until(build(), { state: 'merged' });
+  });
+
+  it('취소하면 Mac이 멈춘 뒤에 취소됐다고 알리고, 꺼진 Mac이면 바로 취소해요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    const { id } = await mac.take('build.build');
+    await ask('delete', build()).expect(200);
+    await vi.waitFor(() => expect(mac.stopped).toContain(id));
+    expect(await read(build())).toMatchObject({ state: 'canceling' });
+    await mac.report(id, { end: { problem: '서버가 멈추라고 해서 멈췄어요.' } });
+    const canceled = { state: 'stopped', problem: expect.stringContaining('구현을 취소했어요.') };
+    await until(build(), canceled);
+
+    await ask('post', build()).expect(201);
+    await mac.take('build.build', 2);
+    await quit(mac);
+    await until(build(), { state: 'building', doing: { text: OFFLINE } });
+    await ask('delete', build()).expect(200);
+    await until(build(), canceled);
+  });
+
+  it('같은 진행을 두 번 보내도 한 번만 적어요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    const { id } = await mac.take('build.build');
+    const said = ['하나', '둘', '셋'].map((text) => ({ ...STEP, text }));
+    await mac.report(id, { told: said.slice(0, 1) });
+    await mac.report(id, { told: said.slice(0, 2) });
+    await mac.report(id, { from: 1, told: said.slice(1) });
+    const end = { answer: { ...MADE, outcome: { counted: [] } } };
+    expect(await mac.report(id, { from: 3, end })).toBe(204);
+    expect(await mac.report(id, { from: 3, end })).toBe(410);
+    await mac.take('build.build', 2);
+    const steps = await read<{ kind: string; text: string }[]>(`${build()}/steps`);
+    expect(steps.filter(({ kind }) => kind === 'say').map(({ text }) => text)).toEqual(['하나', '둘', '셋']);
+  });
+
+  it('남의 Mac, 남의 프로젝트, 모르는 일의 답은 받지 않아요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building();
+    const { id } = await mac.take('build.build');
+    const Harin = await signedIn(on, 'harin');
+    const { me } = await read<{ me: { id: string } }>('/api/session', Harin);
+    const { body } = await ask('post', '/api/organizations', { name: '작업실' }, Harin).expect(201);
+    const harin = { person: me.id, workspace: (body as { workspace: string }).workspace };
+    const room = on.register('Room', harin);
+    const other = macIn(on, url, { person: harin.person, ats: [on.at, room] });
+    const end = { answer: MADE };
+    expect([await other.report(id, { end }), await mac.report('none', { end })]).toEqual([410, 410]);
+    for (const [part, sent] of Object.entries(split())) {
+      const put = (by: ScriptedMac, at: string): Promise<Response> =>
+        by.send('PUT', `${at.slice(1)}/${part}`, sent);
+      const answers = await Promise.all([put(other, on.at), put(other, '/projects/none'), put(other, room)]);
+      expect(answers.map(({ status }) => status)).toEqual([404, 404, 204]);
+      expect(await answers[0].text()).toBe(await answers[1].text());
+    }
+    other.on();
+    await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true } }));
+    expect(other.given).toEqual([]);
+
+    const stranger = new ScriptedMac(url, 'none', []);
+    await expect(stranger.turn()).rejects.toThrow('401');
+    for (const wrong of [{}, { projects: [{ id: 1, copies: [] }], holding: [] }])
+      expect((await mac.send('POST', 'turns', wrong)).status).toBe(400);
+    await mac.report(id, { end: { answer: { outcome: {}, session: '--last' } } });
+    await until(build(), { state: 'stopped', problem: expect.stringContaining('모양이 약속과 달라요') });
+  });
+
+  it('로그아웃하거나 프로젝트에서 빠지면 그 Mac은 더 일하지 못해요', async () => {
+    const id = on.macOf(on.person);
+    /** 앱이 하는 대로 Mac을 알리고 받은 열쇠예요. */
+    const admit = async (): Promise<string> => {
+      const { body } = await ask('put', `/api/runners/${id}`, { name: '거실 Mac' }).expect(200);
+      return (body as { token: string }).token;
+    };
+    const started = (token: string): ScriptedMac => {
+      const mac = new ScriptedMac(url, token, [{ id: idOf(on.at), copies: [] }], COPIES);
+      on.closing.push(() => mac.off());
+      return mac;
+    };
+    const [old, token] = [await admit(), await admit()];
+    await expect(started(old).turn()).rejects.toThrow('401');
+    const mac = started(token);
+    mac.on();
+    await vi.waitFor(async () =>
+      expect(await shop()).toMatchObject({ mac: { name: '거실 Mac', online: true } }),
+    );
+    await ask('delete', '/api/session').expect(204);
+    await expect(started(token).turn()).rejects.toThrow('401 {"message":"로그인이 풀렸어요.');
+
+    Cookie = await signedIn(on, 'minji');
+    expect(await shop()).toMatchObject({ mac: { name: '거실 Mac', online: false } });
+    const again = started(await admit());
+    again.on();
+    await building();
+    const { id: made } = await again.take('build.build');
+    const Jimin = await joined({ manages: true });
+    await ask('delete', `${on.at}/api/team/members/${on.person}`, undefined, Jimin).expect(200);
+    expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
+    expect(await again.report(made, { end: { answer: MADE } })).toBe(410);
+    expect((await shop(Jimin)).mac).toBeUndefined();
+  });
+
+  it('프로젝트의 관리자만 자기 Mac을 이어요', async () => {
+    const link = `/api${on.at}/runner`;
+    const Member = await joined({ manages: false });
+    const { me } = await read<{ me: { id: string } }>('/api/session', Member);
+    const [mine, theirs] = [on.macOf(on.person), on.macOf(me.id)];
+    await ask('put', link, { runner: theirs }, Member).expect(403);
+    await ask('delete', link, undefined, Member).expect(403);
+    await ask('put', `${on.at}/api/team/members/${me.id}`, { roles: [], manages: true }).expect(200);
+    const { body: stolen } = await ask('put', link, { runner: mine }, Member).expect(404);
+    expect((stolen as { message: string }).message).toContain('내 Mac 가운데 없는 Mac이에요.');
+    const { body: linked } = await ask('put', link, { runner: theirs }, Member).expect(200);
+    expect(linked).toMatchObject({ mac: { id: theirs, owner: '지민', mine: true, online: false } });
+    expect(await shop()).toMatchObject({ mac: { id: theirs, owner: '지민', mine: false } });
+    await ask('delete', link).expect(204);
+    expect((await shop()).mac).toBeUndefined();
+
+    const form = { workspace: on.workspace, name: '새 앱', runner: mine };
+    await ask('post', '/api/projects', { ...form, runner: theirs }).expect(404);
+    await ask('post', '/api/projects', { ...form, runner: theirs }, Member).expect(404);
+    const { body: made } = await ask('post', '/api/projects', form).expect(201);
+    expect(made).toMatchObject({ name: '새 앱', private: true, mac: { id: mine, mine: true } });
+    await ask('post', '/api/projects', form).expect(409);
+  });
+
+  it('하고 있는 일이 있으면 다른 Mac으로 바꾸지 않고, 바꾸면 합치지 않은 것은 다시 만들게 해요', async () => {
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await building('share', SEEN);
+    await opened('cards');
+    await say('cards');
+    const { id: said } = await mac.take('chat.reply');
+    await mac.report(said, { end: { answer: { text: '누구에게요?', session: SESSION } } });
+    await mac.report((await mac.take('prd.write')).id, { end: { problem: '못 적었어요.' } });
+    const { id } = await mac.take('build.build');
+
+    const other = randomUUID();
+    const next = macIn(on, url, { id: other });
+    const link = (): request.Test => ask('put', `/api${on.at}/runner`, { runner: other });
+    const { body } = await link().expect(409);
+    expect((body as { message: string }).message).toBe(
+      '하고 있는 일을 마치거나 취소한 뒤에 Mac을 바꿔요. 공유(구현 중)',
+    );
+    await ask('delete', `/api${on.at}/runner`).expect(409);
+    await mac.report(id, { end: { answer: MADE } });
+    await until(build(), { state: 'built' });
+    await ask('put', `/api${on.at}/runner`, { runner: on.macOf(on.person) }).expect(200);
+    expect(await read(build())).toMatchObject({ state: 'built' });
+
+    await link().expect(200);
+    expect(await read(build())).toMatchObject({
+      state: 'stopped',
+      problem: '다른 Mac으로 옮겨서 다시 만들어야 해요.',
+    });
+    next.on();
+    await say('cards');
+    expect((await next.take('chat.reply')).ask.turn.session).toBeUndefined();
+    await ask('post', build()).expect(201);
+    await next.take('workspace.open');
+    expect(mac.given.filter(({ kind }) => kind === 'workspace.open')).toHaveLength(1);
+  });
+
+  it('일할 Mac이 없으면 기다리던 것이 있어도 이을 수 있고, 새 Mac에서 처음부터 만들어요', async () => {
+    const link = `/api${on.at}/runner`;
+    const mac = macIn(on, url, { script: COPIES });
+    mac.on();
+    await ask('delete', link).expect(204);
+    await building();
+    await until(build(), { state: 'building', doing: { text: expect.stringContaining('Mac이 없어요.') } });
+    const second = randomUUID();
+    const next = macIn(on, url, { id: second, script: COPIES });
+    next.on();
+    await ask('put', link, { runner: second }).expect(200);
+    const { id } = await next.take('build.build');
+    expect(mac.given).toEqual([]);
+
+    const Jimin = await joined({ manages: true });
+    const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
+    const theirs = macIn(on, url, { person: me.id, script: { ...COPIES, 'build.build': () => MADE } });
+    theirs.on();
+    await ask('delete', `${on.at}/api/team/members/${on.person}`, undefined, Jimin).expect(200);
+    await ask('put', link, { runner: on.macOf(me.id) }, Jimin).expect(200);
+    await vi.waitFor(async () => expect(await read(build(), Jimin)).toMatchObject({ state: 'merged' }), 5000);
+    expect(theirs.given.map(({ kind }) => kind).slice(0, 2)).toEqual(['workspace.open', 'build.build']);
+    await vi.waitFor(() => expect(next.stopped).toContain(id));
+    const steps = await read<{ text: string }[]>(`${build()}/steps`, Jimin);
+    expect(steps.map(({ text }) => text)).toContain('다른 Mac으로 옮겨서 처음부터 다시 만들어요.');
+  });
+
+  it('끊었다가 같은 Mac에 다시 이으면 만들어 둔 것과 대화하던 자리를 이어서 써요', async () => {
+    const link = `/api${on.at}/runner`;
+    const mac = macIn(on, url, { script: { ...COPIES, 'build.build': () => MADE } });
+    mac.on();
+    await building('share', SEEN);
+    await until(build(), { state: 'built' });
+    const made = await read(build());
+    await opened('cards');
+    await say('cards');
+    const { id } = await mac.take('chat.reply');
+    await mac.report(id, { end: { answer: { text: '누구에게요?', session: SESSION } } });
+    await mac.report((await mac.take('prd.write')).id, { end: { problem: '못 적었어요.' } });
+
+    await vi.waitFor(() => ask('delete', link).expect(204));
+    await ask('put', link, { runner: on.macOf(on.person) }).expect(200);
+    expect(await read(build())).toEqual(made);
+    await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true } }));
+    await say('cards');
+    expect((await mac.take('chat.reply', 2)).ask.turn.session).toBe(SESSION);
+  });
+
+  it('요청을 처리하는 중이 아니어도 다른 Mac에 이어요', async () => {
+    const other = randomUUID();
+    macIn(on, url, { id: other });
+    const project = idOf(on.at);
+    const linked = await acting.exit(() =>
+      on.app.get(RunnerService).link(project, { runner: other }, on.person),
+    );
+    expect(linked.mac?.id).toBe(other);
+  });
+
+  it('오래된 앱은 새로 받으라고 답해요', async () => {
+    const mac = macIn(on, url);
+    const report = { projects: [], holding: ['없는 일'] };
+    const app = (version: string): request.Test => ask('get', '/api/session').set('PDD-Version', version);
+    const { body } = await app('0.0.3').expect(426);
+    expect(body).toEqual({ message: '앱이 오래됐어요. 새로 받아 주세요.' });
+    expect((await mac.send('POST', 'turns', report, '0.0.3')).status).toBe(426);
+    for (const version of ['0.0.4', '1.0']) {
+      await app(version).expect(200);
+      expect((await mac.send('POST', 'turns', report, version)).status).toBe(200);
+    }
+  });
+
+  it('큰 구조도 이은 Mac이 보낸 것만 읽어요', async () => {
+    const structure = {
+      ...split().structure,
+      tests: Array.from({ length: 100_000 }, (_, at) => `Tests/${at}번째`),
+    };
+    const path = `${on.at.slice(1)}/structure`;
+    expect((await macIn(on, url).send('PUT', path, structure)).status).toBe(204);
+    expect((await new ScriptedMac(url, 'none', []).send('PUT', path, structure)).status).toBe(401);
+    await ask('put', `/api${on.at}`, structure).expect(413);
+  });
+});
+
+/** Shop에 손님으로 들어온 지민이에요. */
+async function joined({ manages }: { manages: boolean }): Promise<string> {
+  const Jimin = await signedIn(on, 'jimin');
+  const members = `${on.at}/api/team/members`;
+  const { body } = await ask('post', members, { name: '지민', roles: [], manages, guest: true }).expect(201);
+  const { body: invite } = await ask('post', `${members}/${(body as { id: string }).id}/invite`).expect(201);
+  await ask('post', '/api/invites/accept', { code: (invite as { code: string }).code }, Jimin).expect(200);
+  return Jimin;
+}

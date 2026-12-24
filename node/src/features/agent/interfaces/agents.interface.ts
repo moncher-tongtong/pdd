@@ -11,7 +11,7 @@ export interface Agent {
   chat: ChatAgent;
   prd: PrdWriter;
   build: BuildAgent;
-  /** 이 컴퓨터에서 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 없어요. */
+  /** 이 프로젝트를 맡은 Mac에서 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 없어요. */
   blocked(): Promise<string | undefined>;
 }
 

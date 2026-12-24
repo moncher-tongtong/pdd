@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { founded, MANAGER } from '../../../test/base.js';
+import { founded, MANAGER, projectIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
-import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { Place } from '../../place.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
@@ -19,9 +18,7 @@ let mutes: SqliteMuteRepository;
 beforeEach(() => {
   const database = new SharedDatabase(':memory:');
   const { id: workspace } = founded(database);
-  const directory = new SqliteDirectoryRepository(database);
-  for (const id of ['shop', 'cafe'])
-    directory.addProject({ id, workspace, name: id, folder: `/${id}`, private: true });
+  for (const id of ['shop', 'cafe']) projectIn(database, workspace, id, id);
   mutes = new SqliteMuteRepository(database);
 });
 
@@ -55,7 +52,7 @@ function noticing({
     stub<TaskService>({ list: () => tasks }),
     stub<TeamService>({ find: () => ({ me: MANAGER, members }), joinedAt: () => joined }),
     mutes,
-    new Place(project, 'maker', `/${project}`, '/home'),
+    new Place(project, 'maker', '/home'),
   );
 }
 const TASK = { requestId: 'a', label: '공유', createdAt: 3, votes: [] };

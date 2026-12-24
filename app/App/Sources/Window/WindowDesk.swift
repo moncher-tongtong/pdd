@@ -59,9 +59,7 @@ final class WindowDesk {
     )
     works = Self.works(in: workspace.id, on: session.server)
     composer = Composer(project: project, toaster: toaster)
-    // 열 수 없는 프로젝트면 까닭이 나오는 화면부터 보여요.
-    let isTroubled = workspace.project(id)?.problem != nil
-    trail = Trail(at: Spot(page: isTroubled ? .ideas : .decisions, project: id))
+    trail = Trail(at: Spot(page: .decisions, project: id))
   }
 
   var page: Page {

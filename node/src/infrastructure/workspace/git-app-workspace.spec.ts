@@ -268,6 +268,36 @@ describe('앱 저장소의 사본', () => {
     expect(existsSync(join(copy, 'product/prd/a.json'))).toBe(true);
   });
 
+  it('사본의 폴더가 git의 목록에 있는 채로 사라졌어도 만들던 브랜치에서 다시 열어요', async () => {
+    await open();
+    put('Feature.swift', 'share');
+    await workspace.commit('a', '공유 만듦', signal);
+    rmSync(copy, { recursive: true });
+    await open();
+    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('share');
+  });
+
+  it('다른 저장소 안에 사본의 폴더만 남았으면 새로 만들고, 바깥 저장소는 건드리지 않아요', async () => {
+    execFileSync('git', ['init', '--quiet', '-b', 'main'], { cwd: home });
+    const outside = (): string =>
+      execFileSync('git', ['status', '--porcelain', '--branch', '--untracked-files=all'], {
+        cwd: home,
+        encoding: 'utf8',
+      });
+    put('Feature.swift', 'half');
+    await open();
+    expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
+    await workspace.commit('a', '공유 만듦', signal);
+    expect(git('log', '--format=%s', branchOf('a'))).toBe('공유 만듦\n.gitignore\n');
+
+    await workspace.discard('a');
+    put('Feature.swift', 'half');
+    await workspace.discard('a');
+    expect(existsSync(copy)).toBe(false);
+    expect(outside()).toContain('## No commits yet on main');
+    expect(outside()).not.toMatch(/^[AMD]/m);
+  });
+
   it('git에 없는 설정은 에이전트가 고쳤어도 검사하기 전에 새로 갖춰요', async () => {
     writeFileSync(join(app, 'mise.local.toml'), '[env]');
     commit('product/map.json', '{}');

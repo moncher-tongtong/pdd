@@ -82,7 +82,7 @@ extension Components.Schemas.WorkspaceDto {
       .fixture(
         id: "cafe",
         name: "동네에서 가까운 카페를 찾고 빈자리가 있는지까지 알려 주려고 우리가 만든 두 번째 앱",
-        problem: "폴더가 없어요.",
+        mac: .fixture(name: "작업실에서 언제나 켜 두고 여러 앱을 함께 만드는 우리의 두 번째 Mac", online: false),
       ),
     ], browsable: true)
   }
@@ -94,7 +94,7 @@ extension Components.Schemas.ProjectDto {
     name: String = "Shop",
     destinations: [Components.Schemas.DestinationDto] = [],
     muted: Bool = false,
-    problem: String? = nil,
+    mac: Components.Schemas.ProjectMacDto? = .fixture(),
   ) -> Self {
     .init(
       name: name,
@@ -103,7 +103,18 @@ extension Components.Schemas.ProjectDto {
       archivable: true,
       destinations: destinations,
       muted: muted,
-      problem: problem,
+      mac: mac.map(Components.Schemas.ProjectDto.MacPayload.init),
     )
+  }
+}
+
+extension Components.Schemas.ProjectMacDto {
+  /// 켜져 있는 내 Mac이에요.
+  static func fixture(
+    name: String = "작업실 Mac",
+    online: Bool = true,
+    problem: String? = nil,
+  ) -> Self {
+    .init(id: "mac", name: name, owner: "민지", mine: true, online: online, problem: problem)
   }
 }

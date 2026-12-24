@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 import { cookieIn } from '../../utils/cookie.util.js';
 import { newId } from '../../utils/id.util.js';
@@ -17,7 +16,7 @@ import {
   SESSION_COOKIE,
   SESSION_SECONDS,
 } from './constants/account.constant.js';
-import type { InvitePass, Person } from './entities/account.entity.js';
+import type { InvitePass, Pass, Person } from './entities/account.entity.js';
 import { AccountRepository } from './interfaces/account-repository.interface.js';
 import type {
   AcceptanceResponse,
@@ -28,10 +27,11 @@ import type {
 } from './interfaces/account-response.interface.js';
 
 const now = (): number => Date.now() / 1000;
-const hashOf = (value: string): string => createHash('sha256').update(value).digest('hex');
+/** 열쇠와 코드는 원문을 남기지 않고 이것만 둬요. */
+export const hashOf = (value: string): string => createHash('sha256').update(value).digest('hex');
 
-/** 지금 처리하는 요청을 부른 사람과, 그 사람이 이 프로젝트의 것을 볼 수 없는 까닭이에요. */
-export const acting = new AsyncLocalStorage<{ member?: string; refused?: HttpException }>();
+/** 지금 처리하는 요청을 부른 사람이에요. */
+export const acting = new AsyncLocalStorage<{ member?: string }>();
 
 /** 지금 하는 일을 시킨 사람이에요. 서버가 스스로 하는 일과 로그인하지 않은 요청에는 없어서 던져요. */
 export function actor(): string {
@@ -50,9 +50,14 @@ export class AccountService {
   ) {}
 
   callerOf(request: Request): string | undefined {
+    return this.sessionOf(request)?.person;
+  }
+
+  /** 부른 사람의 살아 있는 로그인이에요. */
+  sessionOf(request: Request): Pass | undefined {
     const token = cookieIn(request, SESSION_COOKIE);
-    const session = token && this.accountRepository.session(hashOf(token));
-    return session && session.expiresAt >= now() ? session.person : undefined;
+    const session = token ? this.accountRepository.session(hashOf(token)) : undefined;
+    return session && session.expiresAt >= now() ? session : undefined;
   }
 
   session(person: string | undefined): SessionResponse {

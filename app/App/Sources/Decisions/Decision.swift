@@ -24,7 +24,7 @@ struct Decision: Identifiable, Equatable {
     case waiting
     case approved
     case returned
-    /// PRD가 바뀌어 서버가 거뒀어요.
+    /// 결정하기 전에 내용이 바뀌어서 서버가 거뒀어요.
     case withdrawn
   }
 

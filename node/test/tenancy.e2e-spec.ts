@@ -8,7 +8,7 @@ import { RequestBuildRepository } from '../src/features/request-build/interfaces
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { TeamRepository } from '../src/features/team/interfaces/team-repository.interface.js';
-import { listening, PHONE, PRD, projectAt, served, signedIn, told } from './server.js';
+import { listening, PRD, projectAt, served, signedIn, told } from './server.js';
 import type { Served } from './server.js';
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -50,7 +50,7 @@ let minji: Party;
 let harin: Party;
 
 beforeEach(async () => {
-  on = await served({ address: PHONE });
+  on = await served();
   minji = { ...on, organization: '', Cookie: await signedIn(on, 'minji') };
   minji.organization = (await ask(minji, 'get', '/api/directory')).body.organizations[0].id;
   harin = { ...minji, Cookie: await signedIn(on, 'harin') };
@@ -112,6 +112,7 @@ async function filled({ organization, workspace, person, at }: Party, id: string
     direct,
     tasks: id,
     shots: id,
+    runners: on.macOf(person),
   };
 }
 
@@ -175,6 +176,8 @@ describe('서로 볼 수 없는 조직', () => {
     const none = Object.fromEntries(Object.keys(mine).map((before) => [before, NONE]));
 
     for (const { method, path, body } of await everyCall()) {
+      // Mac의 id는 앱이 만들고 사람마다 따로 세요. 다음 테스트에서 따로 봐요.
+      if (path === '/api/runners/{id}') continue;
       const answers = (foreign: Ids): Promise<string[]> =>
         Promise.all(
           mixed(path, mine, foreign).map(async (address) => {
@@ -190,7 +193,25 @@ describe('서로 볼 수 없는 조직', () => {
     }
   });
 
-  it('글에 남의 조직이나 워크스페이스를 적어도 없는 것과 똑같이 답해요', async () => {
+  it('남의 Mac과 같은 id로 알리면 내 Mac이 따로 생기고, 그 사람의 Mac은 그대로예요', async () => {
+    const id = on.macOf(minji.person);
+    const theirs = `/api${minji.at}/runner`;
+    const runners = `/api/runners/${id}`;
+    const { body: pass } = await ask(minji, 'put', runners, { name: '민지의 Mac' }).expect(200);
+    await ask(harin, 'put', runners, { name: '하린의 Mac' }).expect(200);
+    await ask(harin, 'put', theirs, { runner: id }).expect(404);
+    await request(on.server)
+      .put(`/runner${minji.at}/definition`)
+      .set({ Authorization: `Bearer ${pass.token}` })
+      .send({})
+      .expect(204);
+    const { body } = await ask(minji, 'get', '/api/directory').expect(200);
+    expect(body.organizations[0].workspaces[0].projects).toMatchObject([
+      { mac: { id, name: '민지의 Mac', mine: true } },
+    ]);
+  });
+
+  it('글에 남의 조직이나 워크스페이스, Mac을 적어도 없는 것과 똑같이 답해요', async () => {
     const project = harin.at.slice('/projects/'.length);
     const made = (organization: string) =>
       ask(harin, 'post', '/api/workspaces', { organization, name: '새 팀' }).expect(404);
@@ -198,6 +219,15 @@ describe('서로 볼 수 없는 조직', () => {
     const moved = (workspace: string) =>
       ask(harin, 'post', `/api/projects/${project}/move`, { workspace }).expect(403);
     expect((await moved(minji.workspace)).text).toBe((await moved(NONE)).text);
+
+    const [mine, theirs] = [on.macOf(harin.person), on.macOf(minji.person)];
+    const started = (workspace: string, runner: string) =>
+      ask(harin, 'post', '/api/projects', { workspace, name: '새 앱', runner }).expect(404);
+    expect((await started(minji.workspace, mine)).text).toBe((await started(NONE, mine)).text);
+    expect((await started(harin.workspace, theirs)).text).toBe((await started(harin.workspace, NONE)).text);
+    const linked = (runner: string) =>
+      ask(harin, 'put', `/api/projects/${project}/runner`, { runner }).expect(404);
+    expect((await linked(theirs)).text).toBe((await linked(NONE)).text);
   });
 
   it('초대 코드로 한 조직에 모여도 저마다의 다른 조직은 보이지 않아요', async () => {

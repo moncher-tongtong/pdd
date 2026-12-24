@@ -117,6 +117,18 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     );
   }
 
+  remake(problem: string): void {
+    this.database.run(
+      `UPDATE build SET problem = iif(finished_at IS NULL, NULL, ?), held = NULL, base = NULL, head = NULL,
+         unfixed = NULL, merges = 0, wanted = iif(merges, (
+           SELECT wanted FROM build AS seen WHERE seen.request_id = build.request_id AND seen.id < build.id
+             ORDER BY seen.id DESC LIMIT 1
+         ), wanted)
+         WHERE merged_at IS NULL`,
+      problem,
+    );
+  }
+
   addStep(id: number, { kind, text, detail }: Omit<BuildStep, 'at'>): void {
     this.database.run(
       'INSERT INTO build_step (build_id, created_at, kind, text, detail) VALUES (?, ?, ?, ?, ?)',

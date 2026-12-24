@@ -1,3 +1,4 @@
+import type { Runner } from '../../runner/entities/runner.entity.js';
 import type { Team } from '../../team/entities/team.entity.js';
 import type { GRADES } from '../constants/directory.constant.js';
 
@@ -25,13 +26,15 @@ export interface Workspace {
   members: { id: string; manages: boolean }[];
 }
 
-/** 자기 사람과 규칙, 데이터를 따로 가진 앱 저장소 하나예요. */
+/** 자기 사람과 규칙, 데이터를 따로 가진 앱 하나예요. */
 export interface Project {
   id: string;
   workspace: string;
   name: string;
-  /** 앱 저장소의 절대 경로예요. */
-  folder: string;
+  /** 일을 하기로 이은 Mac이에요. 끊은 뒤에도 사본은 거기에 있어서, 다른 Mac에 이을 때까지 그대로 둬요. */
+  runner?: Pick<Runner, 'person' | 'id'>;
+  /** Mac을 끊은 때예요. 1970년부터 센 초예요. 다시 이을 때까지 이 프로젝트의 일을 할 Mac이 없어요. */
+  unlinkedAt?: number;
   /** 초대한 사람만 있는 줄 알아요. 아니면 워크스페이스의 구성원이 보고 들어와요. */
   private: boolean;
   /** 보관한 때예요. 1970년부터 센 초예요. 보관한 프로젝트는 되살릴 때까지 아무도 볼 수 없어요. */

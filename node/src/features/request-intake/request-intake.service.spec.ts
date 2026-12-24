@@ -31,8 +31,6 @@ let asked: string[];
 let forgotten: string[];
 /** 만들던 것을 지울 수 없는 까닭이에요. */
 let kept: string | undefined;
-/** 사본을 지울 때 아직 목록에 남아 있던 요청이에요. */
-let left: string[];
 let stage: 'drafting' | 'settled';
 
 beforeEach(() => {
@@ -41,11 +39,8 @@ beforeEach(() => {
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   ideas = new SqliteIdeaRepository(database);
   chats = new SqliteRequestChatRepository(database);
-  [asked, forgotten, kept, left, stage] = [[], [], undefined, [], 'drafting'];
-  const builds = {
-    kept: () => kept,
-    discard: async () => void left.push(...requests.list().map(({ id }) => id)),
-  } as unknown as RequestBuildService;
+  [asked, forgotten, kept, stage] = [[], [], undefined, 'drafting'];
+  const builds = { kept: () => kept } as unknown as RequestBuildService;
   const chat = {
     ask: (id: string) => void asked.push(id),
     forget: (id: string) => void forgotten.push(id),
@@ -107,37 +102,36 @@ describe('바로 시작하는 작업', () => {
 });
 
 describe('PRD 지우기', () => {
-  it('바로 시작한 작업은 나눈 대화까지 사라지고, 사본을 지우는 동안에도 이어서 만들 수 없게 목록에 없어요', async () => {
+  it('바로 시작한 작업은 나눈 대화까지 사라져요', () => {
     const { id } = intake.start(WORK);
     chats.add(id, { author: 'person', text: '네' });
-    await intake.remove(id);
+    intake.remove(id);
     expect(forgotten).toEqual([id]);
-    expect(left).toEqual([]);
     expect(requests.list()).toEqual([]);
     expect(chats.messages(id)).toEqual([]);
-    await expect(intake.remove(id)).rejects.toThrow(NotFoundException);
+    expect(() => intake.remove(id)).toThrow(NotFoundException);
   });
 
-  it('아이디어에서 나왔으면 컨펌하기 전으로 돌아가요', async () => {
+  it('아이디어에서 나왔으면 컨펌하기 전으로 돌아가요', () => {
     ideas.add({ ...WORK, id: 'a', author: MANAGER, createdAt: 1 });
     ideas.confirm('a', { member: MANAGER, createdAt: 1 });
     requests.open({ id: 'a', label: WORK.label, idea: WORK.body, ...FROM_IDEA });
-    await intake.remove('a');
+    intake.remove('a');
     expect(ideas.findAll()).toMatchObject([{ id: 'a', body: WORK.body }]);
     expect(ideas.findAll()[0].confirmation).toBeUndefined();
   });
 
-  it('만들고 있거나 다른 사람이 시작한 것은 남겨 둬요', async () => {
+  it('만들고 있거나 다른 사람이 시작한 것은 남겨 둬요', () => {
     const { id } = intake.start(WORK);
     kept = '만들고 있어서 지울 수 없어요.';
-    await expect(intake.remove(id)).rejects.toThrow(kept);
+    expect(() => intake.remove(id)).toThrow(kept);
     kept = undefined;
     const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     requests.open({ id: 'b', label: WORK.label, idea: WORK.body, ...FROM_IDEA, author });
-    await expect(intake.remove('b')).rejects.toThrow('민지 님만 PRD를 지울 수 있어요.');
+    expect(() => intake.remove('b')).toThrow('민지 님만 PRD를 지울 수 있어요.');
     expect(requests.list()).toHaveLength(2);
     team.removeMember(author);
-    await intake.remove('b');
+    intake.remove('b');
     expect(requests.list()).toMatchObject([{ id }]);
   });
 });

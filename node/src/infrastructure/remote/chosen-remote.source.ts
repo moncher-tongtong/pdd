@@ -1,13 +1,12 @@
 import { GoogleAuth } from 'google-auth-library';
-import { MetricSource } from '../../features/event-metric/interfaces/metric-source.interface.js';
-import type { EventMetrics } from '../../features/event-metric/interfaces/metric-source.interface.js';
-import { FlagSource } from '../../features/remote-flag/interfaces/flag-source.interface.js';
-import type { RemoteFlagState } from '../../features/remote-flag/interfaces/flag-source.interface.js';
+import type { MetricSource } from '../../features/event-metric/interfaces/metric-source.interface.js';
+import type { FlagSource } from '../../features/remote-flag/interfaces/flag-source.interface.js';
 import type { Env } from '../workspace/mise-env.js';
 import { GoogleAnalyticsSource } from './firebase/google-analytics.source.js';
 import { GoogleRemoteConfigSource } from './firebase/google-remote-config.source.js';
 import { HttpFlagSource, HttpMetricSource } from './http/http-remote.source.js';
 
+/** 서비스 계정 키를 `GOOGLE_APPLICATION_CREDENTIALS`에 적지 않으면 `gcloud auth application-default login`의 로그인을 써요. */
 const auth = (env: Env): GoogleAuth =>
   new GoogleAuth({
     keyFilename: env.GOOGLE_APPLICATION_CREDENTIALS,
@@ -17,34 +16,14 @@ const auth = (env: Env): GoogleAuth =>
     ],
   });
 
+/** 앱 저장소의 mise 환경 변수에 `FIREBASE_PROJECT_ID`가 없으면 `PDD_FLAGS_URL`에 적은 다리 서버로 읽어요. */
 export const flagSourceIn = (env: Env): FlagSource =>
   env.FIREBASE_PROJECT_ID
     ? new GoogleRemoteConfigSource(auth(env), env.FIREBASE_PROJECT_ID)
     : new HttpFlagSource(env.PDD_FLAGS_URL);
 
+/** 앱 저장소의 mise 환경 변수에 `GA4_PROPERTY_ID`가 없으면 `PDD_METRICS_URL`에 적은 다리 서버로 읽어요. */
 export const metricSourceIn = (env: Env): MetricSource =>
   env.GA4_PROPERTY_ID
     ? new GoogleAnalyticsSource(auth(env), env.GA4_PROPERTY_ID)
     : new HttpMetricSource(env.PDD_METRICS_URL);
-
-/** 읽을 때마다 환경 변수를 다시 봐서, 원격을 바꿔 적어도 다시 띄우지 않아요. */
-export class ChosenFlagSource extends FlagSource {
-  constructor(private readonly env: () => Promise<Env>) {
-    super();
-  }
-
-  async read(): Promise<Record<string, RemoteFlagState> | undefined> {
-    return flagSourceIn(await this.env()).read();
-  }
-}
-
-/** `ChosenFlagSource`처럼 읽을 때마다 골라요. */
-export class ChosenMetricSource extends MetricSource {
-  constructor(private readonly env: () => Promise<Env>) {
-    super();
-  }
-
-  async read(keys: string[]): Promise<EventMetrics | undefined> {
-    return metricSourceIn(await this.env()).read(keys);
-  }
-}

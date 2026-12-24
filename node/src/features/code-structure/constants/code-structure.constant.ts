@@ -5,9 +5,6 @@ export const NODE_KINDS = ['entry', 'screen', 'overlay', 'element', 'process', '
 export const LINK_KINDS = ['navigate', 'trigger', 'data'] as const;
 export const OUTCOMES = ['passed', 'failed', 'skipped'] as const;
 
-/** 멈춘 스캐너를 이만큼 있다가 다시 띄워요. */
-export const RESCAN_MILLISECONDS = 10_000;
-
 /** 스캐너와 약속한 구조의 모양이에요. */
 export const CODE_STRUCTURE_SPECS: Specs = {
   structure: {

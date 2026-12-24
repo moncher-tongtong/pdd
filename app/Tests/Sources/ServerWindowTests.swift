@@ -103,6 +103,21 @@ struct ServerWindowTests {
   }
 
   @Test
+  func `프로젝트를 고르는 목록에는 이은 Mac이 켜져 있는지도 나와요`() async throws {
+    let away = Components.Schemas.ProjectDto.fixture(
+      id: "cafe",
+      name: "Cafe",
+      mac: .fixture(online: false),
+    )
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture(), away]))
+    let window = try await open(nil)
+    let rows = try await window.spoken()
+    #expect(rows.contains("Shop, 작업실 Mac · 켜져 있어요"))
+    #expect(rows.contains("Cafe, 작업실 Mac · 꺼져 있어요"))
+    window.window.close()
+  }
+
+  @Test
   func `로그인이 풀렸다가 같은 사람이 돌아오면 적던 것부터 이어 쓰고, 다른 사람이면 새로 시작해요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     let window = try await open("shop")
@@ -338,17 +353,19 @@ struct ServerWindowTests {
   }
 
   @Test
-  func `폴더가 없어진 프로젝트가 있어도 창은 그대로 떠 있어요`() async throws {
+  func `이은 Mac이 일할 수 없어도 창은 그대로 떠 있고 받아 둔 것을 볼 수 있어요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture()])])
     let window = try await open("shop")
     let first = try #require(reach.window)
-    let moved = Components.Schemas.ProjectDto.fixture(problem: "폴더가 없어졌어요.")
+    let moved = Components.Schemas.ProjectDto.fixture(mac: .fixture(problem: "폴더가 없어졌어요."))
     try fake.answer("getDirectory", with: Directory.fixture([moved]))
     fake.tellDirectory()
     first.go(to: .ideas)
     try await window.settle()
     #expect(reach.window === first)
     #expect(first.workspace.projects == [moved])
+    #expect(try await window.spoken().contains { $0.contains("인사 기록 남기기") })
     window.window.close()
   }
 

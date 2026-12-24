@@ -55,14 +55,25 @@ const SHARED_TABLES = `
     manages INTEGER NOT NULL,
     PRIMARY KEY (workspace_id, person)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS runner (
+    person TEXT NOT NULL REFERENCES person (id),
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    session_hash TEXT REFERENCES session (hash) ON DELETE SET NULL,
+    PRIMARY KEY (person, id)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS project (
     id TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL REFERENCES workspace (id),
     created_at REAL NOT NULL,
     name TEXT NOT NULL,
-    folder TEXT NOT NULL UNIQUE,
     private INTEGER NOT NULL,
-    archived_at REAL
+    archived_at REAL,
+    runner_person TEXT,
+    runner_id TEXT,
+    unlinked_at REAL,
+    FOREIGN KEY (runner_person, runner_id) REFERENCES runner (person, id)
   ) STRICT;
   CREATE TABLE IF NOT EXISTS team (
     id INTEGER PRIMARY KEY,
@@ -86,6 +97,8 @@ const SHARED_TABLES = `
   CREATE INDEX IF NOT EXISTS session_person ON session (person);
   CREATE INDEX IF NOT EXISTS workspace_organization ON workspace (organization_id);
   CREATE INDEX IF NOT EXISTS project_workspace ON project (workspace_id);
+  CREATE INDEX IF NOT EXISTS project_runner ON project (runner_person, runner_id);
+  CREATE INDEX IF NOT EXISTS runner_session ON runner (session_hash);
   CREATE INDEX IF NOT EXISTS workspace_member_person ON workspace_member (person);
   CREATE INDEX IF NOT EXISTS project_member_person ON project_member (person);
   CREATE INDEX IF NOT EXISTS organization_manager_person ON organization_manager (person);

@@ -11,10 +11,9 @@ const SIGNED_OUT = '이 프로젝트를 맡은 Mac의 터미널에서 claude를 
 
 export const claudeAgent = ({ app, reading, copies }: Folders) =>
   ({
-    name: 'Claude Code',
     idea: new ClaudeIdeaWriter(reading),
     chat: new ClaudeChatAgent(reading),
     prd: new ClaudePrdWriter(reading),
     build: new ClaudeBuildAgent(app, copies),
     blocked: () => blocked(['claude', 'auth', 'status'], { missing: MISSING, signedOut: SIGNED_OUT }),
-  }) satisfies Agent;
+  }) satisfies Omit<Agent, 'name'>;

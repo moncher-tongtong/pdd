@@ -18,7 +18,7 @@ const bundled = (input, dir) => ({
   },
 });
 
-/** 패키지 폴더를 통째로 넣지 않게 한데 묶어요. 스킬과 `package.json`은 묶은 폴더 옆에 둬요. */
+/** 패키지 폴더를 통째로 넣지 않게 한데 묶어요. `package.json`과 러너의 스킬은 묶은 폴더 옆에 둬요. */
 export default [
   // 앱 저장소가 받을 `pdd` 명령이에요.
   bundled('dist/main.js', '../.build/pdd/node'),

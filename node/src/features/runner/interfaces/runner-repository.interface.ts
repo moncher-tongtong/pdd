@@ -1,0 +1,17 @@
+import type { Runner } from '../entities/runner.entity.js';
+
+export abstract class RunnerRepository {
+  /** 열쇠를 새로 적으면 앞의 열쇠는 쓸 수 없어요. `session`은 열쇠를 만든 로그인이고, 둘 다 해시만 둬요. */
+  abstract keep(runner: Runner, pass: { token: string; session: string }): void;
+  abstract find(person: string, id: string): Runner | undefined;
+  /** 그 열쇠를 가진 Mac이에요. 열쇠를 만든 로그인이 끝났으면 없어요. */
+  abstract withToken(hash: string): Runner | undefined;
+  /**
+   * 프로젝트의 일을 맡은 Mac이에요. 보관했거나 Mac을 끊었거나, Mac을 이은 사람이 프로젝트에서 나갔으면 없어요.
+   *
+   * `signedIn`은 그 Mac의 열쇠를 만든 로그인이 살아 있는지예요.
+   */
+  abstract linked(project: string): (Runner & { signedIn: boolean }) | undefined;
+  /** 이 Mac이 맡은 프로젝트의 id예요. */
+  abstract projectsOf(runner: Runner): string[];
+}

@@ -45,3 +45,18 @@ extension Components.Schemas.WorkspaceDto {
     projects.first { $0.id == id }
   }
 }
+
+extension Components.Schemas.ProjectDto {
+  /// 이은 Mac의 이름과 그 Mac이 지금 어떤지예요.
+  var macStatus: String {
+    guard let mac = mac?.value1 else { return "이은 Mac이 없어요" }
+    let state = mac.online ? mac.problem ?? "켜져 있어요" : "꺼져 있어요"
+    return "\(mac.name) · \(state)"
+  }
+
+  /// 이은 Mac이 없거나 꺼져 있거나, 켜져 있어도 일을 하거나 맵을 보내지 못하는 까닭이에요.
+  var problem: String? {
+    guard let mac = mac?.value1, mac.online, mac.problem == nil else { return macStatus }
+    return nil
+  }
+}

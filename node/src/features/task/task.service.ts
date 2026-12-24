@@ -53,7 +53,10 @@ export class TaskService {
       .map((task) => this.told(task));
   }
 
-  /** 이야기하다 내용이 바뀌어 거둔 결정이면, 그 뒤에 새로 올라와 기다리는 것이나 이미 끝난 확정을 내놓아요. */
+  /**
+   * 내용이 바뀌어 거둔 결정이면 그 뒤에 새로 올라와 기다리는 것을 내놓아요. 기다리는 것이 없으면 이미 끝난 PRD 확정을,
+   * 구현에 대한 결정이었으면 끝난 구현의 결정까지 봐서 나중 것을 내놓아요.
+   */
   find(id: string): TaskResponse {
     const task = this.existing(id);
     if (task.state !== 'withdrawn') return this.told(task);
@@ -62,7 +65,7 @@ export class TaskService {
       .filter(({ state, createdAt }) => state !== 'withdrawn' && createdAt >= task.createdAt);
     return this.told(
       renewed.find(({ state }) => state === 'waiting') ??
-        renewed.findLast(({ kind }) => kind === 'prd') ??
+        renewed.findLast(({ kind }) => kind === 'prd' || (isAboutBuild(task.kind) && isAboutBuild(kind))) ??
         task,
     );
   }
@@ -130,14 +133,14 @@ export class TaskService {
     this.add({ kind: 'ask', requestId, ask }, this.follow(requestId));
   }
 
-  /** 쉬고 있는 구현을 어떻게 이어 갈지 물어요. 이미 묻고 있으면 그 결정을 돌려줘요. */
+  /** 쉬고 있는 구현을 어떻게 이어 갈지 물어요. 이미 묻고 있으면 그 결정을 돌려주고, 까닭이 바뀌었으면 새로 물어요. */
   askToResume(requestId: string, kind: BuildTaskKind, reason: string): Task {
     const asked = this.taskRepository
       .of(requestId)
-      .find((task) => task.kind === kind && task.state === 'waiting');
-    return (
-      asked ?? this.add({ kind, requestId, reason }, this.requestPrdService.standing(requestId).version!)
-    );
+      .find((task) => isAboutBuild(task.kind) && task.state === 'waiting');
+    if (asked?.kind === kind && asked.reason === reason) return asked;
+    if (asked) this.taskRepository.save({ ...asked, state: 'withdrawn' });
+    return this.add({ kind, requestId, reason }, this.requestPrdService.standing(requestId).version!);
   }
 
   /** 물음이나 답만 붙은 새 판을 앞서 올린 PRD 확정에 이어서, 확정을 다시 받지 않게 해요. 새 판을 돌려줘요. */

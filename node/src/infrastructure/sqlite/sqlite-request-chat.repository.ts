@@ -60,4 +60,8 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
   dropSession(requestId: string): void {
     this.database.run('DELETE FROM chat_session WHERE request_id = ?', requestId);
   }
+
+  dropSessions(): void {
+    this.database.run('DELETE FROM chat_session');
+  }
 }

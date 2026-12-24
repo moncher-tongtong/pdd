@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SqliteModule } from '../../infrastructure/sqlite/sqlite.module.js';
-import { WorkspaceModule } from '../../infrastructure/workspace/workspace.module.js';
+import { MacModule } from '../../infrastructure/runner/mac.module.js';
 import { AgentModule } from '../agent/agent.module.js';
 import { CodeStructureModule } from '../code-structure/code-structure.module.js';
 import { FeatureRequestModule } from '../feature-request/feature-request.module.js';
@@ -20,7 +20,7 @@ import { RequestBuildService } from './request-build.service.js';
     TaskModule,
     TeamModule,
     SqliteModule,
-    WorkspaceModule,
+    MacModule,
   ],
   controllers: [RequestBuildController],
   providers: [RequestBuildService],

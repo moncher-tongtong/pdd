@@ -1,4 +1,3 @@
-import { CodeScanner } from '../../features/code-structure/interfaces/code-scanner.interface.js';
 import { spawnGroup } from '../process/group.process.js';
 
 /**
@@ -12,12 +11,11 @@ exec codemap --sources $APP_SOURCES --tests $TEST_SOURCES \\
   --results \${TEST_RESULTS:-"$TEST_DERIVED_DATA/Logs/Test"} \\
   --definition product/map.json --send "$0" --watch`;
 
-/** 앱 저장소가 고정한 스캐너를 띄워요. */
-export class MiseCodeScanner extends CodeScanner {
-  constructor(private readonly app: string) {
-    super();
-  }
+/** 앱의 코드가 바뀔 때마다 구조를 읽어 보내는 도구예요. 앱 저장소가 고정한 것을 띄워요. */
+export class MiseCodeScanner {
+  constructor(private readonly app: string) {}
 
+  /** 멈출 때까지 `server`로 보내요. 멈추면 까닭을 돌려줘요. */
   watch(server: string, signal: AbortSignal): Promise<string> {
     const child = spawnGroup('mise', ['exec', '--', 'sh', '-c', WATCH, server], this.app, signal);
     let told = '';

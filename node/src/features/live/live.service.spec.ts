@@ -1,8 +1,9 @@
 import { Subject } from 'rxjs';
-import { MANAGER } from '../../../test/base.js';
+import { MANAGER, NO_MAC } from '../../../test/base.js';
 import { PROJECT_TABLES, ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteStoredChanges, TABLE_TOPICS } from '../../infrastructure/sqlite/sqlite-stored-changes.js';
+import { Place } from '../../place.js';
 import type { IdeaService } from '../idea/idea.service.js';
 import type { ProductMapService } from '../product-map/product-map.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
@@ -20,26 +21,31 @@ it('표마다 화면이 다시 받을 주제를 정해 뒀어요', () => {
   expect(Object.keys(TABLE_TOPICS).toSorted()).toEqual(tables.toSorted());
 });
 
-it('적은 것과 메모리에만 있는 것, 그 조직의 사람이 바뀌면 알리고, 잇달아 바뀌면 묶어서 알려요', () => {
+it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 이은 Mac이 바뀌면 알리고, 잇달아 바뀌면 묶어서 알려요', () => {
   const [own, shared] = [new ProjectDatabase(':memory:'), new SharedDatabase(':memory:')];
   const [written, quiet] = [new Subject<void>(), new Subject<void>()];
+  const macs = new Subject<string>();
   const live = new LiveService(
     new SqliteStoredChanges(own, shared, 'maker'),
     stub<ProductMapService>({ changes: quiet }),
     stub<IdeaService>({ changes: quiet }),
     stub<RequestChatService>({ changes: quiet, written }),
     stub<RequestPrdService>({ changes: quiet }),
+    { ...NO_MAC, changes: macs },
+    new Place('shop', 'maker', '/data/projects/shop'),
   );
   const told: Topic[] = [];
   live.topics.subscribe((topic) => told.push(topic));
 
   own.all('SELECT * FROM task');
   shared.changes.next('studio');
+  macs.next('cafe');
   expect(told).toEqual([]);
   shared.changes.next('maker');
   own.run("INSERT INTO agent_choice (created_at, author, agent) VALUES (1, ?, 'codex')", MANAGER);
   for (let letter = 0; letter < 50; letter++) written.next();
-  expect(told).toEqual(['team', 'reply']);
+  macs.next('shop');
+  expect(told).toEqual(['team', 'reply', 'build']);
   vi.runAllTimers();
-  expect(told).toEqual(['team', 'reply', 'team', 'reply']);
+  expect(told).toEqual(['team', 'reply', 'build', 'team', 'reply']);
 });

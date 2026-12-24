@@ -5,6 +5,19 @@ export interface DestinationResponse {
   title: string;
 }
 
+export interface ProjectMacResponse {
+  id: string;
+  name: string;
+  /** Mac을 이은 사람의 이름이에요. */
+  owner: string;
+  /** 내 Mac인지예요. */
+  mine: boolean;
+  /** PDD가 켜져 있어서 지금 일할 수 있는지예요. */
+  online: boolean;
+  /** 켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요. */
+  problem?: string;
+}
+
 export interface ProjectResponse {
   id: string;
   name: string;
@@ -18,8 +31,8 @@ export interface ProjectResponse {
   destinations: DestinationResponse[];
   /** 내가 이 프로젝트의 알림을 껐는지예요. */
   muted: boolean;
-  /** 지금 이 프로젝트로 일할 수 없는 까닭이에요. */
-  problem?: string;
+  /** 이 프로젝트의 일을 하는 Mac이에요. 잇지 않았거나, 이은 사람이 프로젝트에서 나갔으면 없어요. */
+  mac?: ProjectMacResponse;
 }
 
 export type ArchivedProjectResponse = Pick<Project, 'id' | 'name'>;

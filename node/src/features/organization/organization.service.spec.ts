@@ -1,7 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { founded, MANAGER, settingsIn } from '../../../test/base.js';
+import { founded, MANAGER, NO_MAC, projectIn, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
@@ -16,7 +13,6 @@ import { OrganizationService } from './organization.service.js';
 
 const NEEDS = [{ role: 'planner', count: 1 }];
 
-let root: string;
 let accountRepository: SqliteAccountRepository;
 let repository: SqliteDirectoryRepository;
 let teams: SqliteTeamRepository;
@@ -29,27 +25,21 @@ let shop: Project;
 let cafe: Project;
 let lab: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'pdd-organization-'));
   const database = new SharedDatabase(':memory:');
   accountRepository = new SqliteAccountRepository(database);
   repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
   accounts = new AccountService(accountRepository, repository, teams);
   const mutes = new SqliteMuteRepository(database);
-  directory = new DirectoryService(repository, teams, accountRepository, mutes, settingsIn(root));
+  directory = new DirectoryService(repository, teams, accountRepository, mutes, settingsIn('/data'), NO_MAC);
   membership = new MembershipService(repository, accountRepository, accounts, directory);
   organizations = new OrganizationService(repository, teams, accountRepository, accounts, directory);
   const apps = founded(database);
   id = apps.organization;
-  [shop, cafe] = ['Shop', 'Cafe'].map((name) => {
-    mkdirSync(join(root, name, 'product'), { recursive: true });
-    writeFileSync(join(root, name, 'product', 'map.json'), '{}');
-    return directory.register(join(root, name), apps.id, MANAGER);
-  });
+  [shop, cafe] = ['Shop', 'Cafe'].map((name) => projectIn(database, apps.id, name));
   lab = membership.create({ organization: id, name: '연구소' }).id;
   directory.move(cafe.id, { workspace: lab }, MANAGER);
 });
-afterEach(() => rmSync(root, { recursive: true }));
 
 const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);
 

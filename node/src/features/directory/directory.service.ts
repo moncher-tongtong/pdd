@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -17,6 +16,8 @@ import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
 import { MuteRepository } from '../notice/interfaces/mute-repository.interface.js';
+import type { Runner } from '../runner/entities/runner.entity.js';
+import { Mac } from '../runner/interfaces/mac.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
@@ -43,9 +44,14 @@ export class DirectoryService {
     private readonly accountRepository: AccountRepository,
     private readonly muteRepository: MuteRepository,
     private readonly settings: Settings,
+    private readonly mac: Mac,
   ) {}
 
-  /** 이 사람이 있는 조직과 이 사람의 알림이 바뀐 것이에요. 내보낸 것도 알아야 해서, 방금까지 있던 조직의 것도 알려요. */
+  /**
+   * 이 사람이 있는 조직과, 들어간 프로젝트의 Mac, 이 사람의 알림이 바뀐 것이에요.
+   *
+   * 내보낸 것도 알아야 해서, 방금까지 있던 조직의 것도 알려요.
+   */
   changes(person: string): Observable<void> {
     const inside = (): string[] => this.directoryRepository.organizationsOf(person).map(({ id }) => id);
     let known = inside();
@@ -58,6 +64,7 @@ export class DirectoryService {
         }),
       ),
       this.muteRepository.changes.pipe(filter((changed) => changed === person)),
+      this.mac.changes.pipe(filter((project) => this.isInside(project, person))),
     ).pipe(map(() => undefined));
   }
 
@@ -128,7 +135,7 @@ export class DirectoryService {
     const project = this.directoryRepository.project(id);
     if (!project || project.archivedAt) return undefined;
     const { organization } = this.directoryRepository.workspaceOf(id);
-    return new Place(id, organization, project.folder, join(this.settings.data, 'projects', id));
+    return new Place(id, organization, join(this.settings.data, 'projects', id));
   }
 
   isInside(project: string, person: string): boolean {
@@ -213,30 +220,41 @@ export class DirectoryService {
     });
   }
 
-  /**
-   * 이 사람의 프로젝트로 폴더를 맡아요. 이미 맡은 폴더면 그대로 돌려주고, 맡은 폴더가 옮겨졌으면 자리만 고쳐요.
-   *
-   * 보관한 뒤에 지운 앱과 이름만 같은 새 앱일 수 있어서, 보관한 프로젝트의 폴더가 옮겨졌다고 보지는 않아요.
-   */
-  register(folder: string, workspace: string, person: string): Project {
-    const at = appIn(folder);
-    return this.directoryRepository.atomically(() => {
-      const held = this.directoryRepository.projectAt(at);
-      if (held) {
-        if (!this.knownAs(held, person))
-          throw new ConflictException(`다른 사람의 프로젝트가 이미 맡은 폴더예요: ${at}`);
-        if (held.archivedAt) throw new ConflictException(ARCHIVED);
-        return held;
-      }
-      const moved = this.everything(person).find(
-        ({ project }) =>
-          !project.archivedAt && basename(project.folder) === basename(at) && !existsSync(project.folder),
-      )?.project;
-      if (!moved) return this.founded(at, workspace, person);
-      const project = { ...moved, folder: at };
-      this.directoryRepository.keepProject(project);
-      return project;
+  /** Mac의 주인이 관리하고, 초대한 사람만 아는 프로젝트를 만들어요. 손님에게는 없는 워크스페이스와 똑같이 답해요. */
+  create(workspace: string, name: string, { person, id }: Runner): ProjectResponse {
+    const members = this.directoryRepository.workspace(workspace)?.members;
+    if (!members?.some((member) => member.id === person))
+      throw new NotFoundException('없는 워크스페이스예요.');
+    if (this.known(workspace, person).some(({ project }) => project.name === name))
+      throw new ConflictException(
+        '같은 이름의 프로젝트가 이미 있어요. 다른 이름을 적거나 그 프로젝트에 이어요.',
+      );
+    const project = { id: newId(), workspace, name, private: true, runner: { person, id } };
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.addProject(project);
+      this.teamRepository.add(project.id, foundedBy(this.accountRepository.person(person)!), person);
     });
+    return this.one(project.id, person);
+  }
+
+  /** 이 사람이 Mac을 잇거나 끊을 수 있는 프로젝트예요. 이은 사람이 프로젝트에 들어가 있어야 그 Mac이 일할 수 있어요. */
+  linkable(id: string, person: string): Project {
+    const { project, standing } = this.existing(id, person);
+    if (standing.project !== 'manager')
+      throw new ForbiddenException('프로젝트의 관리자만 Mac을 잇거나 끊을 수 있어요.');
+    return project;
+  }
+
+  /** 하는 일이 있는지는 보지 않아요. 멈춘 것을 본 바로 그 자리에서 불러요. */
+  link(id: string, runner: Runner): void {
+    const project = this.directoryRepository.project(id)!;
+    this.directoryRepository.keepProject({ ...project, runner, unlinkedAt: undefined });
+  }
+
+  /** `link`처럼 하는 일이 있는지는 보지 않아요. */
+  unlink(id: string): void {
+    const project = this.directoryRepository.project(id)!;
+    this.directoryRepository.keepProject({ ...project, unlinkedAt: Date.now() / 1000 });
   }
 
   /** 이 사람이 바꿀 수 있는 프로젝트예요. */
@@ -246,13 +264,14 @@ export class DirectoryService {
     return known;
   }
 
-  private one(id: string, person: string): ProjectResponse {
+  one(id: string, person: string): ProjectResponse {
     return this.told(this.existing(id, person), person);
   }
 
   private told(known: KnownProject, person: string): ProjectResponse {
-    const { id, name, folder, private: closed } = known.project;
+    const { id, name, private: closed } = known.project;
     const archivable = settles(known.standing);
+    const mac = this.mac.linked(id);
     return {
       id,
       name,
@@ -264,7 +283,14 @@ export class DirectoryService {
         title: workspace.name,
       })),
       muted: this.muteRepository.has(id, person),
-      problem: existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.',
+      mac: mac && {
+        id: mac.id,
+        name: mac.name,
+        owner: this.accountRepository.person(mac.person)!.name,
+        mine: mac.person === person,
+        online: mac.online,
+        problem: mac.problem,
+      },
     };
   }
 
@@ -314,39 +340,10 @@ export class DirectoryService {
     if (known.project.archivedAt) throw new ConflictException(ARCHIVED);
     return known;
   }
-
-  /** 초대한 사람만 아는 프로젝트로 만들어요. */
-  private founded(folder: string, workspace: string, person: string): Project {
-    const project = {
-      id: newId(),
-      workspace,
-      name: basename(folder).normalize('NFC'),
-      folder,
-      private: true,
-    };
-    this.directoryRepository.addProject(project);
-    this.teamRepository.add(project.id, foundedBy(this.accountRepository.person(person)!), person);
-    return project;
-  }
 }
 
 function shaped<Form>(form: unknown, name: string): Form {
   const errors = shapeErrors(form, DIRECTORY_SPECS, name, '$');
   if (errors.length) throw new BadRequestException(errors);
   return form as Form;
-}
-
-/** `folder`의 앱 저장소예요. 나눠 받은 작업 폴더(git worktree)면 원래 저장소예요. */
-function appIn(folder: string): string {
-  if (!existsSync(folder)) throw new BadRequestException(`없는 폴더예요: ${folder}`);
-  const at = realpathSync.native(folder);
-  const git = join(at, '.git');
-  const [, origin] =
-    (statSync(git, { throwIfNoEntry: false })?.isFile() &&
-      /^gitdir: (.+)\/\.git\/worktrees\/[^/]+$/m.exec(readFileSync(git, 'utf8'))) ||
-    [];
-  const app = origin ? realpathSync.native(resolve(at, origin)) : at;
-  if (!existsSync(join(app, 'product', 'map.json')))
-    throw new BadRequestException(`PDD로 만드는 앱의 폴더가 아니에요. product/map.json이 없어요: ${app}`);
-  return app;
 }

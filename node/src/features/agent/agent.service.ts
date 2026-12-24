@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { shapeErrors } from '../../utils/shape.util.js';
+import { Mac } from '../runner/interfaces/mac.interface.js';
 import { notManager, TeamService } from '../team/team.service.js';
 import { AGENT_SPECS, AGENTS, STATUS_MS } from './constants/agent.constant.js';
 import type { AgentId } from './entities/agent.entity.js';
@@ -11,12 +13,14 @@ import type { Agent } from './interfaces/agents.interface.js';
 /** 이 프로젝트의 일을 어느 에이전트에게 맡길지 정해요. */
 @Injectable()
 export class AgentService {
-  private asked?: { at: number; statuses: Promise<AgentStatus[]> };
+  private asked?: { at: number; away?: string; statuses: Promise<AgentStatus[]> };
 
   constructor(
     private readonly agentRepository: AgentRepository,
     private readonly agents: Agents,
     private readonly teamService: TeamService,
+    private readonly mac: Mac,
+    private readonly place: Place,
   ) {}
 
   /** 일을 시작할 때 한 번만 불러요. 도중에 다시 고르더라도 시작한 에이전트가 마쳐야 해요. */
@@ -46,10 +50,12 @@ export class AgentService {
     return this.find();
   }
 
-  /** 명령을 띄워서 묻는 것이라 화면을 그릴 때마다 묻지 않게 잠깐 기억해요. */
+  /** 명령을 띄워서 묻는 것이라 화면을 그릴 때마다 묻지 않게 잠깐 기억해요. 이은 Mac이 켜지거나 꺼지면 바로 다시 물어요. */
   private statuses(): Promise<AgentStatus[]> {
     const at = Date.now();
-    if (!this.asked || at - this.asked.at > STATUS_MS) this.asked = { at, statuses: this.ask() };
+    const away = this.mac.away(this.place.id);
+    if (!this.asked || away !== this.asked.away || at - this.asked.at > STATUS_MS)
+      this.asked = { at, away, statuses: this.ask() };
     return this.asked.statuses;
   }
 

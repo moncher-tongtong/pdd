@@ -1,4 +1,4 @@
-import { FOUND, QUIET_SCANNER } from '../../../test/base.js';
+import { FOUND } from '../../../test/base.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
@@ -9,7 +9,6 @@ import { RemoteFlagService } from './remote-flag.service.js';
 function service(read: FlagSource['read']): RemoteFlagService {
   const structures = new CodeStructureService(
     new SqliteCodeStructureRepository(new ProjectDatabase(':memory:')),
-    QUIET_SCANNER,
   );
   structures.receive({
     ...FOUND,

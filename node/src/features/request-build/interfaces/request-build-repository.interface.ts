@@ -22,6 +22,12 @@ export abstract class RequestBuildRepository {
   /** 검사를 통과한 것을 적고, 그 요청에 앞서 적은 파일과 화면은 지워요. */
   abstract pass(build: Pick<Build, 'id' | 'requestId'>, made: Made): void;
   abstract finish(id: number, end: Pick<Build, 'problem' | 'held' | 'merged'>): void;
+  /**
+   * 합치지 않은 것에서 앞의 사본에만 있는 커밋과 고칠 것을 비우고, 마친 것은 `problem` 때문에 멈춘 것으로 바꿔요.
+   *
+   * 합치라고 한 것도 처음부터 만드니 사람이 적은 고칠 것을 되돌려 놓고, 만든 것을 다시 보고 합치게 해요.
+   */
+  abstract remake(problem: string): void;
   abstract addStep(id: number, step: Omit<BuildStep, 'at'>): void;
   /** 그 요청을 만들면서 한 일을 이어서 만든 것까지 모두, 먼저 한 것부터 돌려줘요. */
   abstract steps(requestId: string): BuildStep[];

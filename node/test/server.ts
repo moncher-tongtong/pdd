@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { RequestListener, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -9,17 +10,17 @@ import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
 import { FakeGitHub } from '../src/dev/fake-github.js';
-import { seeded } from '../src/dev/seed.js';
+import { admitted, seeded } from '../src/dev/seed.js';
 import type { Seed } from '../src/dev/seed.js';
+import { CodeStructureService } from '../src/features/code-structure/code-structure.service.js';
+import type { CodeStructure } from '../src/features/code-structure/entities/code-structure.entity.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
+import { RunnerService } from '../src/features/runner/runner.service.js';
 import { prepared } from '../src/prepared.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { Settings } from '../src/settings.js';
 import { challengeOf, secret } from '../src/features/sign-in/sign-in.service.js';
-
-/** 이 컴퓨터가 아닌 기기의 주소예요. */
-export const PHONE = '192.168.0.7';
 
 /** 확정을 기다리는 PRD예요. */
 export const PRD: Prd = {
@@ -41,19 +42,21 @@ export interface Served extends Seed {
   server: Server;
   gitHub: FakeGitHub;
   settings: Settings;
-  folder: string;
-  /** 그 폴더의 프로젝트가 붙은 주소예요. */
+  /** 민지가 만든 첫 프로젝트가 붙은 주소예요. */
   at: string;
-  /** 앱 저장소를 하나 더 맡기고 그 프로젝트가 붙은 주소를 돌려줘요. */
+  /** 이 사람이 프로젝트를 만들 때 이은 Mac의 id예요. */
+  macOf: (person: string) => string;
+  /** 프로젝트를 하나 더 만들고 그것이 붙은 주소를 돌려줘요. */
   register: (name: string, seed?: Seed) => string;
+  /** 주소와 데이터는 그대로 두고 서버를 껐다가 다시 띄워요. */
+  restart: () => Promise<void>;
+  /** 서버를 닫기 전에 할 것이에요. */
+  closing: (() => void)[];
   close: () => Promise<void>;
 }
 
-/** 임시 폴더를 데이터 폴더로 쓰고, 민지가 앱 저장소를 맡긴 서버예요. `address`의 기기에서 부른 것처럼 받아요. */
-export async function served({
-  address = '127.0.0.1',
-  url = 'http://127.0.0.1',
-}: { address?: string; url?: string } = {}): Promise<Served> {
+/** 임시 폴더를 데이터 폴더로 쓰고, 민지가 프로젝트를 하나 만든 서버예요. */
+export async function served({ url = 'http://127.0.0.1' }: { url?: string } = {}): Promise<Served> {
   const root = mkdtempSync(join(tmpdir(), 'pdd-served-'));
   const gitHub = new FakeGitHub();
   await once(gitHub.server.listen(0, '127.0.0.1'), 'listening');
@@ -61,41 +64,59 @@ export async function served({
   const settings = new Settings(join(root, 'home'), url, { id: 'pdd', secret: 'secret', web, api: web });
   const app = await prepared(settings);
   const minji = seeded(app);
-  const register = (name: string, { person, workspace }: Seed = minji): string => {
-    const folder = join(root, 'apps', name);
-    mkdirSync(join(folder, 'product'), { recursive: true });
-    writeFileSync(join(folder, 'product', 'map.json'), '{}');
-    return `/projects/${app.get(DirectoryService).register(folder, workspace, person).id}`;
+  const macs = new Map<string, string>();
+  const macOf = (person: string): string => {
+    const known = macs.get(person);
+    if (known) return known;
+    const id = randomUUID();
+    admitted(on.app, person, id, 'Mac');
+    macs.set(person, id);
+    return id;
   };
-  const handle = app.getHttpAdapter().getInstance() as RequestListener;
+  const register = (name: string, { person, workspace }: Seed = minji): string => {
+    const form = { workspace, name, runner: macOf(person) };
+    return `/projects/${on.app.get(RunnerService).start(form, person).id}`;
+  };
   const server = createServer((request, response) => {
-    Object.defineProperty(request.socket, 'remoteAddress', { value: address, configurable: true });
-    handle(request, response);
+    (on.app.getHttpAdapter().getInstance() as RequestListener)(request, response);
   });
-  return {
+  const on: Served = {
     ...minji,
     app,
     server,
     gitHub,
     settings,
-    folder: join(root, 'apps', 'Shop'),
-    at: register('Shop'),
+    at: '',
+    macOf,
     register,
+    restart: async () => {
+      await on.app.close();
+      on.app = await prepared(settings);
+    },
+    closing: [],
     close: async () => {
+      for (const act of on.closing) act();
       for (const each of [server, gitHub.server]) {
         each.close();
         each.closeAllConnections();
       }
-      await app.close();
+      await on.app.close();
       rmSync(root, { recursive: true });
     },
   };
+  on.at = register('Shop');
+  return on;
 }
 
 /** `at`에 붙인 프로젝트의 앱이에요. */
 export async function projectAt({ app }: Served, at: string): Promise<INestApplication> {
   const place = app.get(DirectoryService).place(at.slice('/projects/'.length))!;
   return (await app.get(ProjectApps).opened(place)).app;
+}
+
+/** `at`의 프로젝트가 이은 Mac에서 코드의 구조를 받은 것으로 해요. */
+export async function scanned(on: Served, at: string, structure: CodeStructure): Promise<void> {
+  expect((await projectAt(on, at)).get(CodeStructureService).receive(structure)).toEqual([]);
 }
 
 /** `served`의 서버를 빈 포트에서 띄우고 그 주소를 돌려줘요. */

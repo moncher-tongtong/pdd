@@ -160,13 +160,6 @@ struct WindowDeskProjectsTests {
   }
 
   @Test
-  func `열 수 없는 프로젝트로 시작하면 까닭이 나오는 화면부터 보여요`() {
-    let moved = Project.fixture(problem: "폴더가 없어졌어요.")
-    let window = WindowDesk(fake, workspace: .fixture([moved, cafe]))
-    #expect(window.page == .ideas)
-  }
-
-  @Test
   func `탭 배치에서 프로젝트를 바꿔도 보던 탭에 머물고, 탭마다 그 프로젝트에서 보던 자리가 나와요`() {
     window.arrange(.tabs)
     window.open("r", on: .requests)

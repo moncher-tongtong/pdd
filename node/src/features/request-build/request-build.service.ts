@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
@@ -11,6 +12,7 @@ import type { ProductDefinition } from '../product-definition/entities/product-d
 import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { screenRules } from '../request-prd/request-prd.service.js';
+import { LostCall, Mac } from '../runner/interfaces/mac.interface.js';
 import { heldBy, TeamService } from '../team/team.service.js';
 import type { BuildTaskKind, Task } from '../task/entities/task.entity.js';
 import { TaskService } from '../task/task.service.js';
@@ -29,6 +31,8 @@ const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
 /** 사람이 취소해서 멈춘 것이에요. 서버가 꺼져서 멈춘 것과 갈라요. */
 const CANCELED = new Error('사람이 취소했어요.');
+/** 다른 Mac에 이어서, 앞의 Mac을 기다리던 것을 끊은 것이에요. */
+const MOVED = new Error('다른 Mac으로 옮겨서 처음부터 다시 만들어요.');
 
 type Doing = Pick<BuildStep, 'kind' | 'text'>;
 
@@ -61,6 +65,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     private readonly codeStructureService: CodeStructureService,
     private readonly appWorkspace: AppWorkspace,
     private readonly agentService: AgentService,
+    private readonly mac: Mac,
+    private readonly place: Place,
   ) {
     taskService.settled.subscribe((requestId) => this.enqueue(requestId, false));
     taskService.resumed.subscribe(({ requestId, kind, note }) => {
@@ -100,14 +106,26 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private now(requestId: string): RequestBuildResponse {
+    const away = this.mac.away(this.place.id);
+    const waitingForMac: Doing | undefined = away ? { kind: 'stage', text: away } : undefined;
     if (this.running?.requestId === requestId) {
       const { state, merging, doing, startedAt, abort } = this.running;
       if (abort.signal.aborted)
         return { state: 'canceling', cancelingMerge: merging, doing: CANCELING, cancelable: false };
-      return { state: merging ? 'merging' : state, doing, startedAt, cancelable: true };
+      return {
+        state: merging ? 'merging' : state,
+        doing: waitingForMac ?? doing,
+        startedAt,
+        cancelable: true,
+      };
     }
     const waiting = this.waiting(requestId);
-    if (waiting) return { state: waiting.merges ? 'merging' : 'queued', doing: WAITING, cancelable: true };
+    if (waiting)
+      return {
+        state: waiting.merges ? 'merging' : 'queued',
+        doing: waitingForMac ?? WAITING,
+        cancelable: true,
+      };
     return { ...this.rest(requestId), cancelable: false };
   }
 
@@ -185,8 +203,15 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       : undefined;
   }
 
-  discard(requestId: string): Promise<void> {
-    return this.appWorkspace.discard(requestId);
+  /**
+   * 만들던 사본이 앞의 Mac에만 있어서, 다른 Mac에 이으면 합치지 않은 것을 모두 다시 만들게 해요.
+   *
+   * 앞의 Mac을 기다리던 것은 새 Mac에서 저절로 처음부터 만들어요.
+   */
+  remake(): void {
+    this.requestBuildRepository.remake('다른 Mac으로 옮겨서 다시 만들어야 해요.');
+    this.running?.abort.abort(MOVED);
+    for (const { id } of this.featureRequestService.list()) this.askToResume(id);
   }
 
   onModuleDestroy(): void {
@@ -288,6 +313,13 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       if (!running.range || running.unfixed) await this.build(running, prd, false);
       this.requestBuildRepository.finish(id, await this.land(running, prd));
     } catch (error) {
+      const isMoved = abort.signal.reason === MOVED;
+      if (isMoved || error instanceof LostCall) {
+        this.note(running, 'stage', isMoved ? MOVED.message : 'Mac에서 하던 일이 끊겨서 이어 해요.');
+        this.running = undefined;
+        this.proceed();
+        return;
+      }
       if (isShutDown(abort.signal)) return;
       const why = abort.signal.aborted ? canceled(running) : (error as Error).message;
       this.note(running, 'failed', why);
@@ -309,6 +341,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const { label } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
     const clashed = await this.appWorkspace.open(requestId, prd, agent.id, abort.signal);
+    // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
+    this.assertSettled(running);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
     if (clash) this.leave(running, clash);
     if (made && !running.unfixed) {
@@ -369,7 +403,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     more: (copy: MappedCopy) => Promise<string[]> = async () => [],
   ): Promise<string> {
     running.state = 'checking';
-    this.note(running, 'stage', '서버가 앱의 검사를 다시 돌려요.');
+    this.note(running, 'stage', '앱의 검사를 다시 돌려요.');
     const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : (await more(result)).join('\n');
     if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');

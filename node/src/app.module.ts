@@ -10,6 +10,7 @@ import { IdeaModule } from './features/idea/idea.module.js';
 import { LiveModule } from './features/live/live.module.js';
 import { NoticeModule } from './features/notice/notice.module.js';
 import { PlacePlanModule } from './features/place-plan/place-plan.module.js';
+import { Mac } from './features/runner/interfaces/mac.interface.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
@@ -50,11 +51,12 @@ import { Place } from './place.js';
 })
 class AppModule {}
 
-/** 프로젝트 하나를 맡은 앱이에요. 사람과 팀은 다른 프로젝트와 함께 써요. */
+/** 프로젝트 하나를 맡은 앱이에요. 사람과 팀, 이은 Mac은 다른 프로젝트와 함께 써요. */
 export const appAt = (
   place: Place,
   database: SharedDatabase,
   accountService: AccountService,
+  mac: Mac,
 ): DynamicModule => ({
   module: AppModule,
   global: true,
@@ -62,6 +64,7 @@ export const appAt = (
     { provide: Place, useValue: place },
     { provide: SharedDatabase, useValue: database },
     { provide: AccountService, useValue: accountService },
+    { provide: Mac, useValue: mac },
   ],
-  exports: [Place, SharedDatabase, AccountService],
+  exports: [Place, SharedDatabase, AccountService, Mac],
 });

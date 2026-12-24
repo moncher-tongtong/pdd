@@ -1,7 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { founded, MANAGER, settingsIn } from '../../../test/base.js';
+import { founded, MANAGER, NO_MAC, projectIn, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
@@ -13,7 +10,6 @@ import type { Project } from '../directory/entities/directory.entity.js';
 import type { WorkspaceResponse } from '../directory/interfaces/directory-response.interface.js';
 import { MembershipService } from './membership.service.js';
 
-let root: string;
 let repository: SqliteDirectoryRepository;
 let directory: DirectoryService;
 let teams: SqliteTeamRepository;
@@ -23,23 +19,17 @@ let cafe: Project;
 let id: string;
 let organization: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'pdd-membership-'));
   const database = new SharedDatabase(':memory:');
   const accounts = new SqliteAccountRepository(database);
   repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
   const mutes = new SqliteMuteRepository(database);
-  directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn(root));
+  directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn('/data'), NO_MAC);
   const accountService = new AccountService(accounts, repository, teams);
   membership = new MembershipService(repository, accounts, accountService, directory);
   ({ id, organization } = founded(database));
-  [shop, cafe] = ['Shop', 'Cafe'].map((name) => {
-    mkdirSync(join(root, name, 'product'), { recursive: true });
-    writeFileSync(join(root, name, 'product', 'map.json'), '{}');
-    return directory.register(join(root, name), id, MANAGER);
-  });
+  [shop, cafe] = ['Shop', 'Cafe'].map((name) => projectIn(database, id, name));
 });
-afterEach(() => rmSync(root, { recursive: true }));
 
 const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);
 

@@ -503,6 +503,16 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(first()).toMatchObject({ topic: '멈춘 구현', reason: '빌드가 깨졌어요' });
   });
 
+  it('기다리는 사이에 까닭이 바뀌면 앞의 것을 거두고 새로 물어요', () => {
+    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    const { id: moved } = tasks.askToResume(id, 'build', '다른 Mac으로 옮겨서 다시 만들어야 해요.');
+    const { id: broken } = tasks.askToResume(id, 'build', '빌드가 깨졌어요');
+    expect([asked, moved].map((old) => tasks.find(old).id)).toEqual([broken, broken]);
+    expect(tasks.waitingIn(id)).toMatchObject([{ id: broken, reason: '빌드가 깨졌어요' }]);
+    tasks.decide(broken, { approve: true });
+    expect(tasks.find(asked)).toMatchObject({ id: broken, state: 'approved', blocked: undefined });
+  });
+
   it('돌려보내면 적은 것을 대화가 아니라 만드는 쪽에 넘기고, PRD의 확정은 그대로예요', () => {
     const { id: asked } = tasks.askToResume(id, 'merge', HELD);
     const said = chat.find(id).messages.length;

@@ -4,6 +4,7 @@ import type {
   DestinationResponse,
   DirectoryOrganizationResponse,
   DirectoryResponse,
+  ProjectMacResponse,
   ProjectResponse,
   WorkspaceResponse,
 } from '../interfaces/directory-response.interface.js';
@@ -25,6 +26,18 @@ export class DestinationDto implements Pick<DestinationResponse, keyof Destinati
   @ApiProperty() title!: string;
 }
 
+export class ProjectMacDto implements Pick<ProjectMacResponse, keyof ProjectMacDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Mac을 이은 사람의 이름이에요.' }) owner!: string;
+  @ApiProperty({ description: '내 Mac인지예요.' }) mine!: boolean;
+  @ApiProperty({ description: 'PDD가 켜져 있어서 지금 일할 수 있는지예요.' }) online!: boolean;
+  @ApiPropertyOptional({
+    description: '켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요.',
+  })
+  problem?: string;
+}
+
 export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, keyof ProjectDto> {
   @ApiProperty() id!: string;
   @ApiPropertyOptional({ description: '이름과 누가 볼 수 있는지를 내가 바꿀 수 없는 까닭이에요.' })
@@ -36,7 +49,11 @@ export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, 
   })
   destinations!: DestinationDto[];
   @ApiProperty({ description: '내가 이 프로젝트의 알림을 껐는지예요.' }) muted!: boolean;
-  @ApiPropertyOptional({ description: '지금 이 프로젝트로 일할 수 없는 까닭이에요.' }) problem?: string;
+  @ApiPropertyOptional({
+    description:
+      '이 프로젝트의 일을 하는 Mac이에요. 잇지 않았거나, 이은 사람이 프로젝트에서 나갔으면 없어요.',
+  })
+  mac?: ProjectMacDto;
 }
 
 export class ArchivedProjectDto
@@ -91,9 +108,10 @@ export class DirectoryDto implements Pick<DirectoryResponse, keyof DirectoryDto>
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
   Covers<DestinationDto, DestinationResponse>,
+  Covers<ProjectMacDto, ProjectMacResponse>,
   Covers<ProjectDto, ProjectResponse>,
   Covers<ArchivedProjectDto, ArchivedProjectResponse>,
   Covers<WorkspaceDto, WorkspaceResponse>,
   Covers<DirectoryOrganizationDto, DirectoryOrganizationResponse>,
   Covers<DirectoryDto, DirectoryResponse>,
-] = [true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true];

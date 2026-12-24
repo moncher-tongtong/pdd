@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -500,7 +501,9 @@ describe('러너', () => {
     order();
     await open();
     const other = 'ffffffff';
-    mkdirSync(join(copies, PROJECT, other));
+    const stuck = join(copies, PROJECT, other, 'stuck');
+    mkdirSync(join(stuck, 'file'), { recursive: true });
+    chmodSync(stuck, 0o500);
     const copiesTold = (): string[] => server.turns.at(-1)!.projects[0].copies;
     await vi.waitFor(() => expect(copiesTold()).toEqual([REQUEST, other]), PATIENCE);
     server.drop.push({ project: PROJECT, request: REQUEST }, { project: PROJECT, request: other });
@@ -510,6 +513,7 @@ describe('러너', () => {
     const asked = server.turns.length;
     await setTimeout(1500);
     expect(server.turns.length).toBeLessThanOrEqual(asked + 2);
+    chmodSync(stuck, 0o700);
   });
 
   it('결과가 너무 커서 받지 않으면 그렇다고 답해요', async () => {

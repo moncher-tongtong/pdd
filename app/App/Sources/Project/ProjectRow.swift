@@ -12,9 +12,7 @@ struct ProjectRow: View {
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(project.name).oneLine()
-        if let problem = project.problem {
-          Text(problem).font(.callout).foregroundStyle(.secondary)
-        }
+        Text(project.macStatus).font(.callout).foregroundStyle(.secondary)
       }
     }
     .padding(.vertical, 3)

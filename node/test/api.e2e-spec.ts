@@ -3,6 +3,7 @@ import type { TestingModuleBuilder } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { appAt } from '../src/app.module.js';
+import { admitted } from '../src/dev/seed.js';
 import { AccountService, acting } from '../src/features/account/account.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { ProductMapService } from '../src/features/product-map/product-map.service.js';
@@ -11,24 +12,36 @@ import { ProductDefinitionRepository } from '../src/features/product-definition/
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
+import { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { prepared } from '../src/prepared.js';
-import { projectAt, served, signedIn } from './server.js';
+import { macIn } from './mac.js';
+import { listening, projectAt, served, signedIn } from './server.js';
 import type { Served } from './server.js';
 
 describe('서버', () => {
   let on: Served;
   let Cookie: string;
+  /** 프로젝트에 이은 Mac의 열쇠예요. */
+  let token: string;
   beforeEach(async () => {
     on = await served();
     Cookie = await signedIn(on, 'minji');
+    token = admitted(on.app, on.person, on.macOf(on.person), 'Mac');
   });
   afterEach(() => on.close());
 
-  const ask = (method: 'get' | 'post' | 'put', path: string): request.Test =>
+  const ask = (method: 'get' | 'post', path: string): request.Test =>
     request(on.server)
       [method](on.at + path)
       .set({ Cookie });
+
+  /** 이은 Mac이 앱 저장소에서 읽은 것을 보내요. */
+  const send = (part: 'definition' | 'structure', value?: object): request.Test =>
+    request(on.server)
+      .put(`/runner${on.at}/${part}`)
+      .set({ Authorization: `Bearer ${token}` })
+      .send(value);
 
   it('받은 것이 없으면 무엇을 기다리는지 알려요', async () => {
     const { body } = await ask('get', '/api/map').expect(200);
@@ -38,8 +51,8 @@ describe('서버', () => {
 
   it('정의와 구조를 받으면 맵을 내놓아요', async () => {
     const { definition, structure } = split();
-    await ask('put', '/api/definition').send(definition).expect(204);
-    await ask('put', '/api/structure').send(structure).expect(204);
+    await send('definition', definition).expect(204);
+    await send('structure', structure).expect(204);
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map.features.map((feature: { id: string }) => feature.id)).toEqual(['shoot', 'style']);
     expect(body.problems).toEqual([
@@ -48,8 +61,8 @@ describe('서버', () => {
   });
 
   it('서버를 다시 띄워도 맵이 바로 나와요', async () => {
-    await ask('put', '/api/definition').send(split().definition).expect(204);
-    await ask('put', '/api/structure').send(split().structure).expect(204);
+    await send('definition', split().definition).expect(204);
+    await send('structure', split().structure).expect(204);
     const { body: before } = await ask('get', '/api/map').expect(200);
     const again = await prepared(on.settings);
     const read = request(again.getHttpServer()).get(`${on.at}/api/map`).set({ Cookie });
@@ -60,34 +73,43 @@ describe('서버', () => {
   });
 
   it('깨진 정의는 받아 두고 문제로 보여 줘요', async () => {
-    await ask('put', '/api/definition').send({ title: '맵' }).expect(204);
-    await ask('put', '/api/structure').send(split().structure).expect(204);
+    await send('definition', { title: '맵' }).expect(204);
+    await send('structure', split().structure).expect(204);
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map).toBeUndefined();
     expect(body.problems).toContain('$.lines: 꼭 적어야 해요');
-    await ask('put', '/api/definition').expect(204);
+    await send('definition').expect(204);
     expect((await ask('get', '/api/map').expect(200)).body).toEqual({ problems: ['$: 객체여야 해요'] });
   });
 
   it('약속한 모양이 아닌 구조는 받지 않아요', async () => {
-    const { body } = await ask('put', '/api/structure').send({ nodes: [] }).expect(400);
+    const { body } = await send('structure', { nodes: [] }).expect(400);
     expect(body.message).toContain('$.links: 꼭 적어야 해요');
   });
 
   it('새로 받을 때마다 열린 화면에 알려요', async () => {
     let told = 0;
     (await projectAt(on, on.at)).get(ProductMapService).changes.subscribe(() => (told += 1));
-    await ask('put', '/api/definition').send(split().definition).expect(204);
-    await ask('put', '/api/structure').send(split().structure).expect(204);
+    await send('definition', split().definition).expect(204);
+    await send('structure', split().structure).expect(204);
     expect(told).toBe(2);
   });
 
-  it('원격을 잇지 않으면 플래그 상태를 모른다고 내놓아요', async () => {
+  it('원격을 잇지 않았거나 Mac이 꺼져 있으면 플래그 상태를 모른다고 내놓아요', async () => {
     const structure = {
       ...FOUND,
       flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
     };
-    await ask('put', '/api/structure').send(structure).expect(204);
+    await send('structure', structure).expect(204);
+    const { body: off } = await ask('get', '/api/flags').expect(200);
+    expect(off.notes).toEqual([expect.stringContaining('이은 Mac의 PDD가 꺼져 있어요.')]);
+    const mac = macIn(on, await listening(on), {
+      script: { 'flags.read': () => null, 'metrics.read': () => null },
+    });
+    mac.on();
+    await vi.waitFor(() =>
+      expect(on.app.get<Mac>(Mac).away(on.at.slice('/projects/'.length))).toBeUndefined(),
+    );
     const { body: flags } = await ask('get', '/api/flags').expect(200);
     expect(flags).toEqual({
       flags: [{ key: 'hello', state: 'unknown' }],
@@ -121,8 +143,6 @@ describe('서버', () => {
     await reply({}).expect(404);
     const rewrite = ask('post', '/api/requests/none/prd');
     await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
-    const scan = ask('put', '/api/structure').send(split().structure);
-    await scan.set({ Origin: 'https://evil.example' }).expect(403);
   });
 
   it('프로젝트 안의 일을 OpenAPI로 적어요', async () => {
@@ -131,8 +151,6 @@ describe('서버', () => {
       new Set([
         '/api/team/people',
         '/api/team/members/{id}/invite',
-        '/api/definition',
-        '/api/structure',
         '/api/map',
         '/api/flags',
         '/api/metrics',
@@ -210,7 +228,12 @@ describe('서버', () => {
     replaced: (module: TestingModuleBuilder) => TestingModuleBuilder,
   ): Promise<unknown> {
     const place = on.app.get(DirectoryService).place(on.at.slice('/projects/'.length))!;
-    const project = appAt(place, on.app.get(SharedDatabase), on.app.get(AccountService));
+    const project = appAt(
+      place,
+      on.app.get(SharedDatabase),
+      on.app.get(AccountService),
+      on.app.get<Mac>(Mac),
+    );
     const module = await replaced(Test.createTestingModule({ imports: [project] })).compile();
     const other = module.createNestApplication();
     other.use((_request: Request, _response: Response, next: NextFunction) =>

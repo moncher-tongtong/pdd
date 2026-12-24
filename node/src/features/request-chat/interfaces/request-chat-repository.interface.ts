@@ -12,4 +12,5 @@ export abstract class RequestChatRepository {
   /** 마지막에 이야기한 에이전트의 자리만 기억해요. */
   abstract keepSession(requestId: string, agent: AgentId, session: string): void;
   abstract dropSession(requestId: string): void;
+  abstract dropSessions(): void;
 }

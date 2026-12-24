@@ -107,6 +107,11 @@ export class RequestChatService {
     this.requestPrdService.forget(requestId);
   }
 
+  /** 대화하던 자리는 그 Mac에만 있어서, 다른 Mac에 이으면 다음에는 처음부터 들려줘요. */
+  forgetSessions(): void {
+    this.requestChatRepository.dropSessions();
+  }
+
   private async reply(request: FeatureRequest): Promise<void> {
     const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
     this.replies.set(request.id, reply);

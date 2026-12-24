@@ -48,11 +48,35 @@ describe('서버의 층', () => {
       .filter(({ from }) => inside(from, 'features') || inside(from, 'infrastructure'));
     const known = [
       /^features\/.*\.(module|service)\.js$/,
-      // 프로젝트마다 앱을 띄우는 곳이라, 앱에 넘길 파일과 띄운 앱을 기능에 내주는 약속은 알아요.
+      // 프로젝트마다 앱을 띄우는 곳이라, 앱에 넘길 것과 띄운 앱을 기능에 내주는 약속은 알아요.
       /^infrastructure\/sqlite\/shared(\.module|-database)\.js$/,
       /^features\/directory\/interfaces\/running-projects\.interface\.js$/,
+      /^features\/runner\/interfaces\/mac\.interface\.js$/,
+      // 큰 글을 읽기 전에 러너를 알아봐야 해서, 기능의 모듈이 아니라 서버가 달아요.
+      /^features\/runner\/runner\.middleware\.js$/,
     ];
     expect(reached.filter(({ from }) => !known.some((path) => path.test(from)))).toEqual([]);
+  });
+
+  it('서버는 에이전트와 git, 원격을 모르고 이은 Mac에 시켜요', () => {
+    const onMac = ['claude', 'codex', 'agent', 'process', 'workspace', 'remote'];
+    const isOnMac = (path: string): boolean => onMac.some((name) => inside(path, `infrastructure/${name}`));
+    const reached = sources.filter(
+      ({ file, from }) => isOnMac(from) && !isOnMac(file) && !inside(file, 'runner'),
+    );
+    expect(reached).toEqual([]);
+    // 러너를 거쳐서도 닿지 않게, 러너와는 약속만 함께 봐요.
+    const throughRunner = sources.filter(
+      ({ file, from }) => inside(from, 'runner') && !inside(file, 'runner'),
+    );
+    expect(throughRunner.filter(({ from }) => from !== 'runner/runner.contract.js')).toEqual([]);
+  });
+
+  it('다른 프로그램은 러너의 명령과 터미널에서 받는 곳만 띄워요', () => {
+    // 개발용 시작점은 맥앱을 대신해 러너를 띄워요.
+    const known = ['infrastructure/process', 'cli', 'dev'];
+    const reached = sources.filter(({ from }) => from === 'node:child_process');
+    expect(reached.filter(({ file }) => !known.some((folder) => inside(file, folder)))).toEqual([]);
   });
 
   it('명령은 모두 서버 모듈을 거쳐요', () => {

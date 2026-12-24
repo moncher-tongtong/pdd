@@ -2,10 +2,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAgent } from '../infrastructure/claude/claude.agent.js';
 import { codexAgent } from '../infrastructure/codex/codex.agent.js';
-import { ChosenFlagSource, ChosenMetricSource } from '../infrastructure/remote/chosen-remote.source.js';
+import { flagSourceIn, metricSourceIn } from '../infrastructure/remote/chosen-remote.source.js';
 import { GitAppWorkspace } from '../infrastructure/workspace/git-app-workspace.js';
 import { miseEnv } from '../infrastructure/workspace/mise-env.js';
-import type { Env } from '../infrastructure/workspace/mise-env.js';
 import { refreshReadingCopy } from '../infrastructure/workspace/reading-copy.js';
 import { isRequest } from './checks.js';
 import type { Handlers } from './runner.contract.js';
@@ -62,7 +61,6 @@ function handlersIn(folder: string, copies: string, workspace: GitAppWorkspace):
   const reading = join(copies, 'main');
   const folders = { app: folder, reading, copies };
   const agents = { claude: claudeAgent(folders), codex: codexAgent(folders) };
-  const env = (): Promise<Env> => miseEnv(folder);
   const inCopy = <Answer>(request: string, work: () => Promise<Answer>): Promise<Answer> =>
     inOrder(join(copies, request), work);
   const refresh = (signal: AbortSignal): Promise<void> =>
@@ -99,7 +97,7 @@ function handlersIn(folder: string, copies: string, workspace: GitAppWorkspace):
     'workspace.map': ({ request }, _, signal) => inCopy(request, () => workspace.map(request, signal)),
     'workspace.merge': ({ request, checked }, _, signal) =>
       inCopy(request, () => workspace.merge(request, checked, signal)),
-    'flags.read': async () => (await new ChosenFlagSource(env).read()) ?? null,
-    'metrics.read': async ({ keys }) => (await new ChosenMetricSource(env).read(keys)) ?? null,
+    'flags.read': async () => (await flagSourceIn(await miseEnv(folder)).read()) ?? null,
+    'metrics.read': async ({ keys }) => (await metricSourceIn(await miseEnv(folder)).read(keys)) ?? null,
   };
 }

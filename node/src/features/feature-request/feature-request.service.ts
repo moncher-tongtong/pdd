@@ -17,6 +17,11 @@ export class FeatureRequestService {
     return request;
   }
 
+  /** 이 가운데 지웠거나 만든 적이 없는 요청이에요. */
+  missing(ids: string[]): string[] {
+    return ids.filter((id) => !this.featureRequestRepository.find(id));
+  }
+
   open(request: Omit<FeatureRequest, 'createdAt' | 'deployNow'>): FeatureRequest {
     const opened = { ...request, deployNow: false, createdAt: Date.now() / 1000 };
     this.featureRequestRepository.save(opened);

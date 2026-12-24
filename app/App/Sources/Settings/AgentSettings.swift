@@ -11,7 +11,7 @@ struct AgentSettings: View {
   init(project: ProjectDesk) {
     self.project = project
     let client = project.client
-    _feed = State(initialValue: Feed([.team]) { try await client.getAgent().ok.body.json })
+    _feed = State(initialValue: Feed([.team, .build]) { try await client.getAgent().ok.body.json })
   }
 
   var body: some View {

@@ -1,3 +1,4 @@
+import { NEVER } from 'rxjs';
 import { AccountService, acting } from '../src/features/account/account.service.js';
 import type { AgentService } from '../src/features/agent/agent.service.js';
 import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
@@ -5,12 +6,12 @@ import type { Agent } from '../src/features/agent/interfaces/agents.interface.js
 import type { ProductDefinition } from '../src/features/product-definition/entities/product-definition.entity.js';
 import type { ProductMap } from '../src/features/product-map/interfaces/product-map-response.interface.js';
 import type { Link, Model, Node } from '../src/features/product-map/entities/product-map-model.entity.js';
-import type { CodeScanner } from '../src/features/code-structure/interfaces/code-scanner.interface.js';
 import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
-import type { Workspace } from '../src/features/directory/entities/directory.entity.js';
+import type { Project, Workspace } from '../src/features/directory/entities/directory.entity.js';
+import type { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { foundedBy, TeamService } from '../src/features/team/team.service.js';
 import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
@@ -18,6 +19,7 @@ import { SqliteDirectoryRepository } from '../src/infrastructure/sqlite/sqlite-d
 import { SqliteTeamRepository } from '../src/infrastructure/sqlite/sqlite-team.repository.js';
 import { Place } from '../src/place.js';
 import { Settings } from '../src/settings.js';
+import { newId } from '../src/utils/id.util.js';
 import { mapView } from '../src/features/product-map/product-map-view.js';
 import type {
   LinkKind,
@@ -72,14 +74,21 @@ export const FOUND: CodeStructure = {
   tests: [],
 };
 
-/** 멈추지도 보내지도 않는 스캐너예요. */
-export const QUIET_SCANNER: CodeScanner = { watch: () => new Promise(() => {}) };
-
 /** 테스트의 조직과 그 안의 모든 곳을 관리하는 사람이에요. 따로 정하지 않으면 이 사람이 시키는 일이에요. */
 export const MANAGER = 'manager';
 
 /** 관리자가 올린 아이디어에서 나온 요청이에요. */
 export const FROM_IDEA = { author: MANAGER, participants: [MANAGER], direct: false };
+
+/** 어느 프로젝트에도 이은 Mac이 없어요. */
+export const NO_MAC = {
+  changes: NEVER,
+  linked: () => undefined,
+  away: () => undefined,
+  call: async () => {
+    throw new Error('이은 Mac이 없어요.');
+  },
+} satisfies Mac;
 
 /**
  * 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요.
@@ -165,17 +174,21 @@ export function founded(database: SharedDatabase): Workspace {
   return workspace;
 }
 
+/** 관리자가 혼자 들어가 있고, 초대한 사람만 아는 프로젝트예요. */
+export function projectIn(database: SharedDatabase, workspace: string, name: string, id = newId()): Project {
+  const project = { id, workspace, name, private: true };
+  new SqliteDirectoryRepository(database).addProject(project);
+  new SqliteTeamRepository(database).add(id, foundedBy({ id: MANAGER, name: '나' }), MANAGER);
+  return project;
+}
+
 /** 관리자가 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
 export function teamIn(database: SharedDatabase): TeamService {
   const accounts = new SqliteAccountRepository(database);
   const directory = new SqliteDirectoryRepository(database);
   const teams = new SqliteTeamRepository(database);
-  const place = new Place('shop', 'maker', '/Shop', '/data/projects/shop');
-  if (!accounts.person(MANAGER)) {
-    const { id: workspace } = founded(database);
-    directory.addProject({ id: place.id, workspace, name: 'Shop', folder: place.folder, private: true });
-    teams.add(place.id, foundedBy(accounts.person(MANAGER)!), MANAGER);
-  }
+  const place = new Place('shop', 'maker', '/data/projects/shop');
+  if (!accounts.person(MANAGER)) projectIn(database, founded(database).id, 'Shop', place.id);
   const accountService = new AccountService(accounts, directory, teams);
   return new TeamService(teams, directory, accountService, place);
 }

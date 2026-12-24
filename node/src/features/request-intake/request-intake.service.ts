@@ -65,8 +65,8 @@ export class RequestIntakeService {
     return this.told(this.featureRequestService.find(id));
   }
 
-  /** PRD와 나눈 대화, 만들던 것을 지워요. 아이디어에서 나왔으면 컨펌하기 전으로 돌아가서 다듬고 다시 컨펌할 수 있어요. */
-  async remove(id: string): Promise<void> {
+  /** PRD와 나눈 대화를 지워요. 만들던 사본은 Mac이 다음에 물으러 올 때 지우게 해요. 아이디어에서 나왔으면 컨펌하기 전으로 돌아가서 다듬고 다시 컨펌할 수 있어요. */
+  remove(id: string): void {
     const { author } = this.featureRequestService.find(id);
     const blocked = notAuthor(author, this.teamService.find(), 'PRD를 지울');
     if (blocked) throw new ForbiddenException(blocked);
@@ -75,8 +75,6 @@ export class RequestIntakeService {
     this.requestChatService.forget(id);
     this.featureRequestService.remove(id);
     this.ideaRepository.unconfirm(id);
-    // 사본을 지우는 사이에 다른 사람이 이어서 만들지 못하게, 요청을 먼저 지워요.
-    await this.requestBuildService.discard(id);
   }
 
   private unsettled(id: string): FeatureRequest {

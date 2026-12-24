@@ -1,5 +1,5 @@
-import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -14,17 +14,15 @@ import type {
 } from '../src/features/directory/interfaces/directory-response.interface.js';
 import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
 import type { OverviewNoticesResponse } from '../src/features/overview/interfaces/overview-response.interface.js';
-import { RequestBuildService } from '../src/features/request-build/request-build.service.js';
 import { TOPIC_MILLISECONDS } from '../src/features/live/constants/live.constant.js';
 import { RequestChatRepository } from '../src/features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
-import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
-import { Place } from '../src/place.js';
 import { prepared } from '../src/prepared.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { choosing, split } from './base.js';
-import { calls, listening, PRD, projectAt, served, signedIn, told } from './server.js';
+import { macIn } from './mac.js';
+import { calls, listening, PRD, projectAt, scanned, served, signedIn, told } from './server.js';
 import type { Served } from './server.js';
 
 let on: Served;
@@ -67,20 +65,14 @@ async function joined(code: string): Promise<string> {
   return Cookie;
 }
 
-/** 이 컴퓨터의 스캐너가 부르는 것을 뺀 나머지예요. */
-const byPeople = (calls: string[]): string[] => calls.filter((call) => !/definition|structure/.test(call));
-
 describe('프로젝트를 여럿 맡은 서버', () => {
-  it('로그인한 사람만 쓰고, 스캐너는 로그인하지 않고 보내요', async () => {
+  it('로그인한 사람만 써요', async () => {
     const Cookie = await signedIn(on, 'minji');
-    const project = calls(describeApi(await projectAt(on, on.at)), on.at);
-    for (const call of byPeople(project)) {
+    for (const call of calls(describeApi(await projectAt(on, on.at)), on.at)) {
       const [method, path] = call.split(' ') as [Method, string];
       const { status } = await request(on.server)[method](path);
       expect([call, status]).toEqual([call, 401]);
     }
-    await request(on.server).put(`${on.at}/api/structure`).send(split().structure).expect(204);
-    await request(on.server).put('/api/structure').send(split().structure).expect(404);
     const { body: team } = await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
     expect(team.members).toMatchObject([{ id: team.me, name: '민지', login: 'minji' }]);
 
@@ -95,7 +87,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     expect(workspacesIn(mine.body)).toMatchObject([{ projects: [{ name: 'Shop' }] }]);
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
 
-    for (const call of byPeople(calls(describeApi(await projectAt(on, cafe))))) {
+    for (const call of calls(describeApi(await projectAt(on, cafe)))) {
       const [method, path] = call.split(' ') as [Method, string];
       const [hidden, none] = await Promise.all(
         [cafe, '/projects/none'].map((at) =>
@@ -132,28 +124,12 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(404);
   });
 
-  it('스캐너는 들어온 사람이 처음 부를 때 한 번만 띄워요', async () => {
-    const watch = vi.spyOn(MiseCodeScanner.prototype, 'watch').mockReturnValue(new Promise(() => {}));
-    on.app.get(ProjectApps).url = 'http://127.0.0.1:3000';
-    const Cookie = await signedIn(on, 'minji');
-    const workspace = `/api/workspaces/${on.workspace}`;
-    for (const path of [`${workspace}/tasks`, `${workspace}/works`, '/api/notices'])
-      await request(on.server).get(path).set({ Cookie }).expect(200);
-    await request(on.server).get(`${on.at}/api/map`).expect(401);
-    expect(watch).not.toHaveBeenCalled();
-    for (const path of ['map', 'team'])
-      await request(on.server).get(`${on.at}/api/${path}`).set({ Cookie }).expect(200);
-    expect(watch).toHaveBeenCalledExactlyOnceWith(`http://127.0.0.1:3000${on.at}`, expect.anything());
-    watch.mockRestore();
-  });
-
   it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 목록이 바뀐 것만 알려요', async () => {
     const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const Cookie = await joined(await invited(on.at, Owner));
     const url = await listening(on);
     const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
-    for (const at of [cafe, on.at])
-      await request(url).put(`${at}/api/structure`).send(split().structure).expect(204);
+    for (const at of [cafe, on.at]) await scanned(on, at, split().structure);
     const id = on.at.slice('/projects/'.length);
     expect(await until(live, 'map')).toEqual({ project: id, topic: 'map' });
 
@@ -174,17 +150,6 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(url).put(`/api${cafe}`).set({ Cookie }).send(form).expect(200);
     expect(await until(live, 'team')).toMatchObject({ topic: 'team' });
     expect(await newcomer()).toBe('choice');
-  });
-
-  it('앱 저장소를 옮기고 다시 맡기면 서버를 끄지 않아도 옮긴 자리에서 일해요', async () => {
-    const before = await projectAt(on, on.at);
-    const moved = join(dirname(on.folder), 'moved', 'Shop');
-    mkdirSync(dirname(moved));
-    renameSync(on.folder, moved);
-    on.app.get(DirectoryService).register(moved, on.workspace, on.person);
-    const after = await projectAt(on, on.at);
-    expect(after).not.toBe(before);
-    expect(after.get(Place).folder).toBe(realpathSync(moved));
   });
 
   it('바뀐 것을 이어서 알리던 화면이 있어도 바로 꺼져요', async () => {
@@ -348,29 +313,29 @@ describe('여러 프로젝트에서 모은 것', () => {
     expect(next.notices).toMatchObject([{ kind: 'task', body: '결정할 일이 올라왔어요.' }]);
   });
 
-  it('한 프로젝트의 데이터가 깨지거나 폴더가 사라져도 나머지를 내놓고, 읽지 못한 것은 알려서 보관하게 해요', async () => {
+  it('한 프로젝트의 데이터가 깨져도 나머지를 내놓고 Mac도 일하고, 읽지 못한 것은 알려서 보관하게 해요', async () => {
     const quiet = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
-    const [cafe, gone, Cookie] = [on.register('Cafe'), on.register('Gone'), await signedIn(on, 'minji')];
+    const [cafe, Cookie] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const { data } = on.app.get(DirectoryService).place(cafe.slice('/projects/'.length))!;
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, 'pdd.db'), '데이터베이스가 아니에요.'.repeat(100));
-    rmSync(join(dirname(on.folder), 'Gone'), { recursive: true });
-    for (const at of [on.at, gone]) await raised(at, [on.person]);
+    await raised(on.at, [on.person]);
 
     const problem = '읽지 못한 프로젝트가 있어요: Cafe';
     const { body: notices } = await ask('/api/notices', Cookie).expect(200);
-    expect(notices).toMatchObject({ workspaces: [{ waiting: 2 }], problem });
+    expect(notices).toMatchObject({ workspaces: [{ waiting: 1 }], problem });
     const workspace = `/api/workspaces/${notices.workspaces[0].id}`;
     const { body: tasks } = await ask(`${workspace}/tasks`, Cookie).expect(200);
-    expect(tasks).toMatchObject({
-      mine: [{ project: { name: 'Shop' } }, { project: { name: 'Gone' } }],
-      problem,
-    });
+    expect(tasks).toMatchObject({ mine: [{ project: { name: 'Shop' } }], problem });
     await ask(`${workspace}/works`, Cookie).expect(200);
+    const mac = macIn(on, await listening(on), { ats: [cafe, on.at] });
+    mac.on();
+    await say(on.at, Cookie).expect(201);
+    await mac.take('chat.reply');
 
     await change('archive', Cookie, cafe).expect(204);
     const { body: left } = await ask('/api/notices', Cookie).expect(200);
-    expect([left.workspaces[0].waiting, left.problem]).toEqual([2, undefined]);
+    expect([left.workspaces[0].waiting, left.problem]).toEqual([1, undefined]);
     quiet.mockRestore();
   });
 
@@ -408,7 +373,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     await change('archive', Owner).expect(204);
     expect(() => app.get(FeatureRequestService).list()).toThrow('닫은 데이터베이스예요');
 
-    await request(on.server).put(`${cafe}/api/structure`).send(split().structure).expect(204);
+    await scanned(on, cafe, split().structure);
     const id = cafe.slice('/projects/'.length);
     expect(await until(live, 'map')).toEqual({ project: id, topic: 'map' });
     const { body: session } = await ask('/api/session', Cookie).expect(200);
@@ -432,18 +397,35 @@ describe('여러 프로젝트에서 모은 것', () => {
     expect(body.message).toBe('하고 있는 일을 마치거나 취소한 뒤에 보관해요. AI가 답하는 중');
   });
 
-  it('지우던 것을 마친 뒤에 보관해서, 되살리면 반쯤 지운 것이 없어요', async () => {
+  it('Mac의 답을 기다리던 화면에 답한 뒤에 보관해요', async () => {
     const Owner = await signedIn(on, 'minji');
-    await raised(on.at, [on.person]);
-    const discard = vi.spyOn((await projectAt(on, on.at)).get(RequestBuildService), 'discard');
-    discard.mockImplementation(() => setTimeout(100));
-    const remove = request(on.server).delete(`${on.at}/api/requests/share`).set({ Cookie: Owner });
-    const removing = remove.then(({ status }) => status);
-    await vi.waitFor(() => expect(discard).toHaveBeenCalled());
-    await change('archive', Owner).expect(204);
-    expect(await removing).toBe(204);
-    await change('restore', Owner).expect(201);
-    expect((await projectAt(on, on.at)).get(FeatureRequestService).list()).toEqual([]);
+    const flags = [{ name: 'dial', key: 'dial', uses: [{ file: 'A.swift', line: 1 }] }];
+    await scanned(on, on.at, { ...split().structure, flags });
+    const mac = macIn(on, await listening(on));
+    mac.on();
+    await vi.waitFor(async () => {
+      const { body } = await ask('/api/directory', Owner).expect(200);
+      expect(workspacesIn(body)[0].projects).toMatchObject([{ mac: { online: true } }]);
+    });
+    const done: string[] = [];
+    const reading = ask(`${on.at}/api/flags`, Owner).then(({ status }) => done.push(`flags ${status}`));
+    const { id } = await mac.take('flags.read');
+    const archiving = change('archive', Owner).then(({ status }) => done.push(`archive ${status}`));
+    await setTimeout(50);
+    expect(done).toEqual([]);
+    await mac.report(id, { end: { answer: { dial: 'on' } } });
+    await Promise.all([reading, archiving]);
+    expect(done).toEqual(['flags 200', 'archive 204']);
+  });
+
+  it('요청을 지우면 그 사본만 Mac이 다음에 물을 때 지우게 해요', async () => {
+    const Owner = await signedIn(on, 'minji');
+    for (const id of ['share', 'print']) await raised(on.at, [on.person], id);
+    await request(on.server).delete(`${on.at}/api/requests/share`).set({ Cookie: Owner }).expect(204);
+    const mac = macIn(on, await listening(on));
+    const project = on.at.slice('/projects/'.length);
+    mac.projects = [{ id: project, copies: ['share', 'print'] }];
+    expect((await mac.turn()).drop).toEqual([{ project, request: 'share' }]);
   });
 
   it('프로젝트의 앱이 뜨는 사이에 말과 보관이 함께 오면 먼저 온 것만 받아요', async () => {
@@ -487,7 +469,6 @@ describe('여러 프로젝트에서 모은 것', () => {
       ask(`${on.at}/api/team`, Cookie),
     ])
       expect((await response.expect(409)).body.message).toMatch(/^보관한 프로젝트예요\./);
-    await request(on.server).put(`${on.at}/api/structure`).send(split().structure).expect(401);
 
     const again = await prepared(on.settings);
     await request(again.getHttpServer()).get(`${on.at}/api/team`).set({ Cookie }).expect(409);

@@ -34,8 +34,6 @@ export abstract class DirectoryRepository {
 
   // 프로젝트는 모두 보관한 것까지예요.
   abstract project(id: string): Project | undefined;
-  /** 이 폴더를 맡은 프로젝트예요. 폴더는 서버에서 한 프로젝트만 맡아서, 다른 조직의 것일 수도 있어요. */
-  abstract projectAt(folder: string): Project | undefined;
   /** 이 사람이 들어간 프로젝트예요. */
   abstract projectsOf(person: string): Project[];
   abstract projectsIn(workspace: string): Project[];

@@ -11,10 +11,9 @@ const SIGNED_OUT = '이 프로젝트를 맡은 Mac의 ChatGPT 앱이나 codex lo
 
 export const codexAgent = ({ app, reading, copies }: Folders) =>
   ({
-    name: 'Codex',
     idea: new CodexIdeaWriter(reading),
     chat: new CodexChatAgent(reading),
     prd: new CodexPrdWriter(reading),
     build: new CodexBuildAgent(app, copies),
     blocked: () => blocked([codexCommand(), 'login', 'status'], { missing: MISSING, signedOut: SIGNED_OUT }),
-  }) satisfies Agent;
+  }) satisfies Omit<Agent, 'name'>;

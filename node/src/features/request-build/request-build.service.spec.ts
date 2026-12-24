@@ -11,11 +11,13 @@ import { acting, actor } from '../account/account.service.js';
 import type { AgentId } from '../agent/entities/agent.entity.js';
 import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
-import { choosing, FROM_IDEA, MANAGER } from '../../../test/base.js';
+import { choosing, FROM_IDEA, MANAGER, NO_MAC } from '../../../test/base.js';
+import { Place } from '../../place.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
+import { LostCall } from '../runner/interfaces/mac.interface.js';
 import type { BuildDecision, BuildTaskKind, PrdStage } from '../task/entities/task.entity.js';
 import type { TeamService } from '../team/team.service.js';
 import type { TaskService } from '../task/task.service.js';
@@ -70,8 +72,8 @@ let turns: {
   step: (step: Omit<BuildStep, 'at'>) => void;
   finish: (outcome: unknown) => void;
 }[];
-/** 앱의 검사가 차례로 내놓을 것이에요. 다 쓰면 통과해요. */
-let checks: ({ problem: string } | MappedCopy)[];
+/** 앱의 검사가 차례로 내놓거나 던질 것이에요. 다 쓰면 통과해요. */
+let checks: ({ problem: string } | MappedCopy | LostCall)[];
 /** 앱의 검사가 끊을 때까지 끝나지 않는지예요. */
 let isCheckStuck: boolean;
 /** 이미지가 없는 규칙을 차례로 내놓을 것이에요. 다 쓰면 모두 있어요. */
@@ -88,6 +90,8 @@ let opened: string[];
 let chosen: AgentId;
 /** 사본이 남아 있는지예요. 지우면 바뀐 파일도 찍은 화면도 사본에서는 볼 수 없어요. */
 let hasCopies: boolean;
+/** 이은 Mac에 지금 일을 시킬 수 없는 까닭이에요. */
+let away: string | undefined;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-build-'));
@@ -96,6 +100,7 @@ beforeEach(() => {
   stage = 'settled';
   waiting = new Map();
   hasCopies = true;
+  away = undefined;
   turns = [];
   checks = [];
   isCheckStuck = false;
@@ -128,7 +133,7 @@ function started(): RequestBuildService {
       prdStage: () => stage,
       askFromBuild: (id: string, ask: BuildAsk) => answered(id, ask),
       askToResume: (id: string, kind: BuildTaskKind, reason: string) => {
-        waiting.set(id, waiting.get(id) ?? { kind, reason });
+        waiting.set(id, { kind, reason });
         return { id };
       },
       decide,
@@ -146,7 +151,12 @@ function started(): RequestBuildService {
       },
       restore: async () => restores.shift() ?? [],
       commit: async () => {},
-      check: (_id, signal) => (isCheckStuck ? cut(signal) : Promise.resolve(checks.shift() ?? PASSED)),
+      check: async (_id, signal) => {
+        if (isCheckStuck) return cut(signal);
+        const result = checks.shift() ?? PASSED;
+        if (result instanceof LostCall) throw result;
+        return result;
+      },
       unseen: async () => unseen.shift() ?? [],
       made: async (id, rules) => ({
         range: { base: 'main', head: id },
@@ -160,9 +170,10 @@ function started(): RequestBuildService {
       }),
       map: async (id) => ({ definition: id, structure: STRUCTURE }),
       merge: async () => (merges.shift() ?? (() => true))(),
-      discard: async () => void (hasCopies = false),
     },
     choosing(() => ({ id: chosen, build: building(chosen) })),
+    { ...NO_MAC, away: () => away },
+    new Place('shop', 'maker', root),
   );
   service.onApplicationBootstrap();
   return service;
@@ -192,11 +203,11 @@ const shot = (rule: string): string => Buffer.from(builds.shot('a', rule)).toStr
 /** 에이전트가 `count`번째 일을 받을 때까지 기다려요. */
 const asked = (count: number): Promise<void> => vi.waitFor(() => expect(turns).toHaveLength(count));
 /** 화면으로 확인할 규칙이 있는 것을 다 만들어서 사람이 보기를 기다리게 해요. */
-async function built(): Promise<void> {
+async function built(before = 0): Promise<void> {
   prds.add('a', SEEN);
   builds.start('a');
-  await asked(1);
-  turns[0].finish(MADE);
+  await asked(before + 1);
+  turns[before].finish(MADE);
   await vi.waitFor(() => expect(state()).toBe('built'));
 }
 
@@ -367,7 +378,7 @@ describe('확정한 PRD 만들기', () => {
     expect(opened).toEqual(['claude a', 'codex b']);
   });
 
-  it('서버의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {
+  it('PDD의 단계와 에이전트가 한 일, 걸린 것을 이어서 만든 것까지 차례로 남겨요', async () => {
     checks = [{ problem: '빌드가 깨졌어요' }];
     builds.start('a');
     await asked(1);
@@ -384,7 +395,7 @@ describe('확정한 PRD 만들기', () => {
       'stage 앱 저장소의 사본을 준비해요.',
       'stage PRD를 보고 만들게 해요.',
       'edit Hello.swift',
-      'stage 서버가 앱의 검사를 다시 돌려요.',
+      'stage 앱의 검사를 다시 돌려요.',
       'failed 빌드가 깨졌어요',
       'stage 걸린 것을 고치게 해요.',
       'failed 막혀서 결정할 일에 물었어요: 돈을 받나요?',
@@ -710,10 +721,126 @@ describe('확정한 PRD 만들기', () => {
   });
 });
 
+describe('이은 Mac', () => {
+  it('일을 시킬 수 없으면 만들거나 차례를 기다리는 것에 그 까닭을 알려요', async () => {
+    builds.start('a');
+    await asked(1);
+    builds.start('b');
+    const doing = (): (string | undefined)[] => ['a', 'b'].map((id) => builds.find(id).doing?.text);
+    expect(doing()).toEqual(['PRD를 보고 만들게 해요.', '앞의 요청을 마치기를 기다려요.']);
+    away = 'Mac의 PDD를 켜요';
+    expect(doing()).toEqual([away, away]);
+  });
+
+  it('하던 일을 놓치면 멈추지 않고 그 자리부터 이어서 해요', async () => {
+    checks = [new LostCall()];
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(MADE);
+    await asked(2);
+    expect(state()).toBe('building');
+    expect(waiting.get('a')).toBeUndefined();
+    turns[1].finish(MADE);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+
+    await built(2);
+    checks = [new LostCall()];
+    merges = [() => false];
+    builds.merge('a', { head: 'a' });
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    expect(turns).toHaveLength(3);
+  });
+
+  it('켜지기를 기다리는 사이에 PRD가 바뀌면 옛 PRD로 만들지 않아요', async () => {
+    clashes = [[]];
+    builds.start('a');
+    prds.add('a', SEEN);
+    await vi.waitFor(() => expect(state()).toBe('ready'));
+    expect(turns).toHaveLength(0);
+  });
+
+  it('바뀌면 합친 것은 그대로 두고, 다 만들었거나 만들다 만 것은 다시 만들게 해요', async () => {
+    await built();
+    checks = [{ problem: '하나' }, { problem: '둘' }, { problem: '셋' }];
+    builds.start('b');
+    for (const count of [2, 3, 4]) {
+      await asked(count);
+      turns[count - 1].finish(MADE);
+    }
+    await vi.waitFor(() => expect(state('b')).toBe('stopped'));
+    builds.start('c');
+    await asked(5);
+    turns[4].finish(MADE);
+    await vi.waitFor(() => expect(state('c')).toBe('merged'));
+
+    builds.remake();
+    const problem = '다른 Mac으로 옮겨서 다시 만들어야 해요.';
+    for (const id of ['a', 'b']) {
+      expect(builds.find(id)).toMatchObject({ state: 'stopped', problem });
+      expect(waiting.get(id)).toEqual({ kind: 'build', reason: problem });
+    }
+    expect(state('c')).toBe('merged');
+    decide('a', {});
+    await asked(6);
+    expect(turns[5].turn.rework).toBeUndefined();
+  });
+});
+
+describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
+  it('만들던 것은 고칠 것을 잊고 처음부터 저절로 다시 만들어요', async () => {
+    checks = [{ problem: '빌드가 깨졌어요' }];
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(MADE);
+    await asked(2);
+    builds.remake();
+    await asked(3);
+    expect(turns[2].turn.rework).toBeUndefined();
+    expect(waiting.get('a')).toBeUndefined();
+    turns[2].finish(MADE);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+  });
+
+  it('합치라고 한 것도 돌려보내면서 적은 것부터 다시 만들고, 만든 것을 보고 합치게 해요', async () => {
+    const sentBack = async (id: string): Promise<void> => {
+      const before = turns.length;
+      builds.start(id);
+      await asked(before + 1);
+      turns[before].finish(MADE);
+      await vi.waitFor(() => expect(state(id)).toBe('built'));
+      decide(id, { note: '버튼을 더 크게요' });
+      await asked(before + 2);
+      turns[before + 1].finish(MADE);
+      await vi.waitFor(() => expect(state(id)).toBe('built'));
+    };
+    for (const id of ['a', 'b']) prds.add(id, SEEN);
+    await sentBack('a');
+    await sentBack('b');
+    isCheckStuck = true;
+    merges = [() => false];
+    for (const id of ['a', 'b']) builds.merge(id, { head: id });
+    await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toBe('앱의 검사를 다시 돌려요.'));
+    expect([state('a'), state('b')]).toEqual(['merging', 'merging']);
+
+    isCheckStuck = false;
+    builds.remake();
+    for (const [at, id] of ['a', 'b'].entries()) {
+      await asked(5 + at);
+      expect(turns[4 + at].turn).toMatchObject({
+        request: id,
+        rework: { problem: expect.stringContaining('버튼을 더 크게요') },
+      });
+      turns[4 + at].finish(MADE);
+      await vi.waitFor(() => expect(builds.find(id)).toMatchObject({ state: 'built', head: id }));
+    }
+    expect(mapped).toEqual([]);
+  });
+});
+
 describe('만든 것 보기', () => {
   it('사본을 지운 뒤에도 바뀐 파일과 화면을 볼 수 있어요', async () => {
     await built();
-    await builds.discard('a');
+    hasCopies = false;
     builds = started();
     expect(builds.changes('a')).toMatchObject({
       count: 2,

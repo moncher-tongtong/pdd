@@ -140,10 +140,6 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
     return this.projectsWhere('id = ?', id).at(0);
   }
 
-  projectAt(folder: string): Project | undefined {
-    return this.projectsWhere('folder = ?', folder).at(0);
-  }
-
   projectsOf(person: string): Project[] {
     return this.projectsWhere('id IN (SELECT project_id FROM project_member WHERE person = ?)', person);
   }
@@ -154,25 +150,30 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
 
   addProject(project: Project): void {
     this.database.run(
-      'INSERT INTO project (id, workspace_id, created_at, name, folder, private) VALUES (?, ?, ?, ?, ?, ?)',
+      `INSERT INTO project (id, workspace_id, created_at, name, private, runner_person, runner_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       project.id,
       project.workspace,
       now(),
       project.name,
-      project.folder,
       Number(project.private),
+      project.runner?.person ?? null,
+      project.runner?.id ?? null,
     );
     this.database.tellOrganizationOf(project.id);
   }
 
   keepProject(project: Project): void {
     this.database.run(
-      `UPDATE project SET workspace_id = ?, name = ?, folder = ?, private = ?, archived_at = ? WHERE id = ?`,
+      `UPDATE project SET workspace_id = ?, name = ?, private = ?, archived_at = ?, runner_person = ?, runner_id = ?,
+         unlinked_at = ? WHERE id = ?`,
       project.workspace,
       project.name,
-      project.folder,
       Number(project.private),
       project.archivedAt ?? null,
+      project.runner?.person ?? null,
+      project.runner?.id ?? null,
+      project.unlinkedAt ?? null,
       project.id,
     );
     this.database.tellOrganizationOf(project.id);
@@ -218,9 +219,13 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         id: row.id as string,
         workspace: row.workspace_id as string,
         name: row.name as string,
-        folder: row.folder as string,
         private: row.private === 1,
         archivedAt: (row.archived_at as number | null) ?? undefined,
+        runner:
+          row.runner_id === null
+            ? undefined
+            : { person: row.runner_person as string, id: row.runner_id as string },
+        unlinkedAt: (row.unlinked_at as number | null) ?? undefined,
       }));
   }
 }

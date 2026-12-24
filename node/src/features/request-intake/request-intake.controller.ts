@@ -44,7 +44,7 @@ export class RequestIntakeController {
   @HttpCode(204)
   @ApiOperation({ operationId: 'deleteRequest', summary: 'PRD와 대화, 만들던 것을 지워요.' })
   @ApiNoContentResponse()
-  deleteRequest(@Param('id') id: string): Promise<void> {
-    return this.requestIntakeService.remove(id);
+  deleteRequest(@Param('id') id: string): void {
+    this.requestIntakeService.remove(id);
   }
 }

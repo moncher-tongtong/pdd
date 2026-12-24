@@ -1,10 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { IdeaService } from '../idea/idea.service.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { WORK_KINDS, WORK_LABELS } from './constants/work.constant.js';
 import type { Work } from './entities/work.entity.js';
+
+/** 하고 있는 일이 있으면 무엇인지 알리며 던져요. `named`가 아니면 안에 있는 아이디어와 요청의 이름은 알리지 않아요. */
+export function assertIdle(works: Work[], then: string, named: boolean): void {
+  if (!works.length) return;
+  const told = works.map(({ label, doing }) => (named ? `${label}(${doing})` : doing));
+  throw new ConflictException(`하고 있는 일을 마치거나 취소한 뒤에 ${then} ${[...new Set(told)].join(', ')}`);
+}
 
 @Injectable()
 export class WorkService {

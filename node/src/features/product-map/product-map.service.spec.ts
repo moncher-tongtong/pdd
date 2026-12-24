@@ -1,4 +1,4 @@
-import { node, QUIET_SCANNER, split } from '../../../test/base.js';
+import { node, split } from '../../../test/base.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteCodeStructureRepository } from '../../infrastructure/sqlite/sqlite-code-structure.repository.js';
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
@@ -12,7 +12,7 @@ import { ProductMapService } from './product-map.service.js';
 function mapsOf({ definition, structure }: ReturnType<typeof split>, screenRules: string[] = []) {
   const database = new ProjectDatabase(':memory:');
   const definitions = new ProductDefinitionService(new SqliteProductDefinitionRepository(database));
-  const structures = new CodeStructureService(new SqliteCodeStructureRepository(database), QUIET_SCANNER);
+  const structures = new CodeStructureService(new SqliteCodeStructureRepository(database));
   definitions.receive(definition);
   expect(structures.receive(structure)).toEqual([]);
   const prds = { screenRules: () => screenRules } as RequestPrdService;

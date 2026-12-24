@@ -1,43 +1,46 @@
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { founded, MANAGER, settingsIn } from '../../../test/base.js';
+import { Subject } from 'rxjs';
+import { founded, MANAGER, NO_MAC, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
+import { SqliteRunnerRepository } from '../../infrastructure/sqlite/sqlite-runner.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
+import type { LinkedMac } from '../runner/interfaces/mac.interface.js';
 import { DirectoryService } from './directory.service.js';
 import type { Project, Workspace } from './entities/directory.entity.js';
 import type { WorkspaceResponse } from './interfaces/directory-response.interface.js';
 
-let root: string;
+/** 관리자가 PDD를 켠 Mac이에요. */
+const RUNNER = { person: MANAGER, id: 'mac', name: '작업실 Mac' };
+
 let accounts: SqliteAccountRepository;
 let teams: SqliteTeamRepository;
 let mutes: SqliteMuteRepository;
 let repository: SqliteDirectoryRepository;
 let directory: DirectoryService;
 let apps: Workspace;
+/** 프로젝트에 이은 Mac이에요. */
+let linked: Map<string, LinkedMac>;
+let macs: Subject<string>;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'pdd-directory-'));
-  const database = new SharedDatabase(join(root, 'home', 'pdd.db'));
+  const database = new SharedDatabase(':memory:');
   accounts = new SqliteAccountRepository(database);
   teams = new SqliteTeamRepository(database);
   mutes = new SqliteMuteRepository(database);
   repository = new SqliteDirectoryRepository(database);
-  directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn(join(root, 'home')));
+  linked = new Map();
+  macs = new Subject();
+  const mac = { ...NO_MAC, changes: macs, linked: (id: string) => linked.get(id) };
+  directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn('/data'), mac);
   apps = founded(database);
+  accounts.addSession({ hash: 'session', person: MANAGER, expiresAt: Infinity });
+  new SqliteRunnerRepository(database).keep(RUNNER, { token: 'token', session: 'session' });
 });
-afterEach(() => rmSync(root, { recursive: true }));
 
-function folder(...path: string[]): string {
-  const at = join(root, 'apps', ...path);
-  mkdirSync(join(at, 'product'), { recursive: true });
-  writeFileSync(join(at, 'product', 'map.json'), '{}');
-  return at;
+function created(name: string, workspace = apps.id): Project {
+  return repository.project(directory.create(workspace, name, RUNNER).id)!;
 }
-
-const register = (at: string): Project => directory.register(at, apps.id, MANAGER);
 
 const workspacesOf = (person: string): WorkspaceResponse[] =>
   directory.find(person).organizations.flatMap(({ workspaces }) => workspaces);
@@ -49,64 +52,86 @@ function invite(project: Project, manages = false): void {
   teams.add(project.id, { ...team, members: [...team.members, jimin] }, MANAGER);
 }
 
-describe('프로젝트를 맡기', () => {
-  it('맡긴 사람이 혼자 들고, 같은 폴더는 다른 워크스페이스로 옮긴 뒤에도 한 번만 맡아요', () => {
-    const project = register(folder('Shop'));
+describe('프로젝트를 만들기', () => {
+  it('만든 사람이 혼자 들고, 만든 Mac에 바로 이어져요', () => {
+    const project = created('Shop');
     expect(project).toMatchObject({ workspace: apps.id, name: 'Shop', private: true });
+    expect(project.runner).toEqual({ person: MANAGER, id: 'mac' });
     expect(teams.latest(project.id).members).toMatchObject([{ id: MANAGER, manages: true }]);
-    directory.move(project.id, { workspace: another('lab', '연구소') }, MANAGER);
-    expect(register(folder('Shop')).id).toBe(project.id);
-    expect(repository.projectsOf(MANAGER)).toHaveLength(1);
+    expect(directory.place(project.id)).toEqual({
+      id: project.id,
+      organization: 'maker',
+      data: `/data/projects/${project.id}`,
+    });
   });
 
-  it('나눠 받은 작업 폴더를 열면 원래 저장소를 맡아요', () => {
-    const shop = folder('Shop');
-    const worktree = folder('Shop-fix');
-    writeFileSync(join(worktree, '.git'), `gitdir: ${join(shop, '.git', 'worktrees', 'Shop-fix')}\n`);
-    expect(register(worktree).folder).toBe(realpathSync(shop));
+  it('그 워크스페이스에서 볼 수 있는 이름과 같은 이름으로는 만들지 않아요', () => {
+    created('Shop');
+    expect(() => created('Shop')).toThrow('같은 이름의 프로젝트가 이미 있어요.');
+    expect(created('Shop', another('lab', '연구소')).workspace).toBe('lab');
   });
 
-  it('내가 볼 수 없는 프로젝트가 맡은 폴더는 까닭을 알리고 맡지 않아요', () => {
-    const shop = folder('Shop');
-    register(shop);
-    accounts.add({ id: 'harin', name: '하린' });
-    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'] });
-    const members = [{ id: 'harin', manages: true }];
-    repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
-    expect(() => directory.register(shop, 'design', 'harin')).toThrow(
-      `다른 사람의 프로젝트가 이미 맡은 폴더예요: ${realpathSync(shop)}`,
-    );
+  it('구성원이 아닌 워크스페이스에는, 손님이어도 없는 곳과 똑같이 답하고 만들지 않아요', () => {
+    invite(created('Shop'));
+    const jimin = { ...RUNNER, person: 'jimin' };
+    for (const workspace of [apps.id, 'none'])
+      expect(() => directory.create(workspace, '새 앱', jimin)).toThrow('없는 워크스페이스예요.');
   });
 
-  it('PDD로 만드는 앱의 폴더가 아니면 맡지 않아요', () => {
-    mkdirSync(join(root, 'photos'));
-    const at = realpathSync(join(root, 'photos'));
-    expect(() => register(at)).toThrow(`product/map.json이 없어요: ${at}`);
-    expect(() => register(join(at, 'none'))).toThrow('없는 폴더예요');
-  });
-
-  it('이름이 같은 다른 폴더는 다른 프로젝트이고, 옮긴 폴더는 쓰던 데이터를 그대로 써요', () => {
-    const first = register(folder('a', 'Shop'));
-    const { data } = directory.place(first.id)!;
-    expect(register(folder('b', 'Shop')).id).not.toBe(first.id);
-    renameSync(join(root, 'apps', 'a'), join(root, 'apps', 'c'));
-    const moved = register(folder('c', 'Shop'));
-    expect(moved.folder).not.toBe(first.folder);
-    expect(directory.place(first.id)).toMatchObject({ folder: moved.folder, data });
-  });
-
-  it('맡다가 실패하면 하나도 남기지 않아요', () => {
+  it('만들다가 실패하면 하나도 남기지 않아요', () => {
     vi.spyOn(teams, 'add').mockImplementationOnce(() => {
       throw new Error('끊겼어요');
     });
-    expect(() => register(folder('Shop'))).toThrow('끊겼어요');
+    expect(() => created('Shop')).toThrow('끊겼어요');
     expect(repository.projectsIn(apps.id)).toEqual([]);
+  });
+});
+
+describe('프로젝트에 이은 Mac', () => {
+  it('들어간 사람에게 누구의 어떤 Mac이 켜져 있는지 알려요', () => {
+    const shop = created('Shop');
+    invite(shop);
+    const macOf = (person: string): unknown => workspacesOf(person)[0].projects[0].mac;
+    expect(macOf(MANAGER)).toBeUndefined();
+    linked.set(shop.id, { ...RUNNER, online: true, problem: '커밋하지 않은 것이 있어요' });
+    const told = {
+      id: 'mac',
+      name: '작업실 Mac',
+      owner: '나',
+      online: true,
+      problem: '커밋하지 않은 것이 있어요',
+    };
+    expect([macOf(MANAGER), macOf('jimin')]).toEqual([
+      { ...told, mine: true },
+      { ...told, mine: false },
+    ]);
+  });
+
+  it('켜지고 꺼지면 그 프로젝트에 들어간 사람에게만 알려요', () => {
+    const [shop, cafe] = [created('Shop'), created('Cafe')];
+    invite(shop);
+    const told: string[] = [];
+    for (const person of [MANAGER, 'jimin']) directory.changes(person).subscribe(() => told.push(person));
+    macs.next(shop.id);
+    macs.next(cafe.id);
+    expect(told).toEqual([MANAGER, 'jimin', MANAGER]);
+  });
+
+  it('들어가 있는 관리자만 잇거나 끊어요', () => {
+    const shop = created('Shop');
+    invite(shop);
+    accounts.add({ id: 'harin', name: '하린' });
+    repository.keepWorkspace({ ...apps, members: [...apps.members, { id: 'harin', manages: true }] });
+    expect(directory.linkable(shop.id, MANAGER).id).toBe(shop.id);
+    for (const person of ['jimin', 'harin'])
+      expect(() => directory.linkable(shop.id, person)).toThrow('프로젝트의 관리자만 Mac을 잇거나');
+    expect(() => directory.linkable(shop.id, 'stranger')).toThrow('없는 프로젝트예요.');
   });
 });
 
 describe('내가 들어간 곳', () => {
   it('프로젝트가 하나면 바로 열고, 어디에도 들어가 있지 않으면 비어 있어요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     invite(shop);
     for (const [person, manages] of [
       [MANAGER, true],
@@ -117,7 +142,7 @@ describe('내가 들어간 곳', () => {
         only: shop.id,
       });
 
-    const cafe = register(folder('Cafe'));
+    const cafe = created('Cafe');
     const settled = { private: true, archivable: true, destinations: [], muted: false };
     expect(directory.find(MANAGER)).toEqual({
       organizations: [
@@ -147,7 +172,7 @@ describe('내가 들어간 곳', () => {
   });
 
   it('조직마다 거기서 갈 수 있는 곳만 보여 주고, 다른 조직은 있는지도 알리지 않아요', () => {
-    invite(register(folder('Shop')));
+    invite(created('Shop'));
     accounts.add({ id: 'harin', name: '하린' });
     repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'] });
     const members = [
@@ -173,7 +198,7 @@ describe('내가 들어간 곳', () => {
   });
 
   it('내가 있거나 방금까지 있던 조직이 바뀔 때만 알려요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     invite(shop);
     accounts.add({ id: 'harin', name: '하린' });
     const told: string[] = [];
@@ -191,7 +216,7 @@ describe('내가 들어간 곳', () => {
   });
 
   it('알림을 끄거나 켜면 다른 기기에서도 보게 나에게만 알려요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     invite(shop);
     const told: string[] = [];
     for (const person of [MANAGER, 'jimin']) directory.changes(person).subscribe(() => told.push(person));
@@ -203,14 +228,14 @@ describe('내가 들어간 곳', () => {
   });
 
   it('프로젝트가 하나여도 갈 수 있는 워크스페이스가 더 있으면 고르게 해요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     expect(directory.find(MANAGER).only).toBe(shop.id);
     another('lab', '연구소');
     expect(directory.find(MANAGER).only).toBeUndefined();
   });
 
   it('프로젝트 하나만 볼 수 있는 손님에게만 워크스페이스를 드러내지 않아요', () => {
-    const [shop, cafe] = [register(folder('Shop')), register(folder('Cafe'))];
+    const [shop, cafe] = [created('Shop'), created('Cafe')];
     invite(shop);
     const shows = (person: string) => workspacesOf(person).map((each) => each.showsProjects);
     expect([shows(MANAGER), shows('jimin')]).toEqual([[true], [false]]);
@@ -221,9 +246,9 @@ describe('내가 들어간 곳', () => {
   });
 
   it('알림을 껐는지는 프로젝트마다 나에게만 알려요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     invite(shop);
-    register(folder('Cafe'));
+    created('Cafe');
     const muted = (person: string) =>
       workspacesOf(person).flatMap(({ projects }) => projects.map((each) => each.muted));
     mutes.add(shop.id, MANAGER);
@@ -231,18 +256,11 @@ describe('내가 들어간 곳', () => {
     mutes.remove(shop.id, MANAGER);
     expect(muted(MANAGER)).toEqual([false, false]);
   });
-
-  it('폴더가 없어진 프로젝트는 왜 일할 수 없는지 알려요', () => {
-    register(folder('Shop'));
-    rmSync(join(root, 'apps', 'Shop'), { recursive: true });
-    const [{ projects }] = workspacesOf(MANAGER);
-    expect(projects).toMatchObject([{ name: 'Shop', problem: expect.stringContaining('폴더가 없어졌어요') }]);
-  });
 });
 
 describe('프로젝트를 볼 수 있는 사람', () => {
   it('들어가지 않은 프로젝트와 없는 프로젝트를 똑같이 답해요', () => {
-    const { id } = register(folder('Shop'));
+    const { id } = created('Shop');
     expect(directory.refusal(id, MANAGER)).toBeUndefined();
     expect(directory.refusal(id, 'jimin')).toEqual(directory.refusal('none', 'jimin'));
     expect(directory.refusal('none', MANAGER)?.getStatus()).toBe(404);
@@ -250,7 +268,7 @@ describe('프로젝트를 볼 수 있는 사람', () => {
   });
 
   it('팀에서 빠지면 바로 볼 수 없어요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     const { id } = shop;
     invite(shop);
     expect(directory.refusal(id, 'jimin')).toBeUndefined();
@@ -266,7 +284,7 @@ describe('열린 프로젝트', () => {
   /** 워크스페이스의 구성원이고 아직 아무 프로젝트에도 들어가지 않았어요. */
   const minji = { id: 'minji', name: '민지' };
   beforeEach(() => {
-    [shop, cafe] = [register(folder('Shop')), register(folder('Cafe'))];
+    [shop, cafe] = [created('Shop'), created('Cafe')];
     accounts.add(minji);
     repository.keepWorkspace({ ...apps, members: [...apps.members, { id: minji.id, manages: false }] });
   });
@@ -317,7 +335,7 @@ describe('보관한 프로젝트', () => {
   let shop: Project;
   let cafe: Project;
   beforeEach(() => {
-    [shop, cafe] = [register(folder('Shop')), register(folder('Cafe'))];
+    [shop, cafe] = [created('Shop'), created('Cafe')];
     invite(shop);
     const { members, ...team } = teams.latest(shop.id);
     const harin = { id: 'harin', name: '하린', roles: [], manages: true };
@@ -353,20 +371,11 @@ describe('보관한 프로젝트', () => {
     expect(people.map((person) => directory.find(person))).toEqual(before);
     expect(teams.latest(shop.id)).toEqual(team);
   });
-
-  it('폴더를 다시 맡기면 새로 만들지 않고 거절하고, 이름만 같은 다른 폴더는 새 프로젝트예요', () => {
-    directory.archive(shop.id, MANAGER);
-    expect(() => register(shop.folder)).toThrow('보관한 프로젝트예요.');
-    rmSync(shop.folder, { recursive: true });
-    const other = register(folder('other', 'Shop'));
-    expect(other.id).not.toBe(shop.id);
-    expect(directory.restore(shop.id, MANAGER)).toMatchObject({ problem: expect.any(String) });
-  });
 });
 
 describe('다른 워크스페이스로 옮긴 프로젝트', () => {
   it('두 조직을 모두 관리해도 다른 조직으로는 옮기지 못해요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     repository.addOrganization({ id: 'studio', name: '작업실', managers: [MANAGER] });
     const members = [{ id: MANAGER, manages: true }];
     repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
@@ -375,9 +384,9 @@ describe('다른 워크스페이스로 옮긴 프로젝트', () => {
   });
 
   it('두 곳을 모두 관리하는 사람만 옮기고, 옮긴 곳에 없는 사람은 손님으로 그대로 봐요', () => {
-    const shop = register(folder('Shop'));
+    const shop = created('Shop');
     invite(shop);
-    const cafe = register(folder('Cafe'));
+    const cafe = created('Cafe');
     directory.edit(shop.id, { name: 'Shop', private: false }, MANAGER);
     accounts.add({ id: 'minji', name: '민지' });
     accounts.add({ id: 'harin', name: '하린' });
