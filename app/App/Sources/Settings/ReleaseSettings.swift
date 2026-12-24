@@ -3,11 +3,12 @@ import SwiftUI
 
 typealias ReleaseSetting = Components.Schemas.ReleaseSettingDto
 
-/// App Store Connect의 열쇠를 잇고, 어느 앱으로 무엇을 적어 배포할지 정해요.
+/// App Store Connect와 앱의 서버를 올릴 Fly.io를 잇고, 어느 앱으로 무엇을 적어 배포할지 정해요.
 struct ReleaseSettings: View {
   let project: ProjectDesk
   @State private var feed: Feed<ReleaseSetting>
   @State private var isConnecting = false
+  @State private var isHosting = false
 
   init(project: ProjectDesk) {
     self.project = project
@@ -30,6 +31,12 @@ struct ReleaseSettings: View {
           ) {
             Button(setting.key == nil ? "잇기" : "바꾸기") { isConnecting = true }
           }
+          SettingsRow(
+            title: "앱의 서버를 올릴 Fly.io",
+            guide: setting.server ?? setting.org ?? "앱이 부르는 서버를 앱보다 먼저 배포해요.",
+          ) {
+            Button(setting.org == nil ? "잇기" : "바꾸기") { isHosting = true }
+          }
         }
         .disabled(setting.locked != nil)
         RefusalLabel(reason: setting.problem)
@@ -43,5 +50,6 @@ struct ReleaseSettings: View {
     }
     .task { await feed.follow(project.live) }
     .sheet(isPresented: $isConnecting) { StoreKeyForm(feed: feed, client: project.client) }
+    .sheet(isPresented: $isHosting) { HostKeyForm(feed: feed, client: project.client) }
   }
 }

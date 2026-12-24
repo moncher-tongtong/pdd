@@ -1,24 +1,25 @@
 import PDDApi
 import SwiftUI
 
-/// 아직 App Store에 나가지 않은 버전이에요. 멈췄으면 까닭을 보고 다시 제출해요.
+/// 아직 나가지 않은 배포예요. 멈췄으면 까닭을 보고 다시 해요.
 struct CurrentRelease: View {
   private enum Kind {
     case retry
   }
 
   let release: Components.Schemas.CurrentReleaseDto
+  let retryTitle: String
   let project: ProjectDesk
   @State private var errand: Errand<Kind> = .init()
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 12) {
-        Text("\(release.version) 버전").fontWeight(.medium)
+        Text(release.name).fontWeight(.medium)
         Spacer(minLength: 0)
         if release.stuck {
           Button { Task { await retry() } } label: {
-            BusyLabel(title: "다시 제출", isBusy: errand.running != nil)
+            BusyLabel(title: retryTitle, isBusy: errand.running != nil)
           }
           .buttonStyle(.touch(.prominent))
           .disabled(release.locked != nil || errand.running != nil)

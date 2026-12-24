@@ -71,7 +71,7 @@ struct NarrowWindowTests {
 
   private nonisolated static let release: Release = .init(
     current: .init(value1: .init(
-      version: "1.3.0",
+      name: "1.3.0 버전",
       text: "스토어에 적은 정보가 반려됐어요. App Store Connect에서 고친 뒤 다시 제출해요.",
       stuck: true,
       since: 0,
@@ -85,7 +85,7 @@ struct NarrowWindowTests {
       locked: "참여자만 뺄 수 있어요.",
     )],
     queueNote: "멈춘 1.3.0 버전을 다시 제출할 때 함께 내요.",
-    past: [.init(version: "1.2.0", at: 0, features: [])],
+    past: [.init(name: "1.2.0 버전", at: 0, features: [])],
     store: .init(value1: .init(
       at: 0,
       text: "1.3.0 정보 반려됨",

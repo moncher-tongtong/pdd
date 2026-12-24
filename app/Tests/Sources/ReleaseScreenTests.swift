@@ -27,7 +27,7 @@ struct ReleaseScreenTests {
   func `심사하는 버전과 기다리는 기능을 나누고, 누르지 않고 함께 나가는 것을 알려요`() async throws {
     let texts = try await shown(Release(
       current: .init(value1: .init(
-        version: "1.3.0",
+        name: "1.3.0 버전",
         text: "심사 중",
         stuck: false,
         since: 0,
@@ -50,7 +50,7 @@ struct ReleaseScreenTests {
   func `멈춘 배포는 까닭을 보여 주고 다시 제출하게 해요`() async throws {
     let texts = try await shown(Release(
       current: .init(value1: .init(
-        version: "1.3.0",
+        name: "1.3.0 버전",
         text: "심사에서 반려됐어요.",
         stuck: true,
         since: 0,
@@ -61,6 +61,32 @@ struct ReleaseScreenTests {
     ))
     #expect(texts.contains("심사에서 반려됐어요."))
     #expect(texts.contains("다시 제출"))
+  }
+
+  @Test
+  func `심사하는 앱과 따로 서버의 배포도 보여 주고, 멈추면 다시 배포하게 해요`() async throws {
+    let texts = try await shown(Release(
+      current: .init(value1: .init(
+        name: "1.3.0 버전",
+        text: "심사 중",
+        stuck: false,
+        since: 0,
+        features: [],
+      )),
+      server: .init(value1: .init(
+        name: "서버",
+        text: "서버가 답하지 않아요.",
+        stuck: true,
+        since: 0,
+        features: [.init(requestId: "a", label: "검색 빠르게 하기", carried: false)],
+      )),
+      queue: [],
+      past: [.init(name: "서버", at: 0, features: [])],
+    ))
+    for text in ["1.3.0 버전", "심사 중", "서버", "서버가 답하지 않아요.", "검색 빠르게 하기", "다시 배포"] {
+      #expect(texts.contains(text))
+    }
+    #expect(!texts.contains("다시 제출"))
   }
 
   @Test

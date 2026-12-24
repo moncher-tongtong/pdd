@@ -1,7 +1,7 @@
 import PDDApi
 import SwiftUI
 
-/// 합친 기능이 App Store에 나가기까지예요. 심사하는 버전과 기다리는 기능, 나간 버전을 보여 줘요.
+/// 합친 기능이 App Store와 서버에 나가기까지예요. 심사하는 버전과 기다리는 기능, 나간 버전을 보여 줘요.
 struct ReleaseScreen: View {
   let window: WindowDesk
   let project: ProjectDesk
@@ -39,10 +39,16 @@ struct ReleaseScreen: View {
         }
       }
     }
-    if let current = release.current?.value1 {
+    if release.current != nil || release.server != nil {
       ReleaseSection(title: "하고 있는 배포") {
-        CurrentRelease(release: current, project: project)
-        features(current.features)
+        if let current = release.current?.value1 {
+          CurrentRelease(release: current, retryTitle: "다시 제출", project: project)
+          features(current.features)
+        }
+        if let server = release.server?.value1 {
+          CurrentRelease(release: server, retryTitle: "다시 배포", project: project)
+          features(server.features)
+        }
       }
     }
     queue(of: release)
@@ -60,16 +66,16 @@ struct ReleaseScreen: View {
           ) { open(request.id) }
         }
       }
-    } else if release.current == nil, release.queue.isEmpty {
+    } else if release.current == nil, release.server == nil, release.queue.isEmpty {
       ContentUnavailableView(
         "배포할 기능이 없어요",
         systemImage: Page.release.symbol,
         description: Text("PRD를 구현해서 main에 합치면 여기에서 배포할 수 있어요."),
       )
     }
-    ForEach(release.past, id: \.version) { past in
+    ForEach(release.past, id: \.at) { past in
       ReleaseSection(
-        title: "\(past.version) 버전",
+        title: past.name,
         note: Date(timeIntervalSince1970: past.at).formatted(date: .long, time: .shortened),
       ) { features(past.features) }
     }
