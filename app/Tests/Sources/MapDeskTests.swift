@@ -23,6 +23,19 @@ struct MapDeskTests {
     #expect(desk.feature?.id == "b")
   }
 
+  @Test(arguments: [(MapPlaceKind.line, "l", Level.line), (.product, "p", .product)])
+  func `제품군이나 제품에 붙은 자리를 고르면 그 묶음을 골라요`(
+    kind: MapPlaceKind,
+    id: String,
+    level: Level,
+  ) async throws {
+    let desk = MapDesk(client: fake.client)
+    try await receive(["a"], in: desk)
+    desk.open(level)
+    desk.pick(.node(kind.key(of: id)))
+    #expect(desk.picked == .node(kind.key(of: id)))
+  }
+
   @Test
   func `맵이 바뀌면 보던 자리를 지키고, 고른 것이 사라졌으면 고르지 않은 것으로 봐요`() async throws {
     let desk = MapDesk(client: fake.client)

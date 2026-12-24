@@ -45,7 +45,7 @@ struct PrdHeader: View {
         Text(blocked).font(.callout).foregroundStyle(.secondary)
       }
       if let place = desk.feed.value?.place?.value1 {
-        Button { window.open(place.id, on: .map) } label: {
+        Button { window.open(place.kind.value1.key(of: place.id), on: .map) } label: {
           Chip(text: place.label, symbol: Page.map.symbol)
         }
         .buttonStyle(.touch(.plain))

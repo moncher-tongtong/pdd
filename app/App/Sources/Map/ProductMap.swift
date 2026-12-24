@@ -22,6 +22,17 @@ typealias MapRect = Components.Schemas.RectDto
 typealias MapPlaceKind = Components.Schemas.MapPlaceKind
 typealias FlagState = Components.Schemas.FlagState
 
+extension MapPlaceKind {
+  /// 맵에서 이 자리를 고를 때 쓰는 key예요. 기능의 id와 겹칠 수 있어서 제품군과 제품에는 종류가 앞에 붙어요.
+  func key(of id: String) -> String {
+    switch self {
+    case .line,
+         .product: "\(rawValue):\(id)"
+    case .feature: id
+    }
+  }
+}
+
 extension ProductMap {
   func shape(at level: Level) -> MapShape {
     switch level {

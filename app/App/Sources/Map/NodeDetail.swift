@@ -16,11 +16,14 @@ struct NodeDetail: View {
       Text(outside.summary).lineSpacing(3)
       RuleList(rules: outside.rules)
       BondEnds(incoming: outside.incoming, outgoing: outside.outgoing, desk: project.map)
-    } else if let line = map.lines.first(where: { "line:\($0.id)" == key }) {
+    } else if let line = map.lines.first(where: { MapPlaceKind.line.key(of: $0.id) == key }) {
       DetailHead(kicker: Level.line.label, title: line.label)
       DetailSection(title: "목적") { Text(line.goal).lineSpacing(3) }
       PlacePlans(place: project.map.place(.line, line.id), window: window, project: project)
-    } else if let product = map.products.first(where: { "product:\($0.id)" == key }) {
+    } else if
+      let product = map.products
+        .first(where: { MapPlaceKind.product.key(of: $0.id) == key })
+    {
       DetailHead(kicker: Level.product.label, title: product.label)
       DetailSection(title: "푸는 문제") { Text(product.problem).lineSpacing(3) }
       FlagChips(flags: product.flags)

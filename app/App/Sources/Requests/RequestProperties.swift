@@ -38,7 +38,7 @@ struct RequestProperties: View {
             )
             if let place = request.place?.value1 {
               PropertyLine(title: "붙은 자리", value: place.label) {
-                window.open(place.id, on: .map)
+                window.open(place.kind.value1.key(of: place.id), on: .map)
               } icon: {
                 Image(systemName: Page.map.symbol).accessibilityHidden(true)
               }
