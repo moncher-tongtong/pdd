@@ -1,7 +1,13 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { ReleaseDto, ReleaseSettingDto, ReleaseSettingFormDto, StoreKeyFormDto } from './dto/release.dto.js';
+import {
+  HostKeyFormDto,
+  ReleaseDto,
+  ReleaseSettingDto,
+  ReleaseSettingFormDto,
+  StoreKeyFormDto,
+} from './dto/release.dto.js';
 import type { ReleaseResponse, ReleaseSettingResponse } from './interfaces/release-response.interface.js';
 import { ReleaseService } from './release.service.js';
 
@@ -22,7 +28,7 @@ export class ReleaseController {
   }
 
   @Post('retry')
-  @ApiOperation({ operationId: 'postReleaseRetry', summary: '반려되거나 멈춘 배포를 다시 제출해요.' })
+  @ApiOperation({ operationId: 'postReleaseRetry', summary: '반려되거나 멈춘 배포를 다시 해요.' })
   @ApiCreatedResponse({ type: ReleaseDto })
   postReleaseRetry(): ReleaseResponse {
     return this.releaseService.retry();
@@ -31,7 +37,8 @@ export class ReleaseController {
   @Post('requests/:id')
   @ApiOperation({
     operationId: 'postRelease',
-    summary: '합친 기능을 배포해요. 심사하는 버전이 있으면 끝날 때까지 기다려요.',
+    summary:
+      '합친 기능을 배포해요. 심사하는 버전이 있으면 끝날 때까지 기다리고, 서버만 바뀌었으면 바로 나가요.',
   })
   @ApiCreatedResponse({ type: ReleaseDto })
   postRelease(@Param('id') id: string): ReleaseResponse {
@@ -64,6 +71,17 @@ export class ReleaseController {
   @ApiOkResponse({ type: ReleaseSettingDto })
   putReleaseKey(@Body() body: unknown): Promise<ReleaseSettingResponse> {
     return this.releaseService.connect(body);
+  }
+
+  @Put('host')
+  @ApiOperation({
+    operationId: 'putReleaseHost',
+    summary: '앱의 서버를 올릴 Fly.io의 토큰을 확인하고 이은 Mac에 둬요. 서버에는 남기지 않아요.',
+  })
+  @ApiBody({ type: HostKeyFormDto })
+  @ApiOkResponse({ type: ReleaseSettingDto })
+  putReleaseHost(@Body() body: unknown): Promise<ReleaseSettingResponse> {
+    return this.releaseService.connectHost(body);
   }
 
   @Put('setting')

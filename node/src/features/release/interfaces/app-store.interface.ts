@@ -14,9 +14,11 @@ export interface Upload {
   commit: string;
   version: string;
   build: string;
+  /** 앱이 부를 서버의 주소예요. 앱의 서버를 우리가 올렸을 때만 있어요. */
+  server?: string;
 }
 
-export interface Submission extends Omit<Upload, 'commit'> {
+export interface Submission extends Omit<Upload, 'commit' | 'server'> {
   notes: string;
   exempt: boolean;
 }

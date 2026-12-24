@@ -12,6 +12,7 @@ import type { RequestBuildService } from '../request-build/request-build.service
 import { LostCall } from '../runner/interfaces/mac.interface.js';
 import { WATCH_MILLISECONDS } from './constants/release.constant.js';
 import type { StoreVersion } from './entities/release.entity.js';
+import type { AppHost, Inspected, Inspecting, Serving } from './interfaces/app-host.interface.js';
 import type { AppStore, Submission, Submitted, Upload } from './interfaces/app-store.interface.js';
 import type { CurrentRelease, ReleaseResponse } from './interfaces/release-response.interface.js';
 import { ReleaseService } from './release.service.js';
@@ -57,9 +58,36 @@ class FakeStore implements AppStore {
   }
 }
 
+const URL = 'https://app-0123456789abcdef.fly.dev';
+
+/** 커밋마다 정해 둔 규격을 내놓고, 띄운 것을 적어 두는 클라우드예요. */
+class FakeHost implements AppHost {
+  servings: Serving[] = [];
+  apis = new Map<string, Inspected['api']>();
+  changed = true;
+  failure?: Error;
+
+  async connect(): Promise<void> {}
+  async inspect({ commit }: Inspecting): Promise<Inspected> {
+    return { api: this.apis.get(commit) ?? apiOf('/hello'), changed: this.changed };
+  }
+  async serve(serving: Serving): Promise<string> {
+    const { failure } = this;
+    this.failure = undefined;
+    if (failure) throw failure;
+    this.servings.push(serving);
+    return URL;
+  }
+}
+const apiOf = (...paths: string[]): Inspected['api'] => ({
+  components: { schemas: {} },
+  paths: Object.fromEntries(paths.map((path) => [path, { get: { responses: {} } }])),
+});
+
 describe('App Store 배포', () => {
   let database: ProjectDatabase;
   let store: FakeStore;
+  let host: FakeHost;
   let landed: Landed[];
   let merged: Subject<string>;
   let changes: Subject<string>;
@@ -67,15 +95,16 @@ describe('App Store 배포', () => {
   let service: ReleaseService;
 
   const commit = (index: number): string => String(index).padStart(40, '0');
-  const land = (requestId: string): void => {
+  const land = (requestId: string, serverOnly = false): void => {
     const build = landed.length + 1;
-    landed.push({ build, requestId, head: commit(build) });
+    landed.push({ build, requestId, head: commit(build), serverOnly });
     merged.next(requestId);
   };
   const opened = (): ReleaseService =>
     new ReleaseService(
       new SqliteReleaseRepository(database),
       store,
+      host,
       { landed: () => landed } as RequestBuildRepository,
       {
         find: (id: string) => ({
@@ -115,6 +144,7 @@ describe('App Store 배포', () => {
     database = new ProjectDatabase(':memory:');
     database.all('PRAGMA foreign_keys = OFF');
     store = new FakeStore();
+    host = new FakeHost();
     landed = [];
     merged = new Subject();
     changes = new Subject();
@@ -137,7 +167,7 @@ describe('App Store 배포', () => {
     expect(store.submissions).toEqual([
       { app: '1', version: '1.0.0', build: '2026.1225.93005', notes: '더 좋아졌어요.', exempt: true },
     ]);
-    expect(current()).toMatchObject({ version: '1.0.0', text: '심사 대기 중', stuck: false });
+    expect(current()).toMatchObject({ name: '1.0.0 버전', text: '심사 대기 중', stuck: false });
   });
 
   it('심사하는 동안 누른 것은 모아 뒀다가, 심사가 끝나면 한꺼번에 바로 내요', async () => {
@@ -165,9 +195,9 @@ describe('App Store 배포', () => {
     expect(store.uploads[1]).toMatchObject({ version: '1.1.0', commit: commit(3) });
     expect(store.submissions).toHaveLength(2);
     expect(find()).toMatchObject({
-      current: { version: '1.1.0', features: [{ requestId: 'b' }, { requestId: 'c' }] },
+      current: { name: '1.1.0 버전', features: [{ requestId: 'b' }, { requestId: 'c' }] },
       queue: [],
-      past: [{ version: '1.0.0', features: [{ requestId: 'a' }] }],
+      past: [{ name: '1.0.0 버전', features: [{ requestId: 'a' }] }],
     });
   });
 
@@ -227,7 +257,7 @@ describe('App Store 배포', () => {
     store.review('1.0.0', 'REJECTED');
     await watch();
     expect(current()).toMatchObject({ stuck: true, text: expect.stringContaining('반려됐어요') as string });
-    expect(service.ends()).toMatchObject([{ version: '1.0.0', requests: ['a'] }]);
+    expect(service.ends()).toMatchObject([{ name: '1.0.0 버전', requests: ['a'] }]);
     expect(store.uploads).toHaveLength(1);
 
     land('fix');
@@ -382,6 +412,8 @@ describe('App Store 배포', () => {
       exempt: true,
       apps: APPS,
       locked: undefined,
+      org: undefined,
+      server: undefined,
     });
     expect(JSON.stringify(database.all('SELECT * FROM release_setting'))).not.toContain(KEY.secret);
   });
@@ -401,5 +433,171 @@ describe('App Store 배포', () => {
     await expect(service.change({ app: '2', notes: '새로워요.', exempt: true })).rejects.toThrow(
       '하고 있는 배포가 끝난 뒤에 앱을 바꿔요.',
     );
+  });
+
+  describe('앱의 서버', () => {
+    const TOKEN = 'FlyV1 fm2_secret';
+    const hold = (): Promise<unknown> => service.connectHost({ org: 'shop', token: TOKEN });
+
+    it('앱보다 먼저 같은 커밋의 서버를 띄우고, 앱에 그 주소를 넣어요', async () => {
+      await hold();
+      land('a');
+      press('a');
+      await settle();
+      expect(host.servings).toMatchObject([{ org: 'shop', commit: commit(1) }]);
+      expect(host.servings[0].app).toMatch(/^app-[0-9a-f]{16}$/);
+      expect(store.uploads).toMatchObject([{ commit: commit(1), server: URL }]);
+      expect(await service.findSetting()).toMatchObject({ org: 'shop', server: URL });
+    });
+
+    it('서버를 띄우지 못하면 앱도 내지 않고, 다시 하면 이어서 내요', async () => {
+      await hold();
+      host.failure = new Error('서버가 답하지 않아요');
+      land('a');
+      press('a');
+      await settle();
+      expect(store.uploads).toEqual([]);
+      expect(current()).toMatchObject({ stuck: true, text: '서버가 답하지 않아요' });
+      service.retry();
+      await settle();
+      expect(host.servings).toHaveLength(1);
+      expect(store.submissions).toHaveLength(1);
+    });
+
+    it('서버만 바뀐 기능은 심사 중이어도 바로 나가고, 먼저 합친 앱의 기능은 넣지 않아요', async () => {
+      await hold();
+      land('a');
+      press('a');
+      await settle();
+      land('app');
+      land('early', true);
+      land('b', true);
+      press('b');
+      await settle();
+      expect(host.servings[1]).toMatchObject({ commit: commit(4) });
+      expect(store.uploads).toHaveLength(1);
+      expect(find()).toMatchObject({
+        current: { text: '심사 대기 중' },
+        server: undefined,
+        queue: [],
+        past: [{ name: '서버', features: [{ requestId: 'early', carried: true }, { requestId: 'b' }] }],
+      });
+      expect(service.requests().get('b')).toMatchObject({ text: '서버에 배포했어요.', offered: false });
+      expect(service.requests().get('app')).toMatchObject({ offered: true });
+    });
+
+    it('이미 나간 앱이 부르는 요청이 없어지면 서버를 올리지 않아요', async () => {
+      await hold();
+      land('a', true);
+      press('a');
+      await settle();
+      host.apis.set(commit(2), apiOf('/bye'));
+      land('b', true);
+      press('b');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+      expect(find().server).toMatchObject({
+        stuck: true,
+        text: expect.stringContaining('GET /hello: 예전 앱이 부르는 요청이 없어졌어요') as string,
+      });
+      host.apis.set(commit(3), apiOf('/hello', '/bye'));
+      land('fix', true);
+      press('fix');
+      await settle();
+      expect(host.servings).toHaveLength(2);
+    });
+
+    it('서버의 코드가 그대로면 떠 있는 서버를 다시 띄우지 않아요', async () => {
+      await hold();
+      land('a', true);
+      press('a');
+      await settle();
+      host.changed = false;
+      land('app');
+      press('app');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+      expect(store.uploads).toMatchObject([{ commit: commit(2), server: URL }]);
+    });
+
+    it('더 나중 서버가 떠 있으면 앱을 내면서 되돌리지 않아요', async () => {
+      await hold();
+      land('app');
+      land('b', true);
+      press('b');
+      await settle();
+      press('app');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+      expect(store.uploads).toMatchObject([{ commit: commit(1), server: URL }]);
+    });
+
+    it('앱의 배포가 멈춰 있어도 서버는 나가고, 멈춘 서버는 고친 것과 묶어 다시 나가요', async () => {
+      await hold();
+      vi.spyOn(store, 'upload').mockRejectedValueOnce(new Error('서명하지 못했어요'));
+      land('a');
+      press('a');
+      await settle();
+      host.failure = new Error('깨지는 곳이 있어요');
+      land('b', true);
+      press('b');
+      await settle();
+      expect(find()).toMatchObject({
+        current: { stuck: true },
+        server: { name: '서버', stuck: true, text: '깨지는 곳이 있어요', features: [{ requestId: 'b' }] },
+      });
+      expect(service.ends().at(-1)).toMatchObject({ name: '서버', problem: '깨지는 곳이 있어요' });
+      land('fix', true);
+      press('fix');
+      await settle();
+      expect(host.servings.at(-1)).toMatchObject({ commit: commit(3) });
+      expect(find().past).toMatchObject([
+        { name: '서버', features: [{ requestId: 'b' }, { requestId: 'fix' }] },
+      ]);
+    });
+
+    it('App Store Connect 없이 Fly.io만 이어도 서버만 바뀐 기능은 배포해요', async () => {
+      database.run('DELETE FROM release_setting');
+      land('app');
+      land('b', true);
+      expect(() => press('b')).toThrow('Fly.io를 이어야 배포할 수 있어요.');
+      await hold();
+      expect(find().blocked).toBeUndefined();
+      expect(() => press('app')).toThrow('App Store Connect를 이어야 배포할 수 있어요.');
+      press('b');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+    });
+
+    it('Mac이 꺼져 있으면 까닭을 알리고, 켜지면 서버를 띄워요', async () => {
+      await hold();
+      away = 'Mac을 켜요';
+      land('b', true);
+      press('b');
+      await settle();
+      expect(find().queueNote).toBe('Mac을 켜요');
+      away = undefined;
+      changes.next('shop');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+    });
+
+    it('토큰은 어디에도 적지 않고, 서버를 띄운 뒤에는 다른 조직으로 옮기지 못해요', async () => {
+      await expect(service.connectHost({ org: 'https://fly.io', token: TOKEN })).rejects.toThrow('짧은 이름');
+      await hold();
+      expect(JSON.stringify(database.all('SELECT * FROM release_setting'))).not.toContain(TOKEN);
+      land('b', true);
+      press('b');
+      await settle();
+      const [{ app }] = host.servings;
+      await expect(service.connectHost({ org: 'other', token: TOKEN })).rejects.toThrow(
+        '조직을 바꿀 수 없어요',
+      );
+      await hold();
+      land('c', true);
+      press('c');
+      await settle();
+      expect(host.servings[1].app).toBe(app);
+    });
   });
 });

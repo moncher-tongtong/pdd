@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { StoreApp } from '../entities/release.entity.js';
+import type { HostKey } from '../interfaces/app-host.interface.js';
 import type { StoreKey } from '../interfaces/app-store.interface.js';
 import type {
   CurrentRelease,
@@ -25,7 +26,7 @@ export class QueuedFeatureDto implements Pick<QueuedFeature, keyof QueuedFeature
 }
 
 export class CurrentReleaseDto implements Pick<CurrentRelease, keyof CurrentReleaseDto> {
-  @ApiProperty() version!: string;
+  @ApiProperty({ description: '`1.3.0 버전`이나 `서버`예요.' }) name!: string;
   @ApiProperty({ description: '지금 하고 있거나 기다리는 것이에요. 멈췄으면 그 까닭이에요.' }) text!: string;
   @ApiProperty({ description: '사람이 다시 시켜야 하는지예요.' }) stuck!: boolean;
   @ApiProperty({ description: '지금 단계에 들어섰거나 멈춘 때예요. 1970년부터 센 초예요.' }) since!: number;
@@ -34,8 +35,8 @@ export class CurrentReleaseDto implements Pick<CurrentRelease, keyof CurrentRele
 }
 
 export class PastReleaseDto implements Pick<PastRelease, keyof PastReleaseDto> {
-  @ApiProperty() version!: string;
-  @ApiProperty({ description: 'App Store에 나간 때예요. 1970년부터 센 초예요.' }) at!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: '나간 때예요. 1970년부터 센 초예요.' }) at!: number;
   @ApiProperty({ type: [ReleasedFeatureDto] }) features!: ReleasedFeatureDto[];
 }
 
@@ -47,8 +48,10 @@ export class StoreStateDto implements Pick<StoreState, keyof StoreStateDto> {
 
 export class ReleaseDto implements Pick<ReleaseResponse, keyof ReleaseDto> {
   @ApiPropertyOptional({ description: '아직 아무것도 배포할 수 없는 까닭이에요.' }) blocked?: string;
-  @ApiPropertyOptional({ type: CurrentReleaseDto, description: '아직 App Store에 나가지 않은 배포예요.' })
+  @ApiPropertyOptional({ type: CurrentReleaseDto, description: 'App Store에 내는 배포예요.' })
   current?: CurrentReleaseDto;
+  @ApiPropertyOptional({ type: CurrentReleaseDto, description: '서버만 바뀐 기능의 배포예요.' })
+  server?: CurrentReleaseDto;
   @ApiProperty({ type: [QueuedFeatureDto], description: '다음 배포를 기다리는 기능이에요.' })
   queue!: QueuedFeatureDto[];
   @ApiPropertyOptional({ description: '기다리는 기능이 언제 나가는지, 또는 왜 나가지 못하는지예요.' })
@@ -69,6 +72,11 @@ export class StoreKeyFormDto implements Pick<StoreKey, keyof StoreKeyFormDto> {
   @ApiProperty({ description: '받은 .p8 파일의 내용이에요. 이은 Mac에만 둬요.' }) secret!: string;
 }
 
+export class HostKeyFormDto implements Pick<HostKey, keyof HostKeyFormDto> {
+  @ApiProperty({ description: 'Fly.io의 조직을 가리키는 짧은 이름이에요.' }) org!: string;
+  @ApiProperty({ description: '그 조직의 토큰이에요. 이은 Mac에만 둬요.' }) token!: string;
+}
+
 export class ReleaseSettingFormDto {
   @ApiProperty({ description: 'App Store Connect에 있는 앱의 id예요.' }) app!: string;
   @ApiProperty({ description: "모든 언어의 '이 버전의 새로운 기능'에 적는 글이에요." }) notes!: string;
@@ -82,6 +90,8 @@ export class ReleaseSettingDto implements Pick<ReleaseSettingResponse, keyof Rel
   @ApiPropertyOptional({ type: StoreAppDto, description: '배포할 앱이에요.' }) app?: StoreAppDto;
   @ApiPropertyOptional() notes?: string;
   @ApiProperty() exempt!: boolean;
+  @ApiPropertyOptional({ description: '앱의 서버를 올릴 Fly.io의 조직이에요.' }) org?: string;
+  @ApiPropertyOptional({ description: '앱이 부르는 서버의 주소예요. 처음 올리면 생겨요.' }) server?: string;
   @ApiProperty({ type: [StoreAppDto], description: '이은 열쇠로 배포할 수 있는 앱이에요.' })
   apps!: StoreAppDto[];
   @ApiPropertyOptional({ description: 'App Store Connect를 읽지 못한 까닭이에요.' }) problem?: string;
@@ -99,5 +109,6 @@ export const COVERED: [
   Covers<StoreStateDto, StoreState>,
   Covers<StoreAppDto, StoreApp>,
   Covers<StoreKeyFormDto, StoreKey>,
+  Covers<HostKeyFormDto, HostKey>,
   Covers<ReleaseSettingDto, ReleaseSettingResponse>,
-] = [true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true];

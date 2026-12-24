@@ -164,6 +164,7 @@ describe('서버', () => {
         '/api/ideas/{id}/confirmation',
         '/api/requests/{id}',
         '/api/release',
+        '/api/release/host',
         '/api/release/key',
         '/api/release/requests/{id}',
         '/api/release/retry',

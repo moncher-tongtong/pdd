@@ -26,6 +26,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   release: 'release',
   release_item: 'release',
   release_look: 'release',
+  release_server: 'release',
   release_setting: 'release',
 };
 

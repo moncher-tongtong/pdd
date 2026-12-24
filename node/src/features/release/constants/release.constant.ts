@@ -2,14 +2,21 @@ import { text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
 /**
+ * - `serving`: 앱이 부를 서버를 먼저 띄워요. 심사하는 사람도 새 서버를 써요.
  * - `uploading`: 이은 Mac에서 앱을 빌드해 올려요.
  * - `processing`: Apple이 올린 빌드를 처리하기를 기다렸다가 심사에 내요.
  * - `reviewing`: 심사에 냈어요. 통과하면 저절로 App Store에 나가요.
  */
-export const RELEASE_STAGES = ['uploading', 'processing', 'reviewing'] as const;
+export const RELEASE_STAGES = ['serving', 'uploading', 'processing', 'reviewing'] as const;
 
 /** 심사에 내 달라고 했을 때의 답이에요. `broken`이면 새로 빌드해서 올려야 해요. */
 export const SUBMISSIONS = ['processing', 'broken', 'submitted'] as const;
+
+/**
+ * - `app`: 앱을 심사에 내요. 앱이 부르는 서버도 함께 나가요.
+ * - `server`: 서버만 바뀌어서 심사 없이 바로 나가요.
+ */
+export const RELEASE_LANES = ['app', 'server'] as const;
 
 /** App Store에 나갔거나 나갔던 버전이에요. */
 export const OUT_STATES = ['READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION'];
@@ -55,7 +62,15 @@ export const PROCESS_SECONDS = 2 * 60 * 60;
 /** App Store Connect가 만든 열쇠의 ID예요. */
 export const KEY_ID = /^[A-Z0-9]{8,20}$/;
 
+/** Fly.io에서 조직을 가리키는 짧은 이름이에요. */
+export const ORG = /^[a-z0-9][a-z0-9-]*$/;
+
+/** 앱의 서버마다 새로 짓는 이름이에요. Fly.io의 모든 앱과 겹치지 않아야 해요. */
+export const HOST_APP = /^app-[0-9a-f]{16}$/;
+export const HOST_URL = /^https:\/\/app-[0-9a-f]{16}\.fly\.dev$/;
+
 export const RELEASE_SPECS: Specs = {
   key: { issuer: text, key: text, secret: text },
+  host: { org: text, token: text },
   setting: { app: text, notes: text, exempt: { type: 'boolean', required: true } },
 };

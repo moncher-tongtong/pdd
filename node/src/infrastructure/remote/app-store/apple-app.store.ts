@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StoreApp, StoreVersion } from '../../../features/release/entities/release.entity.js';
 import { AppStore } from '../../../features/release/interfaces/app-store.interface.js';
@@ -8,10 +8,10 @@ import type {
   Submitted,
   Upload,
 } from '../../../features/release/interfaces/app-store.interface.js';
-import { must, run } from '../../workspace/command.js';
-import { bringLocalSettings } from '../../workspace/git-app-workspace.js';
+import { must, run, step } from '../../workspace/command.js';
 import { miseEnv } from '../../workspace/mise-env.js';
-import { checkOut } from '../../workspace/reading-copy.js';
+import { openRelease } from '../../workspace/reading-copy.js';
+import { KeyFolder } from '../key.folder.js';
 import { AppStoreConnect } from './app-store-connect.api.js';
 import type { Resource } from './app-store-connect.api.js';
 
@@ -24,6 +24,8 @@ const NO_KEY = '이은 Mac에 App Store Connect 열쇠가 없어요. 설정의 �
 
 const OLD_APP =
   '앱의 뼈대가 예전 것이라 배포할 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 제출해요.';
+
+const NO_SERVER = '앱이 부를 서버가 없어요. 설정의 배포에서 앱의 서버를 올릴 Fly.io를 이은 뒤 다시 제출해요.';
 
 const ARCHIVE = '.build/release.xcarchive';
 const OPTIONS = '.build/release.plist';
@@ -49,22 +51,24 @@ type Build = Resource<{ processingState: string; usesNonExemptEncryption: boolea
 
 /** 이 Mac에서 앱을 빌드해 올리고, App Store Connect API로 심사에 내요. */
 export class AppleAppStore extends AppStore {
+  private readonly keys: KeyFolder;
+
   /** `app`은 앱 저장소, `copy`는 배포할 커밋을 여는 사본, `keys`는 열쇠를 두는 폴더예요. */
   constructor(
     private readonly app: string,
     private readonly copy: string,
-    private readonly keys: string,
+    keys: string,
     private readonly url = APPLE,
   ) {
     super();
+    this.keys = new KeyFolder(keys, NO_KEY);
   }
 
   async connect(key: StoreKey): Promise<void> {
     await new AppStoreConnect(key, this.url).list('/v1/apps');
-    mkdirSync(this.keys, { recursive: true, mode: 0o700 });
     const { issuer, key: id, secret } = key;
-    this.keep(KEY, secret);
-    this.keep(KEY_IDS, JSON.stringify({ issuer, key: id }));
+    this.keys.keep(KEY, secret);
+    this.keys.keep(KEY_IDS, JSON.stringify({ issuer, key: id }));
   }
 
   async apps(): Promise<StoreApp[]> {
@@ -80,24 +84,19 @@ export class AppleAppStore extends AppStore {
     }));
   }
 
-  async upload({ app, commit, version, build }: Upload, signal: AbortSignal): Promise<void> {
+  async upload({ app, commit, version, build, server }: Upload, signal: AbortSignal): Promise<void> {
     const connect = this.open();
     if (await this.find(connect, { app, version, build })) return;
-    if (!(await run(['git', 'merge-base', '--is-ancestor', commit, 'main'], this.app, signal)).ok)
-      throw new Error('이은 Mac의 앱 폴더에 있는 `main`에 배포할 커밋이 없어요. 앱 폴더를 최신으로 맞춰요.');
     const { bundleId } = (await connect.one<{ bundleId: string }>(`/v1/apps/${app}`)).attributes;
     const team = await this.team(connect, bundleId);
-    await checkOut(this.app, this.copy, commit, signal);
-    bringLocalSettings(this.app, this.copy);
-    await must(['mise', 'trust'], this.copy, signal);
-    await must(['mise', 'install'], this.copy, signal);
+    await openRelease(this.app, this.copy, commit, signal);
     if (!(await run(['mise', 'tasks', 'info', 'archive'], this.copy, signal)).ok) throw new Error(OLD_APP);
     rmSync(join(this.copy, ARCHIVE), { recursive: true, force: true });
     const { issuer, key } = this.ids();
     const signing = [
       '-allowProvisioningUpdates',
       '-authenticationKeyPath',
-      join(this.keys, KEY),
+      this.keys.path(KEY),
       '-authenticationKeyID',
       key,
       '-authenticationKeyIssuerID',
@@ -107,10 +106,11 @@ export class AppleAppStore extends AppStore {
       `MARKETING_VERSION=${version}`,
       `CURRENT_PROJECT_VERSION=${build}`,
       `DEVELOPMENT_TEAM=${team}`,
+      ...(server ? [`SERVER_URL=${server}`] : []),
     ];
     const archive = ['mise', 'run', 'archive', '--', ARCHIVE, ...signing, ...settings];
     await step('앱을 빌드하지 못했어요.', archive, this.copy, signal);
-    await this.checkArchive(bundleId, version, build, signal);
+    await this.checkArchive(bundleId, { version, build, server }, signal);
     writeFileSync(join(this.copy, OPTIONS), exportOptions(team));
     const send = ['-archivePath', ARCHIVE, '-exportOptionsPlist', OPTIONS, '-exportPath', '.build/release'];
     await step(
@@ -193,7 +193,7 @@ export class AppleAppStore extends AppStore {
 
   private async find(
     connect: AppStoreConnect,
-    { app, version, build }: Omit<Upload, 'commit'>,
+    { app, version, build }: Pick<Upload, 'app' | 'version' | 'build'>,
   ): Promise<Build | undefined> {
     const [found] = await connect.list<Build['attributes']>('/v1/builds', {
       'filter[app]': app,
@@ -218,8 +218,7 @@ export class AppleAppStore extends AppStore {
   /** 다른 앱을 골랐거나 앱이 버전을 따르지 않으면, 올린 뒤에는 알 수 없어서 올리기 전에 봐요. */
   private async checkArchive(
     bundle: string,
-    version: string,
-    build: string,
+    { version, build, server }: Pick<Upload, 'version' | 'build' | 'server'>,
     signal: AbortSignal,
   ): Promise<void> {
     const read = ['plutil', '-extract', 'ApplicationProperties', 'json', '-o', '-', `${ARCHIVE}/Info.plist`];
@@ -230,6 +229,12 @@ export class AppleAppStore extends AppStore {
       );
     if (made.CFBundleShortVersionString !== version || made.CFBundleVersion !== build)
       throw new Error(OLD_APP);
+    const contents = (await this.platform()) === 'MAC_OS' ? '/Contents' : '';
+    const info = `${ARCHIVE}/Products/${made.ApplicationPath}${contents}/Info.plist`;
+    const address = await run(['plutil', '-extract', 'ServerURL', 'raw', '-o', '-', info], this.copy, signal);
+    const url = address.ok ? address.stdout.trim() : '';
+    if (server && url !== server) throw new Error(OLD_APP);
+    if (/^http:\/\/(127\.0\.0\.1|localhost)\b/.test(url)) throw new Error(NO_SERVER);
   }
 
   private async platform(): Promise<string> {
@@ -237,31 +242,12 @@ export class AppleAppStore extends AppStore {
   }
 
   private open(): AppStoreConnect {
-    return new AppStoreConnect({ ...this.ids(), secret: this.kept(KEY) }, this.url);
+    return new AppStoreConnect({ ...this.ids(), secret: this.keys.read(KEY) }, this.url);
   }
 
   private ids(): Omit<StoreKey, 'secret'> {
-    return JSON.parse(this.kept(KEY_IDS)) as Omit<StoreKey, 'secret'>;
+    return JSON.parse(this.keys.read(KEY_IDS)) as Omit<StoreKey, 'secret'>;
   }
-
-  private kept(file: string): string {
-    try {
-      return readFileSync(join(this.keys, file), 'utf8');
-    } catch (error) {
-      throw new Error(NO_KEY, { cause: error });
-    }
-  }
-
-  private keep(file: string, content: string): void {
-    // 있던 파일에 적으면 앞의 권한이 남아요.
-    rmSync(join(this.keys, file), { force: true });
-    writeFileSync(join(this.keys, file), content, { mode: 0o600 });
-  }
-}
-
-async function step(problem: string, command: string[], cwd: string, signal: AbortSignal): Promise<void> {
-  const { ok, tail } = await run(command, cwd, signal);
-  if (!ok) throw new Error(`${problem}\n${tail}`);
 }
 
 const exportOptions = (team: string): string => `<?xml version="1.0" encoding="UTF-8"?>

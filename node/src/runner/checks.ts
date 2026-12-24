@@ -1,5 +1,5 @@
 import { AGENTS } from '../features/agent/constants/agent.constant.js';
-import { KEY_ID } from '../features/release/constants/release.constant.js';
+import { HOST_APP, HOST_URL, KEY_ID, ORG } from '../features/release/constants/release.constant.js';
 import { areTexts, isCommit, isText, isUuid, like, optional, shaped } from '../utils/check.util.js';
 import type { Check, Checks } from '../utils/check.util.js';
 import { isObject, shapeErrors } from '../utils/shape.util.js';
@@ -66,7 +66,13 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
   'store.connect': { issuer: isUuid, key: like(KEY_ID), secret: isText },
   'store.apps': {},
   'store.versions': { app: isStoreApp },
-  'store.upload': { app: isStoreApp, commit: isCommit, version: isVersion, build: isVersion },
+  'store.upload': {
+    app: isStoreApp,
+    commit: isCommit,
+    version: isVersion,
+    build: isVersion,
+    server: optional(like(HOST_URL)),
+  },
   'store.submit': {
     app: isStoreApp,
     version: isVersion,
@@ -74,6 +80,9 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
     notes: isText,
     exempt: (value) => typeof value === 'boolean',
   },
+  'host.connect': { org: like(ORG), token: isText },
+  'host.inspect': { commit: isCommit, since: optional(isCommit) },
+  'host.serve': { org: like(ORG), app: like(HOST_APP), commit: isCommit },
 };
 
 /** 시킨 일을 하지 않을 까닭이에요. */

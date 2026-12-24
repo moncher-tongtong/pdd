@@ -15,9 +15,10 @@ export interface QueuedFeature extends Omit<ReleasedFeature, 'carried'> {
   locked?: string;
 }
 
-/** 아직 App Store에 나가지 않은 배포예요. */
+/** 아직 나가지 않은 배포예요. */
 export interface CurrentRelease {
-  version: string;
+  /** `1.3.0 버전`이나 `서버`예요. */
+  name: string;
   /** 지금 하고 있거나 기다리는 것이에요. 멈췄으면 그 까닭이에요. */
   text: string;
   /** 사람이 다시 시켜야 하는지예요. */
@@ -30,8 +31,8 @@ export interface CurrentRelease {
 }
 
 export interface PastRelease {
-  version: string;
-  /** App Store에 나간 때예요. 1970년부터 센 초예요. */
+  name: string;
+  /** 나간 때예요. 1970년부터 센 초예요. */
   at: number;
   features: ReleasedFeature[];
 }
@@ -48,7 +49,10 @@ export interface StoreState {
 export interface ReleaseResponse {
   /** 아직 아무것도 배포할 수 없는 까닭이에요. */
   blocked?: string;
+  /** App Store에 내는 배포예요. */
   current?: CurrentRelease;
+  /** 서버만 바뀐 기능의 배포예요. */
+  server?: CurrentRelease;
   queue: QueuedFeature[];
   /** 기다리는 것이 언제 나가는지, 또는 왜 나가지 못하는지예요. */
   queueNote?: string;
@@ -63,6 +67,10 @@ export interface ReleaseSettingResponse {
   app?: StoreApp;
   notes?: string;
   exempt: boolean;
+  /** 앱의 서버를 올릴 Fly.io의 조직이에요. */
+  org?: string;
+  /** 앱이 부르는 서버의 주소예요. 처음 올리면 생겨요. */
+  server?: string;
   /** 이은 열쇠로 배포할 수 있는 앱이에요. */
   apps: StoreApp[];
   /** App Store Connect를 읽지 못한 까닭이에요. */
@@ -88,7 +96,7 @@ export interface RequestRelease {
 
 /** 사람에게 알릴, 나갔거나 멈춘 배포예요. */
 export interface ReleaseEnd {
-  version: string;
+  name: string;
   problem?: string;
   at: number;
   requests: string[];

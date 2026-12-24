@@ -95,6 +95,7 @@ let refusal: string | undefined;
 let off: string | undefined;
 /** 사본이 남아 있는지예요. 지우면 바뀐 파일도 찍은 화면도 사본에서는 볼 수 없어요. */
 let hasCopies: boolean;
+let changed: string;
 /** 이은 Mac에 지금 일을 시킬 수 없는 까닭이에요. */
 let away: string | undefined;
 
@@ -105,6 +106,7 @@ beforeEach(() => {
   stage = 'settled';
   waiting = new Map();
   hasCopies = true;
+  changed = 'Hello.swift';
   away = undefined;
   turns = [];
   checks = [];
@@ -169,8 +171,8 @@ function started(): RequestBuildService {
         range: { base: 'main', head: id },
         files: hasCopies
           ? [
-              { path: `main..${id}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
-              { path: 'Hello.swift', kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
+              { path: `Server/main..${id}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
+              { path: changed, kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
             ]
           : [],
         shots: hasCopies ? Object.fromEntries(rules.map((rule) => [rule, btoa('png')])) : {},
@@ -237,6 +239,23 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.find('a').kept).toContain('이미 main에 합친');
   });
 
+  it('앱의 서버만 바뀌었는지 합칠 때 적어 둬요', async () => {
+    for (const [index, [id, path]] of [
+      ['a', 'product/map.json'],
+      ['b', 'Hello.swift'],
+    ].entries()) {
+      changed = path;
+      builds.start(id);
+      await asked(index + 1);
+      turns[index].finish(MADE);
+      await vi.waitFor(() => expect(state(id)).toBe('merged'));
+    }
+    expect(new SqliteRequestBuildRepository(database).landed().map(({ serverOnly }) => serverOnly)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it('참여자가 아니면 만들거나 취소하거나 합치지 못해요', async () => {
     builds.start('b');
     await asked(1);
@@ -272,7 +291,7 @@ describe('확정한 PRD 만들기', () => {
       count: 2,
       added: 3,
       removed: 3,
-      files: [{ path: 'main..a' }, { path: 'Hello.swift' }],
+      files: [{ path: 'Server/main..a' }, { path: 'Hello.swift' }],
     });
   });
 
@@ -585,7 +604,7 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.cancel('a')).toMatchObject({ state: 'canceling', cancelingMerge: true });
     await vi.waitFor(() => expect(state()).toBe('built'));
     expect(builds.find('a').held).toBe('합치기를 취소했어요.');
-    expect(builds.changes('a')).toMatchObject({ files: [{ path: 'main..a' }, {}] });
+    expect(builds.changes('a')).toMatchObject({ files: [{ path: 'Server/main..a' }, {}] });
     expect(mapped).toEqual([]);
     builds.merge('a', { head: 'a' });
     await asked(3);
@@ -865,7 +884,7 @@ describe('만든 것 보기', () => {
     builds = started();
     expect(builds.changes('a')).toMatchObject({
       count: 2,
-      files: [{ path: 'main..a' }, { path: 'Hello.swift' }],
+      files: [{ path: 'Server/main..a' }, { path: 'Hello.swift' }],
     });
     expect(shot('near-photo')).toBe('png');
   });
@@ -981,7 +1000,7 @@ describe('쉬고 있는 구현의 결정', () => {
     builds.cancel('a');
     expect(decisions()).toEqual(['stopped', 'build']);
     expect(waiting.get('a')?.reason).toContain('고칠 것을 적어 돌려보냈어요.');
-    expect(builds.changes('a')).toMatchObject({ files: [{ path: 'main..a' }, {}] });
+    expect(builds.changes('a')).toMatchObject({ files: [{ path: 'Server/main..a' }, {}] });
     decide('a', { note: '색도 바꿔 주세요' });
     builds.onModuleDestroy();
     builds = started();

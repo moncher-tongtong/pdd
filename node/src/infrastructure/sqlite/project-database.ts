@@ -6,7 +6,7 @@ import { migrate, SqliteDatabase } from './sqlite-database.js';
  * 프로젝트의 표를 만들고 고친 차례예요. 내보낸 것은 고치지 않고 뒤에 더해요.
  *
  * 색인은 요청 하나에 딸린 것을 찾을 때 표를 다 읽지 않게 해요. `build_waiting`은 한 요청이 차례를 두 번 기다리지 못하게,
- * `release_current`는 두 배포가 함께 가지 못하게도 해요.
+ * `release_current`는 앱끼리, 서버끼리 두 배포가 함께 가지 못하게도 해요.
  */
 export const PROJECT_MIGRATIONS = [
   `
@@ -169,6 +169,19 @@ export const PROJECT_MIGRATIONS = [
   CREATE INDEX build_step_build ON build_step (build_id);
   CREATE INDEX release_item_release ON release_item (release_id);
   CREATE UNIQUE INDEX release_current ON release ((released_at IS NULL)) WHERE released_at IS NULL;
+`,
+  `
+  ALTER TABLE build ADD COLUMN server_only INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE release ADD COLUMN lane TEXT NOT NULL DEFAULT 'app';
+  DROP INDEX release_current;
+  CREATE UNIQUE INDEX release_current ON release (lane) WHERE released_at IS NULL;
+  CREATE TABLE release_server (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    head TEXT NOT NULL,
+    url TEXT NOT NULL,
+    api TEXT NOT NULL
+  ) STRICT;
 `,
 ];
 

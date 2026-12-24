@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +11,7 @@ import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { filter } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import { Place } from '../../place.js';
+import { brokenCalls } from '../../utils/api-change.util.js';
 import { isUuid } from '../../utils/check.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { acting, actor } from '../account/account.service.js';
@@ -22,15 +24,26 @@ import { heldBy, notManager, TeamService } from '../team/team.service.js';
 import {
   DRAFT_STATES,
   KEY_ID,
+  ORG,
   OUT_STATES,
   PROCESS_SECONDS,
+  RELEASE_LANES,
   RELEASE_SPECS,
   RETURNED,
   SETTLE_SECONDS,
   STATE_LABELS,
   WATCH_MILLISECONDS,
 } from './constants/release.constant.js';
-import type { Release, ReleaseItem, StoreVersion } from './entities/release.entity.js';
+import type {
+  Release,
+  ReleaseItem,
+  ReleaseLane,
+  ReleaseStage,
+  ServerHost,
+  StoreVersion,
+} from './entities/release.entity.js';
+import { AppHost } from './interfaces/app-host.interface.js';
+import type { HostKey } from './interfaces/app-host.interface.js';
 import { AppStore } from './interfaces/app-store.interface.js';
 import type { StoreKey } from './interfaces/app-store.interface.js';
 import { ReleaseRepository } from './interfaces/release-repository.interface.js';
@@ -46,10 +59,12 @@ import type {
 } from './interfaces/release-response.interface.js';
 
 const UNSET = '설정의 배포에서 App Store Connect를 이어야 배포할 수 있어요.';
+const UNHOSTED = '서버만 바뀐 기능이에요. 설정의 배포에서 Fly.io를 이어야 배포할 수 있어요.';
 
 /**
  * 합친 기능을 App Store 심사에 내요. App Store Connect는 버전을 한 번에 하나만 심사해서, 심사하는 동안 누른 것은 모아
- * 뒀다가 심사가 끝나면 한꺼번에 내요.
+ * 뒀다가 심사가 끝나면 한꺼번에 내요. 앱이 부르는 서버는 앱보다 먼저 띄우고, 서버만 바뀐 것은 심사를 기다리지 않고 바로
+ * 내보내요.
  */
 @Injectable()
 export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -64,6 +79,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     private readonly releaseRepository: ReleaseRepository,
     private readonly appStore: AppStore,
+    private readonly appHost: AppHost,
     private readonly requestBuildRepository: RequestBuildRepository,
     private readonly featureRequestService: FeatureRequestService,
     private readonly teamService: TeamService,
@@ -88,24 +104,26 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   find(): ReleaseResponse {
-    const release = this.releaseRepository.current();
-    const isSet = this.releaseRepository.setting()?.app !== undefined;
+    const [current, server] = RELEASE_LANES.map((lane) => this.releaseRepository.current(lane));
     return {
-      blocked: isSet ? undefined : UNSET,
-      current: release && this.told(release),
+      blocked: RELEASE_LANES.every((lane) => this.unset(lane)) ? UNSET : undefined,
+      current: current && this.told(current),
+      server: server && this.told(server),
       queue: this.releaseRepository.queue().map(({ requestId, at }) => ({
         requestId,
         label: this.featureRequestService.find(requestId).label,
         at,
         locked: this.locked(requestId, '뺄'),
       })),
-      queueNote: isSet && this.releaseRepository.queue().length ? this.queueNote(release) : undefined,
+      queueNote: this.queueNote(),
       past: this.releaseRepository
         .list()
-        .flatMap(({ id, version, releasedAt }) =>
-          releasedAt ? [{ version, at: releasedAt, features: this.features(id) }] : [],
+        .flatMap((release) =>
+          release.releasedAt
+            ? [{ name: nameOf(release), at: release.releasedAt, features: this.features(release.id) }]
+            : [],
         )
-        .toReversed(),
+        .toSorted((a, b) => b.at - a.at),
       store: this.store(),
     };
   }
@@ -118,37 +136,41 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
         .list()
         .flatMap((release) => this.releaseRepository.items(release.id).map(({ build }) => [build, release])),
     );
-    const isSet = this.releaseRepository.setting()?.app !== undefined;
     return new Map(
-      this.requestBuildRepository.landed().map(({ build, requestId }): [string, RequestRelease] => {
-        const release = releases.get(build);
-        if (release) return [requestId, { offered: false, queued: false, ...this.standing(release) }];
-        const isQueued = queued.has(build);
-        const locked = this.locked(requestId, isQueued ? '뺄' : '배포할');
-        return [
-          requestId,
-          {
-            offered: !isQueued,
-            queued: isQueued,
-            blocked: locked ?? (isSet || isQueued ? undefined : UNSET),
-            text: isQueued ? '다음 배포를 기다려요.' : undefined,
-            stuck: false,
-          },
-        ];
-      }),
+      this.requestBuildRepository
+        .landed()
+        .map(({ build, requestId, serverOnly }): [string, RequestRelease] => {
+          const release = releases.get(build);
+          if (release) return [requestId, { offered: false, queued: false, ...this.standing(release) }];
+          const isQueued = queued.has(build);
+          const locked = this.locked(requestId, isQueued ? '뺄' : '배포할');
+          return [
+            requestId,
+            {
+              offered: !isQueued,
+              queued: isQueued,
+              blocked: locked ?? (isQueued ? undefined : this.unset(serverOnly ? 'server' : 'app')),
+              text: isQueued ? '다음 배포를 기다려요.' : undefined,
+              stuck: false,
+            },
+          ];
+        }),
     );
   }
 
   /** 나갔거나 멈춰서 사람이 알아야 하는 배포예요. */
   ends(): ReleaseEnd[] {
-    return this.releaseRepository.list().flatMap(({ id, version, problem, stagedAt, releasedAt }) => {
+    return this.releaseRepository.list().flatMap((release) => {
+      const { id, problem, stagedAt, releasedAt } = release;
       const at = releasedAt ?? (problem ? stagedAt : undefined);
       if (!at) return [];
-      return [{ version, problem, at, requests: this.releaseRepository.items(id).map(toRequest) }];
+      return [
+        { name: nameOf(release), problem, at, requests: this.releaseRepository.items(id).map(toRequest) },
+      ];
     });
   }
 
-  /** 심사하는 것이 없으면 바로 내고, 있으면 끝날 때까지 기다리게 해요. */
+  /** 심사하는 것이 없거나 서버만 바뀌었으면 바로 내고, 아니면 심사가 끝날 때까지 기다리게 해요. */
   press(requestId: string): ReleaseResponse {
     this.featureRequestService.find(requestId);
     const standing = this.requests().get(requestId);
@@ -169,29 +191,33 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.find();
   }
 
-  /** 멈춘 배포를 다시 제출해요. 올린 앱이 그대로 쓸 만하면 심사에만 다시 내요. */
+  /** 멈춘 배포를 모두 다시 해요. 올린 앱이 그대로 쓸 만하면 심사에만 다시 내요. */
   retry(): ReleaseResponse {
-    const release = this.releaseRepository.current();
-    if (!release?.problem) throw new ConflictException('멈춘 배포가 없어요.');
-    const locked = this.lockedRetry(release);
-    if (locked) throw new ForbiddenException(locked);
-    const queue = this.releaseRepository.queue();
-    if (queue.length) this.rebuild(release, queue);
-    else if (release.stage === 'uploading')
-      this.releaseRepository.restart(release.id, { ...release, build: buildNumber(new Date()) }, []);
-    else this.releaseRepository.stage(release.id, 'processing');
+    const stopped = RELEASE_LANES.flatMap((lane) => this.releaseRepository.current(lane) ?? []).filter(
+      ({ problem }) => problem,
+    );
+    if (!stopped.length) throw new ConflictException('멈춘 배포가 없어요.');
+    const mine = stopped.filter((release) => !this.lockedRetry(release));
+    if (!mine.length) throw new ForbiddenException(this.lockedRetry(stopped[0]));
+    for (const release of mine) {
+      const queue = this.queueOf(release.lane);
+      if (queue.length) this.rebuild(release, queue);
+      else if (release.stage === 'serving' || release.stage === 'uploading') this.restart(release, []);
+      else this.releaseRepository.stage(release.id, 'processing');
+    }
     this.wake();
     return this.find();
   }
 
   async findSetting(): Promise<ReleaseSettingResponse> {
-    const setting = this.releaseRepository.setting();
     const locked = notManager(this.teamService.find(), '배포를 설정할');
-    if (!setting) return { exempt: false, apps: [], locked };
+    const { host, ...setting } = this.releaseRepository.setting() ?? { exempt: false };
+    const found = { ...setting, org: host?.org, server: this.releaseRepository.server()?.url, locked };
+    if (!setting.key) return { ...found, apps: [] };
     try {
-      return { ...setting, apps: await this.appStore.apps(), locked };
+      return { ...found, apps: await this.appStore.apps() };
     } catch (error) {
-      return { ...setting, apps: [], problem: (error as Error).message, locked };
+      return { ...found, apps: [], problem: (error as Error).message };
     }
   }
 
@@ -207,27 +233,52 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (error) {
       throw new ConflictException((error as Error).message);
     }
-    const { app, notes, exempt = false } = this.releaseRepository.setting() ?? {};
-    this.releaseRepository.addSetting({ issuer, key, app, notes, exempt }, actor());
+    const setting = this.releaseRepository.setting() ?? { exempt: false };
+    this.releaseRepository.addSetting({ ...setting, issuer, key }, actor());
+    this.wake();
+    return this.findSetting();
+  }
+
+  /** 토큰은 이은 Mac에만 두고, 여기에는 어느 조직인지만 적어요. */
+  async connectHost(form: unknown): Promise<ReleaseSettingResponse> {
+    const { org, token } = this.managed<HostKey>(form, 'host');
+    if (!ORG.test(org))
+      throw new BadRequestException(
+        '조직은 주소에 나오는 짧은 이름이에요. Fly.io 대시보드의 주소에서 복사해요.',
+      );
+    const setting = this.releaseRepository.setting() ?? { exempt: false };
+    const isMoved = setting.host?.org !== org;
+    if (isMoved && this.releaseRepository.server())
+      throw new ConflictException(
+        '이미 나간 앱이 지금 조직의 서버를 불러서 조직을 바꿀 수 없어요. 토큰만 새로 이을 수 있어요.',
+      );
+    try {
+      await this.appHost.connect({ org, token });
+    } catch (error) {
+      throw new ConflictException((error as Error).message);
+    }
+    const host = isMoved ? { org, app: `app-${randomBytes(8).toString('hex')}` } : setting.host;
+    this.releaseRepository.addSetting({ ...setting, host }, actor());
     this.wake();
     return this.findSetting();
   }
 
   async change(form: unknown): Promise<ReleaseSettingResponse> {
     const wanted = this.managed<{ app: string; notes: string; exempt: boolean }>(form, 'setting');
-    const { apps, problem } = await this.findSetting();
+    const found = await this.findSetting();
+    const { apps, problem } = found;
     const setting = this.releaseRepository.setting();
-    if (!setting || problem) throw new ConflictException(problem ?? '열쇠부터 이어야 해요.');
+    if (!setting?.key || problem) throw new ConflictException(problem ?? '열쇠부터 이어야 해요.');
     const app = apps.find(({ id }) => id === wanted.app);
     if (!app) throw new ConflictException('이은 열쇠로 배포할 수 없는 앱이에요.');
-    if (setting.app && app.id !== setting.app.id && this.releaseRepository.current())
+    if (setting.app && app.id !== setting.app.id && this.releaseRepository.current('app'))
       throw new ConflictException('하고 있는 배포가 끝난 뒤에 앱을 바꿔요.');
     this.releaseRepository.addSetting(
       { ...setting, app, notes: wanted.notes, exempt: wanted.exempt },
       actor(),
     );
     this.wake();
-    return { ...this.releaseRepository.setting()!, apps };
+    return { ...found, app, notes: wanted.notes, exempt: wanted.exempt };
   }
 
   private managed<Form>(form: unknown, name: string): Form {
@@ -240,22 +291,38 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private enqueue(requestId: string, author?: string): void {
-    const { build } = this.requestBuildRepository.landed().findLast((made) => made.requestId === requestId)!;
-    this.releaseRepository.enqueue({ build, requestId }, author);
-    const release = this.releaseRepository.current();
-    // 반려된 것을 고친 기능일 수 있어서, 멈춘 배포와 묶어 바로 다시 내요.
-    if (release?.problem) this.rebuild(release, this.releaseRepository.queue());
+    const made = this.requestBuildRepository.landed().findLast((landed) => landed.requestId === requestId)!;
+    this.releaseRepository.enqueue(made, author);
+    const lane = laneOf(made);
+    const release = this.releaseRepository.current(lane);
+    // 멈춘 까닭을 고친 기능일 수 있어서, 멈춘 배포와 묶어 바로 다시 내요.
+    if (release?.problem) this.rebuild(release, this.queueOf(lane));
     this.wake();
   }
 
-  private rebuild(release: Release, queue: ReleaseItem[]): void {
-    const { commit, items } = this.packed([...queue, ...this.releaseRepository.items(release.id)]);
-    const { version } = release;
-    this.releaseRepository.restart(release.id, { version, commit, build: buildNumber(new Date()) }, items);
+  /** 다음 배포를 기다리는 것 가운데 앱이나 서버의 것이에요. */
+  private queueOf(lane: ReleaseLane): ReleaseItem[] {
+    const lanes = new Map(this.requestBuildRepository.landed().map((made) => [made.build, laneOf(made)]));
+    return this.releaseRepository.queue().filter(({ build }) => lanes.get(build) === lane);
   }
 
-  /** 가장 나중에 합친 것의 커밋에는 그보다 먼저 합친 것도 들어 있어서, 누르지 않았어도 함께 나가는 것으로 봐요. */
-  private packed(wanted: Pick<ReleaseItem, 'build'>[]): { commit: string; items: Landed[] } {
+  private rebuild(release: Release, queue: ReleaseItem[]): void {
+    const { commit, items } = this.packed(release.lane, [
+      ...queue,
+      ...this.releaseRepository.items(release.id),
+    ]);
+    this.restart({ ...release, commit }, items);
+  }
+
+  private restart({ id, lane, version, commit }: Release, items: Landed[]): void {
+    this.releaseRepository.restart(id, { version, commit, build: buildFor(lane) }, items);
+  }
+
+  /**
+   * 가장 나중에 합친 것의 커밋에는 그보다 먼저 합친 것도 들어 있어서, 누르지 않았어도 함께 나가는 것으로 봐요. 서버만
+   * 내보내면 앱이 바뀐 것은 아직 나가지 않아요.
+   */
+  private packed(lane: ReleaseLane, wanted: ReleaseItem[]): { commit: string; items: Landed[] } {
     const builds = new Set(wanted.map(({ build }) => build));
     const landed = this.requestBuildRepository.landed();
     const last = landed.findLastIndex(({ build }) => builds.has(build));
@@ -264,7 +331,9 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     );
     return {
       commit: landed[last].head,
-      items: landed.slice(0, last + 1).filter(({ build }) => !out.has(build)),
+      items: landed
+        .slice(0, last + 1)
+        .filter((made) => !out.has(made.build) && (lane === 'app' || made.serverOnly)),
     };
   }
 
@@ -293,17 +362,68 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 할 수 있는 일을 하나 하고, 바로 이어서 할 일이 있는지 돌려줘요. */
   private async advance(): Promise<boolean> {
+    if (this.mac.away(this.place.id)) return false;
+    return (await this.advanceServer()) || (await this.advanceApp());
+  }
+
+  private async advanceServer(): Promise<boolean> {
+    if (this.unset('server')) return false;
+    const release = this.releaseRepository.current('server');
+    if (release) return !release.problem && this.serve(release);
+    const queue = this.queueOf('server');
+    if (!queue.length) return false;
+    const { commit, items } = this.packed('server', queue);
+    this.releaseRepository.start({ lane: 'server', version: '', build: '', commit }, items);
+    return true;
+  }
+
+  private async advanceApp(): Promise<boolean> {
     const app = this.releaseRepository.setting()?.app;
-    if (!app || this.mac.away(this.place.id)) return false;
-    const release = this.releaseRepository.current();
+    if (!app) return false;
+    const release = this.releaseRepository.current('app');
     if (release && release.stage !== 'reviewing') {
       if (release.problem) return false;
+      if (release.stage === 'serving') return this.serve(release);
       return release.stage === 'uploading' ? this.upload(release, app.id) : this.submit(release, app.id);
     }
-    if (!release && !this.releaseRepository.queue().length) return false;
+    if (!release && !this.queueOf('app').length) return false;
     const versions = await this.look(app.id);
     if (!versions) return false;
     return release ? this.follow(release.id, versions) : this.begin(versions);
+  }
+
+  /** 이 배포의 커밋까지 든 서버를 띄워요. Fly.io를 잇지 않았으면 서버는 두고 앱만 내요. */
+  private async serve({ id, lane, commit }: Release): Promise<boolean> {
+    const host = this.releaseRepository.setting()?.host;
+    try {
+      if (host && !this.isServed(commit)) await this.replaceServer(host, commit);
+    } catch (error) {
+      return this.stopped(id, 'serving', error as Error);
+    }
+    if (lane === 'server') this.releaseRepository.release(id);
+    else this.releaseRepository.stage(id, 'uploading');
+    return true;
+  }
+
+  private async replaceServer(host: ServerHost, commit: string): Promise<void> {
+    const { signal } = this.closed;
+    const before = this.releaseRepository.server();
+    const { api, changed } = await this.appHost.inspect({ commit, since: before?.commit }, signal);
+    const broken = before ? brokenCalls(before.api, api) : [];
+    if (broken.length)
+      throw new Error(
+        `이미 배포한 앱에서 깨지는 곳이 있어서 서버를 올리지 않았어요. 예전 요청도 받게 고친 뒤 다시 배포해요.\n${broken.join('\n')}`,
+      );
+    const url = before && !changed ? before.url : await this.appHost.serve({ ...host, commit }, signal);
+    signal.throwIfAborted();
+    this.releaseRepository.addServer({ commit, url, api });
+  }
+
+  /** 떠 있는 서버에 이 커밋이 들어 있는지예요. 더 나중 것이 떠 있으면 되돌리지 않아요. */
+  private isServed(commit: string): boolean {
+    const heads = this.requestBuildRepository.landed().map(({ head }) => head);
+    const server = this.releaseRepository.server();
+    return server !== undefined && heads.lastIndexOf(server.commit) >= heads.lastIndexOf(commit);
   }
 
   private async look(app: string): Promise<StoreVersion[] | undefined> {
@@ -322,17 +442,17 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private begin(versions: StoreVersion[]): boolean {
-    const queue = this.releaseRepository.queue();
+    const queue = this.queueOf('app');
     if (!queue.length || versions.some(isFlying)) return false;
-    const { commit, items } = this.packed(queue);
-    const made: NewBuild = { version: nextVersion(versions), commit, build: buildNumber(new Date()) };
+    const { commit, items } = this.packed('app', queue);
+    const made: NewBuild = { lane: 'app', version: nextVersion(versions), commit, build: buildFor('app') };
     this.releaseRepository.start(made, items);
     return true;
   }
 
   /** 심사에 낸 버전이 나갔거나 돌아왔는지 봐요. App Store Connect에서 직접 다시 제출한 것도 따라가요. */
   private follow(id: number, versions: StoreVersion[]): boolean {
-    const release = this.releaseRepository.current();
+    const release = this.releaseRepository.current('app');
     // 보는 사이에 사람이 다시 제출했으면 앞의 상태예요.
     if (release?.id !== id || release.stage !== 'reviewing') return true;
     const { version, stagedAt, problem } = release;
@@ -354,8 +474,9 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async upload({ id, version, build, commit }: Release, app: string): Promise<boolean> {
+    const server = this.releaseRepository.setting()?.host && this.releaseRepository.server()?.url;
     try {
-      await this.appStore.upload({ app, version, build, commit }, this.closed.signal);
+      await this.appStore.upload({ app, version, build, commit, server }, this.closed.signal);
     } catch (error) {
       return this.stopped(id, 'uploading', error as Error);
     }
@@ -385,7 +506,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** 끊긴 일은 바로 다시 하고, 하지 못한 일은 까닭을 적고 사람을 기다려요. */
-  private stopped(id: number, stage: 'uploading' | 'processing', error: Error): boolean {
+  private stopped(id: number, stage: ReleaseStage, error: Error): boolean {
     this.closed.signal.throwIfAborted();
     if (error instanceof LostCall) return true;
     this.releaseRepository.stage(id, stage, error.message);
@@ -393,9 +514,9 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private told(release: Release): CurrentRelease {
-    const { id, version, stagedAt } = release;
+    const { id, stagedAt } = release;
     return {
-      version,
+      name: nameOf(release),
       ...this.standing(release),
       since: stagedAt,
       features: this.features(id),
@@ -404,24 +525,43 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** 배포 하나가 지금 어떤지예요. */
-  private standing({ version, stage, stagedAt, problem, releasedAt }: Release): {
+  private standing({ lane, version, stage, stagedAt, problem, releasedAt }: Release): {
     text: string;
     stuck: boolean;
     since?: number;
   } {
-    if (releasedAt) return { text: `${version} 버전으로 App Store에 나갔어요.`, stuck: false };
+    if (releasedAt) {
+      const text = lane === 'server' ? '서버에 배포했어요.' : `${version} 버전으로 App Store에 나갔어요.`;
+      return { text, stuck: false };
+    }
     if (problem) return { text: problem, stuck: true };
     const { state } =
       this.releaseRepository.look()?.versions.find((found) => found.version === version) ?? {};
+    const away = this.mac.away(this.place.id);
     const text = {
-      uploading: this.mac.away(this.place.id) ?? '앱을 빌드해서 App Store Connect에 올려요.',
-      processing: this.mac.away(this.place.id) ?? 'Apple이 올린 빌드를 처리하기를 기다려요.',
+      serving: away ?? (lane === 'server' ? '새 서버를 띄워요.' : '앱을 내기 전에 새 서버를 띄워요.'),
+      uploading: away ?? '앱을 빌드해서 App Store Connect에 올려요.',
+      processing: away ?? 'Apple이 올린 빌드를 처리하기를 기다려요.',
       reviewing: state && isFlying({ version, state }) ? labelOf(state) : '심사에 냈어요.',
     }[stage];
     return { text, stuck: false, since: stagedAt };
   }
 
-  private queueNote(release?: Release): string {
+  /** 아직 이 배포를 할 수 없는 까닭이에요. */
+  private unset(lane: ReleaseLane): string | undefined {
+    const { app, host } = this.releaseRepository.setting() ?? {};
+    if (lane === 'app') return app ? undefined : UNSET;
+    return host ? undefined : UNHOSTED;
+  }
+
+  private queueNote(): string | undefined {
+    if (this.queueOf('app').length) return this.unset('app') ? undefined : this.appQueueNote();
+    if (!this.queueOf('server').length) return undefined;
+    return this.unset('server') ?? this.mac.away(this.place.id) ?? '앞의 일을 마치면 바로 서버에 배포해요.';
+  }
+
+  private appQueueNote(): string {
+    const release = this.releaseRepository.current('app');
     if (release)
       return release.problem
         ? `멈춘 ${release.version} 버전을 다시 제출할 때 함께 내요.`
@@ -468,6 +608,8 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
+const laneOf = ({ serverOnly }: Landed): ReleaseLane => (serverOnly ? 'server' : 'app');
+const nameOf = ({ lane, version }: Release): string => (lane === 'server' ? '서버' : `${version} 버전`);
 const toBuild = ({ build }: ReleaseItem): number => build;
 const toRequest = ({ requestId }: ReleaseItem): string => requestId;
 
@@ -494,10 +636,13 @@ function nextVersion(versions: StoreVersion[]): string {
   return [major, minor + 1, ...rest.map(() => 0)].join('.');
 }
 
-/** `2026.1225.93005`처럼 때마다 커지는 수예요. Apple은 이미 받은 번호를 다시 받지 않아요. */
-const buildNumber = (now: Date): string =>
-  [
+/** `2026.1225.93005`처럼 때마다 커지는 수예요. Apple은 이미 받은 번호를 다시 받지 않아요. 서버에는 붙이지 않아요. */
+function buildFor(lane: ReleaseLane): string {
+  if (lane === 'server') return '';
+  const now = new Date();
+  return [
     now.getUTCFullYear(),
     (now.getUTCMonth() + 1) * 100 + now.getUTCDate(),
     now.getUTCHours() * 10000 + now.getUTCMinutes() * 100 + now.getUTCSeconds(),
   ].join('.');
+}

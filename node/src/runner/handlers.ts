@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAgent } from '../infrastructure/claude/claude.agent.js';
 import { codexAgent } from '../infrastructure/codex/codex.agent.js';
+import { FlyAppHost } from '../infrastructure/remote/app-host/fly-app.host.js';
 import { AppleAppStore } from '../infrastructure/remote/app-store/apple-app.store.js';
 import { flagSourceIn, metricSourceIn } from '../infrastructure/remote/chosen-remote.source.js';
 import { GitAppWorkspace } from '../infrastructure/workspace/git-app-workspace.js';
@@ -63,6 +64,7 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
   const reading = join(copies, 'main');
   const releasing = join(copies, 'release');
   const store = new AppleAppStore(folder, releasing, keys);
+  const host = new FlyAppHost(folder, releasing, keys);
   const folders = { app: folder, reading, copies };
   const agents = { claude: claudeAgent(folders), codex: codexAgent(folders) };
   const inCopy = <Answer>(request: string, work: () => Promise<Answer>): Promise<Answer> =>
@@ -114,5 +116,11 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
       return null;
     },
     'store.submit': (submission, _, signal) => store.submit(submission, signal),
+    'host.connect': async (key) => {
+      await host.connect(key);
+      return null;
+    },
+    'host.inspect': (inspecting, _, signal) => inOrder(releasing, () => host.inspect(inspecting, signal)),
+    'host.serve': (serving, _, signal) => inOrder(releasing, () => host.serve(serving, signal)),
   };
 }

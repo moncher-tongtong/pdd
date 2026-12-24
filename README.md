@@ -298,6 +298,27 @@ DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 
 `.p8` 파일은 서버에 남기지 않고 이은 Mac의 `~/.pdd/keys`에만 둬요. 다른 Mac으로 바꾸면 키를 다시 이어요.
 
+### 앱의 서버 배포하기
+
+앱 저장소의 `Server/`는 고객의 [Fly.io](https://fly.io) 계정에 올려요. 서버의 비용은 그 계정에 나오고 데이터도 거기에 있어요. 프로젝트의 관리자가 한 번 이어요.
+
+1. Fly.io에 가입하고 결제할 카드를 등록해요. 카드가 없으면 Fly.io가 서버를 몇 분 뒤에 꺼요.
+2. Fly.io 대시보드에서 조직을 고르고 **Tokens**에서 토큰을 만들어요.
+3. Nod의 **설정**에 있는 **배포**에서 **앱의 서버를 올릴 Fly.io**를 누르고, 조직 이름과 토큰을 넣어요. 조직 이름은 대시보드의 주소에서 `fly.io/dashboard/` 뒤에 있어요.
+
+토큰도 이은 Mac의 `~/.pdd/keys`에만 둬요. 서버를 한 번 띄운 뒤에는 이미 나간 앱이 그 주소를 불러서 다른 조직으로 옮기지 못해요.
+
+**배포**를 누르면 다음 순서로 나가요.
+
+1. 같은 커밋의 서버를 띄우고 답하는지 봐요. 뜨지 않으면 앞의 서버로 되돌리고 앱도 내지 않아요.
+2. 그 서버의 주소를 넣어 앱을 빌드하고 심사에 내요.
+
+서버만 바뀐 기능은 심사가 필요 없어서 **다음 배포**에서 기다리지 않고 바로 나가요. 앱이 함께 바뀌었으면 앱과 함께 나가요.
+
+이미 나간 앱은 새 서버도 불러요. 예전 앱이 쓰던 요청을 없애거나 칸을 바꾸면 `mise run lint`가 만들 때 막고, 배포하기 전에도 한 번 더 막아요. 이럴 때는 예전 요청을 두고 새 요청을 더해요.
+
+서버는 도쿄에서 한 대로 돌아요. Fly.io에는 서울이 없어요. 데이터는 `/data`의 SQLite 파일에 있고 Fly.io가 날마다 뜬 사본을 14일 동안 둬요. 새로 배포할 때는 한 대를 바꿔 끼우느라 잠깐 끊겨요. 서버가 쓰는 비밀 값은 Fly.io의 그 앱에 **Secrets**로 넣어요.
+
 ### 심사 중에 누른 배포
 
 App Store에는 한 번에 한 버전만 심사에 낼 수 있어요. 심사 중인 버전이 있을 때 누른 것은 **다음 배포**에 쌓이고, 심사가 끝나면 모아서 한 버전으로 바로 내요. 내기 전에는 **빼기**로 뺄 수 있어요.
@@ -313,6 +334,7 @@ App Store에는 한 번에 한 버전만 심사에 낼 수 있어요. 심사 중
 반려되거나 빌드하지 못하면 까닭을 보여 주고 멈춰요. 저절로 다시 내지는 않아요.
 
 - 스토어에 적은 정보가 문제면 App Store Connect에서 고친 뒤 **다시 제출**을 눌러요.
+- 서버가 문제면 고친 기능을 `main`에 합치고 **배포**를 눌러요. Fly.io에 닿지 못했던 것이면 **다시 배포**나 **다시 제출**만 눌러요.
 - 앱이 문제면 고친 기능을 `main`에 합치고 **배포**를 눌러요. 반려된 것과 묶어 같은 버전으로 다시 내요.
 
 ## 일을 맡길 에이전트 고르기
@@ -337,7 +359,7 @@ Codex의 샌드박스는 대화할 때 앱 폴더를 읽기만 하게 하고, �
 - 내가 결정할 일이 올라왔어요.
 - 에이전트가 답을 마쳤어요.
 - 에이전트가 답이나 PRD 정리를 마치지 못하고 멈췄어요.
-- 내가 참여한 기능이 App Store에 나갔거나, 배포가 멈췄어요.
+- 내가 참여한 기능이 App Store나 서버에 나갔거나, 배포가 멈췄어요.
 
 알림을 누르면 그 프로젝트를 보고 있는 창에서 그 일을 하는 자리가 열려요. 그런 창이 없으면 같은 워크스페이스의 창에서 열리고, 그것도 없으면 새 창이 떠요. 앱 아이콘에는 모든 워크스페이스에서 내가 결정할 일을 더한 수가 나와요.
 
@@ -546,18 +568,19 @@ node/src/
 │   ├── notice/                        /api/mute  에이전트가 멈추고 사람을 기다리는 일 가운데 누구에게 무엇을 알릴지 정하고, 알림을 끄게 해요
 │   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
 │   ├── request-deploy/                /api/requests/:id/deploy  만든 것을 어떻게 배포할지 PRD를 확정하기 전에 골라요
-│   ├── release/                       /api/release  배포할 것을 쌓아 두었다가 심사가 비면 모아서 AppStore 포트로 내고, 심사가 어디까지 갔는지 따라가요
+│   ├── release/                       /api/release  배포할 것을 쌓아 두었다가 심사가 비면 모아서 AppStore 포트로 내고, 심사가 어디까지 갔는지 따라가요. 앱의 서버는 AppHost 포트로 먼저 띄워요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
 ├── infrastructure/
 │   ├── github/                        GitHub 포트를 GitHub의 HTTP API로 구현해요
 │   ├── sqlite/                        서버를 다시 띄워도 남아야 하는 것을 SQLite 파일에 둬요
-│   ├── runner/                        Agents, AppWorkspace, AppStore, FlagSource, MetricSource를 이은 Mac에 시켜서 구현해요. 아래의 구현은 러너가 써요
+│   ├── runner/                        Agents, AppHost, AppWorkspace, AppStore, FlagSource, MetricSource를 이은 Mac에 시켜서 구현해요. 아래의 구현은 러너가 써요
 │   ├── agent/                         에이전트를 부르기 전에 볼 것과, 함께 쓰는 지시문을 둬요
 │   ├── claude/                        IdeaWriter, ChatAgent, PrdWriter, BuildAgent를 Mac에 깔린 Claude Code로 구현해요
 │   ├── codex/                         같은 네 가지를 Mac에 깔린 Codex로 구현해요
 │   ├── process/                       명령이 한 줄씩 내놓는 JSON을 읽고, 프로세스가 띄운 자식까지 함께 끝내요
 │   ├── workspace/                     AppWorkspace를 앱 저장소의 git 워크트리와 mise로 구현해요
 │   └── remote/                        FlagSource, MetricSource의 구현을 앱 저장소의 환경 변수를 보고 골라요
+│       ├── app-host/                  AppHost를 Fly.io의 API와 flyctl로 구현해요
 │       ├── app-store/                 AppStore를 App Store Connect API와 앱의 mise 태스크로 구현해요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
@@ -627,9 +650,10 @@ node/src/
 | `PUT /api/requests/:id/deploy` | 승인을 기다리지 않고 배포할지 골라요 |
 | `GET /api/release` | 하고 있는 배포와 다음에 나갈 것, 나간 버전, 마지막으로 본 App Store Connect의 상태를 내놓아요 |
 | `POST`, `DELETE /api/release/requests/:id` | `main`에 합친 기능을 배포에 넣거나 내기 전에 빼요 |
-| `POST /api/release/retry` | 반려됐거나 멈춘 배포를 다시 제출해요 |
+| `POST /api/release/retry` | 반려됐거나 멈춘 배포를 다시 해요 |
 | `GET`, `PUT /api/release/setting` | 배포할 앱과 새로운 기능에 적을 글을 내놓고 바꿔요 |
 | `PUT /api/release/key` | App Store Connect의 열쇠를 이은 Mac에 맡겨요 |
+| `PUT /api/release/host` | 앱의 서버를 올릴 Fly.io의 토큰을 이은 Mac에 맡겨요 |
 | `POST /api/team/members/:id/invite` | 팀에 더한 사람이 들어올 초대 코드를 만들어요 |
 | `GET /api/team/people` | 사람마다 계정과 손님인지를, 관리자에게는 바로 더할 수 있는 사람까지 내놓아요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |

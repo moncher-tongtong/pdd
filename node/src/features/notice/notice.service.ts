@@ -61,10 +61,10 @@ export class NoticeService {
     const team = this.teamService.find();
     const isMine = (id: string): boolean =>
       heldBy(this.featureRequestService.find(id).participants, team).includes(team.me);
-    return this.releaseService.ends().flatMap(({ version, problem, at, requests }): Notice[] => {
+    return this.releaseService.ends().flatMap(({ name, problem, at, requests }): Notice[] => {
       const requestId = requests.find(isMine);
       const kind = problem ? 'release-stopped' : 'released';
-      return requestId ? [{ kind, requestId, title: `버전 ${version}`, body: NOTICE_BODIES[kind], at }] : [];
+      return requestId ? [{ kind, requestId, title: name, body: NOTICE_BODIES[kind], at }] : [];
     });
   }
 

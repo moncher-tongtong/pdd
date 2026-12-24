@@ -1,0 +1,185 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as rest } from 'node:timers/promises';
+import { AppHost } from '../../../features/release/interfaces/app-host.interface.js';
+import type {
+  HostKey,
+  Inspected,
+  Inspecting,
+  Serving,
+} from '../../../features/release/interfaces/app-host.interface.js';
+import { must, run, step } from '../../workspace/command.js';
+import { openRelease } from '../../workspace/reading-copy.js';
+import { KeyFolder } from '../key.folder.js';
+import { FlyApi } from './fly.api.js';
+
+const FLY = 'https://api.machines.dev';
+const siteOf = (app: string): string => `https://${app}.fly.dev`;
+
+const TOKEN = 'fly-token';
+const NO_TOKEN = '이은 Mac에 Fly.io 토큰이 없어요. 설정의 배포에서 Fly.io를 다시 이어요.';
+
+/** 이 Mac에 깔린 것이 무엇이든 확인한 버전만 써요. */
+const FLYCTL = ['mise', 'exec', 'flyctl@0.5.41', '--', 'flyctl'];
+
+/** 앱의 검사(`mise run lint`)가 앞서 배포한 규격과 견주려고 읽는 자리예요. */
+const SERVED_REF = 'refs/nod/server-api';
+
+const WAKE_MS = 3 * 60_000;
+const ASK_MS = 3000;
+
+/** Fly.io에 앱의 서버를 올려요. 이미지는 Fly.io에서 빌드해서 이 Mac에 Docker가 없어도 돼요. */
+export class FlyAppHost extends AppHost {
+  private readonly keys: KeyFolder;
+
+  /** `app`은 앱 저장소, `copy`는 배포할 커밋을 여는 사본, `keys`는 토큰을 두는 폴더예요. */
+  constructor(
+    private readonly app: string,
+    private readonly copy: string,
+    keys: string,
+    private readonly url = FLY,
+    private readonly site = siteOf,
+    private readonly wakeMs = WAKE_MS,
+  ) {
+    super();
+    this.keys = new KeyFolder(keys, NO_TOKEN);
+  }
+
+  async connect({ org, token }: HostKey): Promise<void> {
+    await new FlyApi(token, this.url).checkOrg(org);
+    this.keys.keep(TOKEN, token);
+  }
+
+  async inspect({ commit, since }: Inspecting, signal: AbortSignal): Promise<Inspected> {
+    await openRelease(this.app, this.copy, commit, signal);
+    const same = ['git', 'diff', '--quiet', since ?? commit, commit, '--', 'Server'];
+    const changed = !since || !(await run(same, this.app, signal)).ok;
+    return { api: JSON.parse(await this.readApi(signal)) as Inspected['api'], changed };
+  }
+
+  async serve({ org, app, commit }: Serving, signal: AbortSignal): Promise<string> {
+    const fly = new FlyApi(this.keys.read(TOKEN), this.url);
+    await openRelease(this.app, this.copy, commit, signal);
+    await fly.ensureApp(app, org);
+    const last = await fly.image(app);
+    await this.writeRecipe(app, signal);
+    try {
+      await this.deploy([], signal);
+      await this.wake(app, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      const why = `${(error as Error).message}\n${await this.logs(app, signal)}`;
+      const isReplaced = last !== undefined && (await fly.image(app)) !== last;
+      if (isReplaced) await this.deploy(['--image', last], signal);
+      throw new Error(isReplaced ? `${why}\n앞의 서버로 되돌렸어요.` : why, { cause: error });
+    }
+    await this.keepApi(signal);
+    return this.site(app);
+  }
+
+  private async readApi(signal: AbortSignal): Promise<string> {
+    await step('서버의 패키지를 받지 못했어요.', ['mise', 'run', 'packages'], this.copy, signal);
+    const read = ['mise', 'exec', '--', 'node', 'src/openapi.ts'];
+    return must(read, join(this.copy, 'Server'), signal);
+  }
+
+  private async writeRecipe(app: string, signal: AbortSignal): Promise<void> {
+    const node = (await must(['mise', 'exec', '--', 'node', '--version'], this.copy, signal)).trim();
+    mkdirSync(this.recipe(''), { recursive: true });
+    writeFileSync(this.recipe('fly.toml'), config(app));
+    writeFileSync(this.recipe('Dockerfile'), dockerfile(node.slice(1)));
+    writeFileSync(this.recipe('dockerignore'), 'node_modules\ntest\n**/*.spec.ts\n');
+  }
+
+  /** 인자는 이 컴퓨터의 다른 프로그램도 볼 수 있어서 토큰은 환경 변수로 넘겨요. */
+  private flyctl(): string[] {
+    const withToken = 'FLY_ACCESS_TOKEN=$(cat "$0") FLY_NO_UPDATE_CHECK=1 NO_COLOR=1 exec "$@"';
+    return ['sh', '-c', withToken, this.keys.path(TOKEN), ...FLYCTL];
+  }
+
+  private recipe(file: string): string {
+    return join(this.copy, '.build/server', file);
+  }
+
+  private async deploy(image: string[], signal: AbortSignal): Promise<void> {
+    const recipe = ['--config', this.recipe('fly.toml'), '--dockerfile', this.recipe('Dockerfile')];
+    const deploy = [
+      ...this.flyctl(),
+      'deploy',
+      'Server',
+      ...recipe,
+      '--ignorefile',
+      this.recipe('dockerignore'),
+    ];
+    await step(
+      '서버를 Fly.io에 올리지 못했어요.',
+      [...deploy, '--remote-only', '--ha=false', '--yes', ...image],
+      this.copy,
+      signal,
+    );
+  }
+
+  /** 바깥에서 부른 요청에 서버가 답할 때까지 기다려요. 처음 올린 주소는 퍼지는 데 시간이 걸려요. */
+  private async wake(app: string, signal: AbortSignal): Promise<void> {
+    const until = Date.now() + this.wakeMs;
+    while (!(await isAnswering(this.site(app)))) {
+      if (Date.now() > until) throw new Error('서버를 올렸지만 답하지 않아요.');
+      await rest(ASK_MS, undefined, { signal });
+    }
+  }
+
+  private async logs(app: string, signal: AbortSignal): Promise<string> {
+    const { tail } = await run([...this.flyctl(), 'logs', '--app', app, '--no-tail'], this.copy, signal);
+    return tail;
+  }
+
+  private async keepApi(signal: AbortSignal): Promise<void> {
+    const file = this.recipe('api.json');
+    writeFileSync(file, await this.readApi(signal));
+    const blob = (await must(['git', 'hash-object', '-w', file], this.app, signal)).trim();
+    await must(['git', 'update-ref', SERVED_REF, blob], this.app, signal);
+  }
+}
+
+/** 앱의 서버는 모르는 주소에도 JSON으로 답해요. 뜨지 않았으면 Fly.io가 502나 503으로 답해요. */
+async function isAnswering(site: string): Promise<boolean> {
+  try {
+    const { status } = await fetch(site, { signal: AbortSignal.timeout(ASK_MS) });
+    return status < 500;
+  } catch {
+    return false;
+  }
+}
+
+const dockerfile = (node: string): string => `FROM node:${node}-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY . .
+RUN npm ci --omit=dev --no-audit --no-fund
+CMD ["node", "src/main.ts"]
+`;
+
+/** SQLite 파일 하나를 함께 쓸 수 없어서 기계는 하나만 켜 둬요. Fly.io에는 서울이 없어서 가장 가까운 도쿄에 둬요. */
+const config = (app: string): string => `app = "${app}"
+primary_region = "nrt"
+
+[env]
+PORT = "8080"
+DATABASE = "/data/server.db"
+
+[[mounts]]
+source = "data"
+destination = "/data"
+initial_size = "1GB"
+snapshot_retention = 14
+
+[http_service]
+internal_port = 8080
+force_https = true
+auto_stop_machines = "off"
+min_machines_running = 1
+
+[[vm]]
+size = "shared-cpu-1x"
+memory = "512mb"
+`;

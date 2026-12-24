@@ -106,14 +106,23 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     });
   }
 
-  finish(id: number, { problem, held, merged }: Pick<Build, 'problem' | 'held' | 'merged'>): void {
+  finish(
+    id: number,
+    {
+      problem,
+      held,
+      merged,
+      serverOnly = false,
+    }: Pick<Build, 'problem' | 'held' | 'merged'> & Partial<Pick<Landed, 'serverOnly'>>,
+  ): void {
     const now = Date.now() / 1000;
     this.database.run(
-      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ? WHERE id = ?',
+      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, server_only = ? WHERE id = ?',
       now,
       problem ?? null,
       held ?? null,
       merged ? now : null,
+      Number(serverOnly),
       id,
     );
   }
@@ -163,11 +172,14 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
 
   landed(): Landed[] {
     return this.database
-      .all('SELECT id, request_id, head FROM build WHERE merged_at IS NOT NULL ORDER BY merged_at, id')
+      .all(
+        'SELECT id, request_id, head, server_only FROM build WHERE merged_at IS NOT NULL ORDER BY merged_at, id',
+      )
       .map((row) => ({
         build: row.id as number,
         requestId: row.request_id as string,
         head: row.head as string,
+        serverOnly: row.server_only === 1,
       }));
   }
 

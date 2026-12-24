@@ -4,6 +4,12 @@ import type { IdeaSource } from '../features/idea/interfaces/idea-writer.interfa
 import type { RemoteFlagState } from '../features/remote-flag/interfaces/flag-source.interface.js';
 import type { StoreApp, StoreVersion } from '../features/release/entities/release.entity.js';
 import type {
+  HostKey,
+  Inspected,
+  Inspecting,
+  Serving,
+} from '../features/release/interfaces/app-host.interface.js';
+import type {
   StoreKey,
   Submission,
   Submitted,
@@ -63,6 +69,10 @@ export interface Calls {
   'store.versions': Exchange<{ app: string }, StoreVersion[]>;
   'store.upload': Exchange<Upload, null>;
   'store.submit': Exchange<Submission, Submitted>;
+  'host.connect': Exchange<HostKey, null>;
+  'host.inspect': Exchange<Inspecting, Inspected>;
+  /** 답은 띄운 서버의 주소예요. */
+  'host.serve': Exchange<Serving, string>;
 }
 
 export type CallKind = keyof Calls;

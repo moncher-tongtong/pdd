@@ -1,5 +1,6 @@
 import { existsSync, rmSync } from 'node:fs';
 import { must, run } from './command.js';
+import { bringLocalSettings } from './git-app-workspace.js';
 
 const MAIN = 'refs/heads/main';
 
@@ -29,4 +30,19 @@ export async function checkOut(
   // 앱 저장소를 옮기면 사본이 저장소를 찾지 못해요.
   rmSync(copy, { recursive: true, force: true });
   await must([...GIT, 'worktree', 'add', '--quiet', '--force', '--detach', copy, commit], app, signal);
+}
+
+/** 배포할 `commit`을 `copy`에 열고 앱의 도구를 받아요. 사람이 합친 것만 내놓게 `main`에 없는 커밋은 열지 않아요. */
+export async function openRelease(
+  app: string,
+  copy: string,
+  commit: string,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!(await run(['git', 'merge-base', '--is-ancestor', commit, 'main'], app, signal)).ok)
+    throw new Error('이은 Mac의 앱 폴더에 있는 `main`에 배포할 커밋이 없어요. 앱 폴더를 최신으로 맞춰요.');
+  await checkOut(app, copy, commit, signal);
+  bringLocalSettings(app, copy);
+  await must(['mise', 'trust'], copy, signal);
+  await must(['mise', 'install'], copy, signal);
 }

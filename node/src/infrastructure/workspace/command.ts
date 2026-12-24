@@ -33,6 +33,17 @@ export async function run([command, ...args]: string[], cwd: string, signal: Abo
   };
 }
 
+/** 사람이 시킨 일이 실패하면 `problem`과 출력을 까닭으로 던져요. */
+export async function step(
+  problem: string,
+  command: string[],
+  cwd: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const { ok, tail } = await run(command, cwd, signal);
+  if (!ok) throw new Error(`${problem}\n${tail}`);
+}
+
 /** 실패하면 안 되는 명령을 돌려 stdout을 돌려줘요. */
 export async function must(command: string[], cwd: string, signal: AbortSignal): Promise<string> {
   const { ok, stdout, tail } = await run(command, cwd, signal);

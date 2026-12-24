@@ -1,6 +1,8 @@
 import type {
+  AppServer,
   Release,
   ReleaseItem,
+  ReleaseLane,
   ReleaseSetting,
   ReleaseStage,
   StoreLook,
@@ -59,8 +61,8 @@ export class SqliteReleaseRepository extends ReleaseRepository {
       .map(itemIn);
   }
 
-  current(): Release | undefined {
-    const [row] = this.database.all('SELECT * FROM release WHERE released_at IS NULL');
+  current(lane: ReleaseLane): Release | undefined {
+    const [row] = this.database.all('SELECT * FROM release WHERE released_at IS NULL AND lane = ?', lane);
     return row && releaseIn(row);
   }
 
@@ -74,21 +76,22 @@ export class SqliteReleaseRepository extends ReleaseRepository {
       .map(itemIn);
   }
 
-  start({ version, build, commit }: NewBuild, items: Item[]): void {
+  start({ lane, version, build, commit }: NewBuild, items: Item[]): void {
     this.database.atomically(() => {
       this.database.run(
-        'INSERT INTO release (version, build, head, stage, staged_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO release (lane, version, build, head, stage, staged_at) VALUES (?, ?, ?, ?, ?, ?)',
+        lane,
         version,
         build,
         commit,
-        'uploading',
+        'serving',
         Date.now() / 1000,
       );
-      this.take(this.current()!.id, items);
+      this.take(this.current(lane)!.id, items);
     });
   }
 
-  restart(id: number, { version, build, commit }: NewBuild, items: Item[]): void {
+  restart(id: number, { version, build, commit }: Omit<NewBuild, 'lane'>, items: Item[]): void {
     this.database.atomically(() => {
       this.database.run(
         'UPDATE release SET version = ?, build = ?, head = ? WHERE id = ?',
@@ -97,7 +100,7 @@ export class SqliteReleaseRepository extends ReleaseRepository {
         commit,
         id,
       );
-      this.stage(id, 'uploading');
+      this.stage(id, 'serving');
       this.take(id, items);
     });
   }
@@ -117,6 +120,27 @@ export class SqliteReleaseRepository extends ReleaseRepository {
       'UPDATE release SET released_at = ?, problem = NULL WHERE id = ?',
       Date.now() / 1000,
       id,
+    );
+  }
+
+  addServer({ commit, url, api }: AppServer): void {
+    this.database.run(
+      'INSERT INTO release_server (created_at, head, url, api) VALUES (?, ?, ?, ?)',
+      Date.now() / 1000,
+      commit,
+      url,
+      JSON.stringify(api),
+    );
+  }
+
+  server(): AppServer | undefined {
+    const [row] = this.database.all('SELECT * FROM release_server ORDER BY id DESC LIMIT 1');
+    return (
+      row && {
+        commit: row.head as string,
+        url: row.url as string,
+        api: JSON.parse(row.api as string) as AppServer['api'],
+      }
     );
   }
 
@@ -144,6 +168,7 @@ const itemIn = (row: Row): ReleaseItem => ({
 
 const releaseIn = (row: Row): Release => ({
   id: row.id as number,
+  lane: row.lane as ReleaseLane,
   version: row.version as string,
   build: row.build as string,
   commit: row.head as string,

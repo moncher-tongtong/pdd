@@ -36,10 +36,14 @@ case "$*" in
     for setting; do case "$setting" in
       MARKETING_VERSION=*) version=\${setting#*=} ;;
       CURRENT_PROJECT_VERSION=*) build=\${setting#*=} ;;
+      SERVER_URL=*) [ -f OwnServer.swift ] || SERVER=\${setting#*=} ;;
     esac; done
-    mkdir -p "$4"
+    contents="$4/Products/Applications/Shop.app"
+    [ "$APP_SDK" = macosx ] && contents="$contents/Contents"
+    mkdir -p "$contents"
+    printf %s "$SERVER" > "$contents/Info.plist"
     cat > "$4/Info.plist" <<P
-{"ApplicationProperties":{"CFBundleIdentifier":"$BUNDLE","CFBundleShortVersionString":"$version","CFBundleVersion":"$build"}}
+{"ApplicationProperties":{"CFBundleIdentifier":"$BUNDLE","CFBundleShortVersionString":"$version","CFBundleVersion":"$build","ApplicationPath":"Applications/Shop.app"}}
 P
     ;;
 esac
@@ -157,13 +161,14 @@ describe('이은 Mac의 App Store Connect', () => {
     // `plutil`이 없는 CI에서도 돌게, 보관본에서 앱의 것만 꺼내요.
     writeFileSync(
       join(home, 'plutil'),
-      '#!/bin/sh\nfor to; do :; done\nsed \'s/^{"ApplicationProperties"://; s/}$//\' "$to"\n',
+      '#!/bin/sh\nfor to; do :; done\n[ "$2" = ServerURL ] && exec cat "$to"\nsed \'s/^{"ApplicationProperties"://; s/}$//\' "$to"\n',
       { mode: 0o755 },
     );
     vi.stubEnv('PATH', `${home}${delimiter}${process.env.PATH}`);
     vi.stubEnv('CALLS', join(home, 'calls'));
     vi.stubEnv('APP_SDK', 'iphonesimulator');
     vi.stubEnv('BUNDLE', 'com.example.shop');
+    vi.stubEnv('SERVER', 'https://api.example.com');
     app = join(home, 'app');
     mkdirSync(app);
     git('init', '--quiet', '-b', 'main');
@@ -235,6 +240,21 @@ describe('이은 Mac의 App Store Connect', () => {
     await expect(upload(commit('Broken.swift'))).rejects.toThrow('앱을 빌드하지 못했어요.\n빌드가 깨졌어요');
     await expect(upload(commit('OldApp.swift'))).rejects.toThrow('0.0.4까지의 앱 고치기');
     expect(calls().some((call) => call.startsWith('xcodebuild'))).toBe(false);
+  });
+
+  it('올린 서버의 주소를 앱에 넣고, 개발용 주소가 든 앱은 올리지 않아요', async () => {
+    vi.stubEnv('SERVER', 'http://127.0.0.1:8787');
+    const server = 'https://app-0123456789abcdef.fly.dev';
+    const at = commit('App.swift');
+    await expect(upload(at)).rejects.toThrow('앱이 부를 서버가 없어요');
+    for (const sdk of ['iphonesimulator', 'macosx']) {
+      vi.stubEnv('APP_SDK', sdk);
+      await store.upload({ ...uploading(at), server }, signal);
+    }
+    await expect(store.upload({ ...uploading(commit('OwnServer.swift')), server }, signal)).rejects.toThrow(
+      '0.0.4까지의 앱 고치기',
+    );
+    expect(calls().filter((call) => call.startsWith('xcodebuild'))).toHaveLength(2);
   });
 
   it('처리한 빌드를 새 버전에 붙여 심사에 내요', async () => {

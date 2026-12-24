@@ -33,6 +33,9 @@ export const WAITS: Record<CallKind, boolean> = {
   'store.versions': false,
   'store.upload': true,
   'store.submit': true,
+  'host.connect': false,
+  'host.inspect': true,
+  'host.serve': true,
 };
 
 export const RUNNER_SPECS: Specs = {

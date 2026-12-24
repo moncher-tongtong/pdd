@@ -82,17 +82,17 @@ describe('알릴 일', () => {
 
   it('내가 참여한 기능이 나가거나 멈추면 배포마다 한 번 알려요', () => {
     const ends = [
-      { version: '1.0.0', at: 3, requests: ['theirs', 'a', 'a'] },
-      { version: '1.1.0', at: 4, problem: '반려됐어요', requests: ['a'] },
-      { version: '1.2.0', at: 5, requests: ['theirs'] },
+      { name: '1.0.0 버전', at: 3, requests: ['theirs', 'a', 'a'] },
+      { name: '1.1.0 버전', at: 4, problem: '반려됐어요', requests: ['a'] },
+      { name: '1.2.0 버전', at: 5, requests: ['theirs'] },
     ];
     expect(noticing({ ends }).find().notices).toEqual([
-      { kind: 'released', requestId: 'a', title: '버전 1.0.0', body: 'App Store에 나갔어요.', at: 3 },
+      { kind: 'released', requestId: 'a', title: '1.0.0 버전', body: '배포했어요.', at: 3 },
       {
         kind: 'release-stopped',
         requestId: 'a',
-        title: '버전 1.1.0',
-        body: '배포가 멈췄어요. 까닭을 보고 다시 제출해야 해요.',
+        title: '1.1.0 버전',
+        body: '배포가 멈췄어요. 까닭을 보고 다시 배포해야 해요.',
         at: 4,
       },
     ]);

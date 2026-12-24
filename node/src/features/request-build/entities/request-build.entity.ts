@@ -40,6 +40,8 @@ export interface Landed {
   requestId: string;
   /** 합친 `main`의 커밋이에요. */
   head: string;
+  /** 앱은 그대로고 앱의 서버만 바뀌었는지예요. */
+  serverOnly: boolean;
 }
 
 /** 만들면서 바뀐 파일 하나예요. */

@@ -19,7 +19,7 @@ import { heldBy, TeamService } from '../team/team.service.js';
 import type { BuildTaskKind, Task } from '../task/entities/task.entity.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_DECISIONS, BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
-import type { Build, BuildOutcome, BuildStep, Made } from './entities/request-build.entity.js';
+import type { Build, BuildOutcome, BuildStep, FileChange, Made } from './entities/request-build.entity.js';
 import { AppWorkspace, branchOf } from './interfaces/app-workspace.interface.js';
 import type { MappedCopy } from './interfaces/app-workspace.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
@@ -327,7 +327,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       this.assertSettled(running);
       if (!running.range || running.unfixed) await this.build(running, prd, false);
       const { held, merged } = await this.land(running, prd);
-      this.requestBuildRepository.finish(id, { held, merged });
+      const serverOnly = merged && isServerOnly(this.requestBuildRepository.changes(requestId));
+      this.requestBuildRepository.finish(id, { held, merged, serverOnly });
       if (merged) this.landed.next(requestId);
     } catch (error) {
       const isMoved = abort.signal.reason === MOVED;
@@ -485,6 +486,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     running.doing = { kind: step.kind, text: step.text };
   }
 }
+
+/** 앱의 화면과 상관없는 제품 정의와 문서는 함께 바뀌어도 돼요. */
+const isServerOnly = (files: FileChange[]): boolean =>
+  files.some(({ path }) => path.startsWith('Server/')) &&
+  files.every(({ path, was = path }) => [path, was].every((name) => /^(Server|product)\/|\.md$/.test(name)));
 
 const joined = (...texts: (string | undefined)[]): string => texts.filter(Boolean).join('\n\n');
 
