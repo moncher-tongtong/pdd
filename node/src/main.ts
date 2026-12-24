@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { check } from './cli/check.js';
+import { client } from './cli/client.js';
 import { init } from './cli/init.js';
 import { invite } from './cli/invite.js';
 import { openapi } from './cli/openapi.js';
@@ -12,6 +13,7 @@ const commands: Record<string, (args: string[]) => Promise<number>> = {
   check,
   invite,
   openapi,
+  client,
 };
 
 async function run(name: string, args: string[]): Promise<number> {

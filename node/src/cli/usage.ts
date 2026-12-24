@@ -10,7 +10,8 @@ const USAGE = `쓰는 법:
   pdd check <제품 정의> [구조]                 코드와 맵이 맞는지 봐요. 구조를 주지 않으면 표준 입력에서 읽어요
   pdd invite                                   비밀번호를 잊었을 때 서버를 띄운 사람이 다시 정할 초대 코드를 만들어요
   pdd openapi [--server]                       프로젝트가 받고 내놓는 것을 OpenAPI로 적어 내놓아요. --server를 주면
-                                               로그인과 프로젝트의 목록처럼 서버 전체의 것을 적어요`;
+                                               로그인과 프로젝트의 목록처럼 서버 전체의 것을 적어요
+  pdd client <OpenAPI 파일> <폴더>             앱의 서버가 적은 규격에서 앱이 부를 Swift 코드를 만들어요`;
 
 export function usage(problem?: string): number {
   console.error(problem ? `${problem}\n\n${USAGE}` : USAGE);
