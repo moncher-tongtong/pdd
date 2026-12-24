@@ -2,11 +2,13 @@ import SwiftUI
 import Testing
 #if os(macOS)
 import AppKit
+import ScreenCaptureKit
 #else
 import UIKit
 #endif
 
-/// 화면 하나를 이미지로 남길 방법이에요. 시트는 뜨지 않으니 시트에 든 뷰를 바로 넣어요.
+/// 화면 하나를 이미지로 남길 방법이에요. 맥에서는 뷰가 띄운 시트, 알림, 팝오버도 함께 찍혀요. iPhone에서는 시트에 든 뷰를 바로
+/// 넣어요.
 struct Shot: Sendable, CustomTestStringConvertible {
   let id: String
   private let image: @MainActor @Sendable () async throws -> Data?
@@ -30,25 +32,54 @@ struct Shot: Sendable, CustomTestStringConvertible {
   }
 
   #if os(macOS)
+  /// 유리와 시트는 창 서버가 그려서 `cacheDisplay`로는 빈칸만 남아요. 그래서 창 서버가 그린 자기 창을 받아요. 자기 창이라 화면 기록
+  /// 권한이 없어도, 화면이 잠겨 있어도 돼요.
   @MainActor
   private static func image(of screen: some View, size: CGSize) async throws -> Data? {
     let window = NSWindow(
       contentRect: CGRect(origin: .zero, size: size),
-      styleMask: [.titled],
+      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
       backing: .buffered,
       defer: false,
     )
     window.isReleasedWhenClosed = false
+    window.animationBehavior = .none
     window.contentView = NSHostingView(rootView: screen)
     window.orderBack(nil)
-    defer { window.close() }
+    // 창을 닫기만 하면 뷰가 남아서 그 `.task`가 다음 테스트까지 돌아요.
+    defer {
+      for layer in window.sheets + (window.childWindows ?? []) + [window] {
+        layer.contentView = nil
+      }
+      window.close()
+    }
     try await Task.sleep(for: .milliseconds(300))
-    guard
-      let frame = window.contentView?.superview,
-      let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)
+    if !window.sheets.isEmpty || window.childWindows?.isEmpty == false {
+      // 시트와 팝오버는 떠오르는 데 0.6초쯤 걸려요.
+      try await Task.sleep(for: .milliseconds(700))
+    }
+    let windows = try await SCShareableContent.currentProcess.windows
+    guard let shown = windows.first(where: { Int($0.windowID) == window.windowNumber })
     else { return nil }
-    frame.cacheDisplay(in: frame.bounds, to: bitmap)
-    return bitmap.representation(using: .png, properties: [:])
+    return try await NSBitmapImageRep(cgImage: capture(shown, triesLeft: 5))
+      .representation(using: .png, properties: [:])
+  }
+
+  /// 같은 앱의 테스트가 여러 곳에서 함께 돌면 가끔 오류 -3811로 실패하고 잠시 뒤에는 다시 돼요.
+  @MainActor
+  private static func capture(_ window: SCWindow, triesLeft: Int) async throws -> CGImage {
+    let configuration = SCScreenshotConfiguration()
+    configuration.showsCursor = false
+    do {
+      let output = try await SCScreenshotManager.captureScreenshot(
+        contentFilter: SCContentFilter(desktopIndependentWindow: window),
+        configuration: configuration,
+      )
+      return try #require(output.sdrImage)
+    } catch where triesLeft > 0 {
+      try await Task.sleep(for: .milliseconds(200))
+      return try await capture(window, triesLeft: triesLeft - 1)
+    }
   }
   #else
   @MainActor
