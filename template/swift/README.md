@@ -43,7 +43,7 @@ mise run serve
 
 ## 처음 들어 있는 것
 
-`Features/Hello`와 `Server/src/features/hello`는 앱과 서버, 테스트, 화면 이미지, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들 때 지워요. 지울 때는 `Server/src/app.ts`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `Tests/Sources/Shots.swift`, `product/map.json`에서도 함께 빼요. `Tests/Sources/HelloTests.swift`도 지우고 `Server/migrations`의 파일은 남겨 둬요.
+`Features/Hello`와 `Server/src/features/hello`는 앱과 서버, 테스트, 화면 이미지, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들 때 지워요. 지울 때는 `Server/src/app.ts`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `Tests/Sources/Shots.swift`, `Tests/Sources/FirstScreenTests.swift`, `product/map.json`에서도 함께 빼요. `Tests/Sources/HelloTests.swift`도 지우고 `Server/migrations`의 파일은 남겨 둬요.
 
 첫 기능이 서버를 쓰지 않으면 `App/Sources/URL+Server.swift`도 지워요.
 

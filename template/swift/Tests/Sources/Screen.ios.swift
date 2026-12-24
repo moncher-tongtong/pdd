@@ -154,6 +154,19 @@ final class Screen {
     }
   }
 
+  /// 내용이 하나라도 나올 때까지 잠시 기다려요. 사이드바, 막대, 위에 뜬 시트에 있는 글자는 내용이 아니에요.
+  func showsContent(line: Int = #line) async throws {
+    self.line = line
+    try await retry {
+      let choosers = choosers
+      let content = window.rootViewController?.viewIfLoaded.map(items) ?? []
+      let isShown = content.contains { item in
+        item.shownTexts.contains { !$0.isEmpty } && !choosers.contains { $0.contains(item.frame) }
+      }
+      guard isShown else { throw problem("고를 것만 있고 내용이 비었어요.") }
+    }
+  }
+
   /// 버튼이나 칸이 있지만 꺼져 있을 때까지 잠시 기다려요.
   func disables(_ label: String, in row: String? = nil, line: Int = #line) async throws {
     self.line = line
@@ -230,6 +243,14 @@ extension Screen {
   }
 
   private var items: [Item] {
+    var front = window.rootViewController
+    while let next = front?.presentedViewController {
+      front = next
+    }
+    return front?.viewIfLoaded.map(items) ?? []
+  }
+
+  private func items(in view: UIView) -> [Item] {
     var items = [Item]()
     func read(_ object: NSObject, in cell: UICollectionViewCell?, _ scroll: UIScrollView?) {
       let view = object as? UIView
@@ -254,14 +275,34 @@ extension Screen {
         read(child, in: cell, scroll)
       }
     }
-    var front = window.rootViewController
-    while let next = front?.presentedViewController {
-      front = next
-    }
-    if let view = front?.viewIfLoaded {
-      read(view, in: nil, nil)
-    }
+    read(view, in: nil, nil)
     return items
+  }
+
+  /// 볼 것을 고르는 막대와 사이드바의 자리예요.
+  private var choosers: [CGRect] {
+    func bars(in view: UIView) -> [UIView] {
+      view is UINavigationBar || view is UITabBar ? [view] : view.subviews.flatMap(bars)
+    }
+    func sidebars(in controller: UIViewController) -> [UIView] {
+      let split = (controller as? UISplitViewController).flatMap { $0.isCollapsed ? nil : $0 }
+      let columns = [UISplitViewController.Column.primary, .supplementary]
+        .compactMap { split?.viewController(for: $0)?.viewIfLoaded }
+      return columns + controller.children.flatMap(sidebars)
+    }
+    /// 아래 도구 막대는 따로 그린 뷰라 타입으로 찾을 수 없어요. 화면이 그 막대를 피하려고 비워 둔 자리로 찾아요.
+    func toolbars(in controller: UIViewController) -> [CGRect] {
+      let navigation = controller as? UINavigationController
+      let shown = navigation?.isToolbarHidden == false ? navigation?.topViewController : nil
+      let place = shown?.viewIfLoaded.map { view in
+        let frame = view.convert(view.bounds, to: nil)
+        return frame.divided(atDistance: view.safeAreaInsets.bottom, from: .maxYEdge).slice
+      }
+      return [place].compactMap(\.self) + controller.children.flatMap(toolbars)
+    }
+    guard let root = window.rootViewController else { return [] }
+    return (bars(in: window) + sidebars(in: root)).map { $0.convert($0.bounds, to: nil) }
+      + toolbars(in: root)
   }
 
   private func find(

@@ -175,6 +175,21 @@ final class Screen {
     guard isGone != nil else { throw problem("‘\(text)’ 글자가 사라지지 않았어요.") }
   }
 
+  /// 내용이 하나라도 나올 때까지 잠시 기다려요. 사이드바, 도구 막대, 위에 뜬 시트에 있는 글자는 내용이 아니에요.
+  func showsContent(line: Int = #line) async throws {
+    self.line = line
+    let hasContent = await wait { () -> Bool? in
+      guard let content = self.window.contentView else { return nil }
+      let sidebars = Self.sidebars(in: content)
+        .map { self.window.convertToScreen($0.convert($0.bounds, to: nil)) }
+      let isShown = self.elements(under: content, in: self.window).contains { one in
+        !one.texts.isEmpty && !sidebars.contains { $0.contains(one.frame) }
+      }
+      return isShown ? true : nil
+    }
+    guard hasContent != nil else { throw problem("고를 것만 있고 내용이 비었어요.") }
+  }
+
   /// 단추나 입력 칸이 있지만 꺼져 있을 때까지 잠시 기다려요.
   func disables(_ label: String, in row: String? = nil, line: Int = #line) async throws {
     self.line = line
@@ -203,11 +218,21 @@ final class Screen {
     })
   }
 
+  private static func sidebars(in view: NSView) -> [NSView] {
+    let split = (view as? NSSplitView)?.delegate as? NSSplitViewController
+    let items = split?.splitViewItems.filter { $0.behavior == .sidebar } ?? []
+    return items.map(\.viewController.view) + view.subviews.flatMap(sidebars)
+  }
+
   private var front: [Element] {
     elements(in: layers.last ?? window)
   }
 
   private func elements(in window: NSWindow) -> [Element] {
+    elements(under: window, in: window)
+  }
+
+  private func elements(under root: AnyObject, in window: NSWindow) -> [Element] {
     var found = [Element]()
     func visit(_ node: AnyObject, _ row: Row?) {
       if let table = node as? NSOutlineView {
@@ -229,7 +254,7 @@ final class Screen {
         visit(child.node, row)
       }
     }
-    visit(window, nil)
+    visit(root, nil)
     return found
   }
 
