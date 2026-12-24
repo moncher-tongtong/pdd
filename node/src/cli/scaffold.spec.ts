@@ -52,6 +52,17 @@ describe('init', () => {
     );
   });
 
+  it('화면을 누르는 도구는 앱이 도는 기기의 것만 적어요', async () => {
+    const screen = async (platform: 'mac' | 'ios'): Promise<string> => {
+      const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+      const { written } = await init(TEMPLATE, into, { ...NAMES, platform });
+      expect(written.filter((path) => /\/Screen\b/.test(path))).toEqual(['Tests/Sources/Screen.swift']);
+      return readFileSync(join(into, 'Tests/Sources/Screen.swift'), 'utf8');
+    };
+    expect(await screen('mac')).toContain('import AppKit');
+    expect(await screen('ios')).toContain('import UIKit');
+  });
+
   it('git 훅은 실행할 수 있게 적어요', async () => {
     const into = mkdtempSync(join(tmpdir(), 'pdd-'));
     await init(TEMPLATE, into, NAMES);

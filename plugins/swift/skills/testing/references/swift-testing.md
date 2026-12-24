@@ -5,29 +5,31 @@
 ## 입력만 다른 경우
 
 ```swift
-@Test(arguments: [("", false), ("바다", true)])
-func `제목이 있어야 저장할 수 있어요`(title: String, canSave: Bool) {
-  let model = EditorModel(library: FakePhotoLibrary())
-  model.title = title
-  #expect(model.canSave == canSave)
+@Test(arguments: ["", "  "])
+func `제목이 비었으면 저장할 수 없어요`(title: String) async throws {
+  let screen = Screen(EditorView(model: EditorModel(library: FakePhotoLibrary())))
+  try await screen.type(title, into: "제목")
+  try await screen.disables("저장")
 }
 ```
 
 ## 비동기와 실패
 
-모델의 `async` 메서드는 그대로 `await`해요. `Task.sleep`으로 끝나기를 기다리지 않아요.
+`Screen`의 `shows`와 `hides`가 화면이 바뀔 때까지 기다려요. `Task.sleep`으로 기다리지 않아요.
 
 ```swift
 @Test
-func `저장하지 못하면 다시 시도할 수 있어요`() async throws {
+func `저장하지 못하면 까닭이 보이고 다시 시도할 수 있어요`() async throws {
   let library = FakePhotoLibrary()
   library.saveError = CocoaError(.fileWriteOutOfSpace)
-  let model = EditorModel(library: library)
+  let screen = Screen(EditorView(model: EditorModel(library: library)))
 
-  await model.save()
+  try await screen.press("저장")
+  try await screen.shows("저장 공간이 모자라요")
 
-  let failure = try #require(model.failure)
-  #expect(failure.canRetry)
+  library.saveError = nil
+  try await screen.press("다시 시도")
+  try await screen.shows("저장했어요")
 }
 ```
 

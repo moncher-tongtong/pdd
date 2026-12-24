@@ -56,7 +56,7 @@
       "id": "hello-on-ask",
       "targets": ["say-hello"],
       "text": "사용자가 인사를 청하면 인사말을 볼 수 있어요.",
-      "tests": ["HelloButtonModelTests/인사하면 인사말이 보여요"]
+      "tests": ["HelloTests/인사하면 인사말이 보여요"]
     },
     {
       "id": "hello-counted",

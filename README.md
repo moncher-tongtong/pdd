@@ -67,9 +67,9 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 | 자리 | 무엇 |
 |---|---|
 | `Project.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
-| `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
+| `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
 | `Server/` | 앱이 부르는 서버예요. Hono와 SQLite로 만들었고 서버의 규격에서 앱의 `Api` 모듈이 만들어져요 |
-| `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하고 화면의 이미지를 남기는 테스트예요 |
+| `Tests/Sources/` | 화면을 띄워 눌러 보는 예시 테스트예요. 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하고 화면의 이미지를 남기는 테스트도 있어요 |
 | `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
 | `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `mise run start`가 켜요 |
 | `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
@@ -354,6 +354,7 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 |---|---|
 | 이름이 `dot-`으로 시작하는 파일과 폴더 | `.`으로 시작해요 |
 | 이름이 `.tmpl`로 끝나는 파일 | `.tmpl`을 떼요 |
+| 이름이 `.mac.swift`나 `.ios.swift`로 끝나는 파일 | 앱이 도는 기기의 것만 `.swift`로 깔려요 |
 | `__NAME__` | 앱 이름 |
 | `__BUNDLE__` | 번들 ID의 앞부분 |
 | `__PDD_VERSION__` | `pdd init`을 돌린 PDD의 버전. 앱은 같은 버전의 `pdd`, 스캐너, 플러그인을 받아요 |
