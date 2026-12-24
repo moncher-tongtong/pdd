@@ -16,13 +16,22 @@ run = [
   "swift build -c release --package-path local/scanner/swift/codemap --scratch-path .build/codemap -q",
 ]
 
+[tasks.dev]
+description = "서버를 빌드해 127.0.0.1:3000에 띄우고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더를 주면 그 앱을 맡아요. 데이터는 .build/dev에 둬요."
+# 폴더를 명령을 부른 자리에서 찾게 해요.
+dir = "{{cwd}}"
+run = [
+  "npm --prefix '{{config_root}}/node' run --silent build",
+  "node '{{config_root}}/node/dist/dev/main.js'",
+]
+
 [tasks.pack]
 description = "앱 저장소가 받을 `pdd`와 `codemap`을 하나로 묶어요. 빌드한 뒤에 돌려요. 만든 것은 .build/pdd-<버전>-macos-arm64.tar.gz 이에요."
 run = """
 set -e
 rm -rf .build/pdd
 mkdir -p .build/pdd/bin
-npm --prefix node run --silent bundle -- --dir ../.build/pdd/node
+npm --prefix node run --silent bundle
 cp -R node/dist/infrastructure/skills node/package.json .build/pdd/
 chmod +x .build/pdd/node/main.mjs
 ln -s ../node/main.mjs .build/pdd/bin/pdd

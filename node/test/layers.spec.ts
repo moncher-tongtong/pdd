@@ -63,6 +63,11 @@ describe('서버의 층', () => {
     expect(commands.filter((file) => !through.includes(file))).toEqual([]);
   });
 
+  it('개발용 로그인은 개발용 시작점에서만 불러요', () => {
+    const reached = sources.filter(({ file, from }) => inside(from, 'dev') && !inside(file, 'dev'));
+    expect(reached).toEqual([]);
+  });
+
   it('기능은 어느 원격을 읽는지 몰라요', () => {
     const named = (readdirSync(join(SRC, 'features'), { recursive: true }) as string[])
       .filter((file) => file.endsWith('.ts'))
@@ -120,11 +125,11 @@ describe('서버의 층', () => {
     expect(reached).toEqual([]);
   });
 
-  it('터미널에서 받는 곳은 Node 내장 모듈과 자리, 명령만 알아서 NestJS 없이 시작해요', () => {
+  it('터미널에서 받는 곳은 Node 내장 모듈과 명령만 알아서 NestJS 없이 시작해요', () => {
     const reached = sources
       .filter(({ file }) => inside(file, 'cli'))
       .filter(({ from }) => !from.startsWith('node:') && !inside(from, 'cli'));
-    expect(reached.filter(({ from }) => !/^(place|commands\/[^/]+\.command)\.js$/.test(from))).toEqual([]);
+    expect(reached.filter(({ from }) => !/^commands\/[^/]+\.command\.js$/.test(from))).toEqual([]);
   });
 
   it('맵의 계산은 NestJS도 두는 곳도 몰라요', () => {

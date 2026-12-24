@@ -72,7 +72,7 @@ final class WorkspaceDesk {
         .created.body.json
       workspace.replace(with: added.workspace)
       do {
-        sheet = try await .invited(invitation(to: added.id, named: name, isReset: false))
+        sheet = try await .invited(invitation(to: added.id, named: name))
       } catch {
         sheet = nil
         errands.refuse(.person(added.id), because: error)
@@ -82,9 +82,7 @@ final class WorkspaceDesk {
 
   func invite(_ person: WorkspacePerson) async {
     await errands.run(.person(person.id)) { [self] in
-      sheet = try await .invited(
-        invitation(to: person.id, named: person.name, isReset: person.opened)
-      )
+      sheet = try await .invited(invitation(to: person.id, named: person.name))
     }
   }
 
@@ -105,20 +103,11 @@ final class WorkspaceDesk {
   }
 
   /// 초대 코드를 만든 것은 목록이 바뀐 것으로 치지 않아서, 언제까지 쓸 수 있는지 다시 받아요.
-  private func invitation(
-    to person: String,
-    named name: String,
-    isReset: Bool,
-  ) async throws -> Invitation {
+  private func invitation(to person: String, named name: String) async throws -> Invitation {
     let invite = try await client.postPersonInvite(path: .init(id: id, person: person))
       .created.body.json
     await workspace.refresh()
-    return Invitation(
-      code: invite.code,
-      expiresAt: invite.expiresAt,
-      name: name,
-      isReset: isReset,
-    )
+    return Invitation(code: invite.code, expiresAt: invite.expiresAt, name: name)
   }
 
   private func save(

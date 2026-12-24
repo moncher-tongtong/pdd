@@ -30,16 +30,7 @@ struct ServerWindowTests {
   init() throws {
     session = Session(server: fake.server)
     try fake.answer("deleteSession", status: 204, with: "")
-    try fake.answer("getSession", with: visit(of: "minji"))
-  }
-
-  private func visit(of member: String?) -> Session.Visit {
-    .init(
-      state: .init(value1: member == nil ? .signedOut : .signedIn),
-      server: "민지의 Mac",
-      member: member,
-      name: member,
-    )
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
   }
 
   private func open(_ project: String) async throws -> ViewWindow {
@@ -69,7 +60,7 @@ struct ServerWindowTests {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     let window = try await open("shop")
     #expect(try await window.written().contains("서버가 꺼져 있어요."))
-    try fake.answer("getSession", with: visit(of: "minji"))
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
     while reach.window == nil {
       try await window.settle()
     }
@@ -118,20 +109,20 @@ struct ServerWindowTests {
     let first = try #require(reach.window)
     first.composer.draft.body = "적던 것"
 
-    try fake.answer("getSession", with: visit(of: nil))
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await session.signOut()
     try await window.settle()
     #expect(reach.window == nil)
-    try fake.answer("postSession", status: 201, with: visit(of: "minji"))
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
     try await window.settle()
     #expect(reach.window === first)
 
-    try fake.answer("getSession", with: visit(of: nil))
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await session.signOut()
     try await window.settle()
-    try fake.answer("postSession", status: 201, with: visit(of: "harin"))
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("harin"))
+    await session.signIn()
     try await window.settle()
     try await window.settle()
     #expect(reach.window != nil)

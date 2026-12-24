@@ -3,16 +3,12 @@ import { check } from './cli/check.js';
 import { client } from './cli/client.js';
 import { docs } from './cli/docs.js';
 import { init } from './cli/init.js';
-import { invite } from './cli/invite.js';
 import { openapi } from './cli/openapi.js';
-import { serve } from './cli/serve.js';
 import { usage } from './cli/usage.js';
 
 const commands: Record<string, (args: string[]) => Promise<number>> = {
   init,
-  serve,
   check,
-  invite,
   openapi,
   client,
   docs,

@@ -15,9 +15,9 @@ struct TabTools: ToolbarContent {
         }
         .accessibilityLabel("프로젝트 고르기")
         .accessibilityValue(window.projectName)
-      } else {
+      } else if let me = session.me {
         Button { window.go(to: .settings) } label: {
-          AccountFace(name: session.visit?.name)
+          Avatar(name: me.name).accessibilityLabel("설정")
         }
       }
     }

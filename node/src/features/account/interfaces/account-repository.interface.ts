@@ -1,15 +1,18 @@
-import type { Pass, Person } from '../entities/account.entity.js';
+import type { Pass, Person, SignInPass } from '../entities/account.entity.js';
 
-/** 이 서버를 쓰는 사람과 그 사람의 비밀번호, 로그인한 곳과 초대를 둬요. */
+/** 이 서버를 쓰는 사람과, 그 사람이 로그인한 곳과 초대를 둬요. */
 export abstract class AccountRepository {
   abstract person(id: string): Person | undefined;
-  abstract personWith(email: string): Person | undefined;
+  /** GitHub에서 쓰는 이름은 바뀔 수 있어서 GitHub의 id로 찾아요. */
+  abstract personWith(gitHubId: number): Person | undefined;
+  /** 아직 로그인한 적이 없는 사람을 더해요. */
   abstract add(person: Person): void;
-  /** 이름과 이메일을 바꿔요. */
-  abstract introduce(person: Required<Person>): void;
-  abstract password(person: string): string | undefined;
-  /** 비밀번호를 새로 정하고, 그 사람의 로그인과 초대를 모두 거둬요. */
-  abstract setPassword(person: string, password: string): void;
+  /** 로그인한 사람을 지금 것으로 적어요. 없으면 더하고, 로그인한 적이 없는 사람이면 이 GitHub 계정의 자리로 해요. */
+  abstract keep(person: Required<Person>, gitHubId: number): void;
+  abstract rename(person: string, name: string): void;
+  abstract addSignIn(signIn: SignInPass): void;
+  /** 한 번만 쓰게, 찾은 것은 지워요. */
+  abstract takeSignIn(hash: string): SignInPass | undefined;
   abstract addSession(session: Pass): void;
   abstract session(hash: string): Pass | undefined;
   abstract removeSession(hash: string): void;

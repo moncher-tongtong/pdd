@@ -5,7 +5,7 @@ import { AccountRepository } from '../../features/account/interfaces/account-rep
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
 import { MuteRepository } from '../../features/notice/interfaces/mute-repository.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
-import { Root } from '../../place.js';
+import { Settings } from '../../settings.js';
 import { SharedDatabase } from './shared-database.js';
 import { SqliteAccountRepository } from './sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from './sqlite-directory.repository.js';
@@ -17,8 +17,8 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
   providers: [
     {
       provide: SharedDatabase,
-      inject: [Root],
-      useFactory: ({ path }: Root) => new SharedDatabase(join(path, 'pdd.db')),
+      inject: [Settings],
+      useFactory: ({ data }: Settings) => new SharedDatabase(join(data, 'pdd.db')),
     },
     {
       provide: AccountRepository,

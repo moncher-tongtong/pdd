@@ -7,7 +7,6 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
-import { prepared } from '../src/commands/serve.command.js';
 import { AgentService } from '../src/features/agent/agent.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { DirectoryRepository } from '../src/features/directory/interfaces/directory-repository.interface.js';
@@ -21,14 +20,12 @@ import type { Prd } from '../src/features/request-prd/entities/request-prd.entit
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
-import { Place, Root } from '../src/place.js';
+import { Place } from '../src/place.js';
+import { prepared } from '../src/prepared.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { choosing, split } from './base.js';
-import { calls, projectAt, served } from './server.js';
+import { calls, projectAt, served, signedIn } from './server.js';
 import type { Served } from './server.js';
-
-const owner = { name: '민지', email: 'minji@example.com', password: 'correct horse' };
-const guest = { name: '지민', email: 'jimin@example.com', password: 'battery staple' };
 
 let on: Served;
 beforeEach(async () => {
@@ -61,11 +58,6 @@ async function until(live: AsyncGenerator<unknown, void>, topic: string): Promis
 
 type Method = 'get' | 'post' | 'put' | 'delete';
 
-async function opened(form: object): Promise<string> {
-  const response = await request(on.server).post('/api/account').send(form).expect(201);
-  return response.get('Set-Cookie')![0];
-}
-
 /** 주인이 `at`의 프로젝트에 사람을 더하고 그 사람이 받을 코드를 만들어요. `guest`면 그 프로젝트만 보게 해요. */
 async function invited(at: string, Cookie: string, guest = false): Promise<string> {
   const add = request(on.server).post(`${at}/api/team/members`).set({ Cookie });
@@ -75,15 +67,24 @@ async function invited(at: string, Cookie: string, guest = false): Promise<strin
   return ((await invite.expect(201)).body as { code: string }).code;
 }
 
+async function accept(code: string, Cookie: string): Promise<unknown> {
+  const accepting = request(on.server).post('/api/invites/accept').set({ Cookie }).send({ code });
+  return (await accepting.expect(200)).body;
+}
+
+/** 받은 초대 코드로 들어온 지민이에요. */
+async function joined(code: string): Promise<string> {
+  const Cookie = await signedIn(on, 'jimin');
+  await accept(code, Cookie);
+  return Cookie;
+}
+
 /** 이 컴퓨터의 스캐너가 부르는 것을 뺀 나머지예요. */
 const byPeople = (calls: string[]): string[] => calls.filter((call) => !/definition|structure/.test(call));
 
 describe('프로젝트를 여럿 맡은 서버', () => {
-  it('첫 계정을 만들면 로그인한 사람만 쓰고, 스캐너는 그대로 보내요', async () => {
-    await request(on.server).post('/api/account').set({ Host: 'pdd.example' }).send(owner).expect(403);
-    const Cookie = await opened(owner);
-    expect(Cookie).toMatch(/^pdd_[0-9a-f]{8}=.+; Max-Age=\d+; .*HttpOnly; SameSite=Strict$/);
-
+  it('로그인한 사람만 쓰고, 스캐너는 로그인하지 않고 보내요', async () => {
+    const Cookie = await signedIn(on, 'minji');
     const project = calls(describeApi(await projectAt(on, on.at)), on.at);
     for (const call of byPeople(project)) {
       const [method, path] = call.split(' ') as [Method, string];
@@ -93,15 +94,15 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     await request(on.server).put(`${on.at}/api/structure`).send(split().structure).expect(204);
     await request(on.server).put('/api/structure').send(split().structure).expect(404);
     const { body: team } = await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
-    expect(team.members).toMatchObject([{ id: team.me, name: '민지', email: owner.email }]);
+    expect(team.members).toMatchObject([{ id: team.me, name: '민지', login: 'minji' }]);
 
     await request(on.server).delete('/api/session').set({ Cookie }).expect(204);
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(401);
   });
 
   it('한 계정으로 들어간 프로젝트만 보고, 나머지는 있는지도 몰라요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
-    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
+    const Cookie = await joined(await invited(on.at, Owner));
     const mine = await request(on.server).get('/api/directory').set({ Cookie }).expect(200);
     expect(mine.body.workspaces).toMatchObject([{ projects: [{ name: 'Shop' }] }]);
     await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(200);
@@ -118,22 +119,20 @@ describe('프로젝트를 여럿 맡은 서버', () => {
       expect([call, hidden.status, hidden.text]).toEqual([call, 404, none.text]);
     }
 
-    const code = await invited(cafe, Owner);
-    const accept = request(on.server).post('/api/invites/accept').set({ Cookie });
-    const accepted = await accept.send({ code }).expect(200);
-    expect(accepted.body).toEqual({ project: cafe.slice('/projects/'.length) });
+    const accepted = await accept(await invited(cafe, Owner), Cookie);
+    expect(accepted).toEqual({ project: cafe.slice('/projects/'.length) });
     const { body } = await request(on.server).get(`${cafe}/api/team`).set({ Cookie }).expect(200);
-    expect(body.members).toMatchObject([{ name: '민지' }, { name: '지민', email: guest.email }]);
+    expect(body.members).toMatchObject([{ name: '민지' }, { name: '지민', login: 'jimin' }]);
   });
 
   it('열린 프로젝트는 워크스페이스의 구성원에게 들어가야 볼 수 있다고 답하고, 들어가면 보여 줘요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const [workspace] = (await request(on.server).get('/api/directory').set({ Cookie: Owner })).body
       .workspaces;
     const people = `/api/workspaces/${workspace.id}/people`;
     const { body } = await request(on.server).post(people).set({ Cookie: Owner }).send({ name: '지민' });
     const invite = request(on.server).post(`${people}/${body.id}/invite`).set({ Cookie: Owner });
-    const Cookie = await opened({ ...guest, invite: (await invite.expect(201)).body.code });
+    const Cookie = await joined((await invite.expect(201)).body.code);
 
     const project = `/api${cafe}`;
     await request(on.server).post(`${project}/join`).set({ Cookie }).expect(404);
@@ -148,8 +147,8 @@ describe('프로젝트를 여럿 맡은 서버', () => {
   });
 
   it('조직의 모든 길은 서버를 띄운 사람이 아니면 없는 조직과 똑같이 답해요', async () => {
-    const Owner = await opened(owner);
-    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
+    const Owner = await signedIn(on, 'minji');
+    const Cookie = await joined(await invited(on.at, Owner));
     const [{ id }] = on.app.get<DirectoryRepository>(DirectoryRepository).organizations();
     const organization = calls(describeApi(on.app)).filter((call) => call.includes('/api/organizations/'));
     expect(organization).toHaveLength(4);
@@ -166,7 +165,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
   it('스캐너는 들어온 사람이 처음 부를 때 한 번만 띄워요', async () => {
     const watch = vi.spyOn(MiseCodeScanner.prototype, 'watch').mockReturnValue(new Promise(() => {}));
     on.app.get(ProjectApps).url = 'http://127.0.0.1:3000';
-    const Cookie = await opened(owner);
+    const Cookie = await signedIn(on, 'minji');
     const { body } = await request(on.server).get('/api/directory').set({ Cookie }).expect(200);
     const workspace = `/api/workspaces/${body.workspaces[0].id}`;
     for (const path of [`${workspace}/tasks`, `${workspace}/works`, '/api/notices'])
@@ -179,29 +178,9 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     watch.mockRestore();
   });
 
-  it('서버를 띄운 사람만 앱을 맡기고, 끄면 멈출 일이 몇인지 물어요', async () => {
-    const Authorization = `Bearer ${on.app.get(Root).key}`;
-    const add = () => request(on.server).post('/api/projects').send({ folder: on.folder });
-    await add().expect(401);
-    await add()
-      .set({ Cookie: await opened(owner) })
-      .expect(401);
-    const { body } = await add().set({ Authorization }).expect(201);
-    expect(body).toEqual({
-      id: on.at.slice('/projects/'.length),
-      name: 'Shop',
-      private: true,
-      archivable: true,
-      destinations: [],
-      muted: false,
-    });
-    const works = await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
-    expect(works.body).toEqual({ count: 0 });
-  });
-
   it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 목록이 바뀐 것만 알려요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
-    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner) });
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
+    const Cookie = await joined(await invited(on.at, Owner));
     const url = await listening();
     const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
     for (const at of [cafe, on.at])
@@ -216,7 +195,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
   });
 
   it('다른 프로젝트를 모두에게 열면, 새 사람을 손님으로 둘지 고를 수 있게 됐다고 알려요', async () => {
-    const [cafe, Cookie] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Cookie] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const url = await listening();
     const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
     const newcomer = async (): Promise<string> =>
@@ -237,11 +216,10 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     const after = await projectAt(on, on.at);
     expect(after).not.toBe(before);
     expect(after.get(Place).folder).toBe(realpathSync(moved));
-    await request(on.server).get(`${on.at}/api/team`).expect(200);
   });
 
   it('바뀐 것을 이어서 알리던 화면이 있어도 바로 꺼져요', async () => {
-    const Cookie = await opened(owner);
+    const Cookie = await signedIn(on, 'minji');
     await on.app.listen(0, '127.0.0.1');
     const live = await fetch(`${await on.app.getUrl()}/api/live`, { headers: { Cookie } });
     const { closed } = live.body!.getReader();
@@ -302,15 +280,10 @@ describe('여러 프로젝트에서 모은 것', () => {
 
   /** Shop의 손님으로 들어온 사람이에요. */
   async function entered(Owner: string): Promise<{ Cookie: string; me: string; workspace: string }> {
-    const Cookie = await opened({ ...guest, invite: await invited(on.at, Owner, true) });
+    const Cookie = await joined(await invited(on.at, Owner, true));
     const { body: team } = await ask(`${on.at}/api/team`, Cookie).expect(200);
     const { body } = await ask('/api/directory', Cookie).expect(200);
     return { Cookie, me: team.me, workspace: body.workspaces[0].id };
-  }
-
-  async function joins(at: string, Cookie: string, Owner: string): Promise<void> {
-    const code = await invited(at, Owner, true);
-    await request(on.server).post('/api/invites/accept').set({ Cookie }).send({ code }).expect(200);
   }
 
   it('들어간 프로젝트의 결정만 부른 사람의 눈으로 섞어 내놓고, 남의 워크스페이스는 없는 것과 똑같이 답해요', async () => {
@@ -318,10 +291,10 @@ describe('여러 프로젝트에서 모은 것', () => {
       on.register('Cafe'),
       on.register('Hidden'),
       on.register('Lab'),
-      await opened(owner),
+      await signedIn(on, 'minji'),
     ];
     const { Cookie, me, workspace } = await entered(Owner);
-    await joins(cafe, Cookie, Owner);
+    await accept(await invited(cafe, Owner, true), Cookie);
     const directory = on.app.get<DirectoryRepository>(DirectoryRepository);
     const [{ organization }] = directory.workspaces();
     directory.keepWorkspace({ id: 'other', organization, members: [{ id: 'owner', manages: true }] });
@@ -352,7 +325,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('알림은 새것만 한 번 오고, 새로 들어간 프로젝트와 다시 켠 알림의 옛것은 오지 않아요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const { Cookie, me, workspace } = await entered(Owner);
     let after = '';
     /** 앞서 물은 뒤로 생긴 알림과 결정할 일의 수예요. */
@@ -385,7 +358,7 @@ describe('여러 프로젝트에서 모은 것', () => {
 
     await raised(cafe, [me], 'print');
     vi.setSystemTime(Date.now() + 1);
-    await joins(cafe, Cookie, Owner);
+    await accept(await invited(cafe, Owner, true), Cookie);
     expect(await told()).toEqual([[], 4]);
     await answered(cafe);
     expect(await told()).toEqual([['Cafe answered'], 4]);
@@ -405,7 +378,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('확정했지만 만들지 않고 쉬던 요청은 서버를 다시 띄우면 아무도 열지 않아도 결정할 일과 알림으로 와요', async () => {
-    const Cookie = await opened(owner);
+    const Cookie = await signedIn(on, 'minji');
     await raised(on.at, ['owner']);
     const tasks = (await projectAt(on, on.at)).get<TaskRepository>(TaskRepository);
     tasks.save({ ...tasks.findAll()[0], state: 'approved' });
@@ -424,7 +397,7 @@ describe('여러 프로젝트에서 모은 것', () => {
 
   it('한 프로젝트의 데이터가 깨지거나 폴더가 사라져도 나머지를 내놓고, 읽지 못한 것은 알려서 보관하게 해요', async () => {
     const quiet = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
-    const [cafe, gone, Cookie] = [on.register('Cafe'), on.register('Gone'), await opened(owner)];
+    const [cafe, gone, Cookie] = [on.register('Cafe'), on.register('Gone'), await signedIn(on, 'minji')];
     const { data } = on.app.get(DirectoryService).place(cafe.slice('/projects/'.length))!;
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, 'pdd.db'), '데이터베이스가 아니에요.'.repeat(100));
@@ -441,8 +414,6 @@ describe('여러 프로젝트에서 모은 것', () => {
       problem,
     });
     await ask(`${workspace}/works`, Cookie).expect(200);
-    const Authorization = `Bearer ${on.app.get(Root).key}`;
-    await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
 
     await change('archive', Cookie, cafe).expect(204);
     const { body: left } = await ask('/api/notices', Cookie).expect(200);
@@ -468,7 +439,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     request(on.server).post(`/api${at}/${action}`).set({ Cookie });
 
   it('하고 있는 일이 있으면 보관하지 않고, 보관하면 그 프로젝트만 닫아요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const { Cookie, me, workspace } = await entered(Owner);
     for (const at of [on.at, cafe]) await raised(at, ['owner', me]);
     await replying(on.at, Owner);
@@ -488,7 +459,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     const id = cafe.slice('/projects/'.length);
     expect(await until(live, 'map')).toEqual({ project: id, topic: 'map' });
     const { body: session } = await ask('/api/session', Cookie).expect(200);
-    expect(session.member).toBe(me);
+    expect(session.me.id).toBe(me);
     const { body: tasks } = await ask(`/api/workspaces/${workspace}/tasks`, Owner).expect(200);
     expect(tasks.mine).toMatchObject([{ project: { name: 'Cafe' } }]);
     const { body: notices } = await ask('/api/notices', Cookie).expect(200);
@@ -496,7 +467,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('들어가지 않은 관리자가 보관하면 무엇의 일이 돌고 있는지는 알리지 않아요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const { Cookie, me, workspace } = await entered(Owner);
     const seat = request(on.server).put(`/api/workspaces/${workspace}/people/${me}`).set({ Cookie: Owner });
     await seat.send({ manages: true }).expect(200);
@@ -507,7 +478,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('지우던 것을 마친 뒤에 보관해서, 되살리면 반쯤 지운 것이 없어요', async () => {
-    const Owner = await opened(owner);
+    const Owner = await signedIn(on, 'minji');
     await raised(on.at, ['owner']);
     const discard = vi.spyOn((await projectAt(on, on.at)).get(RequestBuildService), 'discard');
     discard.mockImplementation(() => setTimeout(100));
@@ -521,7 +492,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('프로젝트의 앱이 뜨는 사이에 말과 보관이 함께 오면 먼저 온 것만 받아요', async () => {
-    const Owner = await opened(owner);
+    const Owner = await signedIn(on, 'minji');
     await raised(on.at, ['owner']);
     await change('archive', Owner).expect(204);
     const reply = vi.fn(() => new Promise<never>(() => {}));
@@ -548,7 +519,7 @@ describe('여러 프로젝트에서 모은 것', () => {
   });
 
   it('서버를 다시 띄워도 보관한 채이고, 되살리면 기다리던 결정이 그대로예요', async () => {
-    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const { Cookie, me, workspace } = await entered(Owner);
     await raised(on.at, ['owner', me]);
     const tasks = async () => (await ask(`/api/workspaces/${workspace}/tasks`, Owner).expect(200)).body;
@@ -562,11 +533,8 @@ describe('여러 프로젝트에서 모은 것', () => {
     ])
       expect((await response.expect(409)).body.message).toMatch(/^보관한 프로젝트예요\./);
     await request(on.server).put(`${on.at}/api/structure`).send(split().structure).expect(401);
-    const Authorization = `Bearer ${on.app.get(Root).key}`;
-    const add = request(on.server).post('/api/projects').set({ Authorization });
-    await add.send({ folder: on.folder }).expect(409);
 
-    const again = await prepared(on.app.get(Root));
+    const again = await prepared(on.settings);
     const open = vi.spyOn(again.get(ProjectApps), 'opened');
     await again.get(ProjectApps).openAll();
     expect(open.mock.calls.map(([{ id }]) => `/projects/${id}`)).toEqual([cafe]);

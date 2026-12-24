@@ -2,7 +2,6 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
 import { filter, map, merge, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
-import { asOwner } from '../account/account.service.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import { TOPIC_MILLISECONDS } from '../live/constants/live.constant.js';
@@ -98,14 +97,6 @@ export class OverviewService {
       })),
       problem,
     };
-  }
-
-  /** 누가 묻든 답이 같아서 서버를 띄운 사람으로 물어요. 끄려는 사람은 로그인하지 않았을 수 있어요. */
-  async workCount(): Promise<number> {
-    const { answers } = await this.gathered(this.directoryService.projects(), (app) =>
-      asOwner(() => app.get(WorkService).list()),
-    );
-    return answers.flatMap(({ answer }) => answer).length;
   }
 
   /** 이 사람이 그 워크스페이스에서 들어간 프로젝트예요. 있는 줄 몰라야 하는 곳은 없는 곳과 똑같이 답해요. */

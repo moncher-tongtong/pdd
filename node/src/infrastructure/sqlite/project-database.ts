@@ -40,9 +40,9 @@ export const PROJECT_TABLES = `
     idea TEXT NOT NULL,
     figma TEXT,
     deploy_now INTEGER NOT NULL,
-    direct INTEGER NOT NULL DEFAULT 0,
-    author TEXT NOT NULL DEFAULT 'owner',
-    participants TEXT NOT NULL DEFAULT '["owner"]',
+    direct INTEGER NOT NULL,
+    author TEXT NOT NULL,
+    participants TEXT NOT NULL,
     place TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS chat_message (
@@ -50,12 +50,14 @@ export const PROJECT_TABLES = `
     request_id TEXT NOT NULL REFERENCES feature_request (id),
     created_at REAL NOT NULL,
     author TEXT NOT NULL,
+    name TEXT,
+    member TEXT,
     text TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS chat_session (
     request_id TEXT PRIMARY KEY REFERENCES feature_request (id),
     session TEXT,
-    agent TEXT NOT NULL DEFAULT 'claude'
+    agent TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS prd (
     id INTEGER PRIMARY KEY,
@@ -136,64 +138,10 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS build_step_build ON build_step (build_id);
 `;
 
-/** 셀 행동을 꼭 정하게 하기 전에 확정했거나 확정을 받던 PRD예요. 사람들이 이미 본 것이라 다시 정하게 하지 않아요. */
-const CONFIRMED_WITHOUT_EVENTS = `
-  UPDATE prd SET body = json_set(body, '$.uncounted', '셀 행동을 꼭 정하기 전에 확정을 올렸어요.')
-    WHERE json_array_length(body, '$.events') = 0 AND json_extract(body, '$.uncounted') IS NULL
-      AND id IN (SELECT prd_id FROM task WHERE kind = 'prd' AND state IN ('waiting', 'approved'));
-`;
-
-/**
- * 기다리는 차례를 적어 두기 전의 파일이에요. 그때는 서버가 꺼지면 만들던 것이 멈췄으니, 새 서버를 띄우자마자 저절로 만들지
- * 않게 멈춘 것으로 적어요.
- */
-const BUILT_WITHOUT_QUEUE = `
-  UPDATE build SET finished_at = created_at, held = '합치는 동안 서버가 꺼졌어요.'
-    WHERE finished_at IS NULL AND base IS NOT NULL;
-  UPDATE build SET finished_at = created_at, problem = '만드는 동안 서버가 꺼졌어요.'
-    WHERE finished_at IS NULL;
-  UPDATE build SET started_at = created_at;
-`;
-
-/** 표를 만든 뒤에 더한 칸이에요. 앞서 만든 파일에는 없어서 열 때 더해요. */
-const ADDED = [
-  ['task', 'ask', 'TEXT'],
-  ['task', 'reason', 'TEXT'],
-  ['idea', 'place', 'TEXT'],
-  ['build', 'held', 'TEXT'],
-  ['build', 'merged_at', 'REAL'],
-  ['build', 'base', 'TEXT'],
-  ['build', 'head', 'TEXT'],
-  ['build', 'unfixed', 'TEXT'],
-  ['build', 'wanted', 'TEXT'],
-  ['build', 'merges', 'INTEGER NOT NULL DEFAULT 0'],
-  ['build', 'started_at', 'REAL'],
-  ['idea_opinion', 'dropped', 'INTEGER NOT NULL DEFAULT 0'],
-  ['feature_request', 'direct', 'INTEGER NOT NULL DEFAULT 0'],
-  ['feature_request', 'author', "TEXT NOT NULL DEFAULT 'owner'"],
-  ['feature_request', 'participants', `TEXT NOT NULL DEFAULT '["owner"]'`],
-  ['feature_request', 'place', 'TEXT'],
-  ['chat_message', 'name', 'TEXT'],
-  ['chat_session', 'agent', "TEXT NOT NULL DEFAULT 'claude'"],
-  ['chat_message', 'member', 'TEXT'],
-] as const;
-
 /** 프로젝트 하나의 일을 두는 파일이에요. */
 export class ProjectDatabase extends SqliteDatabase {
   protected prepare(connection: DatabaseSync): void {
-    connection.exec(PROJECT_TABLES + CONFIRMED_WITHOUT_EVENTS);
-    const has = (table: string, column: string): boolean =>
-      connection
-        .prepare(`PRAGMA table_info(${table})`)
-        .all()
-        .some(({ name }) => name === column);
-    const hasQueue = has('build', 'started_at');
-    for (const [table, column, type] of ADDED) {
-      if (!has(table, column)) connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-    }
-    if (!hasQueue) connection.exec(BUILT_WITHOUT_QUEUE);
+    connection.exec(PROJECT_TABLES);
     connection.exec(INDEXES);
-    // 정리가 의견을 읽던 때의 칸이에요. 비워 둘 수 없는 칸이라 남겨 두면 새 정리를 적지 못해요.
-    if (has('idea_summary', 'opinions')) connection.exec('ALTER TABLE idea_summary DROP COLUMN opinions');
   }
 }

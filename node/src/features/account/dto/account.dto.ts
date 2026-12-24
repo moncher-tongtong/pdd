@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SESSION_STATES } from '../constants/account.constant.js';
-import type { AccountForm, Person, SessionState } from '../entities/account.entity.js';
+import type { Person } from '../entities/account.entity.js';
 import type {
   AcceptanceResponse,
   AccountResponse,
@@ -8,48 +7,39 @@ import type {
   SessionResponse,
 } from '../interfaces/account-response.interface.js';
 
-export class LoginFormDto {
-  @ApiProperty() email!: string;
-  @ApiProperty() password!: string;
-}
-
-export class AccountFormDto extends LoginFormDto implements Pick<AccountForm, keyof AccountFormDto> {
-  @ApiProperty() name!: string;
-  @ApiPropertyOptional({ description: '초대받은 사람이 적는 코드예요. 첫 계정은 없이 만들어요.' })
-  invite?: string;
+export class SignInFormDto {
+  @ApiProperty({ description: '`pdd://signed-in`으로 받은 코드예요.' }) code!: string;
+  @ApiProperty({ description: '로그인을 시작할 때 보낸 `challenge`를 만든 값이에요.' }) verifier!: string;
 }
 
 export class PersonDto implements Pick<Person, keyof PersonDto> {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
-  @ApiPropertyOptional({ description: '이 주소로 로그인해요. 계정을 만들기 전이면 없어요.' }) email?: string;
+  @ApiPropertyOptional({ description: 'GitHub에서 쓰는 이름이에요. 아직 로그인한 적이 없으면 없어요.' })
+  login?: string;
 }
 
 export class PersonFormDto {
   @ApiProperty() name!: string;
-  @ApiProperty() email!: string;
 }
 
 export class CodeFormDto {
   @ApiProperty({ description: '받은 초대 코드예요.' }) code!: string;
 }
 
-export class PasswordFormDto {
-  @ApiProperty() current!: string;
-  @ApiProperty() next!: string;
+export class MeDto implements Pick<Required<Person>, keyof MeDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'GitHub에서 쓰는 이름이에요.' }) login!: string;
 }
 
 export class SessionDto implements Pick<SessionResponse, keyof SessionDto> {
-  @ApiProperty({ enum: SESSION_STATES, enumName: 'SessionState' }) state!: SessionState;
-  @ApiProperty({ description: '서버가 떠 있는 컴퓨터의 이름이에요.' }) server!: string;
-  @ApiPropertyOptional({ description: '로그인한 사람의 id예요.' }) member?: string;
-  @ApiPropertyOptional({ description: '로그인한 사람의 이름이에요.' }) name?: string;
-  @ApiPropertyOptional({ description: '로그인한 사람의 이메일이에요.' }) email?: string;
+  @ApiPropertyOptional({ description: '로그인한 사람이에요. 로그인하지 않았으면 없어요.' }) me?: MeDto;
 }
 
 /** 사람을 보여 주는 화면마다 그 사람의 계정도 함께 내놓아요. */
 export class AccountDto implements Pick<AccountResponse, keyof AccountDto> {
-  @ApiProperty({ description: '계정을 만들었는지예요.' }) opened!: boolean;
+  @ApiProperty({ description: '로그인한 적이 있는지예요.' }) opened!: boolean;
   @ApiPropertyOptional({
     description: '아직 쓰지 않은 초대 코드를 쓸 수 있는 때예요. 1970년부터 센 초예요.',
   })
@@ -73,8 +63,8 @@ export class AcceptanceDto implements Pick<AcceptanceResponse, keyof AcceptanceD
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */
 type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true : never;
 export const COVERED: [
-  Covers<AccountFormDto, AccountForm>,
   Covers<PersonDto, Person>,
+  Covers<MeDto, Person>,
   Covers<SessionDto, SessionResponse>,
   Covers<AccountDto, AccountResponse>,
   Covers<InviteDto, InviteResponse>,

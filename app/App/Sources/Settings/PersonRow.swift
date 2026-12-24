@@ -39,8 +39,8 @@ struct PersonRow<Person: ListedPerson, Details: View, Removal: View>: View {
                 Text("손님").foregroundStyle(.secondary)
               }
             }
-            if let email = person.email {
-              Text(email).foregroundStyle(.secondary)
+            if let login = person.login {
+              Text(login).foregroundStyle(.secondary)
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -58,7 +58,7 @@ struct PersonRow<Person: ListedPerson, Details: View, Removal: View>: View {
           details.frame(maxWidth: .infinity, alignment: .leading)
           if let until = person.invitedUntil {
             let day = Text(Date(timeIntervalSince1970: until), format: .dateTime.month().day())
-            Text(person.opened ? "비밀번호를 다시 정할 코드 · \(day)까지" : "초대함 · \(day)까지")
+            Text("초대함 · \(day)까지")
               .font(.callout)
               .foregroundStyle(.secondary)
           }

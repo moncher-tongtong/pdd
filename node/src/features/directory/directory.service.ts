@@ -11,7 +11,8 @@ import {
 } from '@nestjs/common';
 import type { HttpException } from '@nestjs/common';
 import type { Observable } from 'rxjs';
-import { Place, Root } from '../../place.js';
+import { Place } from '../../place.js';
+import { Settings } from '../../settings.js';
 import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
@@ -21,7 +22,7 @@ import { TeamRepository } from '../team/interfaces/team-repository.interface.js'
 import { foundedBy } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
 import { entersAs, knows, moves, settles, standingOf } from './directory-standing.js';
-import type { KnownProject, OldTeam, Organization, Project, Workspace } from './entities/directory.entity.js';
+import type { KnownProject, Organization, Project, Workspace } from './entities/directory.entity.js';
 import { DirectoryRepository } from './interfaces/directory-repository.interface.js';
 import type {
   DirectoryResponse,
@@ -33,9 +34,6 @@ const NOWHERE = '없는 프로젝트예요.';
 const LOCKED = '관리자만 프로젝트를 바꿀 수 있어요.';
 const ARCHIVED = '보관한 프로젝트예요. 관리자가 되살리면 다시 쓸 수 있어요.';
 
-/** 폴더를 맡길 때 함께 정할 수 있는 것이에요. */
-type Chosen = Partial<Pick<Project, 'workspace' | 'name' | 'private'>>;
-
 /** 서버가 어떤 프로젝트를 맡고, 누가 어디에 들어가는지 정해요. */
 @Injectable()
 export class DirectoryService {
@@ -44,7 +42,7 @@ export class DirectoryService {
     private readonly teamRepository: TeamRepository,
     private readonly accountRepository: AccountRepository,
     private readonly muteRepository: MuteRepository,
-    private readonly root: Root,
+    private readonly settings: Settings,
   ) {}
 
   get changes(): Observable<void> {
@@ -76,7 +74,6 @@ export class DirectoryService {
         browsable: archived.length > 0 || known.some(({ enters }) => enters),
         archived,
         guest: !isIn(workspace.members),
-        opensFolders: person === OWNER,
       };
     });
     const mine = all.filter(({ standing }) => standing.project);
@@ -111,7 +108,7 @@ export class DirectoryService {
   /** 보관한 프로젝트는 띄우지 않아서 자리가 없어요. */
   place(id: string): Place | undefined {
     const project = this.projects().find((project) => project.id === id);
-    return project && new Place(id, project.folder, join(this.root.path, project.dataName));
+    return project && new Place(id, project.folder, join(this.settings.data, project.dataName));
   }
 
   isInside(project: string, person: string): boolean {
@@ -125,18 +122,6 @@ export class DirectoryService {
     if (!known) return new NotFoundException(NOWHERE);
     if (known.project.archivedAt) return new ConflictException(ARCHIVED);
     return known.standing.project ? undefined : new ForbiddenException('프로젝트에 들어가야 볼 수 있어요.');
-  }
-
-  /** 서버를 띄운 사람이 폴더를 맡기고 그 프로젝트에 들어가요. */
-  add(form: unknown): ProjectResponse {
-    // 폴더의 이름은 빈칸으로 시작하거나 끝날 수 있어서 다듬지 않아요.
-    const named = (form as { folder?: unknown } | undefined)?.folder;
-    const { folder, ...chosen } = shaped<{ folder: string } & Chosen>(
-      { ...(tidied(form) as object), folder: named },
-      'folder',
-    );
-    const { id } = this.register(folder, chosen);
-    return this.existing(id, OWNER).standing.project ? this.one(id, OWNER) : this.join(id, OWNER);
   }
 
   edit(id: string, form: unknown, person: string): ProjectResponse {
@@ -204,7 +189,7 @@ export class DirectoryService {
    *
    * 보관한 뒤에 지운 앱과 이름만 같은 새 앱일 수 있어서, 보관한 프로젝트의 폴더가 옮겨졌다고 보지는 않아요.
    */
-  register(folder: string, chosen: Chosen = {}): Project {
+  register(folder: string): Project {
     const at = appIn(folder);
     return this.directoryRepository.atomically(() => {
       const projects = this.directoryRepository.projects();
@@ -214,7 +199,7 @@ export class DirectoryService {
       const moved = this.projects().find(
         (project) => basename(project.folder) === basename(at) && !existsSync(project.folder),
       );
-      if (!moved) return this.founded(at, projects, chosen);
+      if (!moved) return this.founded(at, projects);
       const project = { ...moved, folder: at };
       this.directoryRepository.keepProject(project);
       return project;
@@ -286,31 +271,21 @@ export class DirectoryService {
     return known;
   }
 
-  /** 묻지 않고 만든 프로젝트는 초대한 사람만 알아요. 서버가 프로젝트마다 따로 뜨던 때의 데이터가 있으면 이어받아요. */
-  private founded(folder: string, projects: Project[], chosen: Chosen): Project {
+  /** 초대한 사람만 아는 프로젝트로 만들어요. */
+  private founded(folder: string, projects: Project[]): Project {
     const id = newId();
-    const folderName = basename(folder).normalize('NFC');
-    const isTaken = projects.some(({ dataName }) => dataName.toLowerCase() === folderName.toLowerCase());
-    const dataName = isTaken ? id : folderName;
-    const old = this.directoryRepository.oldTeam(join(this.root.path, dataName));
-    const founder = old?.team.members.find((member) => member.id === OWNER)?.name ?? userInfo().username;
+    const name = basename(folder).normalize('NFC');
+    const isTaken = projects.some(({ dataName }) => dataName.toLowerCase() === name.toLowerCase());
     const project = {
       id,
-      workspace: this.workspace(founder, chosen.workspace).id,
-      name: chosen.name ?? folderName,
+      workspace: this.workspace().id,
+      name,
       folder,
-      dataName,
-      private: chosen.private ?? true,
+      dataName: isTaken ? id : name,
+      private: true,
     };
     this.directoryRepository.keepProject(project);
-    const team = old
-      ? {
-          ...old.team,
-          members: old.team.members.map((member) => ({ ...member, manages: member.id === OWNER })),
-        }
-      : foundedBy(this.accountRepository.person(OWNER)!);
-    this.teamRepository.add(id, team, OWNER);
-    if (old) this.adopt(old);
+    this.teamRepository.add(id, foundedBy(this.accountRepository.person(OWNER)!), OWNER);
     return project;
   }
 
@@ -319,29 +294,17 @@ export class DirectoryService {
     return name ?? `${this.accountRepository.person(id)!.name}의 워크스페이스`;
   }
 
-  /** 고르지 않았으면 처음 만든 곳이에요. 처음 맡을 때 서버를 띄운 사람과 그 사람의 워크스페이스를 만들어요. */
-  private workspace(founder: string, chosen?: string): Workspace {
-    const workspaces = this.directoryRepository.workspaces();
-    const found = chosen ? workspaces.find(({ id }) => id === chosen) : workspaces[0];
-    if (found) return found;
-    if (chosen) throw new NotFoundException('없는 워크스페이스예요.');
-    this.accountRepository.add({ id: OWNER, name: founder });
+  /** 처음 만든 곳이에요. 없으면 서버를 띄운 사람의 것을 만들어요. */
+  private workspace(): Workspace {
+    const [first] = this.directoryRepository.workspaces();
+    if (first) return first;
+    if (!this.accountRepository.person(OWNER))
+      this.accountRepository.add({ id: OWNER, name: userInfo().username });
     const organization = { id: newId() };
     const workspace = { id: newId(), organization: organization.id, members: [{ id: OWNER, manages: true }] };
     this.directoryRepository.keepOrganization(organization);
     this.directoryRepository.keepWorkspace(workspace);
     return workspace;
-  }
-
-  /** 한 서버에 사람은 하나라서, 먼저 옮겨 온 사람과 이메일이 같거나 이미 계정이 있으면 옮기지 않아요. */
-  private adopt({ team, passwords }: OldTeam): void {
-    for (const { person, password } of passwords) {
-      const { name, email } = team.members.find(({ id }) => id === person) ?? {};
-      if (!name || !email) continue;
-      if (this.accountRepository.password(person) || this.accountRepository.personWith(email)) continue;
-      this.accountRepository.introduce({ id: person, name, email });
-      this.accountRepository.setPassword(person, password);
-    }
   }
 }
 

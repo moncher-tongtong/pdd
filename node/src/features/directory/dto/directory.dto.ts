@@ -9,16 +9,6 @@ import type {
   WorkspaceResponse,
 } from '../interfaces/directory-response.interface.js';
 
-export class FolderFormDto {
-  @ApiProperty({ description: '앱 저장소의 절대 경로예요. 이미 맡은 폴더면 나머지는 쓰지 않아요.' })
-  folder!: string;
-  @ApiPropertyOptional({ description: '프로젝트를 둘 워크스페이스의 id예요. 없으면 처음 만든 곳에 둬요.' })
-  workspace?: string;
-  @ApiPropertyOptional({ description: '없으면 폴더의 이름이에요.' }) name?: string;
-  @ApiPropertyOptional({ description: '초대한 사람만 있는 줄 아는지예요. 없으면 초대한 사람만 알아요.' })
-  private?: boolean;
-}
-
 export class MoveFormDto {
   @ApiProperty({ description: '`destinations`에서 고른 워크스페이스의 id예요.' }) workspace!: string;
 }
@@ -73,10 +63,6 @@ export class WorkspaceDto implements Pick<WorkspaceResponse, keyof WorkspaceDto>
   })
   archived!: ArchivedProjectDto[];
   @ApiProperty({ description: '워크스페이스에는 없고 초대받은 프로젝트만 보는지예요.' }) guest!: boolean;
-  @ApiProperty({
-    description: '여기에 앱의 폴더를 열어 프로젝트를 더할 수 있는지예요. 서버를 띄운 사람만 더해요.',
-  })
-  opensFolders!: boolean;
 }
 
 export class DirectoryOrganizationDto implements Pick<

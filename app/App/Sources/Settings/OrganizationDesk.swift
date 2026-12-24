@@ -66,7 +66,6 @@ final class OrganizationDesk {
         code: invite.code,
         expiresAt: invite.expiresAt,
         name: person.name,
-        isReset: person.opened,
       )
     }
   }

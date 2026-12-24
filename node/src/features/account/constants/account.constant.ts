@@ -1,33 +1,24 @@
 import { text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
-/** 서버를 띄운 사람의 id예요. 조직과 모든 워크스페이스의 관리자예요. */
+/** 서버를 띄운 사람의 id예요. 처음 로그인한 사람이 이 자리를 맡아요. 조직과 모든 워크스페이스의 관리자예요. */
 export const OWNER = 'owner';
 
-/**
- * - `new`: 서버를 띄운 사람이 아직 계정을 만들지 않았어요. 그 컴퓨터에서는 로그인하지 않고 써요.
- * - `signed-out`: 로그인해야 쓸 수 있어요.
- * - `signed-in`: 로그인했어요.
- */
-export const SESSION_STATES = ['new', 'signed-out', 'signed-in'] as const;
+export const SESSION_COOKIE = 'pdd_session';
+/** GitHub에 다녀오는 동안만 둬요. */
+export const SIGN_IN_COOKIE = 'pdd_sign_in';
 
-const DAY = 24 * 60 * 60;
+const MINUTE = 60;
+const DAY = 24 * 60 * MINUTE;
 export const SESSION_SECONDS = 90 * DAY;
 export const INVITE_SECONDS = 7 * DAY;
-export const PASSWORD_LENGTH = 8;
-
-/** 한 계정의 비밀번호를 이만큼 이어서 틀리면 `LOCKED_SECONDS`에 한 번만 받아요. */
-export const MISSES = 5;
-/** 한 컴퓨터에서 어느 계정이나 초대 코드든 이만큼 이어서 틀렸을 때예요. 공유기 뒤의 여럿이 한 주소를 써서 더 너그러워요. */
-export const ADDRESS_MISSES = 20;
-export const LOCKED_SECONDS = 60;
-/** 틀린 지 이만큼 지나면 잊어요. */
-export const FORGOTTEN_SECONDS = DAY;
+/** GitHub에서 로그인하는 동안 기다리는 만큼이에요. */
+export const SIGN_IN_SECONDS = 10 * MINUTE;
+/** 앱이 받은 코드를 로그인으로 바꿀 때까지예요. */
+export const CODE_SECONDS = 2 * MINUTE;
 
 export const ACCOUNT_SPECS: Specs = {
-  account: { name: text, email: text, password: text, invite: { type: 'text' } },
-  login: { email: text, password: text },
-  password: { current: text, next: text },
-  person: { name: text, email: text },
+  signIn: { code: text, verifier: text },
+  person: { name: text },
   code: { code: text },
 };

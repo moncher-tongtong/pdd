@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 이미 로그인한 사람이 초대 코드로 다른 프로젝트에 들어가요. 들어간 프로젝트는 바로 열어요.
+/// 로그인한 사람이 초대 코드로 초대받은 곳에 들어가요. 들어간 프로젝트는 바로 열어요.
 struct InviteCodeForm: View {
   let session: Session
   let open: (String) -> Void
@@ -20,7 +20,11 @@ struct InviteCodeForm: View {
         Text("초대한 사람에게 받은 코드를 적으면 초대받은 곳에 들어가요.").foregroundStyle(.secondary)
       }
       TextField("초대 코드", text: $code)
-        .field(for: .code)
+        #if !os(macOS)
+        .keyboardType(.asciiCapable)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        #endif
         .focused($isFocused)
         .onPlaced { isFocused = true }
         .fieldBox()

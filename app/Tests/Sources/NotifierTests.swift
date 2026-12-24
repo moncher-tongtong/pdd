@@ -33,7 +33,7 @@ struct NotifierTests {
       continuation.yield($0.identifier)
     }
     try fake.answer("getDirectory", with: directory)
-    try fake.answer("getSession", with: Session.Visit(state: .init(value1: .signedIn), server: ""))
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
   }
 
   private func wait(until isReady: @escaping @MainActor @Sendable () -> Bool) async {

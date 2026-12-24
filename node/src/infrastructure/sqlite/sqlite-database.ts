@@ -67,16 +67,16 @@ export abstract class SqliteDatabase {
     if (!this.connection.isOpen) {
       mkdirSync(dirname(this.path), { recursive: true });
       this.connection.open();
-      // 나눈 이야기와 비밀번호의 해시가 있어서 이 컴퓨터의 다른 사용자는 읽지 못하게 해요.
+      // 나눈 이야기와 로그인한 곳이 있어서 이 컴퓨터의 다른 사용자는 읽지 못하게 해요.
       if (this.path !== ':memory:') chmodSync(this.path, 0o600);
       transacted(this.connection, () => this.prepare(this.connection));
-      // 서버가 적는 동안에도 `pdd invite` 같은 명령이 읽고, 답을 쓰는 동안 잇달아 적어도 기다리지 않아요.
+      // 답을 쓰는 동안 잇달아 적어도 기다리지 않아요.
       this.connection.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
     }
     return this.connection;
   }
 
-  /** 표를 만들고, 앞서 만든 파일이면 지금의 모양으로 고쳐요. */
+  /** 표를 만들어요. */
   protected abstract prepare(connection: DatabaseSync): void;
 }
 

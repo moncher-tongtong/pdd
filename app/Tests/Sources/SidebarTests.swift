@@ -9,7 +9,9 @@ struct SidebarTests {
     let fake = FakeServer()
     try fake.answer(notices: [], at: 1, waiting: 2)
     try fake.answer("getWorkspaceWorks", with: [Work.fixture()])
+    try fake.answer("getSession", with: Session.Visit.fixture("민지"))
     let session = Session(server: fake.server)
+    await session.enter()
     _ = await session.notices.receive()
     let desk = WindowDesk(fake, session: session, workspace: workspace)
     await desk.works.refresh()
@@ -34,7 +36,7 @@ struct SidebarTests {
       "기능 맵",
       "지금 하는 일",
       "인사말 바꾸기, 구현하고 있어요",
-      "계정 만들기",
+      "민지",
     ])
   }
 
@@ -60,7 +62,7 @@ struct SidebarTests {
       "프로젝트 둘러보기",
       "지금 하는 일",
       "인사말 바꾸기, Shop, 구현하고 있어요",
-      "계정 만들기",
+      "민지",
     ])
   }
 }

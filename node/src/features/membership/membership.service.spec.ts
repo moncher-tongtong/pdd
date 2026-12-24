@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { Root } from '../../place.js';
 import { AccountService, acting } from '../account/account.service.js';
 import { OWNER } from '../account/constants/account.constant.js';
 import { DirectoryService } from '../directory/directory.service.js';
@@ -27,10 +27,9 @@ beforeEach(() => {
   const accounts = new SqliteAccountRepository(database);
   repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
-  const at = new Root(join(root, 'home'));
   const mutes = new SqliteMuteRepository(database);
-  directory = new DirectoryService(repository, teams, accounts, mutes, at);
-  const accountService = new AccountService(accounts, repository, teams, at);
+  directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn(root));
+  const accountService = new AccountService(accounts, repository, teams);
   membership = new MembershipService(repository, accounts, accountService, directory);
   [shop, cafe] = ['Shop', 'Cafe'].map((name) => {
     mkdirSync(join(root, name, 'product'), { recursive: true });
@@ -96,15 +95,6 @@ describe('워크스페이스', () => {
       expect(directory.join(shop.id, minji)).toMatchObject({ id: shop.id, locked: undefined });
     });
     expect(membership.find(id).projects[0].managers).toHaveLength(2);
-  });
-
-  it('서버를 띄운 사람이 계정을 만들기 전이어도 다른 관리자가 그 자리의 초대 코드를 만들지 못해요', () => {
-    const minji = added('민지');
-    membership.regrade(id, minji, { manages: true });
-    as(minji, () => {
-      expect(membership.find(id).people[0]).toMatchObject({ id: OWNER, blocked: expect.any(String) });
-      expect(() => membership.invite(id, OWNER)).toThrow('초대 코드가 필요 없어요');
-    });
   });
 
   it('내보내면 이 워크스페이스의 모든 프로젝트에서도 빠지고, 서버를 띄운 사람은 내보내지 못해요', () => {

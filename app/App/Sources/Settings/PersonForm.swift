@@ -1,17 +1,15 @@
 import PDDServerApi
 import SwiftUI
 
-/// 내 이름과 이메일을 바꿔요.
+/// 내 이름을 바꿔요.
 struct PersonForm: View {
   let session: Session
   @State private var name: String
-  @State private var email: String
   @Environment(\.dismiss) private var dismiss
 
   init(session: Session) {
     self.session = session
-    _name = State(initialValue: session.visit?.name ?? "")
-    _email = State(initialValue: session.visit?.email ?? "")
+    _name = State(initialValue: session.me?.name ?? "")
   }
 
   private var isBusy: Bool {
@@ -21,18 +19,13 @@ struct PersonForm: View {
   var body: some View {
     SheetForm(width: 380, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("이름과 이메일 바꾸기").font(.title2.weight(.semibold))
-        Text("들어간 프로젝트에 모두 바뀌어 보이고, 다음부터 새 이메일로 로그인해요.")
-          .foregroundStyle(.secondary)
+        Text("이름 바꾸기").font(.title2.weight(.semibold))
+        Text("들어간 프로젝트에 모두 바뀌어 보여요.").foregroundStyle(.secondary)
       }
-      VStack(spacing: 10) {
-        TextField("이름", text: $name).textContentType(.name).fieldBox()
-        TextField("이메일", text: $email)
-          .textContentType(.username)
-          .field(for: .email)
-          .fieldBox()
-      }
-      .textFieldStyle(.plain)
+      TextField("이름", text: $name)
+        .textContentType(.name)
+        .fieldBox()
+        .textFieldStyle(.plain)
       RefusalLabel(reason: session.errand.refusal)
     } actions: {
       HStack {
@@ -43,7 +36,7 @@ struct PersonForm: View {
         Button(action: change) { BusyLabel(title: "바꾸기", isBusy: isBusy) }
           .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
-          .disabled(name.isBlank || email.isBlank || isBusy)
+          .disabled(name.isBlank || isBusy)
       }
     }
     .interactiveDismissDisabled(isBusy)
@@ -52,7 +45,7 @@ struct PersonForm: View {
 
   private func change() {
     Task {
-      if await session.introduce(name: name, email: email) {
+      if await session.introduce(name: name) {
         dismiss()
       }
     }

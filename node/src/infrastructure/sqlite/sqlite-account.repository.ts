@@ -1,4 +1,4 @@
-import type { Pass, Person } from '../../features/account/entities/account.entity.js';
+import type { Pass, Person, SignInPass } from '../../features/account/entities/account.entity.js';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
@@ -10,11 +10,11 @@ export class SqliteAccountRepository extends AccountRepository {
   }
 
   person(id: string): Person | undefined {
-    return personIn(this.database.all('SELECT id, name, email FROM person WHERE id = ?', id));
+    return personIn(this.database.all('SELECT id, name, login FROM person WHERE id = ?', id));
   }
 
-  personWith(email: string): Person | undefined {
-    return personIn(this.database.all('SELECT id, name, email FROM person WHERE email = ?', email));
+  personWith(gitHubId: number): Person | undefined {
+    return personIn(this.database.all('SELECT id, name, login FROM person WHERE github_id = ?', gitHubId));
   }
 
   add({ id, name }: Person): void {
@@ -26,21 +26,38 @@ export class SqliteAccountRepository extends AccountRepository {
     );
   }
 
-  introduce({ id, name, email }: Required<Person>): void {
-    this.database.run('UPDATE person SET name = ?, email = ? WHERE id = ?', name, email, id);
+  keep({ id, name, login }: Required<Person>, gitHubId: number): void {
+    this.database.run(
+      `INSERT INTO person (id, created_at, github_id, login, name) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE
+         SET github_id = excluded.github_id, login = excluded.login, name = excluded.name`,
+      id,
+      Date.now() / 1000,
+      gitHubId,
+      login,
+      name,
+    );
   }
 
-  password(person: string): string | undefined {
-    const [row] = this.database.all('SELECT password FROM person WHERE id = ?', person);
-    return (row?.password as string | null) ?? undefined;
+  rename(person: string, name: string): void {
+    this.database.run('UPDATE person SET name = ? WHERE id = ?', name, person);
   }
 
-  setPassword(person: string, password: string): void {
-    this.database.atomically(() => {
-      this.database.run('UPDATE person SET password = ? WHERE id = ?', password, person);
-      this.database.run('DELETE FROM session WHERE person = ?', person);
-      this.database.run('DELETE FROM invite WHERE person = ?', person);
-    });
+  addSignIn({ hash, person, challenge, expiresAt }: SignInPass): void {
+    this.database.run('DELETE FROM sign_in WHERE expires_at < ?', Date.now() / 1000);
+    this.database.run(
+      'INSERT INTO sign_in (hash, person, challenge, expires_at) VALUES (?, ?, ?, ?)',
+      hash,
+      person,
+      challenge,
+      expiresAt,
+    );
+  }
+
+  takeSignIn(hash: string): SignInPass | undefined {
+    const rows = this.database.all('DELETE FROM sign_in WHERE hash = ? RETURNING *', hash);
+    const pass = passIn(rows);
+    return pass && { ...pass, challenge: rows[0].challenge as string };
   }
 
   addSession({ hash, person, expiresAt }: Pass): void {
@@ -87,7 +104,7 @@ const personIn = ([row]: Rows): Person | undefined =>
   row && {
     id: row.id as string,
     name: row.name as string,
-    email: (row.email as string | null) ?? undefined,
+    login: (row.login as string | null) ?? undefined,
   };
 
 const passIn = ([row]: Rows): Pass | undefined =>

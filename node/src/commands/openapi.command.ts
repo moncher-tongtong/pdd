@@ -9,7 +9,6 @@ export function describe(app: INestApplication): OpenAPIObject {
     .setTitle('PDD')
     .setDescription('스캐너가 보낸 구조에 제품 정의를 입혀 맵을 내놓아요.')
     .setVersion('0.0.4')
-    .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);
 }

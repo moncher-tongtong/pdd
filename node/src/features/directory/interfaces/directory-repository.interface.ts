@@ -1,5 +1,5 @@
 import type { Observable } from 'rxjs';
-import type { OldTeam, Organization, Project, Workspace } from '../entities/directory.entity.js';
+import type { Organization, Project, Workspace } from '../entities/directory.entity.js';
 
 /** 조직부터 프로젝트까지와, 누가 어디에 들어가는지를 둬요. */
 export abstract class DirectoryRepository {
@@ -23,6 +23,4 @@ export abstract class DirectoryRepository {
   abstract isSeated(person: string): boolean;
   /** 앞사람이 들어간 자리를 모두 뒷사람에게 줘요. 뒷사람이 이미 있던 곳은 두 자리를 합쳐요. */
   abstract handOver(from: string, to: string): void;
-  /** 그 폴더에 서버가 프로젝트마다 따로 뜨던 때의 데이터가 있을 때만 있어요. */
-  abstract oldTeam(data: string): OldTeam | undefined;
 }

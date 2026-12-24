@@ -94,7 +94,7 @@ export class TeamController {
   }
 
   @Post('members/:id/invite')
-  @ApiOperation({ operationId: 'postInvite', summary: '팀에 더한 사람이 계정을 만들 초대 코드를 만들어요.' })
+  @ApiOperation({ operationId: 'postInvite', summary: '팀에 더한 사람이 들어올 초대 코드를 만들어요.' })
   @ApiCreatedResponse({ type: InviteDto })
   postInvite(@Param('id') id: string): InviteResponse {
     return this.teamService.invite(id);

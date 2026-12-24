@@ -45,7 +45,7 @@ final class TeamDesk {
       team.replace(with: added.team)
       await people.refresh()
       do {
-        sheet = try await .invited(invitation(to: added.id, named: form.name, isReset: false))
+        sheet = try await .invited(invitation(to: added.id, named: form.name))
       } catch {
         sheet = nil
         errands.refuse(.member(added.id), because: error)
@@ -91,9 +91,7 @@ final class TeamDesk {
 
   func invite(_ person: TeamPerson) async {
     await errands.run(.member(person.id)) { [self] in
-      sheet = try await .invited(
-        invitation(to: person.id, named: person.name, isReset: person.opened)
-      )
+      sheet = try await .invited(invitation(to: person.id, named: person.name))
     }
   }
 
@@ -148,19 +146,10 @@ final class TeamDesk {
     }
   }
 
-  private func invitation(
-    to id: String,
-    named name: String,
-    isReset: Bool,
-  ) async throws -> Invitation {
+  private func invitation(to id: String, named name: String) async throws -> Invitation {
     let invite = try await client.postInvite(path: .init(id: id)).created.body.json
     await people.refresh()
-    return Invitation(
-      code: invite.code,
-      expiresAt: invite.expiresAt,
-      name: name,
-      isReset: isReset,
-    )
+    return Invitation(code: invite.code, expiresAt: invite.expiresAt, name: name)
   }
 
   /// 사람의 자리를 바꿔요. 사람의 줄은 `people`을 보고 그려서 저장이 끝나기 전에 그것까지 다시 받아요.

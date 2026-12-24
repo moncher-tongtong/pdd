@@ -71,7 +71,7 @@ export class OrganizationService {
     return this.find(id);
   }
 
-  /** 받아 둔 초대 코드도 거둬요. 남겨 두면 다시 들어왔을 때 옛 코드로 비밀번호를 바꿀 수 있어요. */
+  /** 받아 둔 초대 코드도 거둬요. 남겨 두면 다시 더했을 때 옛 코드로 들어올 수 있어요. */
   remove(id: string, person: string): OrganizationResponse {
     const { kept } = this.person(id, person);
     if (kept) throw new ConflictException(kept);

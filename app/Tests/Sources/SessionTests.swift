@@ -14,21 +14,6 @@ struct SessionTests {
     session = Session(server: fake.server)
   }
 
-  private func answer(
-    _ state: Components.Schemas.SessionState,
-    to operation: String,
-    status: Int = 200,
-    member: String? = nil,
-  ) throws {
-    let visit = Session.Visit(
-      state: .init(value1: state),
-      server: "민지의 Mac",
-      member: member,
-      name: "민지",
-    )
-    try fake.answer(operation, status: status, with: visit)
-  }
-
   private func wait(until isReady: @escaping @MainActor @Sendable () -> Bool) async {
     for await isReady in Observations(isReady) where isReady {
       break
@@ -37,13 +22,13 @@ struct SessionTests {
 
   @Test
   func `프로젝트를 보는 동안 로그인이 풀리면 누가 쓰는지 다시 물어요`() async throws {
-    try answer(.signedIn, to: "getSession")
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
     await session.enter()
-    #expect(session.visit?.state.value1 == .signedIn)
-    try answer(.signedOut, to: "getSession")
+    #expect(session.me?.id == "minji")
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     try fake.refuse("getIdeas", status: 401, because: "로그인해야 해요.")
     await ProjectDesk(FakeServer.project, of: session, toaster: Toaster()).ideas.refresh()
-    await wait { session.visit?.state.value1 == .signedOut }
+    await wait { session.me == nil }
   }
 
   @Test
@@ -52,7 +37,7 @@ struct SessionTests {
     async let _: Void = session.enter()
     await wait { session.problem != nil }
     #expect(session.problem == "서버가 꺼져 있어요.")
-    try answer(.signedOut, to: "getSession")
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await wait { session.visit != nil }
     #expect(session.problem == nil)
   }
@@ -71,9 +56,9 @@ struct SessionTests {
 
   @Test
   func `틀린 칸이 여러 개면 까닭을 모두 보여 줘요`() async throws {
-    try fake.refuse("postAccount", because: ["$.name: 꼭 적어야 해요", "$.email: 꼭 적어야 해요"])
-    await session.join(.init(email: "", password: "", name: ""))
-    #expect(session.errand.refusal == "$.name: 꼭 적어야 해요\n$.email: 꼭 적어야 해요")
+    try fake.refuse("postSession", because: ["$.code: 꼭 적어야 해요", "$.verifier: 꼭 적어야 해요"])
+    await session.signIn()
+    #expect(session.errand.refusal == "$.code: 꼭 적어야 해요\n$.verifier: 꼭 적어야 해요")
     #expect(session.visit == nil)
   }
 
@@ -114,33 +99,33 @@ struct SessionTests {
 
   @Test
   func `로그아웃하면 알림을 어디까지 받았는지 잊고, 다음에 들어온 사람은 처음부터 이어 받아요`() async throws {
-    try answer(.signedIn, to: "postSession", status: 201, member: "minji")
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
     try fake.answer(notices: [], at: 1, waiting: 2)
     _ = await session.notices.receive()
     #expect(session.notices.waiting(in: "a") == 2)
     try fake.answer("deleteSession", status: 204, with: "")
-    try answer(.signedOut, to: "getSession")
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await session.signOut()
     #expect(session.notices.waiting(in: "a") == 0)
-    try answer(.signedIn, to: "postSession", status: 201, member: "harin")
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("harin"))
+    await session.signIn()
     _ = await session.notices.receive()
     #expect(fake.query(of: "getNotices") == nil)
   }
 
   @Test
   func `잇는 동안 로그아웃하면 그만 잇고, 다시 들어오면 이어요`() async throws {
-    try answer(.signedIn, to: "getSession", member: "minji")
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
     await session.enter()
     async let _: Void = session.follow()
     await wait { session.live.status == .connected }
     try fake.answer("deleteSession", status: 204, with: "")
-    try answer(.signedOut, to: "getSession")
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await session.signOut()
     await wait { session.live.status == .connecting }
-    try answer(.signedIn, to: "postSession", status: 201, member: "minji")
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
     await wait { session.live.status == .connected }
     #expect(fake.receivedCount(of: "getLive") == 2)
   }
@@ -149,16 +134,16 @@ struct SessionTests {
   func `로그인이 풀렸다가 같은 사람이 돌아오면 목록을 그대로 두고, 다른 사람이면 새로 받아요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     await session.directory.refresh()
-    try answer(.signedIn, to: "postAccount", status: 201, member: "minji")
-    await session.join(.init(email: "", password: "", name: "민지"))
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
     try fake.answer("deleteSession", status: 204, with: "")
-    try answer(.signedOut, to: "getSession")
+    try fake.answer("getSession", with: Session.Visit.fixture(nil))
     await session.signOut()
-    try answer(.signedIn, to: "postSession", status: 201, member: "minji")
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("minji"))
+    await session.signIn()
     #expect(session.directory.value != nil)
-    try answer(.signedIn, to: "postSession", status: 201, member: "harin")
-    await session.signIn(email: "", password: "")
+    try fake.answer("postSession", status: 201, with: Session.Visit.fixture("harin"))
+    await session.signIn()
     #expect(session.directory.value == nil)
   }
 }

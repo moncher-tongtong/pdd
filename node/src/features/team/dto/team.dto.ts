@@ -25,7 +25,8 @@ export class SeatFormDto {
 }
 
 export class MemberFormDto extends SeatFormDto {
-  @ApiProperty({ description: '계정을 만들 때 본인이 다시 적어요.' }) name!: string;
+  @ApiProperty({ description: '이 사람이 초대 코드로 들어오면 그 사람이 쓰는 이름으로 바뀌어요.' })
+  name!: string;
   @ApiPropertyOptional({
     description: '이 프로젝트만 보여 줄지예요. 워크스페이스의 관리자가 아니면 늘 이 프로젝트만 보여 줘요.',
   })

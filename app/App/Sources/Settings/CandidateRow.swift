@@ -18,8 +18,8 @@ struct CandidateRow: View {
           Avatar(name: candidate.name)
           VStack(alignment: .leading, spacing: 0) {
             Text(candidate.name).fontWeight(.medium)
-            if let email = candidate.email {
-              Text(email).font(.callout).foregroundStyle(.secondary)
+            if let login = candidate.login {
+              Text(login).font(.callout).foregroundStyle(.secondary)
             }
           }
         }

@@ -94,7 +94,7 @@ export class MembershipService {
     return this.find(id);
   }
 
-  /** 계정을 만들면 열린 프로젝트를 보고 들어가는 구성원이 돼요. */
+  /** 초대 코드로 들어오면 열린 프로젝트를 보고 들어가는 구성원이 돼요. */
   add(id: string, form: unknown): NewPersonResponse {
     const { name } = shaped<{ name: string }>(form, 'newcomer');
     const workspace = this.managed(id);

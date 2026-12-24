@@ -145,7 +145,7 @@ struct TeamDeskTests {
     #expect(fake.receivedCount(of: "postMember") == 1)
     #expect(project.team.value == grown)
     #expect(desk.people.value?.people == [doyun, harin])
-    #expect(desk.sheet == .invited(.init(code: "code", expiresAt: 0, name: "하린", isReset: false)))
+    #expect(desk.sheet == .invited(.init(code: "code", expiresAt: 0, name: "하린")))
   }
 
   @Test

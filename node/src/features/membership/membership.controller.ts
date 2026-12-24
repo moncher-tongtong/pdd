@@ -80,7 +80,7 @@ export class MembershipController {
   }
 
   @Post(':id/people/:person/invite')
-  @ApiOperation({ operationId: 'postPersonInvite', summary: '더한 사람이 계정을 만들 초대 코드를 만들어요.' })
+  @ApiOperation({ operationId: 'postPersonInvite', summary: '더한 사람이 들어올 초대 코드를 만들어요.' })
   @ApiCreatedResponse({ type: InviteDto })
   postPersonInvite(@Param('id') id: string, @Param('person') person: string): InviteResponse {
     return this.membershipService.invite(id, person);

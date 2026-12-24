@@ -56,7 +56,6 @@ extension Components.Schemas.WorkspaceDto {
       browsable: browsable || !archived.isEmpty,
       archived: archived,
       guest: guest,
-      opensFolders: false,
     )
   }
 

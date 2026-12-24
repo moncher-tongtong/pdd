@@ -1,4 +1,4 @@
-// 맥앱에 넣는 서버예요. 앱 안에 패키지 폴더를 통째로 넣지 않게 한데 묶어요. 스킬은 묶은 폴더 옆의 `skills`에 둬요.
+// 앱 저장소가 받을 `pdd` 명령이에요. 패키지 폴더를 통째로 넣지 않게 한데 묶어요. 스킬은 묶은 폴더 옆의 `skills`에 둬요.
 export default {
   input: 'dist/main.js',
   platform: 'node',
@@ -10,7 +10,7 @@ export default {
     'typescript',
   ],
   output: {
-    dir: '../.build/server/node',
+    dir: '../.build/pdd/node',
     entryFileNames: '[name].mjs',
     chunkFileNames: '[name]-[hash].mjs',
     // OpenAPI의 이름은 클래스 이름에서 나와요.

@@ -18,7 +18,7 @@ final class ProjectWindowTests {
     let fake = FakeServer()
     session = Session(server: fake.server)
     notifier = Notifier(session: session, defaults: defaults)
-    try fake.answer("getSession", with: Session.Visit(state: .init(value1: .signedIn), server: ""))
+    try fake.answer("getSession", with: Session.Visit.fixture("minji"))
     try fake.answer("getDirectory", with: Directory.fixture([
       .fixture(),
       .fixture(id: "cafe", name: "Cafe"),

@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiExtraModels,
   ApiOkResponse,
   ApiOperation,
@@ -21,7 +20,6 @@ import {
 import { interval, map, merge } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { actor } from '../account/account.service.js';
-import { HostGuard } from '../directory/directory.guard.js';
 import { BEAT_MILLISECONDS } from '../live/constants/live.constant.js';
 import { TeamGuard } from '../team/team.guard.js';
 import {
@@ -29,7 +27,6 @@ import {
   OverviewNoticesDto,
   OverviewTasksDto,
   OverviewWorkDto,
-  WorkCountDto,
 } from './dto/overview.dto.js';
 import type {
   OverviewNoticesResponse,
@@ -99,14 +96,5 @@ export class OverviewController {
   @ApiOkResponse({ type: OverviewNoticesDto })
   getNotices(@Query('after', AFTER) after?: number): Promise<OverviewNoticesResponse> {
     return this.overviewService.notices(actor(), after);
-  }
-
-  @Get('server/works')
-  @UseGuards(HostGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ operationId: 'getWorkCount', summary: '서버를 끄면 멈출 일의 수를 내놓아요.' })
-  @ApiOkResponse({ type: WorkCountDto })
-  async getWorkCount(): Promise<WorkCountDto> {
-    return { count: await this.overviewService.workCount() };
   }
 }

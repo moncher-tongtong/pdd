@@ -6,10 +6,16 @@ export const SHARED_TABLES = `
   CREATE TABLE IF NOT EXISTS person (
     id TEXT PRIMARY KEY,
     created_at REAL NOT NULL,
+    github_id INTEGER UNIQUE,
+    login TEXT,
     name TEXT NOT NULL,
-    email TEXT UNIQUE COLLATE NOCASE,
-    password TEXT,
-    CHECK (password IS NULL OR email IS NOT NULL)
+    CHECK ((github_id IS NULL) = (login IS NULL))
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS sign_in (
+    hash TEXT PRIMARY KEY,
+    person TEXT NOT NULL REFERENCES person (id),
+    challenge TEXT NOT NULL,
+    expires_at REAL NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS session (
     hash TEXT PRIMARY KEY,

@@ -24,10 +24,6 @@ export class OverviewChangeDto implements OverviewChange {
   @ApiPropertyOptional({ description: '어느 프로젝트의 것인지예요. `directory`면 없어요.' }) project?: string;
 }
 
-export class WorkCountDto {
-  @ApiProperty({ description: '모든 프로젝트에서 지금 AI가 하고 있는 일의 수예요.' }) count!: number;
-}
-
 export class OverviewProjectDto
   extends PickType(ProjectDto, ['id', 'name'])
   implements Pick<OverviewProject, keyof OverviewProjectDto> {}

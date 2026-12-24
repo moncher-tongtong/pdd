@@ -29,10 +29,10 @@ struct OrganizationDeskTests {
   }
 
   @Test
-  func `계정이 있는 사람에게는 비밀번호를 다시 정할 코드를 만들어요`() async throws {
+  func `초대하면 그 사람에게 보낼 코드를 보여 줘요`() async throws {
     let invite = Components.Schemas.InviteDto(code: "code", expiresAt: 0)
     try fake.answer("postOrganizationInvite", status: 201, with: invite)
     await desk.invite(harin)
-    #expect(desk.invitation == .init(code: "code", expiresAt: 0, name: harin.name, isReset: true))
+    #expect(desk.invitation == .init(code: "code", expiresAt: 0, name: harin.name))
   }
 }

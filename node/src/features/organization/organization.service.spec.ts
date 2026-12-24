@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
-import { Root } from '../../place.js';
 import { AccountService, acting } from '../account/account.service.js';
 import { OWNER } from '../account/constants/account.constant.js';
 import { DirectoryService } from '../directory/directory.service.js';
@@ -32,10 +32,9 @@ beforeEach(() => {
   const accountRepository = new SqliteAccountRepository(database);
   const repository = new SqliteDirectoryRepository(database);
   teams = new SqliteTeamRepository(database);
-  const at = new Root(join(root, 'home'));
-  accounts = new AccountService(accountRepository, repository, teams, at);
+  accounts = new AccountService(accountRepository, repository, teams);
   const mutes = new SqliteMuteRepository(database);
-  directory = new DirectoryService(repository, teams, accountRepository, mutes, at);
+  directory = new DirectoryService(repository, teams, accountRepository, mutes, settingsIn(root));
   membership = new MembershipService(repository, accountRepository, accounts, directory);
   organizations = new OrganizationService(repository, teams, accountRepository, accounts, directory);
   [shop, cafe] = ['Shop', 'Cafe'].map((name) => {
@@ -90,7 +89,7 @@ describe('조직', () => {
     expect(directory.find(minji).organization).toEqual({ title: '새 메이커' });
   });
 
-  it('내보내면 보관한 프로젝트까지 어디에도 없고, 받아 둔 코드는 다시 들어와도 못 쓰고, 규칙은 그대로예요', async () => {
+  it('내보내면 보관한 프로젝트까지 어디에도 없고, 받아 둔 코드는 다시 들어와도 못 쓰고, 규칙은 그대로예요', () => {
     const minji = planner();
     const { code } = organizations.invite(id, minji);
     directory.archive(cafe.id, OWNER);
@@ -106,8 +105,7 @@ describe('조직', () => {
     expect(() => organizations.remove(id, OWNER)).toThrow('서버를 띄운 사람은 내보낼 수 없어요.');
 
     teams.add(shop.id, before[0], OWNER);
-    const form = { name: '민지', email: 'minji@example.com', password: 'correct horse', invite: code };
-    await expect(accounts.open(form, '192.168.0.7', false)).rejects.toThrow('쓸 수 없는 초대 코드예요.');
+    expect(() => accounts.accept({ code }, OWNER)).toThrow('쓸 수 없는 초대 코드예요.');
   });
 
   it('서버를 띄운 사람이 아니면 워크스페이스의 관리자여도 없는 조직과 똑같이 답해요', () => {

@@ -31,7 +31,7 @@ struct WorkspaceDeskTests {
     desk.sheet = .adding
     await desk.addPerson(named: "하린")
     #expect(desk.workspace.value == grown)
-    #expect(desk.sheet == .invited(.init(code: "code", expiresAt: 0, name: "하린", isReset: false)))
+    #expect(desk.sheet == .invited(.init(code: "code", expiresAt: 0, name: "하린")))
   }
 
   @Test

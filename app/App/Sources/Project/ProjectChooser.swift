@@ -9,13 +9,9 @@ struct ProjectChooser: View {
 
   var body: some View {
     CenteredForm(width: 440, spacing: 22) {
-      VStack(alignment: .leading, spacing: 6) {
-        Text("프로젝트 고르기").font(.title.weight(.semibold))
-        Text(session.visit?.server ?? "").foregroundStyle(.secondary)
-      }
+      Text("프로젝트 고르기").font(.title.weight(.semibold))
       DirectoryRows(session: session, directory: directory, open: open)
     }
-    .navigationTitle(session.visit?.server ?? "")
     .onChange(of: directory.only, initial: true) {
       if let only = directory.only {
         open(WindowPlace(project: only))

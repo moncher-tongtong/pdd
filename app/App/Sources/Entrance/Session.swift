@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import Observation
 import PDDServerApi
@@ -11,10 +12,8 @@ final class Session {
 
   enum Deed {
     case signIn
-    case join
     case signOut
     case introduce
-    case changePassword
     case accept
     case makeWorkspace
   }
@@ -22,14 +21,14 @@ final class Session {
   /// 아직 서버에 묻지 못했으면 없어요.
   private(set) var visit: Visit? {
     didSet {
-      if let left = oldValue?.member, left != visit?.member {
+      if let left = oldValue?.me, left.value1.id != me?.id {
         notices = NoticeWatch(client: server.client)
       }
-      if let member = visit?.member {
-        if let owner, owner != member {
+      if let me {
+        if let owner, owner != me.id {
           directory = Self.directory(of: server)
         }
-        owner = member
+        owner = me.id
       }
       connect()
     }
@@ -40,13 +39,11 @@ final class Session {
   private(set) var directory: Feed<Directory>
   /// 나를 기다리는 일이에요. 로그아웃하거나 다른 사람이 들어오면 새로 만들어요.
   private(set) var notices: NoticeWatch
-  /// 계정을 만들지 않고 둘러보기로 했어요.
-  var postponesAccount = false
   let server: Server
   let live: Live
   let errand: Errand<Deed> = .init()
 
-  /// `directory`를 보던 사람이에요. 계정이 없이 둘러보고 있으면 없어요.
+  /// `directory`를 보던 사람이에요. 로그인이 풀려도 남아요.
   @ObservationIgnored private var owner: String?
   @ObservationIgnored private var followers = 0 {
     didSet { connect() }
@@ -54,6 +51,11 @@ final class Session {
 
   @ObservationIgnored private var isConnecting = false
   @ObservationIgnored private var following: Task<Void, Never>?
+
+  /// 로그인한 사람이에요.
+  var me: Components.Schemas.MeDto? {
+    visit?.me?.value1
+  }
 
   init(server: (_ onSignedOut: @escaping @Sendable () -> Void) -> Server) {
     let (signedOut, continuation) = AsyncStream<Void>
@@ -87,16 +89,21 @@ final class Session {
     followers -= 1
   }
 
-  func signIn(email: String, password: String) async {
+  /// `browser`는 주소를 열고, 로그인을 마치고 돌아온 주소를 돌려줘요. 마치지 않고 브라우저를 닫으면 까닭을 남기지 않아요.
+  func signIn(through browser: @MainActor (URL) async throws -> URL) async {
     await errand.run(.signIn) {
-      let form = Components.Schemas.LoginFormDto(email: email, password: password)
+      let signIn = SignIn()
+      let returned: URL
+      do {
+        returned = try await browser(signIn.start(on: server.url))
+      } catch ASWebAuthenticationSessionError.canceledLogin {
+        return
+      }
+      let form = try Components.Schemas.SignInFormDto(
+        code: SignIn.code(in: returned),
+        verifier: signIn.verifier,
+      )
       visit = try await server.client.postSession(body: .json(form)).created.body.json
-    }
-  }
-
-  func join(_ form: Components.Schemas.AccountFormDto) async {
-    await errand.run(.join) {
-      visit = try await server.client.postAccount(body: .json(form)).created.body.json
     }
   }
 
@@ -107,19 +114,10 @@ final class Session {
     }
   }
 
-  /// 내 이름과 이메일을 바꿔요. 바꿨으면 참이에요.
-  func introduce(name: String, email: String) async -> Bool {
+  /// 내 이름을 바꿔요. 바꿨으면 참이에요.
+  func introduce(name: String) async -> Bool {
     await errand.run(.introduce) {
-      let form = Components.Schemas.PersonFormDto(name: name, email: email)
-      visit = try await server.client.putAccount(body: .json(form)).ok.body.json
-    }
-  }
-
-  /// 바꿨으면 참이에요.
-  func changePassword(from current: String, to next: String) async -> Bool {
-    await errand.run(.changePassword) {
-      let form = Components.Schemas.PasswordFormDto(current: current, next: next)
-      visit = try await server.client.putPassword(body: .json(form)).ok.body.json
+      visit = try await server.client.putAccount(body: .json(.init(name: name))).ok.body.json
     }
   }
 
@@ -146,7 +144,8 @@ final class Session {
   }
 
   private func connect() {
-    let isNeeded = followers > 0 && visit?.state.value1 != .signedOut
+    let isSignedOut = visit != nil && me == nil
+    let isNeeded = followers > 0 && !isSignedOut
     guard isNeeded != isConnecting else { return }
     isConnecting = isNeeded
     guard isNeeded else {

@@ -1,4 +1,4 @@
-import type { Member, Team } from '../../team/entities/team.entity.js';
+import type { Team } from '../../team/entities/team.entity.js';
 import type { GRADES } from '../constants/directory.constant.js';
 
 export type Grade = (typeof GRADES)[number];
@@ -45,10 +45,4 @@ export interface KnownProject {
   standing: Standing;
   /** 들어가면 무엇이 되는지예요. 들어가도 달라지지 않으면 없어요. */
   enters?: Grade;
-}
-
-/** 서버가 프로젝트마다 따로 뜨던 때에 적어 둔 팀과 비밀번호예요. 그때는 서버를 띄운 사람만 팀을 바꿨어요. */
-export interface OldTeam {
-  team: Omit<Team, 'members'> & { members: Omit<Member, 'manages'>[] };
-  passwords: { person: string; password: string }[];
 }

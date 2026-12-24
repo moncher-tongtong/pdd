@@ -4,8 +4,6 @@ struct Invitation: Hashable, Identifiable {
   /// 1970년부터 센 초예요.
   let expiresAt: Double
   let name: String
-  /// 이미 계정이 있어서 비밀번호만 다시 정하는지예요.
-  let isReset: Bool
 
   var id: Self {
     self

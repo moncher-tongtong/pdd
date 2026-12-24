@@ -135,7 +135,6 @@ describe('여러 프로젝트의 것', () => {
     const service = gathering({ Shop: broken, Cafe: [waiting('a', 1)] });
     const problem = '읽지 못한 프로젝트가 있어요: Shop';
     expect(await service.tasks('apps', 'owner')).toMatchObject({ mine: [{ id: 'a' }], problem });
-    expect(await service.workCount()).toBe(1);
     const { problem: told } = await gathering({ Shop: broken }).notices('owner');
     expect(told).toBe(problem);
     expect((await gathering({}).notices('owner')).problem).toBeUndefined();

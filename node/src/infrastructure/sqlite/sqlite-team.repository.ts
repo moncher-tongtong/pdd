@@ -2,7 +2,7 @@ import type { Member, Team } from '../../features/team/entities/team.entity.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
-type Seat = Omit<Member, 'name' | 'email'>;
+type Seat = Omit<Member, 'name' | 'login'>;
 
 export class SqliteTeamRepository extends TeamRepository {
   constructor(private readonly database: SharedDatabase) {
@@ -26,7 +26,7 @@ export class SqliteTeamRepository extends TeamRepository {
         author,
         JSON.stringify({
           ...rules,
-          members: members.map(({ name: _name, email: _email, ...seat }): Seat => seat),
+          members: members.map(({ name: _name, login: _login, ...seat }): Seat => seat),
         }),
       );
     });
@@ -56,7 +56,7 @@ export class SqliteTeamRepository extends TeamRepository {
   }
 
   private member(seat: Seat): Member {
-    const [{ name, email }] = this.database.all('SELECT name, email FROM person WHERE id = ?', seat.id);
-    return { ...seat, name: name as string, email: (email as string | null) ?? undefined };
+    const [{ name, login }] = this.database.all('SELECT name, login FROM person WHERE id = ?', seat.id);
+    return { ...seat, name: name as string, login: (login as string | null) ?? undefined };
   }
 }

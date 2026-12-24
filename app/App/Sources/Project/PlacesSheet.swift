@@ -80,9 +80,7 @@ struct PlacesSheet: View {
           window.placeSheet = .newWorkspace(newWorkspace)
         }
       }
-      if session.visit?.name != nil {
-        EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
-      }
+      EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
       EntryRow(title: "설정", symbol: Page.settings.symbol) { window.go(to: .settings) }
     }
   }

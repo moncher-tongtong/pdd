@@ -29,9 +29,7 @@ struct WorkspaceMenu: View {
       if let newWorkspace = session.directory.value?.newWorkspace?.value1 {
         Button("워크스페이스 만들기…") { window.placeSheet = .newWorkspace(newWorkspace) }
       }
-      if session.visit?.name != nil {
-        Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
-      }
+      Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
     } label: {
       HStack(spacing: 6) {
         Text(window.title).font(.headline).lineLimit(1)

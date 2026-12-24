@@ -15,7 +15,7 @@ extension Workspace {
       .init(
         id: "a",
         name: "민지",
-        email: "minji@example.com",
+        login: "minji",
         opened: true,
         rank: .init(value1: .manager),
         projects: ["Shop", "Cafe"],
@@ -32,9 +32,9 @@ extension Workspace {
       .init(
         id: "c",
         name: "지민",
-        email: "jimin.with.a.long.address@example.com",
+        login: "jimin-with-a-long-github-login-name",
         opened: true,
-        blocked: "비밀번호는 서버를 띄운 사람만 다시 정하게 해 줄 수 있어요.",
+        blocked: "이미 들어온 사람이에요.",
         rank: .init(value1: .member),
         projects: [],
       ),

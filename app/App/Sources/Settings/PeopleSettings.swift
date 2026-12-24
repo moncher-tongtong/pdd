@@ -10,7 +10,7 @@ struct PeopleSettings: View {
 
   var body: some View {
     SettingsHead(
-      guide: "역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요. 이름과 이메일은 본인이 ‘내 계정’에서 바꿔요.",
+      guide: "역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요. 이름은 본인이 ‘내 계정’에서 바꿔요.",
       verb: "사람 더하기…",
     ) { desk.sheet = .adding }
       .disabled(team.locked != nil)

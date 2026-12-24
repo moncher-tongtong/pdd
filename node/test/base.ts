@@ -16,7 +16,8 @@ import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-databas
 import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../src/infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteTeamRepository } from '../src/infrastructure/sqlite/sqlite-team.repository.js';
-import { Place, Root } from '../src/place.js';
+import { Place } from '../src/place.js';
+import { Settings } from '../src/settings.js';
 import { mapView } from '../src/features/product-map/product-map-view.js';
 import type {
   LinkKind,
@@ -146,6 +147,10 @@ export function split(mutate?: Mutate): { definition: ProductDefinition; structu
   };
 }
 
+/** 로그인하지 않는 테스트에서 `data`를 데이터 폴더로 쓰는 설정이에요. */
+export const settingsIn = (data: string): Settings =>
+  new Settings(data, 'http://127.0.0.1', { id: '', secret: '', web: '', api: '' });
+
 /** 서버를 띄운 사람이 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
 export function teamIn(database: SharedDatabase): TeamService {
   const accounts = new SqliteAccountRepository(database);
@@ -168,6 +173,6 @@ export function teamIn(database: SharedDatabase): TeamService {
     });
     teams.add(place.id, foundedBy(founder), OWNER);
   }
-  const accountService = new AccountService(accounts, directory, teams, new Root('/data'));
+  const accountService = new AccountService(accounts, directory, teams);
   return new TeamService(teams, directory, accountService, place);
 }

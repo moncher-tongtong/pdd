@@ -46,7 +46,7 @@ export class OrganizationController {
   @Post('people/:person/invite')
   @ApiOperation({
     operationId: 'postOrganizationInvite',
-    summary: '계정을 만들거나 비밀번호를 다시 정할 초대 코드를 만들어요.',
+    summary: '더한 사람이 들어올 초대 코드를 만들어요.',
   })
   @ApiCreatedResponse({ type: InviteDto })
   postOrganizationInvite(@Param('id') id: string, @Param('person') person: string): InviteResponse {

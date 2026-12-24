@@ -39,10 +39,10 @@ struct DirectoryRows: View {
           .padding(.horizontal, 8)
           .padding(.vertical, 6)
       }
-      if let name = session.visit?.name {
+      if let me = session.me {
         EntryRow(title: "초대 코드 넣기", symbol: "ticket") { isEnteringCode = true }
         EntryRow(
-          title: "\(name) 계정에서 로그아웃",
+          title: "\(me.name) 계정에서 로그아웃",
           symbol: "rectangle.portrait.and.arrow.right",
         ) {
           Task { await session.signOut() }

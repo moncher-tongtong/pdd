@@ -9,23 +9,26 @@ import { ProductMapService } from '../src/features/product-map/product-map.servi
 import { CodeStructureRepository } from '../src/features/code-structure/interfaces/code-structure-repository.interface.js';
 import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
-import { prepared } from '../src/commands/serve.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
 import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
-import { Root } from '../src/place.js';
-import { projectAt, served } from './server.js';
+import { prepared } from '../src/prepared.js';
+import { projectAt, served, signedIn } from './server.js';
 import type { Served } from './server.js';
 
 describe('서버', () => {
   let on: Served;
+  let Cookie: string;
   beforeEach(async () => {
     on = await served();
+    Cookie = await signedIn(on, 'minji');
   });
   afterEach(() => on.close());
 
   const ask = (method: 'get' | 'post' | 'put', path: string): request.Test =>
-    request(on.server)[method](on.at + path);
+    request(on.server)
+      [method](on.at + path)
+      .set({ Cookie });
 
   it('받은 것이 없으면 무엇을 기다리는지 알려요', async () => {
     const { body } = await ask('get', '/api/map').expect(200);
@@ -48,8 +51,9 @@ describe('서버', () => {
     await ask('put', '/api/definition').send(split().definition).expect(204);
     await ask('put', '/api/structure').send(split().structure).expect(204);
     const { body: before } = await ask('get', '/api/map').expect(200);
-    const again = await prepared(on.app.get(Root));
-    const { body } = await request(again.getHttpServer()).get(`${on.at}/api/map`).expect(200);
+    const again = await prepared(on.settings);
+    const read = request(again.getHttpServer()).get(`${on.at}/api/map`).set({ Cookie });
+    const { body } = await read.expect(200);
     await again.close();
     expect(body.map).toBeDefined();
     expect(body).toEqual(before);
@@ -112,14 +116,13 @@ describe('서버', () => {
   it('웹사이트가 시킨 대화는 받지 않아요', async () => {
     const reply = (headers: Record<string, string>) =>
       ask('post', '/api/requests/none/chat/reply').set(headers);
-    await reply({ Origin: 'https://evil.example' }).expect(403);
-    await reply({ Host: 'evil' }).expect(401);
-    await reply({ Origin: 'http://localhost:3000', Host: 'localhost:3000' }).expect(403);
-    await reply({ Host: 'localhost:3000' }).expect(404);
+    for (const Origin of ['https://evil.example', on.settings.url]) await reply({ Origin }).expect(403);
+    await reply({ Host: 'evil.example' }).expect(403);
+    await reply({}).expect(404);
     const rewrite = ask('post', '/api/requests/none/prd');
     await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
     const scan = ask('put', '/api/structure').send(split().structure);
-    await scan.set({ Host: 'evil' }).expect(401);
+    await scan.set({ Origin: 'https://evil.example' }).expect(403);
   });
 
   it('프로젝트 안의 일을 OpenAPI로 적어요', async () => {

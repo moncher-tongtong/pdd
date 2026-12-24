@@ -142,7 +142,7 @@ struct NarrowWindowTests {
       members: [.init(
         id: "a",
         name: "민지",
-        email: "minji@example.com",
+        login: "minji",
         roles: ["design"],
         manages: true,
       )],
@@ -167,7 +167,7 @@ struct NarrowWindowTests {
         .init(
           id: "a",
           name: "민지",
-          email: "minji@example.com",
+          login: "minji",
           roles: ["design"],
           manages: true,
           opened: true,
@@ -177,7 +177,7 @@ struct NarrowWindowTests {
         .init(
           id: "b",
           name: "디자인을 맡은 하린",
-          email: "harin.with.a.long.address@example.com",
+          login: "harin-with-a-long-github-login-name",
           roles: [],
           manages: false,
           opened: false,
@@ -195,7 +195,7 @@ struct NarrowWindowTests {
         ),
       ],
       candidates: [
-        .init(id: "d", name: "도윤", email: "doyun.with.a.long.address@example.com")
+        .init(id: "d", name: "도윤", login: "doyun-with-a-long-github-login-name")
       ],
       newcomer: .init(value1: .choice),
     ))
@@ -304,7 +304,7 @@ struct NarrowWindowTests {
     await team.people.refresh()
     let workspace = WorkspaceDesk("a", of: session)
     let roles = try #require(window.project.team.value).roles
-    let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린", isReset: false)
+    let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린")
     let organized = try #require(Directory.organized.workspace("a"))
     let empty = try #require(Directory.organized.workspace("b"))
     let place = WindowPlace(workspace: "b")

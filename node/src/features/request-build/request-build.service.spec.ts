@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
@@ -708,31 +707,6 @@ describe('확정한 PRD 만들기', () => {
     await vi.waitFor(() => expect(state('b')).toBe('merged'));
     expect(builds.find('a')).toEqual(made);
     expect(mapped).toEqual(['b', STRUCTURE]);
-  });
-
-  it('차례를 적어 두기 전의 파일에서 만들다 만 것은 멈춘 것으로 두고 저절로 만들지 않아요', () => {
-    database.close();
-    const old = new DatabaseSync(join(root, 'pdd.db'));
-    old.exec(`
-      DROP INDEX build_waiting;
-      ALTER TABLE build DROP COLUMN merges;
-      ALTER TABLE build DROP COLUMN started_at;
-      INSERT INTO build (request_id, prd_id, created_at, base, head)
-        VALUES ('a', 1, 1, NULL, NULL), ('b', 2, 2, 'main', 'b');
-    `);
-    old.close();
-    database = new ProjectDatabase(join(root, 'pdd.db'));
-    prds = new SqliteRequestPrdRepository(database);
-    waiting.clear();
-    builds = started();
-    expect(builds.find('a')).toMatchObject({ state: 'stopped', problem: '만드는 동안 서버가 꺼졌어요.' });
-    expect(builds.find('b')).toMatchObject({
-      state: 'built',
-      held: '합치는 동안 서버가 꺼졌어요.',
-      head: 'b',
-    });
-    expect([...waiting.values()].map(({ kind }) => kind)).toEqual(['build', 'merge', 'build']);
-    expect(turns).toEqual([]);
   });
 });
 

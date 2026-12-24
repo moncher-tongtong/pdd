@@ -1,14 +1,6 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { filter, map } from 'rxjs';
 import type { Observable } from 'rxjs';
-import type {
-  OldTeam,
-  Organization,
-  Project,
-  Workspace,
-} from '../../features/directory/entities/directory.entity.js';
+import type { Organization, Project, Workspace } from '../../features/directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
@@ -16,7 +8,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
 const now = (): number => Date.now() / 1000;
 
 /** 바뀌어도 누가 어디에 들어가는지는 그대로인 표예요. */
-const ELSEWHERE = ['session', 'invite'];
+const ELSEWHERE = ['session', 'sign_in', 'invite'];
 
 export class SqliteDirectoryRepository extends DirectoryRepository {
   readonly changes: Observable<void>;
@@ -156,31 +148,6 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       this.database.run('DELETE FROM workspace_member WHERE person = ?', from);
       this.database.run('DELETE FROM invite WHERE person = ?', from);
     });
-  }
-
-  oldTeam(data: string): OldTeam | undefined {
-    const path = join(data, 'pdd.db');
-    if (!existsSync(path)) return undefined;
-    const old = new DatabaseSync(path, { readOnly: true });
-    try {
-      const tables = old
-        .prepare('SELECT name FROM sqlite_schema')
-        .all()
-        .map(({ name }) => name);
-      if (!tables.includes('team')) return undefined;
-      const row = old.prepare('SELECT body FROM team ORDER BY id DESC LIMIT 1').get();
-      const passwords = tables.includes('account')
-        ? old.prepare('SELECT member AS person, password FROM account').all()
-        : [];
-      return (
-        row && {
-          team: JSON.parse(row.body as string) as OldTeam['team'],
-          passwords: passwords as OldTeam['passwords'],
-        }
-      );
-    } finally {
-      old.close();
-    }
   }
 
   /** 지금 이 사람이 들어가 있는 프로젝트예요. */

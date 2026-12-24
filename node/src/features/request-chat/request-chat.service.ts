@@ -39,13 +39,10 @@ export class RequestChatService {
 
   find(requestId: string): RequestChatResponse {
     this.featureRequestService.find(requestId);
-    const team = this.teamService.find();
-    const myName = nameOf(team.me, team);
-    const messages = this.requestChatRepository.messages(requestId).map(({ member, ...said }) => ({
-      ...said,
-      // 누가 말했는지 적어 두기 전의 말은 이름으로 알아봐요.
-      mine: member ? member === team.me : said.name === myName,
-    }));
+    const { me } = this.teamService.find();
+    const messages = this.requestChatRepository
+      .messages(requestId)
+      .map(({ member, ...said }) => ({ ...said, mine: member === me }));
     const writingPrdSince = this.requestPrdService.find(requestId).writingSince;
     const reply = this.replies.get(requestId);
     if (reply && 'text' in reply) {

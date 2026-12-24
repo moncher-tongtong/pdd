@@ -9,12 +9,12 @@ struct Entrance<Content: View>: View {
   var body: some View {
     // `Group`에 붙인 일은 안의 화면이 바뀔 때마다 새로 시작해요.
     ZStack {
-      switch session.visit?.state.value1 {
-      case .signedIn: inside
-      case .new where session.postponesAccount: inside
-      case .new: AccountForm(session: session, purpose: .first)
-      case .signedOut: AccountForm(session: session, purpose: .signIn)
-      case nil: FeedNotice(problem: session.problem)
+      if session.visit == nil {
+        FeedNotice(problem: session.problem)
+      } else if session.me == nil {
+        SignInForm(session: session)
+      } else {
+        inside
       }
     }
     .task { await session.enter() }

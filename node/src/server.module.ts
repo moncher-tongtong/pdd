@@ -8,8 +8,8 @@ import { MembershipModule } from './features/membership/membership.module.js';
 import { OrganizationModule } from './features/organization/organization.module.js';
 import { OverviewModule } from './features/overview/overview.module.js';
 import { SharedModule } from './infrastructure/sqlite/shared.module.js';
-import { Root } from './place.js';
 import { ProjectApps } from './project-apps.js';
+import { Settings } from './settings.js';
 
 @Module({
   imports: [
@@ -27,9 +27,9 @@ import { ProjectApps } from './project-apps.js';
 class ServerModule {}
 
 /** 모든 프로젝트를 맡은 서버예요. 사람과 프로젝트의 목록만 알고, 프로젝트 안의 일은 프로젝트마다 따로 띄운 앱이 해요. */
-export const serverAt = (root: Root): DynamicModule => ({
+export const serverAt = (settings: Settings): DynamicModule => ({
   module: ServerModule,
   global: true,
-  providers: [{ provide: Root, useValue: root }],
-  exports: [Root],
+  providers: [{ provide: Settings, useValue: settings }],
+  exports: [Settings],
 });

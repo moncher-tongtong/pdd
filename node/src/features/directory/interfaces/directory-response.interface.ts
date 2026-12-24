@@ -37,8 +37,6 @@ export interface WorkspaceResponse {
   archived: ArchivedProjectResponse[];
   /** 워크스페이스에는 없고 초대받은 프로젝트만 보는지예요. */
   guest: boolean;
-  /** 여기에 앱의 폴더를 열어 프로젝트를 더할 수 있는지예요. 서버를 띄운 사람만 더해요. */
-  opensFolders: boolean;
 }
 
 export interface DirectoryOrganizationResponse {
