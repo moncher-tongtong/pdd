@@ -23,7 +23,7 @@
    mise run start
    ```
 
-5. 변경을 마치면 lint, 빌드, 안 쓰는 코드, 테스트, 맵 검사를 한 번에 돌려요. 푸시할 때도 git 훅이 같은 검사를 돌려요.
+5. 변경을 마치면 lint, 맵 검사, 빌드, 테스트, 테스트가 돌리지 않은 코드, 안 쓰는 코드 검사를 한 번에 돌려요. 푸시할 때도 git 훅이 같은 검사를 돌려요.
 
    ```sh
    mise run check
@@ -47,4 +47,4 @@ mise run serve
 
 첫 기능이 서버를 쓰지 않으면 `App/Sources/URL+Server.swift`도 지워요.
 
-셀 이벤트가 아직 없으면 `Core/Sources`의 `Event.swift`, `EventLog.swift`, `ConsoleEventLog.swift`, `Log.swift`도 지우고, 이벤트가 처음 생길 때 git 기록에서 되살려요. case가 없는 `Event`는 빌드되지 않아요.
+셀 이벤트가 아직 없으면 `Core/Sources`의 `Event.swift`, `EventLog.swift`, `Log.swift`, `Adapters/ConsoleEventLog.swift`도 지우고, 이벤트가 처음 생길 때 git 기록에서 되살려요. case가 없는 `Event`는 빌드되지 않아요.

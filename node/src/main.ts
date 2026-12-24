@@ -4,6 +4,7 @@ import { client } from './cli/client.js';
 import { docs } from './cli/docs.js';
 import { init } from './cli/init.js';
 import { openapi } from './cli/openapi.js';
+import { untested } from './cli/untested.js';
 import { usage } from './cli/usage.js';
 
 const commands: Record<string, (args: string[]) => Promise<number>> = {
@@ -12,6 +13,7 @@ const commands: Record<string, (args: string[]) => Promise<number>> = {
   openapi,
   client,
   docs,
+  untested,
 };
 
 async function run(name: string, args: string[]): Promise<number> {

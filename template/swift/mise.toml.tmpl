@@ -21,7 +21,7 @@ TEST_RESULTS = ".build/dd/Logs/Test .build/server-test.json"
 SHOTS = ".build/shots"
 # 확정한 PRD를 만드는 에이전트가 고치지 못하는 파일이에요. 검사를 느슨하게 하지 못하게 PDD 서버가 되돌려요.
 LOCKED = """\
-Project.swift Tuist.swift \
+Project.swift Workspace.swift Tuist.swift \
 Tuist/ProjectDescriptionHelpers/Modules.swift Tuist/ProjectDescriptionHelpers/Settings.swift \
 Tests/Sources/KoreanCommentTests.swift Tests/Sources/Repository.swift Tests/Sources/Screen.swift \
 Tests/Sources/Shot.swift Tests/Sources/ShotTests.swift Tests/Sources/TestNameTests.swift \
@@ -129,6 +129,14 @@ periphery scan --quiet --project "$WORKSPACE" --schemes "$SCHEME" --exclude-test
   --skip-build --index-store-path "$DERIVED_DATA/Index.noindex/DataStore"
 """
 
+[tasks.untested]
+description = "테스트가 한 번도 돌리지 않은 Swift 코드를 찾아요. 하나라도 찾으면 실패해요. 테스트를 모두 돌린 다음에 돌려요."
+# 앱과 함께 깔리는 위젯은 테스트가 띄울 수 없어서 `App/Sources`만 봐요.
+run = """
+set -f
+pdd untested "$DERIVED_DATA" App/Sources Core/Sources Features/*/Sources Features/*/Interface
+"""
+
 [tasks.structure]
 description = "코드에서 읽은 구조와 마지막 테스트 결과를 JSON으로 내놓아요. map과, 확정한 PRD를 만드는 PDD 서버가 읽어요."
 run = """
@@ -159,11 +167,16 @@ depends = ["hooks", "api"]
 run = "tuist generate"
 
 [tasks.check]
-description = "lint, map, test, dead를 돌려요. 하나가 걸려도 나머지를 마저 돌려서 걸린 것을 한 번에 보여 줘요. 푸시할 때 pre-push 훅이 돌려요."
+description = "lint, map, test, untested, dead를 돌려요. 하나가 걸려도 나머지를 마저 돌려서 걸린 것을 한 번에 보여 줘요. 푸시할 때 pre-push 훅이 돌려요."
 run = """
 failed=0
 mise run lint || failed=1
 mise run map || failed=1
-if mise run test; then mise run dead || failed=1; else failed=1; fi
+if mise run test; then
+  mise run untested || failed=1
+  mise run dead || failed=1
+else
+  failed=1
+fi
 exit $failed
 """

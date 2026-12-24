@@ -49,6 +49,10 @@ custom_rules:
     message: "`@diagnose`로 진단 수준을 바꿀 때는 `reason:`에 까닭을 적어요."
 
   # 슬롭
+  adapter_without_outside:
+    included: '/Adapters/'
+    regex: '\A(?![\s\S]*^(?:\w+ )?import (?!(?:Foundation|SwiftUI|Observation|Core|Api)$)\w)[\s\S]'
+    message: "`Adapters`에는 OS나 밖의 SDK에 넘기는 코드만 둬요. 그 밖의 코드는 테스트가 돌릴 수 있게 밖으로 옮겨요."
   abbreviated_name:
     regex: '\b(?:cfg|mgr|req|resp|btn|lbl|img|msg|tmp|idx)(?=[A-Z]|\b)|(?<=[a-z])(?:Cfg|Mgr|Req|Resp|Btn|Lbl|Img|Msg|Tmp|Idx)(?=[A-Z]|\b)'
     match_kinds: identifier

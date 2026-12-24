@@ -20,7 +20,10 @@ struct __NAME__App: App {
 
   var body: some Scene {
     WindowGroup {
-      ContentView(model: model)
+      // 테스트는 볼 화면을 스스로 띄워요. 여기서도 띄우면 테스트가 보지 않은 화면까지 본 것으로 재고 서버도 불러요.
+      if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+        ContentView(model: model)
+      }
     }
   }
 }

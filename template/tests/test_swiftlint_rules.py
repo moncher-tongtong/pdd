@@ -11,7 +11,14 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 CONFIG = REPOSITORY / "template/swift/dot-swiftlint.yml"
 EXAMPLE = re.compile(r"^ *```swift\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
 
+# 어느 폴더에 있는지까지 보는 규칙의 조각을 둘 자리예요. 나머지는 폴더를 가리지 않아요.
+PLACES = {"adapter_without_outside": "Sources/Adapters"}
+
 CAUGHT = {
+    "adapter_without_outside": [
+        "import SwiftUI\npublic import Core\n\nstruct A {}",
+        "// import Photos\nstruct A {}",
+    ],
     "suppression_without_reason": [
         "// swiftlint:disable:next force_try\nlet a = try! load()",
         "// swiftformat:disable:next redundantSelf",
@@ -63,6 +70,7 @@ CAUGHT = {
 }
 
 ALLOWED = {
+    "adapter_without_outside": ["import Core\nimport UserNotifications\n\nstruct A {}", "public import os\n\nstruct A {}"],
     "suppression_without_reason": [
         "// swiftlint:disable:next force_try - 번들에 든 파일이라 늘 읽혀요\nlet a = try! load()",
         "// periphery:ignore - 합성된 Equatable이 읽어요",
@@ -114,10 +122,12 @@ ALLOWED = {
 
 
 def caught_rules(samples):
-    """코드 조각마다 걸린 규칙의 이름을 차례로 돌려줘요."""
+    """`(규칙, 코드 조각)`마다 걸린 규칙의 이름을 차례로 돌려줘요."""
     with tempfile.TemporaryDirectory() as folder:
-        for index, sample in enumerate(samples):
-            Path(folder, f"{index}.swift").write_text(sample + "\n", encoding="utf-8")
+        for index, (rule, sample) in enumerate(samples):
+            place = Path(folder, PLACES.get(rule, ""))
+            place.mkdir(parents=True, exist_ok=True)
+            Path(place, f"{index}.swift").write_text(sample + "\n", encoding="utf-8")
         done = subprocess.run(
             ["swiftlint", "lint", "--quiet", "--no-cache", "--reporter", "json", "--config", CONFIG, folder],
             capture_output=True, text=True,
@@ -139,13 +149,13 @@ class SwiftLintRulesTests(unittest.TestCase):
 
     def test_어긴_줄을_잡아요(self):
         samples = [(rule, code) for rule, codes in CAUGHT.items() for code in codes]
-        for (rule, code), caught in zip(samples, caught_rules([code for _, code in samples])):
+        for (rule, code), caught in zip(samples, caught_rules(samples)):
             with self.subTest(rule=rule, code=code):
                 self.assertIn(rule, caught)
 
     def test_멀쩡한_줄은_두어요(self):
         samples = [(rule, code) for rule, codes in ALLOWED.items() for code in codes]
-        for (rule, code), caught in zip(samples, caught_rules([code for _, code in samples])):
+        for (rule, code), caught in zip(samples, caught_rules(samples)):
             with self.subTest(rule=rule, code=code):
                 self.assertNotIn(rule, caught)
 
@@ -153,7 +163,7 @@ class SwiftLintRulesTests(unittest.TestCase):
         skills = (REPOSITORY / "plugins/swift/skills").rglob("*.md")
         samples = [(path, code) for path in skills for code in EXAMPLE.findall(path.read_text(encoding="utf-8"))]
         self.assertTrue(samples)
-        for (path, code), caught in zip(samples, caught_rules([code for _, code in samples])):
+        for (path, code), caught in zip(samples, caught_rules(samples)):
             with self.subTest(path=path, code=code):
                 self.assertEqual(caught, set())
 

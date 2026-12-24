@@ -8,7 +8,9 @@ const USAGE = `쓰는 법:
                                                로그인과 프로젝트의 목록처럼 서버 전체의 것을 적어요
   pdd client <OpenAPI 파일> <폴더>             앱의 서버가 적은 규격에서 앱이 부를 Swift 코드를 만들어요
   pdd docs <이름이나 경로> [--sdk macosx]      이 컴퓨터의 SDK에서 API의 모양과 쓸 수 있는 버전을 찾아요. 찾은 문서의
-                                               경로를 주면 Apple 문서를 읽어요`;
+                                               경로를 주면 Apple 문서를 읽어요
+  pdd untested <DerivedData> <소스 폴더>...    앱의 마지막 테스트가 한 번도 돌리지 않은 코드를 찾아요. 커버리지를 켜고
+                                               테스트를 모두 돌린 다음에 써요`;
 
 export function usage(problem?: string): number {
   console.error(problem ? `${problem}\n\n${USAGE}` : USAGE);
