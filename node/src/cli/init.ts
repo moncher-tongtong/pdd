@@ -11,7 +11,7 @@ export async function init(args: string[]): Promise<number> {
     args,
     allowNegative: true,
     options: {
-      platform: { type: 'string', default: 'swift' },
+      platform: { type: 'string', default: 'mac' },
       name: { type: 'string' },
       bundle: { type: 'string' },
       template: { type: 'string' },
@@ -20,8 +20,8 @@ export async function init(args: string[]): Promise<number> {
   });
   const into = process.cwd();
   const name = values.name ?? scaffold.appName(into);
-  if (values.platform !== 'swift') {
-    console.error(`아직 만들 수 없는 플랫폼이에요: "${values.platform}". 지금은 swift만 돼요.`);
+  if (!scaffold.isPlatform(values.platform)) {
+    console.error(`만들 수 없는 플랫폼이에요: "${values.platform}". --platform에 mac이나 ios를 줘요.`);
     return 2;
   }
   if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
@@ -30,12 +30,17 @@ export async function init(args: string[]): Promise<number> {
   }
   const { version } = JSON.parse(await readFile(MANIFEST, 'utf8')) as { version: string };
   const bundle = values.bundle ?? `com.example.${name.toLowerCase()}`;
-  const template = values.template ?? fetchTemplate(values.platform, version);
+  const template = values.template ?? fetchTemplate(version);
   if (!template) {
     console.error(`v${version}의 템플릿을 받지 못했어요. 네트워크를 확인하고 다시 해요.`);
     return 1;
   }
-  const { written, kept } = await scaffold.init(template, into, { name, bundle, version });
+  const { written, kept } = await scaffold.init(template, into, {
+    platform: values.platform,
+    name,
+    bundle,
+    version,
+  });
   console.log(`${name}(${bundle})의 뼈대를 깔았어요. 적은 파일 ${written.length}개`);
   if (kept.length) {
     console.log(`이미 있어서 그대로 둔 파일 ${kept.length}개`);

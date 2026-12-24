@@ -29,12 +29,22 @@
    mise run check
    ```
 
+앱을 실행할 때는 서버를 함께 띄워요. 서버의 코드를 고치면 다시 떠요.
+
+```sh
+mise run serve
+```
+
 다른 태스크는 `mise tasks`로 확인해요.
 
 ## 맵 보기
 
-[PDD 맥앱](https://github.com/moncher-tongtong/pdd/releases)에서 이 저장소의 폴더를 열어요. Swift 코드나 `product/map.json`을 고치면 맵이 따라 바뀌고, 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
+[PDD 맥앱](https://github.com/moncher-tongtong/pdd/releases)에서 이 저장소의 폴더를 열어요. Swift 코드나 서버 코드, `product/map.json`을 고치면 맵이 따라 바뀌고, 새로 만든 기능 폴더도 다음 스캔에 잡혀요.
 
 ## 처음 들어 있는 것
 
-`Features/Hello`는 모듈, 뷰와 모델, 테스트, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들면 지워요. 지울 때는 `Project.swift`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `product/map.json`에서도 함께 빼요.
+`Features/Hello`와 `Server/src/features/hello`는 앱과 서버, 테스트, 화면 이미지, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들 때 지워요. 지울 때는 `Server/src/app.ts`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `Tests/Sources/Shots.swift`, `product/map.json`에서도 함께 빼고, `Server/migrations`의 파일은 남겨 둬요.
+
+첫 기능이 서버를 쓰지 않으면 `App/Sources/URL+Server.swift`도 지워요.
+
+셀 이벤트가 아직 없으면 `Core/Sources`의 `Event.swift`, `EventLog.swift`, `ConsoleEventLog.swift`, `Log.swift`도 지우고, 이벤트가 처음 생길 때 git 기록에서 되살려요. case가 없는 `Event`는 빌드되지 않아요.

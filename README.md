@@ -9,15 +9,15 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `philosophy.md` | 철학과 결정이에요. 먼저 읽어요 | |
 | `node/` | `pdd` 명령과, 스캐너가 보낸 구조에 제품 정의를 입혀 맵을 계산하고 내놓는 NestJS 서버가 들어 있어요 | Node. 서버가 없으면 로컬 |
 | `app/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱이에요. 서버가 들어 있어서 앱의 저장소를 열면 스스로 띄워요. iPhone과 iPad에서도 돌고, 그때는 Mac에 뜬 서버에 붙어요. SwiftUI로 만들었고 macOS 26과 iOS 26부터 돌아요 | 쓰는 사람의 Mac, iPhone, iPad |
-| `local/scanner/swift/` | Swift 코드, 테스트, xcresult에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
-| `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Tuist 프로젝트, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
+| `local/scanner/swift/` | Swift 코드와 서버의 테스트, xcresult와 vitest의 결과에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
+| `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Swift 앱, TypeScript 서버, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code와 서버가 부르는 Codex |
 
 앱의 제품 정의인 `product/map.json`은 앱 저장소에 둬요.
 
 ## 새 앱 시작하기
 
-PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. 지금은 Swift 앱만 되고, Apple silicon이 필요해요.
+PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 앱의 뼈대가 깔려요. Swift 앱과 그 앱이 부르는 TypeScript 서버가 함께 깔려요. Apple silicon이 필요해요.
 
 1. [mise](https://mise.jdx.dev)를 설치해요.
 2. mise로 `pdd`와 `pdd`가 쓰는 Node를 설치해요. 버전은 [GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 골라요.
@@ -33,7 +33,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
    pdd init
    ```
 
-   `--name`을 주지 않으면 폴더 이름이 앱 이름이 되고, `--bundle`을 주지 않으면 번들 ID가 `com.example.<이름>`이 돼요. `--platform`은 지금 `swift`만 받아요.
+   `--name`을 주지 않으면 폴더 이름이 앱 이름이 되고, `--bundle`을 주지 않으면 번들 ID가 `com.example.<이름>`이 돼요. `--platform`은 `mac`과 `ios`를 받고, 주지 않으면 `mac`이에요.
 
 4. 워크스페이스를 만들어 Xcode로 열어요.
 
@@ -41,7 +41,13 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
    mise run start
    ```
 
-5. [맥앱](#맥앱)을 깔고 이 폴더를 열어요. 기능 맵이 나오고, 코드나 `product/map.json`을 고치면 따라 바뀌어요.
+5. 앱을 실행하기 전에 다른 터미널에서 앱이 부르는 서버를 띄워요.
+
+   ```sh
+   mise run serve
+   ```
+
+6. [맥앱](#맥앱)을 깔고 이 폴더를 열어요. 기능 맵이 나오고, 코드나 `product/map.json`을 고치면 따라 바뀌어요.
 
 `pdd init`은 PDD 저장소의 같은 버전 태그에서 템플릿을 받아 파일을 적은 뒤 다음을 차례로 돌려요. 하나가 실패하면 멈추고 남은 명령을 알려 줘요. `--no-install`을 붙이면 파일만 적어요.
 
@@ -60,12 +66,13 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 |---|---|
 | `Project.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 테스트, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
-| `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하는 테스트예요 |
+| `Server/` | 앱이 부르는 서버예요. Hono와 SQLite로 만들었고 서버의 규격에서 앱의 `Api` 모듈이 만들어져요 |
+| `Tests/Sources/` | 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하고 화면의 이미지를 남기는 테스트예요 |
 | `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
 | `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `mise run start`가 켜요 |
 | `CLAUDE.md` | 규칙을 글보다 검사로 만들라는 원칙이에요 |
 | `product/map.json` | 예시 기능을 설명하는 제품 정의예요 |
-| `mise.toml` | 도구 버전과 `start`, `generate`, `lint`, `format`, `dead`, `test`, `structure`, `map`, `check` 태스크예요 |
+| `mise.toml` | 도구 버전과 태스크예요. 목록은 `mise tasks`로 봐요 |
 
 ## 설치하기
 
@@ -205,7 +212,7 @@ PRD는 이렇게 결정해요.
 
 ```toml
 [env]
-SIMULATOR = "iPhone 18 Pro"
+DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 ```
 
 0.0.4까지의 `pdd init`으로 만든 앱은 다음을 한 번 고쳐요.
@@ -315,7 +322,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 mise run check
 ```
 
-PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트와 iPhone, iPad용 빌드를 돌려요.
+PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트와 iPhone, iPad용 빌드, 앱 템플릿의 검사를 돌려요.
 
 에이전트가 따를 지침은 `CLAUDE.md`와 `.claude/rules/`에 있어요. `.claude/hooks/`의 훅은 에이전트가 TypeScript 파일을 고칠 때마다 린트 위반과 새로 늘어난 주석을 알려 줘요.
 
@@ -335,7 +342,7 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 
 앱의 `.swiftlint.yml`에 커스텀 규칙을 더하면 `template/tests/test_swiftlint_rules.py`에 잡을 줄과 두어야 할 줄을 함께 적어요. 하나라도 빠지면 테스트가 실패해요.
 
-템플릿을 고치면 빈 폴더에서 `pdd init --template <이 저장소>/template/swift`로 깔아서 `mise run check`가 통과하는지 직접 봐요. 이 검사는 Xcode와 시뮬레이터가 필요해서 `mise run check`에 들어 있지 않아요.
+템플릿을 고치면 깔린 앱의 검사도 돌려요. `mise run check`에는 서버의 검사만 들어 있고, 앱까지 모두 보는 `mise run template-app`은 macOS에서 `mise run pack`을 한 뒤에 돌려요. iPhone 앱의 뼈대는 `mise run template-app ios`로 봐요.
 
 ### 플러그인
 

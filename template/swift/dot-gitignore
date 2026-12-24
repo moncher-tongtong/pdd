@@ -67,6 +67,12 @@ fastlane/test_output
 Derived/
 DerivedData/
 
+# 서버의 규격에서 만든 Swift 코드
+/Api/
+
+# Node
+node_modules/
+
 # 이 컴퓨터에서만 쓰는 mise 설정
 mise.local.toml
 

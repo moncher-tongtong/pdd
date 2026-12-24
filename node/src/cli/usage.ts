@@ -1,7 +1,8 @@
 const USAGE = `쓰는 법:
-  pdd init [--platform swift] [--name <이름>] [--bundle <번들 ID>] [--template <폴더>] [--no-install]
-                                               빈 폴더에 PDD로 만드는 앱의 뼈대를 깔아요. 템플릿은 이 버전의 태그에서
-                                               받고, --template을 주면 그 폴더의 것을 써요
+  pdd init [--platform mac|ios] [--name <이름>] [--bundle <번들 ID>] [--template <폴더>] [--no-install]
+                                               빈 폴더에 PDD로 만드는 앱과 서버의 뼈대를 깔아요. 플랫폼을 주지 않으면
+                                               맥앱이에요. 템플릿은 이 버전의 태그에서 받고, --template을 주면 그
+                                               폴더의 것을 써요
   pdd serve [<앱 폴더>] [--port 3000] [--host 127.0.0.1] [--name <도메인>]
                                                이 컴퓨터의 서버에 앱을 맡겨요. 폴더를 주지 않으면 지금 폴더예요.
                                                떠 있는 서버가 없으면 띄워요. --port 0이면 빈 포트를 고르고,

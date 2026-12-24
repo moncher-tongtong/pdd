@@ -1,5 +1,6 @@
 # 빌드한 것
 .build/
+.template/
 dist/
 DerivedData/
 *.tsbuildinfo

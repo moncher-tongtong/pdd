@@ -1,5 +1,5 @@
 public import SwiftUI
-import HelloInterface
+import Api
 
 /// 누르면 인사말을 보여 주는 버튼이에요.
 public struct HelloButton: View {
@@ -11,9 +11,13 @@ public struct HelloButton: View {
 
   public var body: some View {
     VStack(spacing: 16) {
-      Button("Say hello") { model.sayHello() }
+      Button("인사하기") { Task { await model.sayHello() } }
+        .disabled(model.isSaying)
       if let greeting = model.greeting {
-        Text(greeting.text)
+        Text("\(greeting.text) \(greeting.count)번째 인사예요.")
+      }
+      if let problem = model.problem {
+        Text(problem).foregroundStyle(.red)
       }
     }
   }

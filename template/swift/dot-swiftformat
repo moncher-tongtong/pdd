@@ -144,4 +144,4 @@
 --rules singlePropertyPerLine
 
 # exclude
---exclude .build, **/Derived
+--exclude .build, Api, **/Derived, DerivedData

@@ -2,7 +2,28 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
+/** 앱이 도는 기기마다 템플릿의 빈칸에 채우는 것이에요. */
+const PLATFORMS = {
+  mac: {
+    __DEPLOYMENT__: '.macOS("26.0")',
+    __DESTINATIONS__: '[.mac]',
+    __DESTINATION__: 'platform=macOS,arch=arm64',
+    __SDK__: 'macosx',
+  },
+  ios: {
+    __DEPLOYMENT__: '.iOS("18.2")',
+    __DESTINATIONS__: '[.iPhone, .iPad]',
+    __DESTINATION__: 'platform=iOS Simulator,name=iPhone 17e',
+    __SDK__: 'iphonesimulator',
+  },
+};
+
+type Platform = keyof typeof PLATFORMS;
+
+export const isPlatform = (name: string): name is Platform => Object.hasOwn(PLATFORMS, name);
+
 export interface Names {
+  platform: Platform;
   /** 앱과 Xcode 프로젝트의 이름이에요. Swift 타입 이름으로 쓸 수 있어야 해요. */
   name: string;
   /** 번들 ID의 앞부분이에요. */
@@ -33,17 +54,20 @@ export function appName(folder: string): string {
  * 읽지 않게 하려고 그렇게 둬요.
  */
 export async function init(template: string, into: string, names: Names): Promise<Scaffold> {
+  const blanks = Object.entries({
+    __NAME__: names.name,
+    __BUNDLE__: names.bundle,
+    __PDD_VERSION__: names.version,
+    ...PLATFORMS[names.platform],
+  });
   const fill = (text: string): string =>
-    text
-      .replaceAll('__NAME__', names.name)
-      .replaceAll('__BUNDLE__', names.bundle)
-      .replaceAll('__PDD_VERSION__', names.version);
+    blanks.reduce((filled, [blank, value]) => filled.replaceAll(blank, value), text);
   const scaffold: Scaffold = { written: [], kept: [] };
   const entries = await readdir(template, { recursive: true, withFileTypes: true });
   for (const entry of entries.filter((entry) => entry.isFile())) {
     const source = join(entry.parentPath, entry.name);
     const path = fill(source.slice(template.length + 1))
-      .replace(/^dot-/, '.')
+      .replaceAll(/(^|\/)dot-/g, '$1.')
       .replace(/\.tmpl$/, '');
     const target = join(into, path);
     await mkdir(dirname(target), { recursive: true });

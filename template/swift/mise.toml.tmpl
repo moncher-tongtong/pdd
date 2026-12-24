@@ -8,14 +8,28 @@ lockfile = true
 # 태스크가 쓰는 프로젝트 이름이에요. 프로젝트 구조가 바뀌면 여기만 고쳐요.
 [env]
 WORKSPACE = "__NAME__.xcworkspace"
-APP_SCHEME = "__NAME__"
-TEST_SCHEME = "__NAME__-Workspace"
-SIMULATOR = "iPhone 17e"
-TEST_DERIVED_DATA = ".build/dd-test"
+SCHEME = "__NAME__-Workspace"
+DESTINATION = "__DESTINATION__"
+SDK = "__SDK__"
+DERIVED_DATA = ".build/dd"
 # 맵이 읽는 제품 코드와 테스트 코드예요. 테스트용 가짜는 읽지 않아요. 태스크는 `set -f`로 셸이 `*`를 펼치지 않게 하고
 # codemap이 읽을 때마다 펼쳐요. 그래야 앱을 열어 둔 동안 새로 만든 기능 폴더도 잡혀요.
-APP_SOURCES = "App/Sources Core/Sources Features/*/Sources Features/*/Interface"
-TEST_SOURCES = "Features/*/Tests Tests/Sources"
+APP_SOURCES = "App/* Core/Sources Features/*/Sources Features/*/Interface"
+TEST_SOURCES = "Features/*/Tests Tests/Sources Server/src"
+TEST_RESULTS = ".build/dd/Logs/Test .build/server-test.json"
+# 화면으로 확인할 규칙마다 `<규칙 id>.png`가 남는 폴더예요.
+SHOTS = ".build/shots"
+# 확정한 PRD를 만드는 에이전트가 고치지 못하는 파일이에요. 검사를 느슨하게 하지 못하게 PDD 서버가 되돌려요.
+LOCKED = """\
+Project.swift Tuist.swift \
+Tuist/ProjectDescriptionHelpers/Modules.swift Tuist/ProjectDescriptionHelpers/Settings.swift \
+Tests/Sources/KoreanCommentTests.swift Tests/Sources/Repository.swift Tests/Sources/Shot.swift \
+Tests/Sources/ShotTests.swift Tests/Sources/TestNameTests.swift Tests/Sources/ViewModelPairTests.swift \
+Server/tsconfig.json Server/vitest.config.ts Server/.oxlintrc.json Server/.prettierrc \
+Server/.npmrc Server/test/layers.spec.ts"""
+# Tuist는 매니페스트의 결과를 기억해 두고 `TUIST_`로 시작하는 환경 변수가 바뀔 때만 다시 읽어요. 그래서 기능 폴더를
+# 여기서 찾아 넘겨요.
+TUIST_FEATURES = "{{ exec(command='echo Features/*/*') }}"
 # Firebase의 플래그와 지표를 맵에 보이려면 커밋하지 않는 mise.local.toml의 [env]에 FIREBASE_PROJECT_ID,
 # GA4_PROPERTY_ID를 적어요. 그러면 서버가 Firebase를 읽어요. 방법은 connect-remote 스킬에 있어요.
 
@@ -38,58 +52,87 @@ periphery = "3.8.0"
 description = "git이 저장소의 .githooks를 쓰게 해요. generate와 start가 먼저 돌려요. 이미 정한 훅 폴더가 있으면 그대로 둬요."
 run = "git config --local --get core.hooksPath >/dev/null || git config core.hooksPath .githooks"
 
-[tasks.format]
-description = "Swift 코드의 모양을 SwiftFormat으로 고쳐요."
-run = "swiftformat --quiet ."
+[tasks.packages]
+description = "서버가 쓰는 패키지를 package-lock.json대로 받아요. 다른 태스크가 먼저 돌려요."
+run = "npm ci --prefix Server --loglevel error --no-audit --no-fund"
+sources = ["Server/package.json", "Server/package-lock.json"]
+outputs = ["Server/node_modules/.package-lock.json"]
+
+[tasks.api]
+description = "서버의 규격에서 앱이 쓰는 Swift 코드 `Api`를 만들어요. 서버의 요청이나 응답을 바꿨으면 돌려요. 앱을 빌드하는 태스크가 먼저 돌려요."
+depends = ["packages"]
+run = """
+set -e
+mkdir -p .build
+(cd Server && node src/openapi.ts) > .build/openapi.json
+pdd client .build/openapi.json Api
+"""
 
 [tasks.generate]
-description = "Tuist로 워크스페이스를 만들어요. 새로 클론했거나 프로젝트 매니페스트를 바꿨을 때 돌려요."
-depends = ["hooks"]
+description = "Tuist로 워크스페이스를 만들어요. build와 test가 먼저 돌려서 새 기능 폴더도 저절로 들어가요."
+depends = ["hooks", "api"]
 run = "tuist generate --no-open"
 
 [tasks.build]
-description = "모든 타깃을 iOS 시뮬레이터용으로 빌드해요. 경고가 0개여야 해요."
+description = "앱과 테스트를 빌드해요. 경고가 0개여야 해요."
+depends = ["generate"]
 run = """
 set -o pipefail
-xcodebuild -workspace "$WORKSPACE" -scheme "$APP_SCHEME" \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/dd-arch \
-  CODE_SIGNING_ALLOWED=NO build 2>&1 | xcsift --warnings --Werror
+xcodebuild build-for-testing -workspace "$WORKSPACE" -scheme "$SCHEME" \
+  -destination "$DESTINATION" -derivedDataPath "$DERIVED_DATA" 2>&1 | xcsift --warnings --Werror
 """
 
 [tasks.test]
-description = "시뮬레이터에서 테스트 스킴 전체를 돌려요. 경고가 0개여야 해요. 일부만 돌리려면 --only <Target>/<Suite>를 넘겨요."
-usage = 'flag "--only <id>" help="xcodebuild -only-testing에 넘길 테스트 식별자예요. 예: __NAME__Tests/ViewModelPairTests"'
+description = "서버와 앱의 테스트를 모두 돌리고 화면을 $SHOTS에 이미지로 남겨요. 일부만 돌리려면 --only에 Server/<기능>이나 <Target>/<Suite>를 넘겨요."
+usage = 'flag "--only <id>" help="Server/hello나 HelloTests/HelloButtonModelTests처럼 돌릴 테스트예요."'
+depends = ["generate"]
 run = """
 set -o pipefail
-xcodebuild test -workspace "$WORKSPACE" -scheme "$TEST_SCHEME" \
-  -destination "platform=iOS Simulator,name=$SIMULATOR" -derivedDataPath "$TEST_DERIVED_DATA" \
-  ${usage_only:+"-only-testing:$usage_only"} CODE_SIGNING_ALLOWED=NO 2>&1 | xcsift --warnings --Werror
+failed=0
+case "${usage_only:-Server/}" in Server/*)
+  (cd Server && npx vitest run --silent=passed-only "${usage_only:+src/features/${usage_only#Server/}}") || failed=1
+esac
+case "${usage_only:-}" in Server/*) exit $failed; esac
+[ -n "${usage_only:-}" ] || rm -rf "$SHOTS"
+xcodebuild test -workspace "$WORKSPACE" -scheme "$SCHEME" \
+  -destination "$DESTINATION" -derivedDataPath "$DERIVED_DATA" \
+  ${usage_only:+"-only-testing:$usage_only"} 2>&1 | xcsift --warnings --Werror || failed=1
+exit $failed
 """
 
+[tasks.format]
+description = "Swift와 TypeScript 코드의 모양을 고쳐요."
+depends = ["packages"]
+run = ["swiftformat --quiet .", "cd Server && npx prettier --write --log-level warn src test"]
+
 [tasks.lint]
-description = "Swift 코드의 모양을 SwiftFormat으로, 나쁜 습관을 SwiftLint로, Project.swift에 선언하지 않은 모듈을 import했는지를 Tuist로 검사해요."
-run = [
-  "swiftformat --lint --quiet . || { echo '모양은 mise run format으로 고쳐요.' >&2; exit 1; }",
-  "swiftlint lint --quiet",
-  "tuist inspect dependencies --only implicit",
-]
+description = "코드의 모양, 나쁜 습관, 선언하지 않은 모듈을 import했는지와 서버의 타입을 검사해요."
+depends = ["api"]
+run = """
+failed=0
+swiftformat --lint --quiet . || { failed=1; echo '모양은 mise run format으로 고쳐요.' >&2; }
+swiftlint lint --quiet || failed=1
+tuist inspect dependencies --only implicit || failed=1
+cd Server
+npx tsc || failed=1
+npx oxlint --type-aware --deny-warnings src test || failed=1
+npx prettier --check --log-level warn src test || { failed=1; echo '모양은 mise run format으로 고쳐요.' >&2; }
+exit $failed
+"""
 
 [tasks.dead]
-description = "Periphery로 안 쓰는 코드를 찾아요. 하나라도 찾으면 실패해요. build가 남긴 색인을 읽어요."
-depends = ["build"]
+description = "Periphery로 안 쓰는 Swift 코드를 찾아요. 하나라도 찾으면 실패해요. build나 test가 남긴 색인을 읽어요."
 # Periphery가 직접 빌드하면 워크트리가 모두 같은 DerivedData를 써서 다른 워크트리의 색인이 섞여요.
 run = """
-periphery scan --quiet --project "$WORKSPACE" --schemes "$APP_SCHEME" \
-  --skip-build --index-store-path .build/dd-arch/Index.noindex/DataStore
+periphery scan --quiet --project "$WORKSPACE" --schemes "$SCHEME" --exclude-tests \
+  --skip-build --index-store-path "$DERIVED_DATA/Index.noindex/DataStore"
 """
 
 [tasks.structure]
 description = "코드에서 읽은 구조와 마지막 테스트 결과를 JSON으로 내놓아요. map과, 확정한 PRD를 만드는 PDD 서버가 읽어요."
 run = """
-set -e
-latest=$(ls -td "$TEST_DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -n 1)
 set -f
-codemap --sources $APP_SOURCES --tests $TEST_SOURCES ${latest:+--results "$latest"}
+codemap --sources $APP_SOURCES --tests $TEST_SOURCES --results $TEST_RESULTS
 """
 
 [tasks.map]
@@ -99,12 +142,27 @@ set -o pipefail
 mise run --quiet structure | pdd check product/map.json
 """
 
+[tasks.docs]
+description = "이 컴퓨터의 SDK와 Apple 문서에서 API를 찾아요. 이름(`mise run docs glassEffect`)이나 찾은 문서의 경로를 넘겨요."
+run = 'pdd docs --sdk "$SDK"'
+
+[tasks.serve]
+description = "앱이 부르는 서버를 띄워요. 코드를 고치면 다시 떠요."
+depends = ["packages"]
+dir = "Server"
+run = "mkdir -p ../.build && node --watch src/main.ts"
+
 [tasks.start]
 description = "워크스페이스를 만들어 Xcode로 열어요."
-depends = ["hooks"]
+depends = ["hooks", "api"]
 run = "tuist generate"
 
 [tasks.check]
-description = "lint, build, dead, test, map을 차례로 돌려요. 푸시할 때 pre-push 훅이 돌려요."
-depends = ["lint"]
-run = ["mise run dead", "mise run test", "mise run map"]
+description = "lint, map, test, dead를 돌려요. 하나가 걸려도 나머지를 마저 돌려서 걸린 것을 한 번에 보여 줘요. 푸시할 때 pre-push 훅이 돌려요."
+run = """
+failed=0
+mise run lint || failed=1
+mise run map || failed=1
+if mise run test; then mise run dead || failed=1; else failed=1; fi
+exit $failed
+"""

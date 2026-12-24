@@ -1,20 +1,23 @@
 import Foundation
 
-/// 테스트가 디스크에서 읽는 저장소예요. 시뮬레이터에서만 닿아요.
+/// 테스트가 디스크에서 읽는 저장소예요. 이 Mac과 시뮬레이터에서만 닿아요.
 enum Repository {
   static let root: URL = .init(filePath: #filePath)
     .deletingLastPathComponent() // Sources 폴더
     .deletingLastPathComponent() // Tests 폴더
     .deletingLastPathComponent() // 저장소 루트
 
+  /// 사람과 에이전트가 쓰는 코드예요. `Api`는 만든 코드라 빼요.
   static func swiftFiles() -> [URL] {
-    let enumerator = FileManager.default.enumerator(
-      at: root,
-      includingPropertiesForKeys: nil,
-      options: .skipsHiddenFiles,
-    )
-    return (enumerator?.allObjects ?? []).compactMap { $0 as? URL }
-      .filter { $0.pathExtension == "swift" }
+    ["App", "Core", "Features", "Tests", "Tuist"].flatMap { folder in
+      let enumerator = FileManager.default.enumerator(
+        at: root.appending(path: folder),
+        includingPropertiesForKeys: nil,
+        options: .skipsHiddenFiles,
+      )
+      return (enumerator?.allObjects ?? []).compactMap { $0 as? URL }
+        .filter { $0.pathExtension == "swift" }
+    }
   }
 
   static func relativePath(of file: URL) -> String {

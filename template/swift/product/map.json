@@ -40,14 +40,14 @@
       "code": "ContentView>HelloButton",
       "label": "인사 버튼",
       "feature": "hello",
-      "summary": "누르면 아래에 인사말이 나와요."
+      "summary": "누르면 아래에 인사말과 몇 번째 인사인지가 나와요."
     },
     {
       "id": "say-hello",
       "code": "HelloButtonModel.sayHello",
-      "label": "인사말 만들기",
+      "label": "인사말 받기",
       "feature": "hello",
-      "summary": "보여 줄 인사말을 정해요."
+      "summary": "서버에서 인사말과 몇 번째 인사인지를 받아요."
     }
   ],
   "links": [{ "from": "home-icon", "to": "home", "label": "앱 열기" }],
@@ -57,6 +57,17 @@
       "targets": ["say-hello"],
       "text": "사용자가 인사를 청하면 인사말을 볼 수 있어요.",
       "tests": ["HelloButtonModelTests/인사하면 인사말이 보여요"]
+    },
+    {
+      "id": "hello-counted",
+      "targets": ["say-hello"],
+      "text": "사용자가 지금까지 몇 번 인사했는지 볼 수 있어요.",
+      "tests": ["HelloServerTests/인사할 때마다 몇 번째 인사인지 알려 줘요"]
+    },
+    {
+      "id": "hello-on-first-screen",
+      "targets": ["home"],
+      "text": "사용자가 첫 화면에서 바로 인사를 청할 수 있어요."
     }
   ]
 }

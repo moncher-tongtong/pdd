@@ -63,3 +63,21 @@ jobs:
       - name: iPhone과 iPad용으로 빌드해요
         working-directory: app
         run: mise run ios
+
+  template:
+    name: template
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: 앱이 쓸 도구를 묶어요
+        run: |
+          mise run build
+          mise run pack
+
+      - name: 템플릿을 깔아 앱의 검사를 돌려요
+        run: mise run template-app

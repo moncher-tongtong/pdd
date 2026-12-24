@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { appName, init, steps } from './scaffold.js';
 
 const TEMPLATE = join(import.meta.dirname, '../../../template/swift');
-const NAMES = { name: 'Shop', bundle: 'dev.shop', version: '1.2.3' };
+const NAMES = { platform: 'mac', name: 'Shop', bundle: 'dev.shop', version: '1.2.3' } as const;
 
 describe('init', () => {
   it('폴더 이름을 앱 이름으로 바꿔요', () => {
@@ -17,9 +17,15 @@ describe('init', () => {
     const { written, kept } = await init(TEMPLATE, into, NAMES);
     expect(kept).toEqual([]);
     expect(written).toEqual(
-      expect.arrayContaining(['.gitignore', 'App/Sources/ShopApp.swift', 'mise.toml', 'product/map.json']),
+      expect.arrayContaining([
+        '.gitignore',
+        'App/Sources/ShopApp.swift',
+        'Server/.oxlintrc.json',
+        'mise.toml',
+        'product/map.json',
+      ]),
     );
-    expect(written.filter((path) => /^dot-|\.tmpl$|__/.test(path))).toEqual([]);
+    expect(written.filter((path) => /(^|\/)dot-|\.tmpl$|__/.test(path))).toEqual([]);
   });
 
   it('빈칸을 앱의 값으로 채워요', async () => {
@@ -28,10 +34,22 @@ describe('init', () => {
     const left = written.filter((path) => /__[A-Z_]+__/.test(readFileSync(join(into, path), 'utf8')));
     expect(left).toEqual([]);
     expect(readFileSync(join(into, 'App/Sources/ShopApp.swift'), 'utf8')).toContain('struct ShopApp: App');
-    expect(readFileSync(join(into, 'Tuist/ProjectDescriptionHelpers/Modules.swift'), 'utf8')).toContain(
+    expect(readFileSync(join(into, 'Tuist/ProjectDescriptionHelpers/Settings.swift'), 'utf8')).toContain(
       'bundlePrefix = "dev.shop"',
     );
     expect(readFileSync(join(into, 'mise.toml'), 'utf8')).toContain('"http:pdd" = { version = "1.2.3"');
+  });
+
+  it.each([
+    ['mac', 'platform=macOS,arch=arm64', '[.mac]'],
+    ['ios', 'platform=iOS Simulator,name=iPhone 17e', '[.iPhone, .iPad]'],
+  ] as const)('%s 앱이 도는 기기를 적어요', async (platform, destination, devices) => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    await init(TEMPLATE, into, { ...NAMES, platform });
+    expect(readFileSync(join(into, 'mise.toml'), 'utf8')).toContain(`DESTINATION = "${destination}"`);
+    expect(readFileSync(join(into, 'Tuist/ProjectDescriptionHelpers/Settings.swift'), 'utf8')).toContain(
+      devices,
+    );
   });
 
   it('git 훅은 실행할 수 있게 적어요', async () => {
