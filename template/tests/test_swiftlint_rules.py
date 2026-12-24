@@ -60,6 +60,10 @@ CAUGHT = {
         "let a = LazyVGrid(columns: columns(3)) {\n  ForEach(photos, id: \\.id) { photo in\n    if photo.isSaved { Text(photo.title) }\n  }\n}",
     ],
     "legacy_formatter": ["let a = DateFormatter()", "let a = NumberFormatter()"],
+    "model_change_told_back": [
+        "let a = b.onChange(of: model.isOn) { Task { await model.load() } }",
+        "let a = b.onChange(of: model.path) { _, path in\n  if path.isEmpty {\n    model.list.load()\n  }\n}",
+    ],
     "observable_object": ["final class A: ObservableObject {}", "@StateObject private var a = b"],
     "position_as_identity": [
         "let a = ForEach(Array(photos.enumerated()), id: \\.offset) { Text($0.element.title) }",
@@ -111,6 +115,11 @@ ALLOWED = {
         "let a = List {\n  if isEmpty { Text(title) }\n}",
     ],
     "legacy_formatter": ["let a = Text(date, format: .dateTime.year())", "let a = PhotoFormatter()"],
+    "model_change_told_back": [
+        "let a = b.onChange(of: model.isSaved) { dismiss() }",
+        "let a = b.onChange(of: scenePhase) { model.load() }",
+        "let a = b.onChange(of: model.isSaved) { dismiss() }\n\nfunc c() { model.load() }",
+    ],
     "observable_object": ["@Observable final class A {}", "@State private var a = b"],
     "position_as_identity": [
         "let a = ForEach(photos) { Text($0.title) }",

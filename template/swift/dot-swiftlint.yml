@@ -137,6 +137,9 @@ custom_rules:
     regex: '\b(?:Date|DateComponents|DateInterval|ISO8601Date|RelativeDateTime|Number|Measurement|ByteCount|PersonNameComponents|List)Formatter\s*\('
     excluded_match_kinds: *not_code
     message: "`Formatter`는 만들 때마다 비싸요. `Text(date, format: …)`이나 `formatted(…)`처럼 `FormatStyle`을 써요."
+  model_change_told_back:
+    regex: '\.onChange\(\s*of:\s*(?:self\.)?model\.[^{]*(?:\{(?:[^{}]|\{[^{}]*\})*?){1,4}\bmodel\.[\w.]+\('
+    message: "모델의 값이 바뀐 것을 뷰가 모델에 다시 알리지 않아요. `.onChange`가 붙은 뷰가 그 순간 사라지면 불리지 않아요. `Toggle(…, isOn: Binding(get: { model.isOn }, set: { isOn in Task { await model.show(isOn) } }))`처럼 바꾸는 자리에서 모델을 불러요."
   observable_object:
     regex: '\bObservableObject\b|@(?:Published|StateObject|ObservedObject|EnvironmentObject)\b|\.environmentObject\('
     excluded_match_kinds: *not_code

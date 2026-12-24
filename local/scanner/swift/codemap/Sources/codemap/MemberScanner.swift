@@ -23,6 +23,10 @@ final class MemberScanner: SyntaxVisitor {
       if name.first?.isUppercase == true {
         member.views.append(viewUse(node, type: name))
       }
+      if name == "Binding", let set = node.closure("set") {
+        let get = node.closure("get")?.statements.trimmedDescription
+        member.lifecycle.append(Facts.Lifecycle(subject: get, uses: set.chains))
+      }
     }
     if
       let access = node.calledExpression.as(MemberAccessExprSyntax.self),
@@ -30,7 +34,6 @@ final class MemberScanner: SyntaxVisitor {
     {
       let subject = node.arguments.first { $0.label?.text == "of" }
       member.lifecycle.append(Facts.Lifecycle(
-        modifier: "onChange",
         subject: subject?.expression.trimmedDescription,
         uses: node.trailingClosure?.chains ?? [],
       ))
@@ -77,6 +80,14 @@ final class MemberScanner: SyntaxVisitor {
     let action = call.arguments.first { $0.label?.text == "action" }
     let actions = action.map(\.expression.chains) ?? call.trailingClosure?.chains ?? []
     return Facts.ViewUse(type: type, label: label, actions: actions, reads: reads)
+  }
+}
+
+extension FunctionCallExprSyntax {
+  /// 인자나 이름 붙은 후행 클로저로 준 클로저예요.
+  fileprivate func closure(_ label: String) -> ClosureExprSyntax? {
+    arguments.first { $0.label?.text == label }?.expression.as(ClosureExprSyntax.self)
+      ?? additionalTrailingClosures.first { $0.label.text == label }?.closure
   }
 }
 

@@ -66,6 +66,13 @@ struct ReaderTests {
   }
 
   @Test
+  func `토글이 Binding으로 부르는 메서드도 처리예요`() {
+    let link = structure.links.first { $0.target == "ItemModel.show" }
+    #expect(link?.from == "HomeView>ItemList")
+    #expect(link?.when == "model.isNewOnly 값이 바뀌면")
+  }
+
+  @Test
   func `처리가 바꾸는 상태를 읽는 요소를 처리가 일으켜요`() {
     #expect(links("HomeModel.refresh", "HomeView>ItemList", "trigger"))
     #expect(links("HomeModel.refresh", "HomeView>ErrorView", "trigger"))

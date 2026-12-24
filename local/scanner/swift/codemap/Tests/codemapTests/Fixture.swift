@@ -92,13 +92,19 @@ enum Fixture {
       let model: ItemModel
 
       var body: some View {
-        Text("Items")
-          .onChange(of: scenePhase) { model.reload() }
+        Toggle("New only", isOn: Binding(get: { model.isNewOnly }, set: { isOn in
+          Task { await model.show(newOnly: isOn) }
+        }))
+        .onChange(of: scenePhase) { model.reload() }
       }
     }
 
     final class ItemModel {
+      var isNewOnly = false
+
       func reload() {}
+
+      func show(newOnly: Bool) async {}
     }
 
     protocol Saving {

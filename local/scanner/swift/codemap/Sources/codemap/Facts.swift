@@ -43,10 +43,9 @@ struct Facts {
     let reads: [[String]]
   }
 
-  /// `onChange` 같은 수정자의 클로저 안에서 쓴 이름 사슬이에요.
+  /// `onChange`의 클로저나 `Binding`의 `set` 안에서 쓴 이름 사슬이에요.
   struct Lifecycle {
-    let modifier: String
-    /// `of:`에 준 식이에요.
+    /// `of:`에 준 식이나 `get`이 돌려주는 식이에요.
     let subject: String?
     let uses: [[String]]
   }
