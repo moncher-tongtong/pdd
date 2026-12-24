@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
-import { AppModule } from '../app.module.js';
+import { appAt } from '../app.module.js';
 import { CodeStructureService } from '../features/code-structure/code-structure.service.js';
 import { isLoopback } from '../utils/loopback.util.js';
+import { here } from '../place.js';
 
 interface Serving {
   port: number;
@@ -21,7 +22,7 @@ const EVERYWHERE = ['0.0.0.0', '::'];
 
 /** 이 컴퓨터에서 붙을 주소를 돌려줘요. */
 export async function serve({ port, host, name, scans }: Serving): Promise<string> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(appAt(here()), {
     // 맵의 변경을 기다리는 화면이 붙어 있어도 바로 꺼져요.
     forceCloseConnections: true,
     logger: ['fatal', 'error', 'warn'],

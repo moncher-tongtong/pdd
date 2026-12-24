@@ -66,6 +66,16 @@ describe('서버의 층', () => {
     expect(named).toEqual([]);
   });
 
+  it('기능과 잇는 곳은 서버를 띄운 폴더와 환경을 보지 않고 `Place`를 받아요', () => {
+    // 어느 앱의 일도 아닌 것이에요. 로그인했는지 묻는 명령을 돌릴 자리와, 명령이 깔려 있는지예요.
+    const shared = ['infrastructure/agent/blocked.ts', 'infrastructure/codex/codex.command.ts'];
+    const reached = (readdirSync(SRC, { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !shared.includes(file))
+      .filter((file) => inside(file, 'features') || inside(file, 'infrastructure'))
+      .filter((file) => /process\.(cwd|env)|homedir/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(reached).toEqual([]);
+  });
+
   it('Google 인증은 원격을 잇는 곳에서만 써요', () => {
     const reached = IMPORTS.filter(({ from }) => from === 'google-auth-library');
     expect(reached.filter(({ file }) => !inside(file, 'infrastructure/remote'))).toEqual([]);

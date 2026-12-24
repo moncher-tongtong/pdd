@@ -2,10 +2,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
+import { appAt } from '../src/app.module.js';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { protect } from '../src/commands/serve.command.js';
 import { SqliteDatabase } from '../src/infrastructure/sqlite/sqlite-database.js';
+import { here } from '../src/place.js';
 
 const PHONE = '192.168.0.7';
 const [email, password] = ['minji@example.com', 'correct horse'];
@@ -13,7 +14,7 @@ const account = { name: '민지', email, password };
 
 /** `address`의 기기에서 부른 것처럼 받는 서버예요. */
 async function opened(address: string, name?: string): Promise<NestExpressApplication> {
-  const module = await Test.createTestingModule({ imports: [AppModule] })
+  const module = await Test.createTestingModule({ imports: [appAt(here())] })
     .overrideProvider(SqliteDatabase)
     .useValue(new SqliteDatabase(':memory:'))
     .compile();

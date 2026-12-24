@@ -9,6 +9,7 @@ import {
   HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Place } from '../../place.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { OWNER } from '../team/constants/team.constant.js';
 import { TeamService } from '../team/team.service.js';
@@ -37,13 +38,19 @@ const hashOf = (secret: string): string => createHash('sha256').update(secret).d
 /** 누가 서버를 쓰고 있는지 알아봐요. 첫 계정은 서버를 띄운 사람의 것이고, 나머지는 초대받아 만들어요. */
 @Injectable()
 export class AccountService {
+  /** 쿠키는 포트를 가리지 않아서, 한 컴퓨터에 뜬 여러 서버의 로그인이 섞이지 않게 앱 저장소마다 이름을 달리해요. */
+  readonly cookie: string;
+
   /** 이메일과 부른 컴퓨터의 주소마다 이어서 틀린 횟수와, 마지막으로 넣어 본 때예요. 오래된 것이 앞에 있어요. */
   private readonly misses = new Map<string, { count: number; at: number }>();
 
   constructor(
     private readonly accountRepository: AccountRepository,
     private readonly teamService: TeamService,
-  ) {}
+    private readonly place: Place,
+  ) {
+    this.cookie = `pdd_${hashOf(place.folder).slice(0, 8)}`;
+  }
 
   /** 로그인한 사람이에요. 계정이 하나도 없으면 서버를 띄운 컴퓨터에서 연 사람을 그 사람으로 봐요. */
   memberOf(token: string | undefined, local: boolean): string | undefined {
@@ -55,7 +62,7 @@ export class AccountService {
 
   /** 첫 계정은 서버를 띄운 컴퓨터에서만 만들어서, 밖에서 연 사람에게는 만들라고 하지 않아요. */
   session(member: string | undefined): SessionResponse {
-    const project = basename(process.cwd());
+    const project = basename(this.place.folder);
     if (member && this.accountRepository.isEmpty()) return { state: 'new', project };
     const { name, email } = this.teamService.member(member) ?? {};
     return name ? { state: 'signed-in', project, member, name, email } : { state: 'signed-out', project };

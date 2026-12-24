@@ -1,5 +1,4 @@
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
 import { AgentRepository } from '../../features/agent/interfaces/agent-repository.interface.js';
@@ -11,6 +10,7 @@ import { RequestPrdRepository } from '../../features/request-prd/interfaces/requ
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
 import { StoredChanges } from '../../features/live/interfaces/stored-changes.interface.js';
 import { TeamRepository } from '../../features/team/interfaces/team-repository.interface.js';
+import { Place } from '../../place.js';
 import { SqliteDatabase } from './sqlite-database.js';
 import { SqliteAccountRepository } from './sqlite-account.repository.js';
 import { SqliteAgentRepository } from './sqlite-agent.repository.js';
@@ -23,12 +23,12 @@ import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.
 import { SqliteStoredChanges } from './sqlite-stored-changes.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
-/** 앱 폴더를 지워도 남게 홈 폴더에 둬요. 앱은 서버를 띄운 폴더의 이름으로 갈라요. */
 @Module({
   providers: [
     {
       provide: SqliteDatabase,
-      useFactory: () => new SqliteDatabase(join(homedir(), '.pdd', basename(process.cwd()), 'pdd.db')),
+      inject: [Place],
+      useFactory: ({ data }: Place) => new SqliteDatabase(join(data, 'pdd.db')),
     },
     {
       provide: StoredChanges,

@@ -2,7 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { OpenAPIObject } from '@nestjs/swagger';
-import { AppModule } from '../app.module.js';
+import { appAt } from '../app.module.js';
+import { here } from '../place.js';
 
 /** 서버가 받고 내놓는 것을 OpenAPI로 적어요. 화면의 API 코드는 이것에서 만들어요. */
 export function describe(app: INestApplication): OpenAPIObject {
@@ -15,7 +16,7 @@ export function describe(app: INestApplication): OpenAPIObject {
 }
 
 export async function openapi(): Promise<OpenAPIObject> {
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create(appAt(here()), { logger: false });
   const document = describe(app);
   await app.close();
   return document;

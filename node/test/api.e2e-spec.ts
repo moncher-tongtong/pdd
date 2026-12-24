@@ -1,9 +1,10 @@
+import { tmpdir } from 'node:os';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
+import { appAt } from '../src/app.module.js';
 import { ProductMapService } from '../src/features/product-map/product-map.service.js';
 import { CodeStructureRepository } from '../src/features/code-structure/interfaces/code-structure-repository.interface.js';
 import { ProductDefinitionRepository } from '../src/features/product-definition/interfaces/product-definition-repository.interface.js';
@@ -11,10 +12,11 @@ import { describe as describeApi } from '../src/commands/openapi.command.js';
 import { FOUND, split } from './base.js';
 import { FlagSource } from '../src/features/remote-flag/interfaces/flag-source.interface.js';
 import { SqliteDatabase } from '../src/infrastructure/sqlite/sqlite-database.js';
+import { Place } from '../src/place.js';
 
 /** 홈 폴더의 저장소를 건드리지 않게 메모리에만 적어요. */
 const testing = (): TestingModuleBuilder =>
-  Test.createTestingModule({ imports: [AppModule] })
+  Test.createTestingModule({ imports: [appAt(new Place(tmpdir(), tmpdir()))] })
     .overrideProvider(SqliteDatabase)
     .useValue(new SqliteDatabase(':memory:'));
 

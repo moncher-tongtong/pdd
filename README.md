@@ -360,14 +360,15 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 
 ### 서버
 
-서버는 맵 서버 하나예요. 루트 모듈 `AppModule` 아래에 기능은 `features`에 마이크로 피처로 나눠 두고, 바깥을 잇는 구현은 `infrastructure`에 둬요. `test/layers.spec.ts`가 이 모양과 피처 사이의 의존을 검사해요.
+서버는 맵 서버 하나예요. 루트 모듈 아래에 기능은 `features`에 마이크로 피처로 나눠 두고, 바깥을 잇는 구현은 `infrastructure`에 둬요. `test/layers.spec.ts`가 이 모양과 피처 사이의 의존을 검사해요.
 
 ```
 node/src/
 ├── main.ts                            pdd 명령의 진입점
 ├── cli/                               명령마다 파일 하나. 인자를 읽고 끝날 코드를 돌려줘요. init과 start는 서버 없이 돌아요
-├── app.module.ts                      루트 모듈 (pdd serve)
-├── commands/                          serve, check, invite, openapi가 AppModule의 서비스를 불러서 하는 일
+├── app.module.ts                      앱 저장소 하나를 맡는 루트 모듈
+├── place.ts                           맡은 앱 저장소의 폴더와 데이터를 두는 폴더
+├── commands/                          serve, check, invite, openapi가 루트 모듈의 서비스를 불러서 하는 일
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .controller.ts, .service.ts
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
@@ -397,7 +398,7 @@ node/src/
 │   ├── codex/                         같은 네 가지를 이 컴퓨터의 Codex로 구현해요
 │   ├── process/                       명령이 한 줄씩 내놓는 JSON을 읽고, 프로세스가 띄운 자식까지 함께 끝내요
 │   ├── workspace/                     AppWorkspace를 앱 저장소의 git 워크트리와 mise로 구현해요
-│   └── remote/                        FlagSource, MetricSource의 구현을 환경 변수를 보고 골라요
+│   └── remote/                        FlagSource, MetricSource의 구현을 앱 저장소의 환경 변수를 보고 골라요
 │       ├── firebase/                  Remote Config와 GA4로 구현해요 (FIREBASE_PROJECT_ID, GA4_PROPERTY_ID)
 │       └── http/                      직접 띄운 다리 서버로 구현해요 (PDD_FLAGS_URL, PDD_METRICS_URL)
 └── utils/                             기능을 모르는 공용 도구
@@ -453,7 +454,7 @@ node/src/
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.
 - 피처는 다른 피처의 모듈을 가져와 그 서비스를 주입받아 써요. `product-map`은 `product-definition`과 `code-structure`의 서비스로 맵을 계산해요.
-- 기능은 어느 원격을 읽는지 몰라요. Firebase 응답을 플래그 값과 지표로 바꾸는 일은 `infrastructure/remote/firebase`가 맡고, 어느 구현을 끼울지는 `remote.module.ts`가 정해요. Firebase가 아닌 원격은 같은 꼴로 답하는 다리 서버를 직접 띄워 `PDD_FLAGS_URL`, `PDD_METRICS_URL`로 읽어요. 다리 서버가 답할 꼴은 `plugins/swift/skills/connect-remote/references/map-custom.md`에 있어요.
+- 기능은 어느 원격을 읽는지 몰라요. Firebase 응답을 플래그 값과 지표로 바꾸는 일은 `infrastructure/remote/firebase`가 맡고, 어느 것을 읽을지는 `chosen-remote.source.ts`가 앱 저장소의 mise 설정에서 환경 변수를 볼 때마다 정해요. Firebase가 아닌 원격은 같은 꼴로 답하는 다리 서버를 직접 띄워 `PDD_FLAGS_URL`, `PDD_METRICS_URL`로 읽어요. 다리 서버가 답할 꼴은 `plugins/swift/skills/connect-remote/references/map-custom.md`에 있어요.
 - 내놓는 모양은 `interfaces`의 `-response`에 적고, `dto`의 클래스가 그것을 OpenAPI로 옮겨요. 화면의 API 코드가 여기서 나와요.
 - `commands`는 `pdd`의 명령이에요. 컨트롤러가 HTTP의 입구라면 명령은 터미널의 입구예요. `check`도 서버와 같은 서비스에 넣어 물어서 화면에 나오는 문제와 늘 같아요.
 - 단위 테스트는 코드 옆에 `*.spec.ts`로, HTTP로 묻는 테스트는 `test/*.e2e-spec.ts`로 둬요.

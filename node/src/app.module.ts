@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
 import { AccountModule } from './features/account/account.module.js';
 import { AgentModule } from './features/agent/agent.module.js';
 import { CodeStructureModule } from './features/code-structure/code-structure.module.js';
@@ -19,8 +20,8 @@ import { RequestPrdModule } from './features/request-prd/request-prd.module.js';
 import { RequestStatusModule } from './features/request-status/request-status.module.js';
 import { TeamModule } from './features/team/team.module.js';
 import { WorkModule } from './features/work/work.module.js';
+import { Place } from './place.js';
 
-/** 맵 서버예요. */
 @Module({
   imports: [
     AccountModule,
@@ -45,4 +46,12 @@ import { WorkModule } from './features/work/work.module.js';
     WorkModule,
   ],
 })
-export class AppModule {}
+class AppModule {}
+
+/** 앱 저장소 하나를 맡은 서버예요. */
+export const appAt = (place: Place): DynamicModule => ({
+  module: AppModule,
+  global: true,
+  providers: [{ provide: Place, useValue: place }],
+  exports: [Place],
+});
