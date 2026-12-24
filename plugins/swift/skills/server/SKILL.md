@@ -9,7 +9,7 @@ description: 앱 저장소의 `Server/`에서 요청을 더하거나 고치고, 
 
 | 파일 | 맡는 일 |
 |---|---|
-| `<기능>.routes.ts` | 요청과 답의 모양을 zod로 정하고 store를 불러요 |
+| `<기능>.routes.ts` | 요청과 답의 모양을 zod로 정하고 store를 불러요. store가 쓸 타입도 여기서 `z.infer`로 내보내요 |
 | `<기능>.store.ts` | 규칙을 판단하고 저장해요 |
 | `<기능>.spec.ts` | 규칙을 HTTP로 불러 확인해요 |
 
@@ -20,3 +20,4 @@ description: 앱 저장소의 `Server/`에서 요청을 더하거나 고치고, 
 - 테이블은 `migrations`에 다음 번호의 파일로 더해요. 값의 범위와 유일해야 하는 것은 SQL의 제약으로 막아요.
 - 새 npm 패키지는 더하지 않아요. Node와 이미 있는 것으로 써요.
 - 응답의 이름은 `.openapi('Note')`로, 요청은 `tags`와 `operationId`로 정해요. 앱의 `NotesApi.addNote`가 여기서 나와요.
+- 앱의 코드로 옮길 수 있게 적어요. 이름 붙인 응답이 없을 수 있으면 `z.union([Note, z.null()])`로, 쿼리에서 고르는 값은 `z.enum(['…']).openapi('Kind')`로 적고, 요청 본문의 한 칸에 `.nullable()`과 `.optional()`을 함께 붙이지 않아요.

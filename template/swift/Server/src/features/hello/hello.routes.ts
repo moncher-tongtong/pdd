@@ -6,6 +6,8 @@ import { HelloStore } from './hello.store.ts';
 
 const Greeting = z.object({ text: z.string(), count: z.int() }).openapi('Greeting');
 
+export type Greeting = z.infer<typeof Greeting>;
+
 const sayHello = createRoute({
   operationId: 'sayHello',
   tags: ['Hello'],
@@ -16,7 +18,5 @@ const sayHello = createRoute({
 
 export function helloRoutes(core: Core): OpenAPIHono {
   const store = new HelloStore(core);
-  return routes().openapi(sayHello, (context) =>
-    context.json({ text: 'Hello!', count: store.add() }, 200),
-  );
+  return routes().openapi(sayHello, (context) => context.json(store.greet(), 200));
 }

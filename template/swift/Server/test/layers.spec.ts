@@ -57,6 +57,19 @@ describe('LayersServerTests', () => {
     expect(others.filter((file) => /\bdatabase\b|node:sqlite/.test(read(file)))).toEqual([]);
   });
 
+  it('store는 주고받는 모양을 다시 적지 않고 zod 스키마에서 z.infer로 얻어요', () => {
+    const written = files
+      .filter((file) => file.endsWith('.store.ts'))
+      .flatMap((file) =>
+        [
+          ...read(file).matchAll(
+            /^(?:(?:export )?(?:interface|type) (\w+)[^;{]*| {2}(\w+)\(.*\): )\{/gm,
+          ),
+        ].map(([, type, method]) => `${file}: ${type ?? method}`),
+      );
+    expect(written).toEqual([]);
+  });
+
   it('테이블 하나는 기능 하나만 읽고 써요', () => {
     const tables = openDatabase(':memory:')
       .prepare(`SELECT name FROM sqlite_schema WHERE type = 'table'`)
