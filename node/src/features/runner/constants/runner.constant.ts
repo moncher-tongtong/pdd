@@ -28,6 +28,11 @@ export const WAITS: Record<CallKind, boolean> = {
   'workspace.merge': true,
   'flags.read': false,
   'metrics.read': false,
+  'store.connect': false,
+  'store.apps': false,
+  'store.versions': false,
+  'store.upload': true,
+  'store.submit': true,
 };
 
 export const RUNNER_SPECS: Specs = {

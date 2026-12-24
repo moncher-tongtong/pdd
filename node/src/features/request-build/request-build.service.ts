@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
@@ -53,6 +54,8 @@ interface Running extends Build {
 /** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 프로젝트마다 한 번에 하나만 만들어요. */
 @Injectable()
 export class RequestBuildService implements OnApplicationBootstrap, OnModuleDestroy {
+  /** 방금 `main`에 합친 요청의 id예요. */
+  readonly landed = new Subject<string>();
   private running?: Running;
   private readonly logger = new Logger(RequestBuildService.name);
 
@@ -323,7 +326,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     try {
       this.assertSettled(running);
       if (!running.range || running.unfixed) await this.build(running, prd, false);
-      this.requestBuildRepository.finish(id, await this.land(running, prd));
+      const { held, merged } = await this.land(running, prd);
+      this.requestBuildRepository.finish(id, { held, merged });
+      if (merged) this.landed.next(requestId);
     } catch (error) {
       const isMoved = abort.signal.reason === MOVED;
       if (isMoved || error instanceof LostCall) {

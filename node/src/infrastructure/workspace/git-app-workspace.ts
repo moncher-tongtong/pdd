@@ -64,7 +64,7 @@ export class GitAppWorkspace extends AppWorkspace {
     writeFileSync(join(copy, written), `${JSON.stringify(prd, null, 2)}\n`);
     // 러너가 바꾼 것은 git의 인덱스에 올려 둬요. 그 뒤로 달라진 것이 에이전트가 바꾼 것이에요.
     await must(['git', 'add', '--', written], copy, signal);
-    this.bringLocalSettings(copy);
+    bringLocalSettings(this.app, copy);
     await must(['mise', 'trust'], copy, signal);
     await must(['mise', 'install'], copy, signal);
     const { ok } = await run(['mise', 'tasks', 'info', 'structure'], copy, signal);
@@ -107,7 +107,7 @@ export class GitAppWorkspace extends AppWorkspace {
     const clashed = await this.clashed(copy, signal);
     if (clashed.length) return { problem: `병합 충돌 표시가 남아 있어요.\n${clashed.join('\n')}` };
     // git에 없는 것은 에이전트가 고쳐도 `restore`가 알 수 없어서 검사하기 전에 새로 갖춰요.
-    this.bringLocalSettings(copy);
+    bringLocalSettings(this.app, copy);
     for (const task of ['generate', 'check']) {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
       if (!ok) return { problem: `앱의 검사(\`mise run ${task}\`)에 걸렸어요.\n${tail}` };
@@ -259,12 +259,12 @@ export class GitAppWorkspace extends AppWorkspace {
     if (moved.length) await must(reset, copy, signal);
     return this.clashed(copy, signal);
   }
+}
 
-  private bringLocalSettings(copy: string): void {
-    const settings = join(this.app, LOCAL_SETTINGS);
-    if (existsSync(settings)) copyFileSync(settings, join(copy, LOCAL_SETTINGS));
-    else rmSync(join(copy, LOCAL_SETTINGS), { force: true });
-  }
+export function bringLocalSettings(app: string, copy: string): void {
+  const settings = join(app, LOCAL_SETTINGS);
+  if (existsSync(settings)) copyFileSync(settings, join(copy, LOCAL_SETTINGS));
+  else rmSync(join(copy, LOCAL_SETTINGS), { force: true });
 }
 
 /** `paths`에서 git의 `command`가 찾은 파일이에요. Mac의 디스크는 `.Mise.toml`도 `.mise.toml`로 열어 줘서 대소문자를 가리지 않아요. */

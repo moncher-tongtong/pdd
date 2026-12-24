@@ -3,7 +3,18 @@
  *
  * `reply`는 에이전트가 쓰던 답이 길어진 것이고, 답을 시작하거나 마치면 `chat`이에요.
  */
-export const TOPICS = ['map', 'idea', 'request', 'chat', 'reply', 'prd', 'task', 'build', 'team'] as const;
+export const TOPICS = [
+  'map',
+  'idea',
+  'request',
+  'chat',
+  'reply',
+  'prd',
+  'task',
+  'build',
+  'release',
+  'team',
+] as const;
 
 /** 답을 쓰는 동안처럼 잇달아 바뀔 때, 같은 주제는 이 시간에 한 번만 알려요. */
 export const TOPIC_MILLISECONDS = 100;

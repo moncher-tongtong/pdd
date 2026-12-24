@@ -1,0 +1,154 @@
+import type {
+  Release,
+  ReleaseItem,
+  ReleaseSetting,
+  ReleaseStage,
+  StoreLook,
+} from '../../features/release/entities/release.entity.js';
+import { ReleaseRepository } from '../../features/release/interfaces/release-repository.interface.js';
+import type { NewBuild } from '../../features/release/interfaces/release-repository.interface.js';
+import type { ProjectDatabase } from './project-database.js';
+
+type Item = Pick<ReleaseItem, 'build' | 'requestId'>;
+
+export class SqliteReleaseRepository extends ReleaseRepository {
+  constructor(private readonly database: ProjectDatabase) {
+    super();
+  }
+
+  addSetting(setting: ReleaseSetting, author: string): void {
+    this.database.run(
+      'INSERT INTO release_setting (created_at, author, body) VALUES (?, ?, ?)',
+      Date.now() / 1000,
+      author,
+      JSON.stringify(setting),
+    );
+  }
+
+  setting(): ReleaseSetting | undefined {
+    const [row] = this.database.all('SELECT body FROM release_setting ORDER BY id DESC LIMIT 1');
+    return row && (JSON.parse(row.body as string) as ReleaseSetting);
+  }
+
+  keepLook(look: StoreLook): void {
+    this.database.run('INSERT OR REPLACE INTO release_look (id, body) VALUES (1, ?)', JSON.stringify(look));
+  }
+
+  look(): StoreLook | undefined {
+    const [row] = this.database.all('SELECT body FROM release_look');
+    return row && (JSON.parse(row.body as string) as StoreLook);
+  }
+
+  enqueue({ build, requestId }: Item, author?: string): void {
+    this.database.run(
+      'INSERT INTO release_item (build_id, request_id, created_at, author) VALUES (?, ?, ?, ?)',
+      build,
+      requestId,
+      Date.now() / 1000,
+      author ?? null,
+    );
+  }
+
+  dequeue(build: number): void {
+    this.database.run('DELETE FROM release_item WHERE build_id = ? AND release_id IS NULL', build);
+  }
+
+  queue(): ReleaseItem[] {
+    return this.database
+      .all('SELECT * FROM release_item WHERE release_id IS NULL ORDER BY created_at, build_id')
+      .map(itemIn);
+  }
+
+  current(): Release | undefined {
+    const [row] = this.database.all('SELECT * FROM release WHERE released_at IS NULL');
+    return row && releaseIn(row);
+  }
+
+  list(): Release[] {
+    return this.database.all('SELECT * FROM release ORDER BY id').map(releaseIn);
+  }
+
+  items(release: number): ReleaseItem[] {
+    return this.database
+      .all('SELECT * FROM release_item WHERE release_id = ? ORDER BY build_id', release)
+      .map(itemIn);
+  }
+
+  start({ version, build, commit }: NewBuild, items: Item[]): void {
+    this.database.atomically(() => {
+      this.database.run(
+        'INSERT INTO release (version, build, head, stage, staged_at) VALUES (?, ?, ?, ?, ?)',
+        version,
+        build,
+        commit,
+        'uploading',
+        Date.now() / 1000,
+      );
+      this.take(this.current()!.id, items);
+    });
+  }
+
+  restart(id: number, { version, build, commit }: NewBuild, items: Item[]): void {
+    this.database.atomically(() => {
+      this.database.run(
+        'UPDATE release SET version = ?, build = ?, head = ? WHERE id = ?',
+        version,
+        build,
+        commit,
+        id,
+      );
+      this.stage(id, 'uploading');
+      this.take(id, items);
+    });
+  }
+
+  stage(id: number, stage: ReleaseStage, problem?: string): void {
+    this.database.run(
+      'UPDATE release SET stage = ?, staged_at = ?, problem = ? WHERE id = ?',
+      stage,
+      Date.now() / 1000,
+      problem ?? null,
+      id,
+    );
+  }
+
+  release(id: number): void {
+    this.database.run(
+      'UPDATE release SET released_at = ?, problem = NULL WHERE id = ?',
+      Date.now() / 1000,
+      id,
+    );
+  }
+
+  private take(release: number, items: Item[]): void {
+    for (const { build, requestId } of items)
+      this.database.run(
+        `INSERT INTO release_item (build_id, request_id, created_at, release_id, carried) VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT (build_id) DO UPDATE SET release_id = excluded.release_id`,
+        build,
+        requestId,
+        Date.now() / 1000,
+        release,
+      );
+  }
+}
+
+type Row = ReturnType<ProjectDatabase['all']>[number];
+
+const itemIn = (row: Row): ReleaseItem => ({
+  build: row.build_id as number,
+  requestId: row.request_id as string,
+  carried: row.carried === 1,
+  at: row.created_at as number,
+});
+
+const releaseIn = (row: Row): Release => ({
+  id: row.id as number,
+  version: row.version as string,
+  build: row.build as string,
+  commit: row.head as string,
+  stage: row.stage as ReleaseStage,
+  stagedAt: row.staged_at as number,
+  problem: (row.problem as string | null) ?? undefined,
+  releasedAt: (row.released_at as number | null) ?? undefined,
+});

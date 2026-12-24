@@ -2,6 +2,7 @@ import type {
   Build,
   BuildStep,
   FileChange,
+  Landed,
   Made,
 } from '../../features/request-build/entities/request-build.entity.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
@@ -158,6 +159,16 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
   merged(requestId: string): boolean {
     const merges = 'SELECT 1 FROM build WHERE request_id = ? AND merged_at IS NOT NULL LIMIT 1';
     return this.database.all(merges, requestId).length > 0;
+  }
+
+  landed(): Landed[] {
+    return this.database
+      .all('SELECT id, request_id, head FROM build WHERE merged_at IS NOT NULL ORDER BY merged_at, id')
+      .map((row) => ({
+        build: row.id as number,
+        requestId: row.request_id as string,
+        head: row.head as string,
+      }));
   }
 
   latest(requestId: string): Build | undefined {

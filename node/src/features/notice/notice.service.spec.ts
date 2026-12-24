@@ -4,6 +4,8 @@ import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { Place } from '../../place.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { ReleaseEnd } from '../release/interfaces/release-response.interface.js';
+import type { ReleaseService } from '../release/release.service.js';
 import type { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -29,6 +31,7 @@ function noticing({
   chatStopped,
   prdStopped,
   tasks = [],
+  ends = [],
   joined = 0,
   project = 'shop',
 }: {
@@ -37,6 +40,7 @@ function noticing({
   chatStopped?: number;
   prdStopped?: number;
   tasks?: Partial<TaskResponse>[];
+  ends?: ReleaseEnd[];
   joined?: number;
   project?: string;
 }): NoticeService {
@@ -45,7 +49,11 @@ function noticing({
     { id: 'minji', manages: false },
   ];
   return new NoticeService(
-    stub<FeatureRequestService>({ list: () => [{ id: 'a', label: '공유', participants }] }),
+    stub<FeatureRequestService>({
+      list: () => [{ id: 'a', label: '공유', participants }],
+      find: (id: string) => ({ participants: id === 'a' ? participants : ['minji'] }),
+    }),
+    stub<ReleaseService>({ ends: () => ends }),
     stub<RequestChatRepository>({ answeredAt: () => answered }),
     stub<RequestChatService>({ stoppedAt: () => chatStopped }),
     stub<RequestPrdService>({ stoppedAt: () => prdStopped }),
@@ -70,6 +78,24 @@ describe('알릴 일', () => {
       count: 1,
       notices: [{ ...notice, body: '결정할 일이 올라왔어요.' }],
     });
+  });
+
+  it('내가 참여한 기능이 나가거나 멈추면 배포마다 한 번 알려요', () => {
+    const ends = [
+      { version: '1.0.0', at: 3, requests: ['theirs', 'a', 'a'] },
+      { version: '1.1.0', at: 4, problem: '반려됐어요', requests: ['a'] },
+      { version: '1.2.0', at: 5, requests: ['theirs'] },
+    ];
+    expect(noticing({ ends }).find().notices).toEqual([
+      { kind: 'released', requestId: 'a', title: '버전 1.0.0', body: 'App Store에 나갔어요.', at: 3 },
+      {
+        kind: 'release-stopped',
+        requestId: 'a',
+        title: '버전 1.1.0',
+        body: '배포가 멈췄어요. 까닭을 보고 다시 제출해야 해요.',
+        at: 4,
+      },
+    ]);
   });
 
   it('AI가 답을 마치거나 멈추면 그때와 함께 알려요', () => {

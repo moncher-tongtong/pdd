@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeAgent } from '../infrastructure/claude/claude.agent.js';
 import { codexAgent } from '../infrastructure/codex/codex.agent.js';
+import { AppleAppStore } from '../infrastructure/remote/app-store/apple-app.store.js';
 import { flagSourceIn, metricSourceIn } from '../infrastructure/remote/chosen-remote.source.js';
 import { GitAppWorkspace } from '../infrastructure/workspace/git-app-workspace.js';
 import { miseEnv } from '../infrastructure/workspace/mise-env.js';
@@ -30,14 +31,15 @@ export class LinkedApp {
   /** 지우고 있거나 지우지 못한 사본이에요. */
   private readonly dropped = new Set<string>();
 
-  /** `copies`는 이 앱의 사본을 모아 두는 폴더예요. */
+  /** `copies`는 이 앱의 사본을, `keys`는 이 앱을 내놓는 열쇠를 두는 폴더예요. 열쇠는 에이전트가 쓰는 사본 밖에 둬요. */
   constructor(
     readonly folder: string,
     private readonly copies: string,
+    keys: string,
   ) {
     const workspace = new GitAppWorkspace(folder, copies);
     this.workspace = workspace;
-    this.handlers = handlersIn(folder, copies, workspace);
+    this.handlers = handlersIn(folder, copies, keys, workspace);
   }
 
   /** 사본이 남아 있는 요청이에요. 지우지 못한 것까지 알리면 서버가 쉬지 않고 다시 지우라고 해요. */
@@ -57,8 +59,10 @@ export class LinkedApp {
   }
 }
 
-function handlersIn(folder: string, copies: string, workspace: GitAppWorkspace): Handlers {
+function handlersIn(folder: string, copies: string, keys: string, workspace: GitAppWorkspace): Handlers {
   const reading = join(copies, 'main');
+  const releasing = join(copies, 'release');
+  const store = new AppleAppStore(folder, releasing, keys);
   const folders = { app: folder, reading, copies };
   const agents = { claude: claudeAgent(folders), codex: codexAgent(folders) };
   const inCopy = <Answer>(request: string, work: () => Promise<Answer>): Promise<Answer> =>
@@ -99,5 +103,16 @@ function handlersIn(folder: string, copies: string, workspace: GitAppWorkspace):
       inCopy(request, () => workspace.merge(request, checked, signal)),
     'flags.read': async () => (await flagSourceIn(await miseEnv(folder)).read()) ?? null,
     'metrics.read': async ({ keys }) => (await metricSourceIn(await miseEnv(folder)).read(keys)) ?? null,
+    'store.connect': async (key) => {
+      await store.connect(key);
+      return null;
+    },
+    'store.apps': () => store.apps(),
+    'store.versions': ({ app }) => store.versions(app),
+    'store.upload': async (upload, _, signal) => {
+      await inOrder(releasing, () => store.upload(upload, signal));
+      return null;
+    },
+    'store.submit': (submission, _, signal) => store.submit(submission, signal),
   };
 }

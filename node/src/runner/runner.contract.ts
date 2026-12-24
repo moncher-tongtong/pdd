@@ -2,6 +2,13 @@ import type { AgentId } from '../features/agent/entities/agent.entity.js';
 import type { EventMetrics } from '../features/event-metric/interfaces/metric-source.interface.js';
 import type { IdeaSource } from '../features/idea/interfaces/idea-writer.interface.js';
 import type { RemoteFlagState } from '../features/remote-flag/interfaces/flag-source.interface.js';
+import type { StoreApp, StoreVersion } from '../features/release/entities/release.entity.js';
+import type {
+  StoreKey,
+  Submission,
+  Submitted,
+  Upload,
+} from '../features/release/interfaces/app-store.interface.js';
 import type { BuildStep } from '../features/request-build/entities/request-build.entity.js';
 import type { AppWorkspace } from '../features/request-build/interfaces/app-workspace.interface.js';
 import type { BuildTurn } from '../features/request-build/interfaces/build-agent.interface.js';
@@ -51,6 +58,11 @@ export interface Calls {
   /** 원격을 잇지 않았으면 `null`이에요. */
   'flags.read': Exchange<Record<string, never>, Record<string, RemoteFlagState> | null>;
   'metrics.read': Exchange<{ keys: string[] }, EventMetrics | null>;
+  'store.connect': Exchange<StoreKey, null>;
+  'store.apps': Exchange<Record<string, never>, StoreApp[]>;
+  'store.versions': Exchange<{ app: string }, StoreVersion[]>;
+  'store.upload': Exchange<Upload, null>;
+  'store.submit': Exchange<Submission, Submitted>;
 }
 
 export type CallKind = keyof Calls;

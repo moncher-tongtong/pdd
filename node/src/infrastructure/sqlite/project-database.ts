@@ -124,9 +124,38 @@ export const PROJECT_TABLES = `
     author TEXT NOT NULL,
     agent TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS release (
+    id INTEGER PRIMARY KEY,
+    version TEXT NOT NULL,
+    build TEXT NOT NULL,
+    head TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    staged_at REAL NOT NULL,
+    problem TEXT,
+    released_at REAL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS release_item (
+    build_id INTEGER PRIMARY KEY REFERENCES build (id),
+    request_id TEXT NOT NULL REFERENCES feature_request (id),
+    created_at REAL NOT NULL,
+    author TEXT,
+    carried INTEGER NOT NULL DEFAULT 0,
+    release_id INTEGER REFERENCES release (id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS release_look (
+    id INTEGER PRIMARY KEY,
+    body TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS release_setting (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    body TEXT NOT NULL
+  ) STRICT;
 `;
 
-/** 요청 하나에 딸린 것을 찾을 때 표를 다 읽지 않게 해요. `build_waiting`은 한 요청이 차례를 두 번 기다리지 못하게도 해요. */
+/** 요청 하나에 딸린 것을 찾을 때 표를 다 읽지 않게 해요. `build_waiting`은 한 요청이 차례를 두 번 기다리지 못하게,
+ * `release_current`는 두 배포가 함께 가지 못하게도 해요. */
 const INDEXES = `
   CREATE INDEX IF NOT EXISTS idea_opinion_idea ON idea_opinion (idea_id);
   CREATE INDEX IF NOT EXISTS idea_summary_idea ON idea_summary (idea_id);
@@ -136,6 +165,8 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS build_request ON build (request_id);
   CREATE UNIQUE INDEX IF NOT EXISTS build_waiting ON build (request_id) WHERE started_at IS NULL;
   CREATE INDEX IF NOT EXISTS build_step_build ON build_step (build_id);
+  CREATE INDEX IF NOT EXISTS release_item_release ON release_item (release_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS release_current ON release ((released_at IS NULL)) WHERE released_at IS NULL;
 `;
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

@@ -50,6 +50,7 @@ export class Runner {
 
   constructor(
     private readonly copies: string,
+    private readonly keys: string,
     private readonly say: (news: News) => void,
   ) {}
 
@@ -223,7 +224,10 @@ export class Runner {
 
   private linkApp(project: string, folder: string): void {
     const unlinked = new AbortController();
-    this.apps.set(project, { app: new LinkedApp(folder, join(this.copies, project)), unlinked });
+    this.apps.set(project, {
+      app: new LinkedApp(folder, join(this.copies, project), join(this.keys, project)),
+      unlinked,
+    });
     void this.relay.watch(project, folder, unlinked.signal);
   }
 

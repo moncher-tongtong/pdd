@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FeatureRequestModule } from '../feature-request/feature-request.module.js';
+import { ReleaseModule } from '../release/release.module.js';
 import { RequestBuildModule } from '../request-build/request-build.module.js';
 import { RequestChatModule } from '../request-chat/request-chat.module.js';
 import { RequestDeployModule } from '../request-deploy/request-deploy.module.js';
@@ -13,6 +14,7 @@ import { RequestStatusService } from './request-status.service.js';
 @Module({
   imports: [
     FeatureRequestModule,
+    ReleaseModule,
     RequestBuildModule,
     RequestChatModule,
     RequestDeployModule,

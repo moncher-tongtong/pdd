@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { Agents } from '../../features/agent/interfaces/agents.interface.js';
 import { MetricSource } from '../../features/event-metric/interfaces/metric-source.interface.js';
 import { FlagSource } from '../../features/remote-flag/interfaces/flag-source.interface.js';
+import { AppStore } from '../../features/release/interfaces/app-store.interface.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import { Mac } from '../../features/runner/interfaces/mac.interface.js';
 import { Place } from '../../place.js';
+import { MacAppStore } from './mac-app.store.js';
 import { MacAppWorkspace } from './mac-app.workspace.js';
 import { MacFlagSource, MacMetricSource } from './mac-remote.source.js';
 import { MacAgents } from './mac.agents.js';
@@ -32,7 +34,12 @@ import { MacAgents } from './mac.agents.js';
       inject: [Mac, Place],
       useFactory: (mac: Mac, { id }: Place) => new MacMetricSource(mac, id),
     },
+    {
+      provide: AppStore,
+      inject: [Mac, Place],
+      useFactory: (mac: Mac, { id }: Place) => new MacAppStore(mac, id),
+    },
   ],
-  exports: [Agents, AppWorkspace, FlagSource, MetricSource],
+  exports: [Agents, AppStore, AppWorkspace, FlagSource, MetricSource],
 })
 export class MacModule {}

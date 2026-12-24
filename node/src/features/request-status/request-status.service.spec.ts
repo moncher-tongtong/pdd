@@ -2,6 +2,7 @@ import { ALL_ON, MANAGER } from '../../../test/base.js';
 import { Place } from '../../place.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import type { ReleaseService } from '../release/release.service.js';
 import type { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { RequestDeployService } from '../request-deploy/request-deploy.service.js';
@@ -19,6 +20,7 @@ interface Facts {
   prd?: object;
   stage?: string;
   build?: object;
+  release?: object;
 }
 
 /** 요청마다 흩어진 상태가 이럴 때 목록에서 묶어 보여 줄 모습이에요. 나는 `owner`예요. */
@@ -37,6 +39,9 @@ function grouped(facts: Record<string, Facts>): StatusGroup[] {
   }));
   return new RequestStatusService(
     stub<FeatureRequestService>({ list: () => requests }),
+    stub<ReleaseService>({
+      requests: () => new Map(Object.entries(facts).map(([id, { release }]) => [id, release])),
+    }),
     stub<RequestBuildService>({ find: (id: string) => ({ state: 'none', ...facts[id].build }) }),
     stub<RequestChatService>({ find: (id: string) => ({ state: 'ready', ...facts[id].chat }) }),
     stub<RequestDeployService>({ find: () => ({}) }),
@@ -135,5 +140,24 @@ describe('요청의 상태', () => {
       a: { request, stage: 'settled', build: { state: 'building', cancelable: true, locked } },
     });
     expect(making.actions[0]).toEqual({ kind: 'cancel', blocked: locked });
+  });
+
+  it('합친 요청은 배포를 누르거나 기다리는 것에서 빼고, 배포가 어디까지 왔는지 알려요', () => {
+    const facts = (release: object): Facts => ({ stage: 'settled', build: { state: 'merged' }, release });
+    const [offered, queued, reviewing, stuck] = told({
+      offered: facts({ offered: true, blocked: '배포를 설정해요' }),
+      queued: facts({ queued: true, text: '기다려요' }),
+      reviewing: facts({ text: '심사 중', since: 7 }),
+      stuck: facts({ text: '반려됐어요', stuck: true, since: 7 }),
+    });
+    expect(offered.actions[0]).toEqual({ kind: 'release', blocked: '배포를 설정해요' });
+    expect(queued.actions[0]).toEqual({ kind: 'withdraw' });
+    expect(kinds(reviewing)).toEqual(['deploy', 'remove']);
+    expect([offered, queued, reviewing, stuck].map(({ note }) => note)).toEqual([
+      undefined,
+      { tone: 'waiting', text: '기다려요' },
+      { tone: 'busy', text: '심사 중', since: 7 },
+      { tone: 'stuck', text: '반려됐어요' },
+    ]);
   });
 });

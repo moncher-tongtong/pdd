@@ -1,4 +1,5 @@
 import { AGENTS } from '../features/agent/constants/agent.constant.js';
+import { KEY_ID } from '../features/release/constants/release.constant.js';
 import { areTexts, isCommit, isText, isUuid, like, optional, shaped } from '../utils/check.util.js';
 import type { Check, Checks } from '../utils/check.util.js';
 import { isObject, shapeErrors } from '../utils/shape.util.js';
@@ -10,6 +11,9 @@ const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);
 export const isRequest = like(/^[0-9a-f]{8}$/);
 /** 사본을 모아 두는 폴더의 이름이 돼요. */
 export const isProject = like(/^[0-9a-f-]{8,36}$/);
+/** App Store Connect의 주소가 돼요. */
+const isStoreApp = like(/^\d+$/);
+const isVersion = like(/^\d+(\.\d+){0,2}$/);
 /** 이미지 파일의 이름이 돼요. */
 const areRules: Check = (value) =>
   !shapeErrors({ rules: value }, { ask: { rules: { type: 'ids', low: 0 } } }, 'ask', '$').length;
@@ -59,6 +63,17 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
   'workspace.merge': { request: isRequest, checked: isCommit },
   'flags.read': {},
   'metrics.read': { keys: areTexts },
+  'store.connect': { issuer: isUuid, key: like(KEY_ID), secret: isText },
+  'store.apps': {},
+  'store.versions': { app: isStoreApp },
+  'store.upload': { app: isStoreApp, commit: isCommit, version: isVersion, build: isVersion },
+  'store.submit': {
+    app: isStoreApp,
+    version: isVersion,
+    build: isVersion,
+    notes: isText,
+    exempt: (value) => typeof value === 'boolean',
+  },
 };
 
 /** 시킨 일을 하지 않을 까닭이에요. */

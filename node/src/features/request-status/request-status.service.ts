@@ -3,6 +3,8 @@ import { Place } from '../../place.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
+import type { RequestRelease } from '../release/interfaces/release-response.interface.js';
+import { ReleaseService } from '../release/release.service.js';
 import type { RequestBuildResponse } from '../request-build/interfaces/request-build-response.interface.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import type { RequestChatResponse } from '../request-chat/interfaces/request-chat-response.interface.js';
@@ -42,6 +44,7 @@ const GROUP: Record<Phase, Group> = {
 export class RequestStatusService {
   constructor(
     private readonly featureRequestService: FeatureRequestService,
+    private readonly releaseService: ReleaseService,
     private readonly requestBuildService: RequestBuildService,
     private readonly requestChatService: RequestChatService,
     private readonly requestDeployService: RequestDeployService,
@@ -55,12 +58,17 @@ export class RequestStatusService {
   /** 묶음의 차례대로 돌려주고, 비어 있는 묶음은 빼요. 묶음 안에서는 나중에 시작한 것부터예요. */
   groups(): StatusGroup[] {
     const team = this.teamService.find();
+    const releases = this.releaseService.requests();
     const groups = new Map<Group, RequestStatusResponse[]>(GROUPS.map((group) => [group, []]));
     for (const request of this.featureRequestService.list()) {
       const build = this.requestBuildService.find(request.id);
       const phase = this.phase(request.id, build);
       const group = build.cancelingMerge ? GROUP.merging : GROUP[phase];
-      groups.get(group)!.push(this.told(request, team, phase, build));
+      groups
+        .get(group)!
+        .push(
+          this.told(request, team, phase, build, phase === 'merged' ? releases.get(request.id) : undefined),
+        );
     }
     return [...groups]
       .filter(([, requests]) => requests.length)
@@ -72,6 +80,7 @@ export class RequestStatusService {
     team: TeamResponse,
     phase: Phase,
     build: RequestBuildResponse,
+    release: RequestRelease | undefined,
   ): RequestStatusResponse {
     const { id, author, participants } = request;
     const prd = this.requestPrdService.find(id);
@@ -83,8 +92,8 @@ export class RequestStatusService {
       joined: participants.includes(team.me),
       phase,
       phaseLabel: PHASE_LABELS[phase],
-      note: working(this.requestChatService.find(id)) ?? noteOn(phase, build, prd),
-      actions: this.actions(request, team, phase, build, prd),
+      note: working(this.requestChatService.find(id)) ?? releasing(release) ?? noteOn(phase, build, prd),
+      actions: this.actions(request, team, phase, build, prd, release),
     };
   }
 
@@ -99,6 +108,7 @@ export class RequestStatusService {
     phase: Phase,
     build: RequestBuildResponse,
     prd: RequestPrdResponse,
+    release: RequestRelease | undefined,
   ): StatusAction[] {
     const { me } = team;
     const joining = direct && author !== me && (phase === 'drafting' || phase === 'deciding');
@@ -107,6 +117,8 @@ export class RequestStatusService {
     return [
       ...(phase === 'ready' || phase === 'stopped' ? [{ kind: 'build', blocked } as const] : []),
       ...(phase === 'built' ? [{ kind: 'merge', blocked } as const] : []),
+      ...(release?.offered ? [{ kind: 'release', blocked: release.blocked } as const] : []),
+      ...(release?.queued ? [{ kind: 'withdraw', blocked: release.blocked } as const] : []),
       ...(build.cancelable ? [{ kind: 'cancel', blocked: locked } as const] : []),
       ...(prd.state === 'stopped' ? [{ kind: 'rewrite' } as const] : []),
       ...(joining ? [{ kind: participants.includes(me) ? 'leave' : 'join' } as const] : []),
@@ -126,6 +138,12 @@ function working({
   if (replyingSince) return { tone: 'busy', text: 'AI가 답하고 있어요.', since: replyingSince };
   if (writingPrdSince) return { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: writingPrdSince };
   return state === 'stopped' ? { tone: 'stuck', text: problem ?? '답을 받다가 멈췄어요.' } : undefined;
+}
+
+function releasing(release: RequestRelease | undefined): StatusNote | undefined {
+  if (!release?.text) return undefined;
+  const { text, stuck, since } = release;
+  return { tone: stuck ? 'stuck' : since ? 'busy' : 'waiting', text, since: stuck ? undefined : since };
 }
 
 function noteOn(

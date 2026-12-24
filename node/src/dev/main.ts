@@ -81,9 +81,13 @@ async function linked(
 
 /** 맥앱처럼 러너를 띄워 두고, 꺼지면 다시 띄워요. 러너는 표준 입력이 닫히면 꺼져서 서버보다 오래 남지 않아요. */
 function run(order: { server: string; token: string; folders: Record<string, string> }): void {
-  const runner = spawn(process.execPath, [RUNNER, '--copies', join(DATA, 'copies')], {
-    stdio: ['pipe', 'ignore', 'inherit'],
-  });
+  const runner = spawn(
+    process.execPath,
+    [RUNNER, '--copies', join(DATA, 'copies'), '--keys', join(DATA, 'keys')],
+    {
+      stdio: ['pipe', 'ignore', 'inherit'],
+    },
+  );
   runner.stdin.write(`${JSON.stringify(order)}\n`);
   runner.once('exit', () => setTimeout(() => run(order), RESTART_MILLISECONDS));
 }

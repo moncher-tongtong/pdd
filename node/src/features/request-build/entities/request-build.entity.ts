@@ -33,6 +33,15 @@ export interface ChangeRange {
   head: string;
 }
 
+/** `main`에 합친 것이에요. 다시 확정해서 또 합친 요청은 합칠 때마다 하나씩 있어요. */
+export interface Landed {
+  /** 합친 `Build`의 id예요. */
+  build: number;
+  requestId: string;
+  /** 합친 `main`의 커밋이에요. */
+  head: string;
+}
+
 /** 만들면서 바뀐 파일 하나예요. */
 export interface FileChange {
   path: string;

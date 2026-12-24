@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Place } from '../../place.js';
 import { actor } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
+import { ReleaseService } from '../release/release.service.js';
 import { RequestChatRepository } from '../request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
@@ -16,6 +17,7 @@ import { MuteRepository } from './interfaces/mute-repository.interface.js';
 export class NoticeService {
   constructor(
     private readonly featureRequestService: FeatureRequestService,
+    private readonly releaseService: ReleaseService,
     private readonly requestChatRepository: RequestChatRepository,
     private readonly requestChatService: RequestChatService,
     private readonly requestPrdService: RequestPrdService,
@@ -43,7 +45,7 @@ export class NoticeService {
     }));
     const unmutedAt = this.muteRepository.removedAt(this.place.id, actor()) ?? 0;
     const since = Math.max(this.teamService.joinedAt(), unmutedAt);
-    const notices = [...turns, ...this.talks()].filter(({ at }) => at >= since);
+    const notices = [...turns, ...this.talks(), ...this.releases()].filter(({ at }) => at >= since);
     return { count: tasks.length, notices };
   }
 
@@ -52,6 +54,18 @@ export class NoticeService {
     if (typeof muted !== 'boolean') throw new BadRequestException('알림을 끌지 정해야 해요.');
     if (muted) this.muteRepository.add(this.place.id, actor());
     else this.muteRepository.remove(this.place.id, actor());
+  }
+
+  /** 기능이 여럿이어도 배포마다 한 번만 알려요. */
+  private releases(): Notice[] {
+    const team = this.teamService.find();
+    const isMine = (id: string): boolean =>
+      heldBy(this.featureRequestService.find(id).participants, team).includes(team.me);
+    return this.releaseService.ends().flatMap(({ version, problem, at, requests }): Notice[] => {
+      const requestId = requests.find(isMine);
+      const kind = problem ? 'release-stopped' : 'released';
+      return requestId ? [{ kind, requestId, title: `버전 ${version}`, body: NOTICE_BODIES[kind], at }] : [];
+    });
   }
 
   /** 내가 참여한 요청에서 에이전트가 답을 마쳤거나, 답이나 PRD를 마치지 못하고 멈춘 것이에요. */

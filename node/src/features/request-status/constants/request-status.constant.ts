@@ -57,5 +57,7 @@ export const ACTIONS = [
   'build',
   'cancel',
   'merge',
+  'release',
+  'withdraw',
   'remove',
 ] as const;

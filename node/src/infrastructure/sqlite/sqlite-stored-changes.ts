@@ -23,6 +23,10 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build_shot: undefined,
   scan: undefined,
   agent_choice: 'team',
+  release: 'release',
+  release_item: 'release',
+  release_look: 'release',
+  release_setting: 'release',
 };
 
 export class SqliteStoredChanges extends StoredChanges {

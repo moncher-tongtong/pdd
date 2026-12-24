@@ -13,6 +13,8 @@ import {
 import type { Check } from '../../../utils/check.util.js';
 import { isObject, shapeErrors } from '../../../utils/shape.util.js';
 import { CODE_STRUCTURE_SPECS } from '../../code-structure/constants/code-structure.constant.js';
+import { SUBMISSIONS } from '../../release/constants/release.constant.js';
+import type { StoreApp, StoreVersion } from '../../release/entities/release.entity.js';
 import { REMOTE_FLAG_STATES } from '../../remote-flag/constants/remote-flag.constant.js';
 import { CHANGE_KINDS, STEP_KINDS } from '../../request-build/constants/request-build.constant.js';
 import type { FileChange, Made } from '../../request-build/entities/request-build.entity.js';
@@ -79,6 +81,17 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
     told: nothing,
   },
   'metrics.read': { answer: nullable(recordOf(recordOf(Number.isFinite))), told: nothing },
+  'store.connect': { answer: anything, told: nothing },
+  'store.apps': { answer: listOf(shaped<StoreApp>({ id: isText, name: isText })), told: nothing },
+  'store.versions': {
+    answer: listOf(shaped<StoreVersion>({ version: isText, state: isText })),
+    told: nothing,
+  },
+  'store.upload': { answer: anything, told: nothing },
+  'store.submit': {
+    answer: (value) => SUBMISSIONS.some((submitted) => submitted === value),
+    told: nothing,
+  },
 };
 
 export const isTurnReport = shaped<TurnReport>({

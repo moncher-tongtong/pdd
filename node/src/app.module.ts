@@ -14,6 +14,7 @@ import { PlacePlanModule } from './features/place-plan/place-plan.module.js';
 import { Mac } from './features/runner/interfaces/mac.interface.js';
 import { ProductDefinitionModule } from './features/product-definition/product-definition.module.js';
 import { ProductMapModule } from './features/product-map/product-map.module.js';
+import { ReleaseModule } from './features/release/release.module.js';
 import { RemoteFlagModule } from './features/remote-flag/remote-flag.module.js';
 import { RequestBuildModule } from './features/request-build/request-build.module.js';
 import { RequestChatModule } from './features/request-chat/request-chat.module.js';
@@ -44,6 +45,7 @@ import { Place } from './place.js';
     TaskModule,
     RequestBuildModule,
     RequestDeployModule,
+    ReleaseModule,
     NoticeModule,
     RequestStatusModule,
     PlacePlanModule,

@@ -9,6 +9,7 @@ import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.i
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
 import { MuteRepository } from '../../features/notice/interfaces/mute-repository.interface.js';
 import { ProductDefinitionRepository } from '../../features/product-definition/interfaces/product-definition-repository.interface.js';
+import { ReleaseRepository } from '../../features/release/interfaces/release-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
@@ -25,6 +26,7 @@ import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
 import { SqliteMuteRepository } from './sqlite-mute.repository.js';
 import { SqliteProductDefinitionRepository } from './sqlite-product-definition.repository.js';
+import { SqliteReleaseRepository } from './sqlite-release.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
 import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.js';
@@ -86,6 +88,11 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       useFactory: (database: ProjectDatabase) => new SqliteRequestBuildRepository(database),
     },
     {
+      provide: ReleaseRepository,
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteReleaseRepository(database),
+    },
+    {
       provide: TeamRepository,
       inject: [SharedDatabase],
       useFactory: (database: SharedDatabase) => new SqliteTeamRepository(database),
@@ -118,6 +125,7 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     RequestChatRepository,
     RequestPrdRepository,
     RequestBuildRepository,
+    ReleaseRepository,
     TeamRepository,
     DirectoryRepository,
   ],
