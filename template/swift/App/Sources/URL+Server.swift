@@ -1,7 +1,7 @@
 import Foundation
 
 extension URL {
-  /// `AppTarget.swift`의 `ServerURL`이에요.
+  /// `Settings.swift`의 `SERVER_URL`이에요.
   static var server: URL {
     guard
       let address = Bundle.main.object(forInfoDictionaryKey: "ServerURL") as? String,

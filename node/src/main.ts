@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { check } from './cli/check.js';
 import { client } from './cli/client.js';
+import { compatible } from './cli/compatible.js';
 import { docs } from './cli/docs.js';
 import { init } from './cli/init.js';
 import { openapi } from './cli/openapi.js';
@@ -12,6 +13,7 @@ const commands: Record<string, (args: string[]) => Promise<number>> = {
   check,
   openapi,
   client,
+  compatible,
   docs,
   untested,
 };

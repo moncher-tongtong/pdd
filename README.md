@@ -97,6 +97,7 @@ node = "24.24.0"
 | `pdd init` | 빈 폴더에 [새 앱의 뼈대](#새-앱-시작하기)를 깔아요 |
 | `pdd check` | [코드와 맵이 맞는지](#코드와-맵이-맞는지-검사하기) 봐요 |
 | `pdd client` | 앱의 서버가 적은 OpenAPI에서 앱이 부를 Swift 코드를 만들어요 |
+| `pdd compatible` | 새 OpenAPI의 서버가 이미 배포한 앱의 요청도 그대로 받는지 봐요 |
 | `pdd docs` | 이 컴퓨터의 SDK에서 API의 모양과 쓸 수 있는 버전을 찾아요 |
 | `pdd untested` | 앱의 마지막 테스트가 한 번도 돌리지 않은 Swift 코드를 찾아요 |
 | `pdd openapi` | PDD 서버가 받고 내놓는 것을 OpenAPI로 적어 내놓아요. 맥앱이 여기서 만든 코드를 써요 |
@@ -279,11 +280,12 @@ DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 3. `package.json`, `package-lock.json`, `.npmrc`와 `map:live` 태스크를 지우고, `start` 태스크에는 `tuist generate`만 남겨요.
 4. `.gitignore`에 `mise.local.toml`을 더해요.
 5. [App Store에 배포하려면](#app-store에-배포하기) 같은 `mise.toml.tmpl`에서 `archive` 태스크를 옮겨 적고, 버전을 빌드 설정에서 읽게 해요. 템플릿의 [`Settings.swift`](template/swift/Tuist/ProjectDescriptionHelpers/Settings.swift)에 있는 `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`, [`Modules.swift`](template/swift/Tuist/ProjectDescriptionHelpers/Modules.swift)에 있는 `versions`와 그것을 쓰는 줄을 옮기면 돼요.
+   앱의 서버도 배포하려면 [`AppTarget.swift`](template/swift/Tuist/ProjectDescriptionHelpers/AppTarget.swift)의 `ServerURL`과 `Settings.swift`의 `SERVER_URL`도 템플릿처럼 바꾸고, `lint` 태스크에서 `pdd compatible`을 부르는 줄을 옮겨요.
 6. `.claude/settings.json`에서 마켓플레이스 `pdd`의 `ref`를 `v0.0.5`처럼 지금 쓰는 `pdd`의 태그로 바꿔요. 만들기가 쓰는 스킬이 여기서 와요.
 
 ## App Store에 배포하기
 
-`main`에 합친 기능에는 **배포**가 나와요. 요청의 참여자가 누르면 이은 Mac이 앱을 빌드해 올리고 바로 심사에 내요. 심사를 통과하면 저절로 App Store에 나가요.
+`main`에 합친 기능에는 **배포**가 나와요. 요청의 참여자가 누르면 이은 Mac이 앱을 빌드해 올리고 바로 심사에 내요. 심사를 통과하면 저절로 App Store에 나가요. 앱이 부르는 서버는 [앱보다 먼저 배포해요](#앱의-서버-배포하기).
 
 ### 배포 설정하기
 

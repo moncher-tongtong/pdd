@@ -2,8 +2,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ContractReader } from './client-contract.js';
-import type { OpenApi } from './client-contract.js';
 import { MARK, swiftFiles } from './client-swift.js';
+import type { OpenApi } from '../utils/api-change.util.js';
 import { usage } from './usage.js';
 
 export async function client(args: string[]): Promise<number> {

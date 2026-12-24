@@ -27,6 +27,8 @@ public let settings: SettingsDictionary = [
   "CODE_SIGN_STYLE": "Automatic",
   "CODE_SIGN_IDENTITY[sdk=macosx*]": "-",
   "DEVELOPMENT_TEAM": "",
+  // 개발할 때 `mise run serve`로 띄우는 서버예요. 배포할 때는 PDD가 올린 서버의 주소를 넘겨요.
+  "SERVER_URL": "http://127.0.0.1:8787",
   // 배포할 때 PDD가 새 버전을 넘겨요.
   "MARKETING_VERSION": "1.0.0",
   "CURRENT_PROJECT_VERSION": "1",

@@ -4,8 +4,8 @@ import ProjectDescription
 /// 까닭을 적어요. 까닭이 없으면 그 기능을 쓰는 순간 앱이 꺼져요.
 let infoPlist: [String: Plist.Value] = [
   "UILaunchScreen": [:],
-  // 개발할 때 `mise run serve`로 띄우는 서버예요. 내놓을 때 진짜 서버의 주소로 바꿔요.
-  "ServerURL": "http://127.0.0.1:8787",
+  // `Settings.swift`의 `SERVER_URL`이에요.
+  "ServerURL": "$(SERVER_URL)",
   "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],
 ]
 

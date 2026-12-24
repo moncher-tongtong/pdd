@@ -158,10 +158,12 @@ describe('서버의 층', () => {
     expect(reached).toEqual([]);
   });
 
-  it('터미널에서 받는 곳은 Node 내장 모듈과 명령만 알아서 NestJS 없이 시작해요', () => {
+  it('터미널에서 받는 곳은 Node 내장 모듈과 공용 도구, 명령만 알아서 NestJS 없이 시작해요', () => {
     const reached = sources
       .filter(({ file }) => inside(file, 'cli'))
-      .filter(({ from }) => !from.startsWith('node:') && !inside(from, 'cli'));
+      .filter(
+        ({ from }) => !from.startsWith('node:') && !['cli', 'utils'].some((folder) => inside(from, folder)),
+      );
     expect(reached.filter(({ from }) => !/^commands\/[^/]+\.command\.js$/.test(from))).toEqual([]);
   });
 

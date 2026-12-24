@@ -1,35 +1,4 @@
-/** zod-openapi가 적는 JSON Schema 가운데 여기서 보는 칸이에요. */
-export interface Schema {
-  $ref?: string;
-  type?: string | string[];
-  format?: string;
-  enum?: string[];
-  items?: Schema;
-  properties?: Record<string, Schema>;
-  required?: string[];
-  additionalProperties?: boolean | Schema;
-  allOf?: Schema[];
-  anyOf?: Schema[];
-  oneOf?: Schema[];
-}
-
-interface Message {
-  content?: Record<string, { schema: Schema }>;
-}
-
-interface Operation {
-  operationId?: string;
-  tags?: string[];
-  parameters?: { name: string; in: string; required?: boolean; schema: Schema }[];
-  requestBody?: Message;
-  responses: Record<string, Message>;
-}
-
-export interface OpenApi {
-  openapi?: string;
-  components: { schemas: Record<string, Schema> };
-  paths: Record<string, Record<string, Operation>>;
-}
+import type { Message, OpenApi, Operation, Schema } from '../utils/api-change.util.js';
 
 /** Swift 타입이에요. `name`에는 `?`를 붙이지 않아요. */
 interface Type {
