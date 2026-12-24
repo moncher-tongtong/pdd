@@ -20,6 +20,7 @@ struct ProjectRows: View {
             .accessibilityHidden(true)
           Text(project.name).lineLimit(1)
           Spacer(minLength: 0)
+          ArchivingMark(lifecycle: desk.lifecycle)
           if let problem = project.problem {
             ProblemMark(problem: problem)
           }
@@ -27,7 +28,7 @@ struct ProjectRows: View {
       }
       .buttonStyle(.quietRow(isSelected: false))
       .accessibilityValue(isCurrent ? "펼침" : "접힘")
-      .contextMenu { MuteMenu(mute: desk.mute, toaster: window.toaster) }
+      .modifier(ProjectMenu(project: project, window: window))
       if isCurrent {
         Group {
           PageRow(page: .ideas, window: window)
@@ -37,7 +38,7 @@ struct ProjectRows: View {
         .padding(.leading, 16)
       }
     }
-    if window.workspace.open > 0 {
+    if window.workspace.browsable {
       Button { window.placeSheet = .browser } label: {
         HStack(spacing: 8) {
           Image(systemName: "square.grid.2x2").glyphColumn().accessibilityHidden(true)

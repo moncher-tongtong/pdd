@@ -29,12 +29,22 @@ struct ViewWindow {
     window.contentView?.layoutSubtreeIfNeeded()
   }
 
-  /// 화면을 읽어 주는 순서대로 모은 이름이에요. SwiftUI는 읽어 주는 앱이 있을 때만 이름을 만들어서, 모으는 동안 있다고 알려요.
+  /// 화면을 읽어 주는 순서대로 모은 이름이에요.
   func spoken() async throws -> [String] {
+    try await read("accessibilityLabel")
+  }
+
+  /// 이름이 아니라 내용으로 읽어 주는, 누를 수 없는 글이에요.
+  func written() async throws -> [String] {
+    try await read("accessibilityValue")
+  }
+
+  /// SwiftUI는 읽어 주는 앱이 있을 때만 읽을 것을 만들어서, 모으는 동안 있다고 알려요.
+  private func read(_ key: String) async throws -> [String] {
     announceReader(true)
     defer { announceReader(false) }
     try await settle()
-    return window.contentView.map(labels) ?? []
+    return window.contentView.map { texts(key, in: $0) } ?? []
   }
 
   private func announceReader(_ isOn: Bool) {
@@ -46,10 +56,10 @@ struct ViewWindow {
   }
 
   /// SwiftUI가 만든 것은 `NSAccessibilityProtocol`이라고 밝히지 않아서 이름으로 물어요.
-  private func labels(in element: NSObject) -> [String] {
-    let label = element.value(forKey: "accessibilityLabel") as? String
+  private func texts(_ key: String, in element: NSObject) -> [String] {
+    let text = element.value(forKey: key) as? String
     let children = element.value(forKey: "accessibilityChildren") as? [NSObject]
-    return [label].compactMap(\.self) + (children ?? []).flatMap(labels)
+    return [text].compactMap(\.self) + (children ?? []).flatMap { texts(key, in: $0) }
   }
 
   /// 시트가 떠 있으면 시트가 받아요.

@@ -11,9 +11,14 @@ struct ServerWindowTests {
   @Observable
   @MainActor
   final class Opened {
-    var project: String?
+    var place: WindowPlace? = .init(server: .thisMac)
     var isBrowsing = true
     var staysWhileJoining = false
+
+    var project: String? {
+      get { place?.project }
+      set { place?.project = newValue }
+    }
   }
 
   private let fake: FakeServer = .init()
@@ -38,13 +43,17 @@ struct ServerWindowTests {
   }
 
   private func open(_ project: String?) async throws -> ViewWindow {
-    opened.project = project
+    try await open(WindowPlace(server: .thisMac, project: project))
+  }
+
+  private func open(_ place: WindowPlace) async throws -> ViewWindow {
+    opened.place = place
     let defaults = try #require(UserDefaults(suiteName: "ServerWindowTests"))
     let window = try await ViewWindow(
       ZStack {
         ServerWindow(
           session: session,
-          project: Binding { opened.project } set: { opened.project = $0 },
+          place: Binding { opened.place } set: { opened.place = $0 },
         )
         WindowReach.Menu(reach: reach)
       }
@@ -136,7 +145,7 @@ struct ServerWindowTests {
   }
 
   @Test
-  func `보던 프로젝트에서 빠지면 남은 프로젝트를 보고, 하나도 남지 않으면 들어갈 곳을 고르게 해요`() async throws {
+  func `보던 프로젝트에서 빠지면 남은 프로젝트를 보고, 하나도 남지 않으면 빈 워크스페이스에 머물러요`() async throws {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture(), cafe]))
     let window = try await open("shop")
     let first = try #require(reach.window)
@@ -149,7 +158,100 @@ struct ServerWindowTests {
     fake.tellDirectory()
     try await window.settle()
     #expect(reach.window == nil)
-    #expect(opened.project == nil)
+    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "a"))
+    window.window.close()
+  }
+
+  @Test
+  func `하나뿐이던 프로젝트를 보관하면 빈 워크스페이스에서 무엇을 보관했는지 알려요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    let window = try await open("shop")
+    let archive = try #require(reach.window).project.lifecycle.archive
+    try fake.answer("postArchive", status: 204, with: "")
+    try fake.answer("getDirectory", with: Directory(workspaces: [
+      .fixture(archived: [.init(name: "Shop", id: "shop")])
+    ]))
+    #expect(await archive())
+    try await window.settle()
+    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "a"))
+    #expect(try await window.written().contains("보관했어요: Shop"))
+    window.window.close()
+  }
+
+  @Test
+  func `꺼져 있는 사이에 보관된 프로젝트로 돌아오면 볼 수 없다고 하지 않고 되살리는 길을 알려요`() async throws {
+    try fake.answer("getDirectory", with: Directory(workspaces: [
+      .fixture([cafe], archived: [.init(name: "Shop", id: "shop")])
+    ]))
+    let window = try await open("shop")
+    #expect(try await window.written().contains("보관한 프로젝트예요"))
+    window.window.close()
+  }
+
+  @Test
+  func `둘러볼 것이 없는 빈 워크스페이스에서는 둘러보라고 하지 않아요`() async throws {
+    for browsable in [true, false] {
+      let workspace = Components.Schemas.WorkspaceDto.fixture(
+        browsable: browsable,
+        opensFolders: false,
+      )
+      try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
+      await session.directory.refresh()
+      let window = try await open(WindowPlace(server: .thisMac, workspace: "a"))
+      #expect(try await window.written().contains { $0.contains("둘러보고") } == browsable)
+      window.window.close()
+    }
+  }
+
+  @Test
+  func `빈 워크스페이스에서 폴더는 서버를 띄운 사람에게만 열라고 해요`() async throws {
+    for opensFolders in [true, false] {
+      let workspace = Components.Schemas.WorkspaceDto.fixture(opensFolders: opensFolders)
+      try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
+      await session.directory.refresh()
+      let window = try await open(WindowPlace(server: .thisMac, workspace: "a"))
+      #expect(try await window.spoken().contains("폴더 열기") == opensFolders)
+      #expect(try await window.written().contains { $0.contains("폴더를 열면") } == opensFolders)
+      window.window.close()
+    }
+  }
+
+  @Test
+  func `들어간 프로젝트가 없는 워크스페이스도 목록에서 열어요`() async throws {
+    try fake.answer("getDirectory", with: Directory(workspaces: [
+      .fixture(id: "b", title: "연구소"),
+      .fixture([.fixture()]),
+    ]))
+    let window = try await open(nil)
+    let place = opened.place
+    let height = try #require(window.window.contentView).bounds.height
+    for y in stride(from: height, to: 0, by: -10) where opened.place == place {
+      try await window.click(CGPoint(x: 620, y: y))
+    }
+    #expect(opened.place == WindowPlace(server: .thisMac, workspace: "b"))
+    window.window.close()
+  }
+
+  @Test
+  func `비어 있는 워크스페이스에 머물다가 프로젝트가 생기면 바로 열어요`() async throws {
+    let empty = Directory(workspaces: [
+      .fixture([.fixture()]),
+      .fixture(id: "b", title: "연구소"),
+    ])
+    try fake.answer("getDirectory", with: empty)
+    let place = WindowPlace(server: .thisMac, workspace: "b")
+    let window = try await open(place)
+    #expect(opened.place == place)
+    #expect(reach.window == nil)
+    let grown = Directory(workspaces: [
+      .fixture([.fixture()]),
+      .fixture(id: "b", title: "연구소", [cafe]),
+    ])
+    try fake.answer("getDirectory", with: grown)
+    fake.tellDirectory()
+    try await window.settle()
+    #expect(opened.place == WindowPlace(server: .thisMac, project: "cafe"))
+    #expect(reach.window?.workspace.id == "b")
     window.window.close()
   }
 
@@ -237,7 +339,7 @@ struct ServerWindowTests {
     let window = try await ViewWindow(
       Color.clear
         .sheet(isPresented: Binding { opened.isBrowsing } set: { opened.isBrowsing = $0 }) {
-          ProjectBrowser(workspace: .fixture(open: 1), session: session) { [opened] in
+          ProjectBrowser(workspace: .fixture(browsable: true), session: session) { [opened] in
             opened.project = $0
           }
         }
@@ -263,6 +365,36 @@ struct ServerWindowTests {
     #expect(session.directory.value == joined)
     #expect(opened.staysWhileJoining)
     #expect(!opened.isBrowsing)
+    window.window.close()
+  }
+
+  @Test
+  func `손님도 관리하던 프로젝트를 되살리고, 되살린 프로젝트가 바로 열려요`() async throws {
+    let guest = Components.Schemas.WorkspaceDto.fixture(
+      archived: [.init(name: "Shop", id: "shop")],
+      guest: true,
+    )
+    try fake.answer("getDirectory", with: Directory(workspaces: [guest]))
+    let window = try await ViewWindow(
+      Color.clear
+        .sheet(isPresented: Binding { opened.isBrowsing } set: { opened.isBrowsing = $0 }) {
+          ProjectBrowser(workspace: guest, session: session) { [opened] in opened.project = $0 }
+        }
+        .task { await session.follow() }
+    )
+    try await window.settle()
+    let restored = Directory.fixture([.fixture()], guest: true)
+    fake.whileAnswering("postRestore") { [fake] in
+      try? fake.answer("getDirectory", with: restored)
+    }
+    try fake.answer("postRestore", status: 201, with: Components.Schemas.ProjectDto.fixture())
+    let height = try #require(window.window.attachedSheet?.contentView).bounds.height
+    for y in stride(from: height, to: 0, by: -10) where opened.isBrowsing {
+      try await window.click(CGPoint(x: 410, y: y))
+    }
+    #expect(opened.project == "shop")
+    #expect(!opened.isBrowsing)
+    #expect(fake.receivedCount(of: "getWorkspace") == 0)
     window.window.close()
   }
 }

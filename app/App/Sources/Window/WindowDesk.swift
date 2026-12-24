@@ -27,6 +27,8 @@ final class WindowDesk {
   var composing: Composing?
   /// 다른 곳으로 가려고 띄운 시트예요.
   var placeSheet: PlaceSheet?
+  /// 프로젝트의 줄에서 보관하려다 서버가 받지 않은 것이에요. 까닭을 알리고 나면 비워요.
+  var refusedArchive: (name: String, lifecycle: LifecycleDesk)?
   /// 명령 메뉴가 뜨면 뒤의 화면이 꺼져요. 그때 적던 칸에 초점이 남아 있으면 명령 메뉴의 칸이 초점을 받지 못해서 먼저 거둬요.
   var showsCommands = false {
     willSet {
@@ -109,10 +111,10 @@ final class WindowDesk {
     session.directory.value?.workspace(of: project)?.id == workspace.id
   }
 
-  /// 더 볼 수 없는 프로젝트의 것을 지워요. 지금의 프로젝트였으면 다른 프로젝트로 가고, 거기에 올릴 글을 적고 있었으면 만들기 창을 닫고 글만 남겨요. 어느 쪽이든 무엇이 빠졌는지 알려요. 볼 프로젝트가 하나도 남지 않으면 거짓이에요.
+  /// 더 볼 수 없는 프로젝트의 것을 지워요. 지금의 프로젝트였으면 다른 프로젝트로 가고, 거기에 올릴 글을 적고 있었으면 만들기 창을 닫고 글만 남겨요. 어느 쪽이든 무엇이 빠졌는지 알리고, 되살릴 수 있는 것이면 보고 있지 않았어도 보관됐다고 알려요. 볼 프로젝트가 하나도 남지 않으면 거짓이에요.
   func keepUp(with directory: Directory) -> Bool {
     let next = directory.workspace(of: current)
-      ?? directory.workspaces.first { $0.id == workspace.id }
+      ?? directory.workspace(workspace.id)
     guard let next, let first = next.projects.first else { return false }
     let former = workspace
     if next.id != former.id {
@@ -132,6 +134,10 @@ final class WindowDesk {
       missing = current
       current = trail.latest.lazy.filter { $0.page != .decisions }.compactMap(\.project).first
         ?? first.id
+      // 탭 배치에서는 설정이 시트라서 알리는 것을 가려요.
+      if arrangement == .tabs, page == .settings {
+        trail.swap(to: Spot(page: .decisions, project: current))
+      }
     }
     let target = composer.project.live.project
     if lost.contains(target) {
@@ -141,8 +147,8 @@ final class WindowDesk {
       }
       composer.project = project
     }
-    if let missing {
-      warnMissing(former.project(missing)?.name ?? "")
+    if let told = missing ?? next.archived.map(\.id).first(where: lost.contains) {
+      tellMissing(told, named: former.project(told)?.name ?? "", in: directory)
     }
     return true
   }

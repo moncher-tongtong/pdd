@@ -41,6 +41,11 @@ struct MainWindow: View {
     .animation(.snappy(duration: 0.2), value: window.toaster.toast?.id)
     .sheet(item: $window.composing) { ComposeSheet(composing: $0, window: window) }
     .modifier(PlaceSheets(session: session, window: window))
+    .modifier(ArchiveRefusal(
+      window: window,
+      isCovered: window.placeSheet != nil || window.composing != nil
+        || (arrangement == .tabs && window.showsSettingsSheet),
+    ))
     .onTakingKeys { takesKeys = $0 }
     .focusedSceneValue(takesKeys && !window.showsCommands ? window : nil)
     .focusedSceneValue(\.showsCommands, takesKeys ? $window.showsCommands : nil)

@@ -83,17 +83,17 @@ struct LocalServerTests {
   }
 
   @Test
-  func `폴더를 열면 서버를 띄워서 열쇠와 함께 맡기고, 그 프로젝트의 자리를 돌려줘요`() async throws {
+  func `폴더를 열면 서버를 띄워서 보던 워크스페이스에 열쇠와 함께 맡기고, 그 프로젝트의 자리를 돌려줘요`() async throws {
     defer { defaults.removePersistentDomain(forName: name) }
     let shop = Components.Schemas.ProjectDto.fixture()
     try fake.answer("postProject", status: 201, with: shop)
     let local = server(running: Self.up)
     let folder = URL(filePath: "/tmp/가게/Shop", directoryHint: .isDirectory)
-    let place = try await Servers(defaults: defaults).add(folder, to: local)
+    let place = try await Servers(defaults: defaults).add(folder, to: local, in: "lab")
     #expect(place == WindowPlace(server: .thisMac, project: "shop"))
     #expect(fake.authorization(of: "postProject") == "Bearer 열쇠")
     let forms = try fake.received("postProject", as: Components.Schemas.FolderFormDto.self)
-    #expect(forms.map(\.folder) == ["/tmp/가게/Shop/"])
+    #expect(forms == [.init(folder: "/tmp/가게/Shop/", workspace: "lab")])
   }
 
   @Test
@@ -105,10 +105,10 @@ struct LocalServerTests {
     let reason = "PDD로 만드는 앱의 폴더가 아니에요. product/map.json이 없어요: /tmp/Shop"
     try fake.refuse("postProject", because: reason)
     let up = server(running: Self.up)
-    await errand.run(folder) { _ = try await servers.add(folder, to: up) }
+    await errand.run(folder) { _ = try await servers.add(folder, to: up, in: nil) }
     #expect(errand.refusal == reason)
     let down = server(running: "echo node를 찾지 못했어요 >&2; exit 1")
-    await errand.run(folder) { _ = try await servers.add(folder, to: down) }
+    await errand.run(folder) { _ = try await servers.add(folder, to: down, in: nil) }
     #expect(errand.refusal == "node를 찾지 못했어요")
   }
 
@@ -127,7 +127,7 @@ struct LocalServerTests {
     try fake.refuse("getWorkCount", status: 401, because: "서버를 띄운 사람만 할 수 있어요.")
     await wait { !server.isUp }
     try fake.answer("getWorkCount", with: Components.Schemas.WorkCountDto(count: 0))
-    #expect(try await server.add(URL(filePath: "/tmp/Shop")) == "shop")
+    #expect(try await server.add(URL(filePath: "/tmp/Shop"), in: nil) == "shop")
     #expect(fake.authorization(of: "postProject") == "Bearer 새")
   }
 

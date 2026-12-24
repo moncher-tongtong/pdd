@@ -52,6 +52,7 @@ export class OrganizationService {
       });
     return {
       ...organization,
+      me,
       people: [...new Set(people)].map((person): OrganizationPersonResponse => ({
         ...this.accountService.person(person),
         ...this.accountService.find(person, me),

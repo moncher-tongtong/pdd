@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 프로젝트나 워크스페이스의 이름을 바꾸는 줄이에요.
+/// 프로젝트나 워크스페이스, 조직의 이름을 바꾸는 줄이에요.
 struct SavedNameRow: View {
   let name: String
   /// 이름을 정하기 전에 대신 부르는 말이에요.

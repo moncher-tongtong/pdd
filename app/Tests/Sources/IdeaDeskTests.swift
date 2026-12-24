@@ -77,14 +77,14 @@ struct IdeaDeskTests {
   }
 
   @Test
-  func `명령 메뉴의 아이디어는 단계와 상관없이 나중에 올린 것부터예요`() async throws {
+  func `명령 메뉴의 아이디어는 서버가 준 차례대로예요`() async throws {
     try fake.answer("getIdeas", with: [
       IdeaGroup.fixture([.fixture(id: "old", createdAt: 1)]),
       IdeaGroup.fixture([.fixture(id: "new", stage: .drafting, createdAt: 2)]),
     ])
     let window = WindowDesk(fake)
     await window.project.ideas.refresh()
-    #expect(window.ideaCommands.map(\.id) == ["idea new", "idea old"])
+    #expect(window.ideaCommands.map(\.id) == ["idea old", "idea new"])
   }
 
   @Test

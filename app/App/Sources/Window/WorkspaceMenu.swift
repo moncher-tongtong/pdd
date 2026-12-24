@@ -8,6 +8,7 @@ struct WorkspaceMenu: View {
   #if os(macOS)
   @State private var isChoosingFolder = false
   @State private var folder: Errand<URL> = .init()
+  @Environment(\.openedPlace) private var place
   #endif
   private let openWorkspace: WorkspaceOpener = .init()
   private let open: ProjectOpener = .init()
@@ -15,7 +16,7 @@ struct WorkspaceMenu: View {
   var body: some View {
     Menu {
       ForEach(openWorkspace.known) { server in
-        Section(server.name) {
+        Section(server.organization ?? server.name) {
           ForEach(server.workspaces) { workspace in
             let isCurrent = workspace.id == window.workspace.id
             let waiting = server.session.notices.waiting(in: workspace.id)
@@ -29,12 +30,15 @@ struct WorkspaceMenu: View {
         }
       }
       Divider()
-      if window.workspace.open > 0 {
+      if window.workspace.browsable {
         Button("프로젝트 둘러보기…") { window.placeSheet = .browser }
       }
       #if os(macOS)
       Button("폴더 열기…") { isChoosingFolder = true }.disabled(folder.running != nil)
       #endif
+      if let newWorkspace = session.directory.value?.newWorkspace?.value1 {
+        Button("워크스페이스 만들기…") { window.placeSheet = .newWorkspace(newWorkspace) }
+      }
       if session.visit?.name != nil {
         Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
       }
@@ -58,7 +62,12 @@ struct WorkspaceMenu: View {
     .menuIndicator(.hidden)
     .buttonStyle(.quietRow(isSelected: false))
     #if os(macOS)
-    .folderImporter(isPresented: $isChoosingFolder, errand: folder) { open($0, from: window) }
+    .folderImporter(
+      isPresented: $isChoosingFolder,
+      // 다른 서버를 보는 창이면, 폴더를 맡을 이 Mac의 서버는 그 워크스페이스를 몰라요.
+      workspace: place.wrappedValue?.server == .thisMac ? window.workspace.id : nil,
+      errand: folder,
+    ) { open($0, from: window) }
     .alert(
       "폴더를 열지 못했어요",
       isPresented: Binding { folder.refusal != nil } set: { _ in folder.dismissRefusal() },

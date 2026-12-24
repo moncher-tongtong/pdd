@@ -15,7 +15,7 @@ struct KnownServer: View {
     #if os(macOS)
     case .thisMac:
       if local.problem == nil, let url = local.server?.url {
-        KnownDirectory(name: "이 Mac", session: servers.session(at: url), open: open(project:))
+        KnownDirectory(name: "이 Mac", server: server, session: servers.session(at: url), open: open)
           .id(url)
       } else {
         VStack(alignment: .leading, spacing: 8) {
@@ -36,13 +36,10 @@ struct KnownServer: View {
         .joined(separator: ":")
       KnownDirectory(
         name: session.visit?.server ?? address,
+        server: server,
         session: session,
-        open: open(project:),
+        open: open,
       ) { servers.forget(server) }
     }
-  }
-
-  private func open(project: String?) {
-    open(WindowPlace(server: server, project: project))
   }
 }

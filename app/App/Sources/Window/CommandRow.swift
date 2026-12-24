@@ -13,7 +13,7 @@ struct CommandRow: View {
         }
       }
       .foregroundStyle(.secondary)
-      .glyphColumn()
+      .glyphColumn(width: 18)
       NameRow {
         Text(command.title)
         Text(command.detail).foregroundStyle(.secondary)

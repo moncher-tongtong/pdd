@@ -20,20 +20,19 @@ struct WorkspaceOpener: DynamicProperty {
     return all.filter { $0.id == here } + all.filter { $0.id != here }
   }
 
-  /// 그 워크스페이스를 보고 있는 창이 있으면 그 창으로 가고, 없으면 첫 프로젝트를 열어요. 들어간 프로젝트가 없으면 둘러보고 들어가게 해요. 이미 보고 있으면 그대로 둬요.
+  /// 그 워크스페이스를 보고 있는 창이 있으면 그 창으로 가고, 없으면 첫 프로젝트를 열어요. 들어간 프로젝트가 없으면 빈 워크스페이스를 보여 줘요. 이미 보고 있으면 그대로 둬요.
   func callAsFunction(
     _ workspace: Components.Schemas.WorkspaceDto,
     on server: KnownWorkspaces,
     from window: WindowDesk,
   ) {
     guard workspace.id != window.workspace.id else { return }
+    window.placeSheet = nil
     let first = workspace.projects.first.map { WindowPlace(server: server.id, project: $0.id) }
-    if let place = notifier.place(in: workspace.id) ?? first {
-      window.placeSheet = nil
-      open(place)
-    } else {
-      window.placeSheet = .otherBrowser(workspace, server)
-    }
+    open(
+      notifier.place(in: workspace.id) ?? first
+        ?? WindowPlace(server: server.id, workspace: workspace.id)
+    )
   }
 
   private func workspaces(on server: ServerID) -> KnownWorkspaces? {
@@ -55,18 +54,21 @@ struct WorkspaceOpener: DynamicProperty {
 extension WorkspaceOpener {
   /// 명령 메뉴에서 고를 수 있는 다른 워크스페이스예요.
   func commands(from window: WindowDesk) -> [PaletteCommand] {
-    let known = known
-    return known.flatMap { server in
-      server.workspaces.filter { $0.id != window.workspace.id }.map { workspace in
-        PaletteCommand(
-          id: "workspace \(workspace.id)",
-          section: .workspaces,
-          title: workspace.title,
-          detail: known.count > 1 ? server.name : "",
-          glyph: .symbol("square.stack"),
-          waiting: server.session.notices.waiting(in: workspace.id),
-        ) { self(workspace, on: server, from: window) }
-      }
+    known.flatMap { commands(on: $0, from: window) }
+  }
+
+  /// 서버 하나에 있는 다른 워크스페이스예요.
+  func commands(on server: KnownWorkspaces, from window: WindowDesk) -> [PaletteCommand] {
+    let isOnly = known.count == 1
+    return server.workspaces.filter { $0.id != window.workspace.id }.map { workspace in
+      PaletteCommand(
+        id: "workspace \(workspace.id)",
+        section: .workspaces,
+        title: workspace.title,
+        detail: isOnly ? "" : server.name,
+        glyph: .symbol("square.stack"),
+        waiting: server.session.notices.waiting(in: workspace.id),
+      ) { self(workspace, on: server, from: window) }
     }
   }
 }

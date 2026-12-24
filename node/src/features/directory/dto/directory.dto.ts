@@ -59,17 +59,24 @@ export class WorkspaceDto implements Pick<WorkspaceResponse, keyof WorkspaceDto>
   @ApiProperty() title!: string;
   @ApiProperty({
     description:
-      '프로젝트를 오가는 화면을 보일지예요. 프로젝트 하나만 쓰는 사람에게는 워크스페이스를 드러내지 않아요.',
+      '프로젝트를 오가는 화면을 보일지예요. 프로젝트 하나만 쓰고 더 갈 곳도 되살릴 것도 없는 사람에게는 워크스페이스를 드러내지 않아요.',
   })
   showsProjects!: boolean;
   @ApiProperty({ type: [ProjectDto], description: '내가 들어간 프로젝트예요.' }) projects!: ProjectDto[];
-  @ApiProperty({ description: '새로 들어가거나 관리자로 들어갈 수 있는 프로젝트의 수예요.' }) open!: number;
+  @ApiProperty({
+    description: '둘러보면 새로 들어가거나 관리자로 들어가거나 되살릴 프로젝트가 있는지예요.',
+  })
+  browsable!: boolean;
   @ApiProperty({
     type: [ArchivedProjectDto],
     description: '보관한 것 가운데 내가 되살릴 수 있는 프로젝트예요.',
   })
   archived!: ArchivedProjectDto[];
   @ApiProperty({ description: '워크스페이스에는 없고 초대받은 프로젝트만 보는지예요.' }) guest!: boolean;
+  @ApiProperty({
+    description: '여기에 앱의 폴더를 열어 프로젝트를 더할 수 있는지예요. 서버를 띄운 사람만 더해요.',
+  })
+  opensFolders!: boolean;
 }
 
 export class DirectoryOrganizationDto implements Pick<
@@ -93,7 +100,7 @@ export class DirectoryDto implements Pick<DirectoryResponse, keyof DirectoryDto>
   @ApiProperty({ type: [WorkspaceDto] }) workspaces!: WorkspaceDto[];
   @ApiPropertyOptional({
     description:
-      '볼 수 있는 프로젝트가 하나뿐이고 거기에 들어가 있으면 그 프로젝트의 id예요. 고르게 하지 않고 바로 열어요.',
+      '갈 수 있는 곳이 들어가 있는 프로젝트 하나뿐이면 그 프로젝트의 id예요. 고르게 하지 않고 바로 열어요.',
   })
   only?: string;
 }

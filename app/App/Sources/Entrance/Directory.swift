@@ -14,8 +14,18 @@ extension Directory {
     self.project(project)?.muted ?? false
   }
 
+  /// 이 사람에게 보이지 않는 워크스페이스면 없어요.
+  func workspace(_ id: String?) -> Components.Schemas.WorkspaceDto? {
+    workspaces.first { $0.id == id }
+  }
+
   func workspace(of project: String) -> Components.Schemas.WorkspaceDto? {
     workspaces.first { $0.projects.contains { $0.id == project } }
+  }
+
+  /// 보관했고 내가 되살릴 수 있는 프로젝트인지예요.
+  func isArchived(_ project: String?) -> Bool {
+    workspaces.lazy.flatMap(\.archived).contains { $0.id == project }
   }
 }
 

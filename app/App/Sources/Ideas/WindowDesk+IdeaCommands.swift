@@ -1,9 +1,8 @@
 import PDDApi
 
 extension WindowDesk {
-  /// 단계와 상관없이 나중에 올린 것부터예요.
   var ideaCommands: [PaletteCommand] {
-    let ideas = (project.ideas.value ?? []).flatMap(\.ideas).sorted { $0.createdAt > $1.createdAt }
+    let ideas = (project.ideas.value ?? []).flatMap(\.ideas)
     let open = ideas.map { idea in
       PaletteCommand(
         id: "idea \(idea.id)",

@@ -33,4 +33,14 @@ struct MuteDeskTests {
     #expect(!desk.isMuted)
     #expect(desk.errand.refusal == "계정이 있어야 해요.")
   }
+
+  @Test
+  func `줄에서 끄려다 거절되면 알리는 것을 가리는 시트를 닫아요`() async throws {
+    let window = WindowDesk(fake, session: session, workspace: .fixture([.fixture()]))
+    window.placeSheet = .places
+    try fake.refuse("putMute", because: "계정이 있어야 해요.")
+    await window.mute(FakeServer.project, true)
+    #expect(window.placeSheet == nil)
+    #expect(window.toaster.toast?.detail == "계정이 있어야 해요.")
+  }
 }

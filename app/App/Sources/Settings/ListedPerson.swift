@@ -1,4 +1,4 @@
-/// 설정에 줄로 나오는 사람이에요. 프로젝트의 사람과 워크스페이스의 구성원을 같은 줄로 보여 줘요.
+/// 설정에 줄로 나오는 사람이에요. 프로젝트의 사람과 워크스페이스의 구성원, 조직의 모든 사람을 같은 줄로 보여 줘요.
 protocol ListedPerson {
   var name: String { get }
   var email: String? { get }

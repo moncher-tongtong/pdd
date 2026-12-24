@@ -20,6 +20,8 @@ export interface OrganizationPersonResponse extends Person, AccountResponse {
 }
 
 export interface OrganizationResponse extends Organization {
+  /** 지금 쓰고 있는 사람의 id예요. */
+  me: string;
   /** 초대받은 프로젝트만 보는 손님까지 있어요. */
   people: OrganizationPersonResponse[];
 }

@@ -4,11 +4,29 @@ import PDDServerApi
 extension Directory {
   static func fixture(
     _ projects: [Components.Schemas.ProjectDto],
-    open: Double = 0,
     guest: Bool = false,
     only: String? = nil,
   ) -> Self {
-    .init(workspaces: [.fixture(projects, open: open, guest: guest)], only: only)
+    .init(workspaces: [.fixture(projects, guest: guest)], only: only)
+  }
+
+  /// 서버를 띄운 사람이 보는, 이름을 정한 조직이에요. 워크스페이스를 만들고, 프로젝트를 옮기고, 보관한 것을 되살릴 수 있어요.
+  static var organized: Self {
+    .init(
+      organization: .init(value1: .init(id: "maker", title: "동네에서 쓰는 앱을 함께 만드는 사람들의 조직")),
+      newWorkspace: .init(value1: .init(asksOrganization: false)),
+      workspaces: [
+        .fixture(
+          [.fixture(destinations: [.init(id: "b", title: "연구소")])],
+          archived: [.init(name: "처음에 만들다가 그만두고 치워 둔 동네 카페의 주문 앱", id: "old")],
+        ),
+        .fixture(
+          id: "b",
+          title: "연구소",
+          archived: [.init(name: "연구소에서 하나만 만들어 쓰다가 보관한 재고 정리 앱", id: "stock")],
+        ),
+      ],
+    )
   }
 
   /// 이름이 모두 한 줄을 넘는 워크스페이스 둘이에요.
@@ -26,17 +44,20 @@ extension Components.Schemas.WorkspaceDto {
     id: String = "a",
     title: String = "민지의 워크스페이스",
     _ projects: [Components.Schemas.ProjectDto] = [],
-    open: Double = 0,
+    browsable: Bool = false,
+    archived: [Components.Schemas.ArchivedProjectDto] = [],
     guest: Bool = false,
+    opensFolders: Bool = true,
   ) -> Self {
     .init(
       id: id,
       title: title,
       showsProjects: projects.count > 1,
       projects: projects,
-      open: open,
-      archived: [],
+      browsable: browsable || !archived.isEmpty,
+      archived: archived,
       guest: guest,
+      opensFolders: opensFolders,
     )
   }
 
@@ -49,7 +70,7 @@ extension Components.Schemas.WorkspaceDto {
         name: "동네에서 가까운 카페를 찾고 빈자리가 있는지까지 알려 주려고 우리가 만든 두 번째 앱",
         problem: "폴더가 없어요.",
       ),
-    ], open: 1)
+    ], browsable: true)
   }
 }
 
@@ -57,6 +78,7 @@ extension Components.Schemas.ProjectDto {
   static func fixture(
     id: String = FakeServer.project,
     name: String = "Shop",
+    destinations: [Components.Schemas.DestinationDto] = [],
     muted: Bool = false,
     problem: String? = nil,
   ) -> Self {
@@ -65,7 +87,7 @@ extension Components.Schemas.ProjectDto {
       _private: true,
       id: id,
       archivable: true,
-      destinations: [],
+      destinations: destinations,
       muted: muted,
       problem: problem,
     )

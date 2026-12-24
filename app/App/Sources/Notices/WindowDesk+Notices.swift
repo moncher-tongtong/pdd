@@ -4,7 +4,9 @@ extension WindowDesk {
   /// 알린 것을 볼 수 있는 자리를 열어요. 더 볼 수 없는 프로젝트의 것이면 보던 자리에 머물러 알려요.
   func open(_ notice: Notice) {
     let project = notice.project.id
-    guard holds(project) else { return warnMissing(notice.project.name) }
+    guard holds(project) else {
+      return tellMissing(project, named: notice.project.name, in: session.directory.value)
+    }
     switch notice.kind.value1 {
     case .task:
       if let id = notice.taskId {

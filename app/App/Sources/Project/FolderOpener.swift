@@ -4,6 +4,7 @@ import SwiftUI
 /// 폴더를 골라 이 Mac의 서버에 맡기고 그 프로젝트를 열어요. 서버가 받지 않으면 그 까닭을 버튼 아래에 보여 줘요.
 struct FolderOpener<Others: View>: View {
   let title: String
+  let workspace: String?
   let open: (WindowPlace) -> Void
   /// 옆에 나란히 놓는 버튼이에요.
   @ContentBuilder let others: Others
@@ -27,7 +28,7 @@ struct FolderOpener<Others: View>: View {
       }
       RefusalLabel(reason: errand.refusal)
     }
-    .folderImporter(isPresented: $isChoosing, errand: errand, open: open)
+    .folderImporter(isPresented: $isChoosing, workspace: workspace, errand: errand, open: open)
   }
 }
 #endif

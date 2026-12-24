@@ -18,8 +18,10 @@ struct SettingsScreen: View {
       case .sidebar:
         let section = section ?? .account
         HStack(spacing: 0) {
-          SettingsList(current: section, session: session, project: project, open: open)
-            .frame(width: 200)
+          ScrollView {
+            SettingsList(current: section, session: session, project: project, open: open)
+          }
+          .frame(width: 200)
           Theme.hairline.frame(width: 1).ignoresSafeArea()
           SettingsPane(section: section, session: session, window: window, project: project)
             .id(section)

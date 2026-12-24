@@ -42,7 +42,7 @@ struct SidebarTests {
   func `프로젝트를 오가면 결정할 일을 맨 위에 두고 지금의 프로젝트만 펼쳐요`() async throws {
     let workspace = Components.Schemas.WorkspaceDto.fixture(
       [.fixture(), .fixture(id: "cafe", name: "Cafe")],
-      open: 1,
+      browsable: true,
     )
     let rows = try await rows(in: workspace)
     #expect(rows == [

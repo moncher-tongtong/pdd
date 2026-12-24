@@ -173,21 +173,32 @@ describe('내가 들어간 곳', () => {
             { id: shop.id, name: 'Shop', ...settled },
             { id: cafe.id, name: 'Cafe', ...settled },
           ],
-          open: 0,
+          browsable: false,
           archived: [],
           guest: false,
+          opensFolders: true,
         },
       ],
     });
     expect(directory.find('stranger')).toEqual({ workspaces: [] });
   });
 
-  it('들어간 프로젝트가 둘이거나 워크스페이스의 이름을 정하면 프로젝트를 오가게 해요', () => {
+  it('프로젝트가 하나여도 갈 수 있는 워크스페이스가 더 있으면 고르게 해요', () => {
+    const shop = directory.register(folder('Shop'));
+    expect(directory.find(OWNER)).toMatchObject({ workspaces: [{ showsProjects: false }], only: shop.id });
+    founded('lab', '연구소');
+    const { workspaces, only } = directory.find(OWNER);
+    expect([only, workspaces[0].showsProjects]).toEqual([undefined, true]);
+  });
+
+  it('갈 수 있거나 되살릴 프로젝트가 더 있거나 이름을 정한 워크스페이스에서 프로젝트를 오가게 해요', () => {
     old('Shop', OLD, {});
     const shop = directory.register(folder('Shop'));
     const shows = (person: string) => directory.find(person).workspaces.map((each) => each.showsProjects);
     expect(shows(OWNER)).toEqual([false]);
-    directory.register(folder('Cafe'));
+    const cafe = directory.register(folder('Cafe'));
+    expect([shows(OWNER), shows('jimin')]).toEqual([[true], [false]]);
+    directory.archive(cafe.id, OWNER);
     expect([shows(OWNER), shows('jimin')]).toEqual([[true], [false]]);
     const workspace = repository.workspaces().find(({ id }) => id === shop.workspace)!;
     repository.keepWorkspace({ ...workspace, name: '앱 팀' });
@@ -249,9 +260,11 @@ describe('열린 프로젝트', () => {
   });
 
   it('워크스페이스의 구성원이 보고 들어가고, 초대한 사람만 아는 프로젝트는 있는 줄도 몰라요', () => {
-    expect(directory.find(minji.id).workspaces).toMatchObject([{ projects: [], open: 0, guest: false }]);
+    expect(directory.find(minji.id).workspaces).toMatchObject([
+      { projects: [], browsable: false, guest: false, opensFolders: false },
+    ]);
     directory.edit(cafe.id, { name: ' 카페 ', private: false }, OWNER);
-    expect(directory.find(minji.id).workspaces).toMatchObject([{ projects: [], open: 1 }]);
+    expect(directory.find(minji.id).workspaces).toMatchObject([{ projects: [], browsable: true }]);
     expect(directory.refusal(cafe.id, minji.id)).toMatchObject({
       message: '프로젝트에 들어가야 볼 수 있어요.',
     });
@@ -267,19 +280,21 @@ describe('열린 프로젝트', () => {
 
   it('관리자가 모두 나간 프로젝트에는 워크스페이스의 관리자가 관리자로 들어가요', () => {
     teams.add(shop.id, { ...teams.latest(shop.id), members: [] }, OWNER);
-    expect(directory.find(OWNER)).toMatchObject({ workspaces: [{ projects: [{ id: cafe.id }], open: 1 }] });
+    expect(directory.find(OWNER)).toMatchObject({
+      workspaces: [{ projects: [{ id: cafe.id }], browsable: true }],
+    });
     expect(directory.add({ folder: shop.folder })).toMatchObject({ id: shop.id });
     expect(teams.latest(shop.id).members).toMatchObject([{ id: OWNER, manages: true }]);
   });
 
-  it('워크스페이스의 관리자가 관리자에서 내려온 프로젝트도 다시 관리자로 들어갈 수 있게 세요', () => {
+  it('워크스페이스의 관리자가 관리자에서 내려온 프로젝트도 둘러보고 다시 관리자로 들어가요', () => {
     const { members, ...team } = teams.latest(shop.id);
     teams.add(shop.id, { ...team, members: [{ ...members[0], manages: false }] }, OWNER);
     const projects = [{ id: shop.id }, { id: cafe.id }];
-    expect(directory.find(OWNER).workspaces).toMatchObject([{ projects, open: 1 }]);
+    expect(directory.find(OWNER).workspaces).toMatchObject([{ projects, browsable: true }]);
     directory.join(shop.id, OWNER);
     expect(teams.latest(shop.id).members).toEqual(members);
-    expect(directory.find(OWNER).workspaces).toMatchObject([{ projects, open: 0 }]);
+    expect(directory.find(OWNER).workspaces).toMatchObject([{ projects, browsable: false }]);
   });
 });
 
@@ -332,11 +347,13 @@ describe('보관한 프로젝트', () => {
     expect(directory.place(shop.id)).toBeUndefined();
     const archived = [{ id: shop.id, name: 'Shop' }];
     expect(directory.find(OWNER)).toMatchObject({
-      workspaces: [{ projects: [{ id: cafe.id }], archived }],
+      workspaces: [{ projects: [{ id: cafe.id }], browsable: true, archived }],
       only: cafe.id,
     });
     expect(directory.find('jimin')).toEqual({ workspaces: [] });
-    expect(directory.find('harin').workspaces).toMatchObject([{ projects: [], archived, guest: true }]);
+    expect(directory.find('harin').workspaces).toMatchObject([
+      { projects: [], browsable: true, archived, guest: true },
+    ]);
 
     for (const person of people) {
       const refused = directory.refusal(shop.id, person);
@@ -386,8 +403,8 @@ describe('다른 워크스페이스로 옮긴 프로젝트', () => {
     for (const workspace of [lab, 'none'])
       expect(() => directory.move(shop.id, { workspace }, 'jimin')).toThrow(refused);
     expect(() => directory.move(shop.id, { workspace: first.id }, OWNER)).toThrow(refused);
-    expect(directory.find('minji').workspaces).toMatchObject([{ id: first.id, open: 1 }]);
-    expect(directory.find('harin').workspaces).toMatchObject([{ id: lab, open: 0 }]);
+    expect(directory.find('minji').workspaces).toMatchObject([{ id: first.id, browsable: true }]);
+    expect(directory.find('harin').workspaces).toMatchObject([{ id: lab, browsable: false }]);
 
     expect(directory.move(shop.id, { workspace: lab }, OWNER)).toMatchObject({
       id: shop.id,
@@ -401,8 +418,10 @@ describe('다른 워크스페이스로 옮긴 프로젝트', () => {
       { id: first.id, projects: [], guest: false },
       { id: lab, projects: [{ id: shop.id, archivable: false }], guest: true },
     ]);
-    expect(directory.find('minji').workspaces).toMatchObject([{ id: first.id, projects: [], open: 0 }]);
+    expect(directory.find('minji').workspaces).toMatchObject([
+      { id: first.id, projects: [], browsable: false },
+    ]);
     expect(directory.refusal(shop.id, 'minji')?.getStatus()).toBe(404);
-    expect(directory.find('harin').workspaces).toMatchObject([{ id: lab, projects: [], open: 1 }]);
+    expect(directory.find('harin').workspaces).toMatchObject([{ id: lab, projects: [], browsable: true }]);
   });
 });

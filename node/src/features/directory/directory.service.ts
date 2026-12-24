@@ -55,24 +55,29 @@ export class DirectoryService {
     const all = this.known(person);
     const archives = this.directoryRepository.projects().filter(({ archivedAt }) => archivedAt);
     const restorable = this.knownAmong(archives, person).filter(({ standing }) => settles(standing));
-    const workspaces = this.directoryRepository.workspaces().flatMap((workspace): WorkspaceResponse[] => {
+    const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
+    const visible = this.directoryRepository
+      .workspaces()
+      .filter(
+        ({ id, members }) =>
+          isIn(members) || [...all, ...restorable].some(({ project }) => project.workspace === id),
+      );
+    const isAlone = all.length === 1 && visible.length === 1;
+    const workspaces = visible.map((workspace): WorkspaceResponse => {
       const isHere = ({ project }: KnownProject): boolean => project.workspace === workspace.id;
       const known = all.filter(isHere);
       const mine = known.filter(({ standing }) => standing.project);
       const archived = restorable.filter(isHere).map(({ project: { id, name } }) => ({ id, name }));
-      const guest = !workspace.members.some(({ id }) => id === person);
-      if (guest && !mine.length && !archived.length) return [];
-      return [
-        {
-          id: workspace.id,
-          title: this.title(workspace),
-          showsProjects: mine.length > 1 || workspace.name !== undefined,
-          projects: mine.map((project) => this.told(project, person)),
-          open: known.filter(({ enters }) => enters).length,
-          archived,
-          guest,
-        },
-      ];
+      return {
+        id: workspace.id,
+        title: this.title(workspace),
+        showsProjects: workspace.name !== undefined || !isAlone || archived.length > 0,
+        projects: mine.map((project) => this.told(project, person)),
+        browsable: archived.length > 0 || known.some(({ enters }) => enters),
+        archived,
+        guest: !isIn(workspace.members),
+        opensFolders: person === OWNER,
+      };
     });
     const mine = all.filter(({ standing }) => standing.project);
     const [organization] = this.directoryRepository.organizations();
@@ -83,7 +88,7 @@ export class DirectoryService {
         organization?.name && workspaces.length ? { id: managed?.id, title: organization.name } : undefined,
       newWorkspace: managed && { asksOrganization: !managed.name },
       workspaces,
-      only: all.length === 1 ? mine[0]?.project.id : undefined,
+      only: isAlone ? mine[0]?.project.id : undefined,
     };
   }
 

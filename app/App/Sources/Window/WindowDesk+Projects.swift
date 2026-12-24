@@ -16,9 +16,41 @@ extension WindowDesk {
     workspace.showsProjects ? workspace.project(project)?.name : nil
   }
 
-  /// 더 볼 수 없는 프로젝트의 이름을 알려요.
-  func warnMissing(_ name: String) {
-    toaster.warn("이 프로젝트를 볼 수 없어요", detail: name)
+  /// 더 볼 수 없는 프로젝트를 알려요. 되살릴 수 있으면 보관됐다고 해요.
+  func tellMissing(_ id: String, named name: String, in directory: Directory?) {
+    if directory?.isArchived(id) == true {
+      toaster.show("프로젝트가 보관됐어요", detail: name)
+    } else {
+      toaster.warn("이 프로젝트를 볼 수 없어요", detail: name)
+    }
+  }
+
+  /// 프로젝트의 줄에서 시킨 대로 보관해요. 답을 기다리는 사이에 그 줄이 없어지기도 해서, 서버가 받지 않은 까닭은 창이 알려요.
+  func archive(_ id: String) async {
+    let name = workspace.project(id)?.name ?? ""
+    let lifecycle = project(id).lifecycle
+    if await lifecycle.archive() {
+      uncoverToast()
+    } else {
+      refusedArchive = (name, lifecycle)
+    }
+  }
+
+  /// 프로젝트의 줄에서 시킨 대로 알림을 끄거나 켜요.
+  func mute(_ id: String, _ isMuted: Bool) async {
+    let mute = project(id).mute
+    await mute.set(isMuted)
+    if let refusal = mute.errand.refusal {
+      uncoverToast()
+      toaster.warn("알림을 바꾸지 못했어요", detail: refusal)
+    }
+  }
+
+  /// 프로젝트를 고르는 시트는 토스트를 가려요.
+  private func uncoverToast() {
+    if placeSheet == .places {
+      placeSheet = nil
+    }
   }
 
   /// 이 워크스페이스의 다른 프로젝트로 가는 명령이에요.

@@ -28,10 +28,14 @@ struct SettingsPane: View {
         case .notices: NoticeSettings()
 
         case .project:
-          if let project = directory?.project(project.live.project) {
-            ProjectSettings(project: project, session: session)
+          let shown = directory?.project(project.live.project)
+          if let shown {
+            ProjectSettings(project: shown, session: session)
           }
           MuteSettings(mute: project.mute)
+          if let shown {
+            LifecycleSettings(project: shown, lifecycle: project.lifecycle)
+          }
 
         case .people: TeamSettings(project: project) {
             PeopleSettings(team: $0, desk: $1, project: project, session: session)
@@ -47,6 +51,14 @@ struct SettingsPane: View {
 
         case .members: inWorkspace {
             MembersSettings(workspace: $0, desk: $1, server: session.server.url)
+          }
+
+        case .organization: inOrganization {
+            OrganizationNameSettings(organization: $0, desk: $1)
+          }
+
+        case .everyone: inOrganization {
+            EveryoneSettings(organization: $0, desk: $1, server: session.server.url)
           }
 
         case .nearby:
@@ -68,6 +80,17 @@ struct SettingsPane: View {
   ) -> some View {
     if let id = directory?.workspace(of: project.live.project)?.id {
       WorkspaceSettings(id: id, session: session, rows: rows)
+        // 보던 프로젝트를 옮기면 옮긴 워크스페이스를 새로 받아요.
+        .id(id)
+    }
+  }
+
+  @ContentBuilder
+  private func inOrganization(
+    @ContentBuilder rows: @escaping (Organization, OrganizationDesk) -> some View
+  ) -> some View {
+    if let id = directory?.organization?.value1.id {
+      OrganizationSettings(id: id, session: session, rows: rows)
     }
   }
 }

@@ -65,7 +65,9 @@ describe('조직', () => {
   it('보관한 프로젝트의 손님까지 모두, 저마다 어디에 있는지와 함께 보여 줘요', () => {
     const minji = planner();
     directory.archive(cafe.id, OWNER);
-    const [owner, person] = organizations.find(id).people;
+    const { me, people } = organizations.find(id);
+    expect(me).toBe(OWNER);
+    const [owner, person] = people;
     expect(owner).toMatchObject({
       id: OWNER,
       workspaces: [

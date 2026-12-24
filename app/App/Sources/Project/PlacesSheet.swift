@@ -23,6 +23,7 @@ struct PlacesSheet: View {
         Button("닫기") { window.placeSheet = nil }.keyboardShortcut(.cancelAction)
       }
     }
+    .modifier(ArchiveRefusal(window: window, isCovered: false))
   }
 
   private var projects: some View {
@@ -34,6 +35,7 @@ struct PlacesSheet: View {
             ProjectMark(name: project.name)
             Text(project.name).oneLine()
             Spacer(minLength: 0)
+            ArchivingMark(lifecycle: window.project(project.id).lifecycle)
             if let problem = project.problem {
               ProblemMark(problem: problem)
             }
@@ -46,8 +48,9 @@ struct PlacesSheet: View {
         }
         .buttonStyle(.quietRow(isSelected: false))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .modifier(ProjectMenu(project: project, window: window))
       }
-      if window.workspace.open > 0 {
+      if window.workspace.browsable {
         EntryRow(title: "프로젝트 둘러보기", symbol: "square.grid.2x2") {
           window.placeSheet = .browser
         }
@@ -57,10 +60,21 @@ struct PlacesSheet: View {
 
   @ContentBuilder
   private var workspaces: some View {
-    let commands = openWorkspace.commands(from: window)
+    let known = openWorkspace.known
+    ForEach(known) { server in
+      if let organization = server.organization {
+        elsewhere(titled: organization, on: [server])
+      }
+    }
+    elsewhere(titled: "다른 워크스페이스", on: known.filter { $0.organization == nil })
+  }
+
+  @ContentBuilder
+  private func elsewhere(titled title: String, on servers: [KnownWorkspaces]) -> some View {
+    let commands = servers.flatMap { openWorkspace.commands(on: $0, from: window) }
     if !commands.isEmpty {
       VStack(alignment: .leading, spacing: 2) {
-        SidebarHeading(title: "다른 워크스페이스")
+        SidebarHeading(title: title)
         ForEach(commands) { command in
           Button(action: command.run) { CommandRow(command: command) }
             .buttonStyle(.quietRow(isSelected: false))
@@ -71,6 +85,11 @@ struct PlacesSheet: View {
 
   private var others: some View {
     VStack(alignment: .leading, spacing: 2) {
+      if let newWorkspace = session.directory.value?.newWorkspace?.value1 {
+        EntryRow(title: "워크스페이스 만들기…", symbol: "rectangle.stack.badge.plus") {
+          window.placeSheet = .newWorkspace(newWorkspace)
+        }
+      }
       if session.visit?.name != nil {
         EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
       }

@@ -4,6 +4,7 @@ import SwiftUI
 struct ProjectTrouble: View {
   let name: String
   let problem: String
+  let workspace: String
   @Environment(\.openedPlace) private var place
 
   var body: some View {
@@ -14,7 +15,11 @@ struct ProjectTrouble: View {
       }
       #if os(macOS)
       if place.wrappedValue?.server == .thisMac {
-        FolderOpener(title: "폴더 다시 고르기", open: { place.wrappedValue = $0 }) {}
+        FolderOpener(
+          title: "폴더 다시 고르기",
+          workspace: workspace,
+          open: { place.wrappedValue = $0 },
+        ) {}
       }
       #endif
     }

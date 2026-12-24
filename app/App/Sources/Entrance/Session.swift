@@ -16,6 +16,7 @@ final class Session {
     case introduce
     case changePassword
     case accept
+    case makeWorkspace
   }
 
   /// 아직 서버에 묻지 못했으면 없어요.
@@ -131,6 +132,17 @@ final class Session {
       await directory.refresh()
     }
     return acceptance
+  }
+
+  /// 만든 워크스페이스의 id를 돌려줘요. 만들지 못했으면 답이 없어요.
+  func makeWorkspace(named name: String, organization: String?) async -> String? {
+    var made: String?
+    await errand.run(.makeWorkspace) {
+      let form = Components.Schemas.WorkspaceFormDto(name: name, organization: organization)
+      made = try await server.client.postWorkspace(body: .json(form)).created.body.json.id
+      await directory.refresh()
+    }
+    return made
   }
 
   private func connect() {

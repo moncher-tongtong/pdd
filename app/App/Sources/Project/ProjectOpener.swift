@@ -24,6 +24,13 @@ struct ProjectOpener: DynamicProperty {
     }
   }
 
+  /// 이 서버에서 들어간 프로젝트가 없는 워크스페이스를 열어요.
+  func callAsFunction(workspace: String) {
+    if let server = opened.wrappedValue?.server {
+      self(WindowPlace(server: server, workspace: workspace))
+    }
+  }
+
   func callAsFunction(_ place: WindowPlace, from window: WindowDesk) {
     if
       let project = place.project,

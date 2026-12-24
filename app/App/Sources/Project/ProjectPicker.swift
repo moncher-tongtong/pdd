@@ -19,7 +19,7 @@ struct ProjectPicker: View {
         Text(Self.guide).foregroundStyle(.secondary)
       }
       #if os(macOS)
-      FolderOpener(title: "폴더 열기", open: open) {
+      FolderOpener(title: "폴더 열기", workspace: nil, open: open) {
         Button("서버에 연결", systemImage: "network") { isEnteringAddress = true }
           .popover(isPresented: $isEnteringAddress, arrowEdge: .bottom) {
             AddressForm(open: open).padding(14)

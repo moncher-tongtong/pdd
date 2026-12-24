@@ -11,9 +11,9 @@ struct ProjectWindow: View {
     Group {
       switch place?.server {
       #if os(macOS)
-      case .thisMac: LocalWindow(project: project)
+      case .thisMac: LocalWindow(place: $place)
       #endif
-      case .remote(let url): ServerWindow(session: servers.session(at: url), project: project)
+      case .remote(let url): ServerWindow(session: servers.session(at: url), place: $place)
       case nil: ProjectPicker { place = $0 }
       }
     }
@@ -33,9 +33,5 @@ struct ProjectWindow: View {
     }
     .onChange(of: place) { notifier.places[id] = place }
     .onDisappear { notifier.places[id] = nil }
-  }
-
-  private var project: Binding<String?> {
-    Binding { place?.project } set: { place?.project = $0 }
   }
 }

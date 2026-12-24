@@ -1,9 +1,24 @@
 import Foundation
 
-/// 창이 보는 자리예요. 프로젝트를 아직 고르지 않았으면 서버만 있어요.
+/// 창이 보는 자리예요. 프로젝트나, 들어간 프로젝트가 없는 워크스페이스를 봐요. 둘 다 없으면 그 서버에서 어디를 볼지 골라요.
 struct WindowPlace: Codable, Hashable {
   let server: ServerID
-  var project: String?
+  var project: String? {
+    didSet { workspace = nil }
+  }
+
+  /// 들어간 프로젝트가 없는 워크스페이스예요. 거기서 프로젝트를 열면 이 자리는 프로젝트의 것이 돼요.
+  private(set) var workspace: String?
+
+  init(server: ServerID, project: String? = nil) {
+    self.server = server
+    self.project = project
+  }
+
+  init(server: ServerID, workspace: String) {
+    self.server = server
+    self.workspace = workspace
+  }
 }
 
 extension WindowPlace {

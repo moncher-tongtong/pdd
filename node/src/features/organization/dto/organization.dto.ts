@@ -36,6 +36,7 @@ export class OrganizationPersonDto
 export class OrganizationDto implements Pick<OrganizationResponse, keyof OrganizationDto> {
   @ApiProperty() id!: string;
   @ApiPropertyOptional({ description: '정하기 전에는 없어요.' }) name?: string;
+  @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
   @ApiProperty({
     type: [OrganizationPersonDto],
     description: '모든 워크스페이스의 사람이에요. 초대받은 프로젝트만 보는 손님까지 있어요.',

@@ -15,7 +15,10 @@ struct NotifierTests {
   private let session: Session
   private let raised: Raised = .init()
   private let directory: Directory = .init(workspaces: [
-    .fixture([.fixture(), .fixture(id: "cafe", name: "Cafe")]),
+    .fixture(
+      [.fixture(), .fixture(id: "cafe", name: "Cafe")],
+      archived: [.init(name: "Old", id: "old")],
+    ),
     .fixture(id: "b", [.fixture(id: "docs", name: "Docs")]),
   ])
   private let remote: ServerID
@@ -202,6 +205,9 @@ struct NotifierTests {
     #expect(window.toaster.toast?.title == "이 프로젝트를 볼 수 없어요")
     #expect(window.toaster.toast?.detail == "gone")
     #expect(raised.places == [place("shop")])
+    click(.fixture(.answered, in: "old"))
+    #expect(window.current == "shop")
+    #expect(window.toaster.toast?.title == "프로젝트가 보관됐어요")
   }
 
   @Test

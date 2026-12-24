@@ -40,7 +40,6 @@ struct SettingsList: View {
           .buttonStyle(.quietRow(isSelected: section == current))
         }
       }
-      Spacer()
     }
     .padding(.horizontal, current == nil ? 12 : 10)
     .onKey { key in

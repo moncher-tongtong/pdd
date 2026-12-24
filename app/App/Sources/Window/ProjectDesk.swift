@@ -25,6 +25,7 @@ final class ProjectDesk {
   let plans: Feed<[PlacePlan]>
   let team: Feed<Team>
   let mute: MuteDesk
+  let lifecycle: LifecycleDesk
   /// 화면마다 마지막으로 연 것이에요. 목록으로 돌아오면 거기부터 이어 봐요.
   var lastOpened: [Page: String] = [:]
   /// 마지막으로 보던 자리예요. 다른 프로젝트에 다녀오면 거기부터 이어 봐요.
@@ -46,6 +47,7 @@ final class ProjectDesk {
     }
     team = Feed([.team]) { try await client.getTeam().ok.body.json }
     mute = MuteDesk(id, of: session)
+    lifecycle = LifecycleDesk(id, of: session)
     ideaDesk = IdeaDesk(client: client, project: id, ideas: ideas, toaster: toaster)
     requestDesk = RequestDesk(client: client, requests: requests, toaster: toaster)
   }

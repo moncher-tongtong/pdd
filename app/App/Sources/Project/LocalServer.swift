@@ -98,14 +98,17 @@ final class LocalServer: NearbyHost {
   }
 
   /// 앱의 저장소 폴더를 맡기고 그 프로젝트의 id를 돌려줘요. 서버가 떠 있지 않으면 띄우고 기다려요.
-  func add(_ folder: URL) async throws -> String {
+  func add(_ folder: URL, in workspace: String?) async throws -> String {
     start()
     for await (server, problem) in Observations({ (self.isUp ? self.server : nil, self.problem) }) {
       if let problem {
         throw ServerRefusal(errorDescription: problem)
       }
       if let server {
-        let form = Components.Schemas.FolderFormDto(folder: folder.path(percentEncoded: false))
+        let form = Components.Schemas.FolderFormDto(
+          folder: folder.path(percentEncoded: false),
+          workspace: workspace,
+        )
         return try await server.client.postProject(body: .json(form)).created.body.json.id
       }
     }

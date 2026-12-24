@@ -48,7 +48,7 @@ struct NarrowWindowTests {
 
   private nonisolated static let sections = SettingsSection.groups(
     of: FakeServer.project,
-    in: .fixture([.fixture()]),
+    in: .organized,
     isHost: true,
   )
   .flatMap(\.sections)
@@ -57,6 +57,8 @@ struct NarrowWindowTests {
     .people: "getPeople",
     .workspace: "getWorkspace",
     .members: "getWorkspace",
+    .organization: "getOrganization",
+    .everyone: "getOrganization",
   ]
 
   private nonisolated static let prd: RequestPrd = .init(
@@ -143,8 +145,9 @@ struct NarrowWindowTests {
   }
 
   private func answerPeople() throws {
-    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
+    try fake.answer("getDirectory", with: Directory.organized)
     try fake.answer("getWorkspace", with: Workspace.crowded)
+    try fake.answer("getOrganization", with: Organization.crowded)
     try fake.answer("getPeople", with: TeamPeople(
       people: [
         .init(
@@ -292,13 +295,21 @@ struct NarrowWindowTests {
     let workspace = WorkspaceDesk("a", of: session)
     let roles = try #require(window.project.team.value).roles
     let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린", isReset: false)
+    let organized = try #require(Directory.organized.workspace("a"))
+    let empty = try #require(Directory.organized.workspace("b"))
+    let place = WindowPlace(server: .thisMac, workspace: "b")
     let screens: [(name: String, view: any View)] = [
       ("사람 더하기", NewMemberForm(roles: roles, desk: team)),
       ("구성원 더하기", NewPersonForm(desk: workspace)),
       ("초대 코드", InviteSheet(invitation: invitation, server: fake.server.url)),
-      ("둘러보기", ProjectBrowser(workspace: .fixture(open: 1), session: session) { _ in }),
-      ("프로젝트 고르기", ProjectChooser(session: session, directory: .fixture([], open: 1)) { _ in }),
-    ] + [.project, .people, .workspace, .members].map { section in
+      ("둘러보기", ProjectBrowser(workspace: organized, session: session) { _ in }),
+      (
+        "프로젝트 고르기",
+        ProjectChooser(server: .thisMac, session: session, directory: .organized) { _ in },
+      ),
+      ("워크스페이스 만들기", NewWorkspaceForm(asksOrganization: true, session: session) { _ in }),
+      ("빈 워크스페이스", EmptyWorkspace(workspace: empty, session: session, place: .constant(place))),
+    ] + [.project, .people, .workspace, .members, .organization, .everyone].map { section in
       (section.title, SettingsPane(
         section: section,
         session: session,

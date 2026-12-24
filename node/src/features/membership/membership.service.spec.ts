@@ -149,7 +149,7 @@ describe('둘째 워크스페이스', () => {
     expect(directory.find(OWNER)).toMatchObject({
       organization: { id: repository.organizations()[0].id, title: '메이커' },
       newWorkspace: { asksOrganization: false },
-      workspaces: [{ id }, { id: lab.id, title: '연구소', projects: [], open: 0 }],
+      workspaces: [{ id }, { id: lab.id, title: '연구소', projects: [], browsable: false }],
     });
     membership.create({ name: '작업실', organization: '다른 이름' });
     expect(directory.find(OWNER)).toMatchObject({ organization: { title: '메이커' } });

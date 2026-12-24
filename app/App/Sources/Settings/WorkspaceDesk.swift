@@ -5,7 +5,7 @@ typealias Workspace = Components.Schemas.MembershipDto
 typealias WorkspacePerson = Components.Schemas.WorkspacePersonDto
 typealias WorkspaceProject = Components.Schemas.WorkspaceProjectDto
 
-/// 워크스페이스의 이름과 사람을 줄마다 따로 바꾸고, 거기에 있는 프로젝트에 들어가요.
+/// 워크스페이스의 이름과 사람을 줄마다 따로 바꾸고, 거기에 있는 프로젝트에 들어가거나 되살려요.
 @MainActor
 @Observable
 final class WorkspaceDesk {
@@ -28,8 +28,9 @@ final class WorkspaceDesk {
     self.id = id
     self.session = session
     let client = session.server.client
-    // 프로젝트의 주제가 아니라서 `follow`가 따로 들어요.
-    workspace = Feed([]) { try await client.getWorkspace(path: .init(id: id)).ok.body.json }
+    workspace = Feed([.directory]) {
+      try await client.getWorkspace(path: .init(id: id)).ok.body.json
+    }
   }
 
   private var client: Client {
@@ -37,9 +38,7 @@ final class WorkspaceDesk {
   }
 
   func follow() async {
-    for await _ in session.live.directoryChanges() {
-      await workspace.refresh()
-    }
+    await workspace.follow(session.live)
   }
 
   func rename(to name: String) async {
@@ -95,6 +94,14 @@ final class WorkspaceDesk {
       _ = try await session.server.client.postJoin(path: .init(id: project.id)).created
       await session.directory.refresh()
     }
+  }
+
+  /// 보관한 프로젝트를 되살려요. 되살린 프로젝트에 내가 들어가 있으면 참이에요. 워크스페이스의 관리자는 들어가지 않은 것도 되살려요.
+  func restore(_ project: Components.Schemas.ArchivedProjectDto) async -> Bool {
+    await errands.runOnce(.project(project.id)) { [session] in
+      _ = try await session.server.client.postRestore(path: .init(id: project.id)).created
+      await session.directory.refresh()
+    } && session.directory.value?.project(project.id) != nil
   }
 
   /// 초대 코드를 만든 것은 목록이 바뀐 것으로 치지 않아서, 언제까지 쓸 수 있는지 다시 받아요.
