@@ -9,7 +9,7 @@ import Foundation
 /// 결과는 건너뛰고 나머지를 하나로 합쳐요.
 ///
 /// `--send <서버 주소>`를 붙이면 표준 출력에 쓰지 않고 PDD 서버에 보내요. `--definition <제품 정의>`를 함께
-/// 주면 제품 정의도 보내요. `--watch`를 붙이면 끝나지 않고 파일이 바뀔 때마다 다시 보내요.
+/// 주면 제품 정의도 보내요. `--watch`를 붙이면 띄운 프로그램이 꺼질 때까지 파일이 바뀔 때마다 다시 보내요.
 @main
 enum CodeMap {
   static func main() async {
@@ -29,10 +29,12 @@ enum CodeMap {
     }
   }
 
+  /// 서버가 갑자기 꺼지면 끝내라는 신호가 오지 않아요. 그때는 부모가 바뀌어서 알 수 있어요.
   private static func watch(_ options: Options, with sender: Sender) async throws {
+    let parent = getppid()
     var sent: [String: Date]?
     var complaint = ""
-    while true {
+    while getppid() == parent {
       do {
         let stamp = try Files.stamp(inputs(options))
         if stamp != sent {
