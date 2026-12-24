@@ -30,6 +30,8 @@ export interface OverviewNotice extends Notice {
   /** 같은 일이면 다시 물어도 같아요. */
   id: string;
   project: OverviewProject;
+  /** 어느 프로젝트의 일인지 제목 아래에 적는 이름이에요. 프로젝트 하나만 쓰는 사람에게는 적지 않아요. */
+  subtitle?: string;
   /** 그 프로젝트가 있는 워크스페이스의 id예요. */
   workspace: string;
 }

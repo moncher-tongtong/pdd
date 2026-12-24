@@ -16,8 +16,8 @@ type Answers = Record<string, Partial<TaskResponse>[] | Work[] | Waiting | Error
 function gathering(answers: Answers): OverviewService {
   const project = (id: string): object => ({ id, name: id, private: true });
   const workspaces = [
-    { id: 'apps', projects: ['Shop', 'Cafe'].map(project) },
-    { id: 'lab', projects: ['Tool'].map(project) },
+    { id: 'apps', showsProjects: true, projects: ['Shop', 'Cafe'].map(project) },
+    { id: 'lab', showsProjects: false, projects: ['Tool'].map(project) },
   ];
   const ask = async <Answer>(id: string, question: (app: INestApplicationContext) => Answer) => {
     const answer = answers[id];
@@ -112,6 +112,12 @@ describe('여러 프로젝트의 것', () => {
     const same = { count: 0, notices: [answered(9)] };
     const { notices } = await gathering({ Shop: same, Cafe: same }).notices('owner', 9);
     expect(new Set(notices.map(({ id }) => id)).size).toBe(2);
+  });
+
+  it('프로젝트가 여럿인 워크스페이스의 알림에만 프로젝트의 이름을 함께 적어요', async () => {
+    const quiet = { count: 0, notices: [answered(9)] };
+    const { notices } = await gathering({ Cafe: quiet, Tool: quiet }).notices('owner', 9);
+    expect(notices.map(({ subtitle }) => subtitle)).toEqual(['Cafe', undefined]);
   });
 
   it('내가 결정할 차례인 것을 워크스페이스마다 세요', async () => {

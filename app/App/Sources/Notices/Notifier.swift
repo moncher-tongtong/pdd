@@ -225,7 +225,13 @@ final class Notifier: NSObject {
       guard watch === session.notices, isOn else { continue }
       for notice in notices where !isShown(notice) && announced.insert(notice.id).inserted {
         let announcement = Announcement(server: server, notice: notice)
-        show(notice.title, body: notice.body, id: notice.id, for: announcement)
+        show(
+          notice.title,
+          subtitle: notice.subtitle ?? "",
+          body: notice.body,
+          id: notice.id,
+          for: announcement,
+        )
       }
     }
     await connection
@@ -233,12 +239,14 @@ final class Notifier: NSObject {
 
   private func show(
     _ title: String,
+    subtitle: String = "",
     body: String,
     id: String,
     for announcement: Announcement? = nil,
   ) {
     let content = UNMutableNotificationContent()
     content.title = title
+    content.subtitle = subtitle
     content.body = body
     content.sound = .default
     if let announcement, let data = try? JSONEncoder().encode(announcement) {

@@ -62,6 +62,11 @@ export class OverviewWorkDto extends WorkDto implements Pick<OverviewWork, keyof
 export class OverviewNoticeDto implements Pick<OverviewNotice, keyof OverviewNoticeDto> {
   @ApiProperty({ description: '같은 일이면 다시 물어도 같아요.' }) id!: string;
   @ApiProperty() project!: OverviewProjectDto;
+  @ApiPropertyOptional({
+    description:
+      '어느 프로젝트의 일인지 제목 아래에 적는 이름이에요. 프로젝트 하나만 쓰는 사람에게는 적지 않아요.',
+  })
+  subtitle?: string;
   @ApiProperty({ description: '그 프로젝트가 있는 워크스페이스의 id예요.' }) workspace!: string;
   @ApiProperty({ enum: NOTICE_KINDS, enumName: 'NoticeKind' }) kind!: NoticeKind;
   @ApiProperty() requestId!: string;

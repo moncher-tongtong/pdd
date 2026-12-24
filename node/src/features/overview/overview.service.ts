@@ -70,18 +70,19 @@ export class OverviewService {
     const cursor = Date.now() / 1000;
     const since = after ?? cursor;
     const { workspaces } = this.directoryService.find(person);
-    const projects = workspaces.flatMap(({ id: workspace, projects }) =>
-      projects.map(({ id, name }) => ({ id, name, workspace })),
+    const projects = workspaces.flatMap(({ id: workspace, showsProjects, projects }) =>
+      projects.map(({ id, name }) => ({ id, name, workspace, showsProjects })),
     );
     const { answers, problem } = await this.gathered(projects, (app) => app.get(NoticeService).find());
     return {
       cursor,
       notices: answers
-        .flatMap(({ project: { workspace, ...project }, answer }) =>
+        .flatMap(({ project: { workspace, showsProjects, ...project }, answer }) =>
           answer.notices.map((notice): OverviewNotice => ({
             ...notice,
             id: [project.id, notice.kind, notice.taskId ?? notice.requestId, notice.at].join('-'),
             project,
+            subtitle: showsProjects ? project.name : undefined,
             workspace,
           })),
         )
