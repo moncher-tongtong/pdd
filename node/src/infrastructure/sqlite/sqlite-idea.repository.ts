@@ -27,13 +27,16 @@ export class SqliteIdeaRepository extends IdeaRepository {
   }
 
   edit(id: string, { label, body, figma }: Omit<IdeaProposal, 'place'>): void {
-    this.database.run(
-      'UPDATE idea SET label = ?, body = ?, figma = ? WHERE id = ?',
-      label,
-      body,
-      figma ?? null,
-      id,
-    );
+    this.database.atomically(() => {
+      this.database.run(
+        'UPDATE idea SET label = ?, body = ?, figma = ? WHERE id = ?',
+        label,
+        body,
+        figma ?? null,
+        id,
+      );
+      this.database.run('DELETE FROM idea_summary WHERE idea_id = ?', id);
+    });
   }
 
   remove(id: string): void {
