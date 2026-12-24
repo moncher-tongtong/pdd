@@ -14,6 +14,7 @@ struct StatusGlyph: View {
   let form: Form
   let color: Color
   let label: String
+  @Fitted private var size = 14
 
   var body: some View {
     Group {
@@ -23,19 +24,19 @@ struct StatusGlyph: View {
 
       case .pie(let progress):
         Circle().strokeBorder(color, lineWidth: 1.5).overlay {
-          Pie(progress: progress).fill(color).padding(3.5)
+          Pie(progress: progress).fill(color).padding(size / 4)
         }
 
       case .mark(let symbol):
         Circle().fill(color).overlay {
           Image(systemName: symbol)
-            .font(.system(size: 7, weight: .heavy))
+            .font(.system(size: size / 2, weight: .heavy))
             .foregroundStyle(Theme.surface)
             .accessibilityHidden(true)
         }
       }
     }
-    .frame(width: 14, height: 14)
+    .frame(width: size, height: size)
     .accessibilityElement()
     .accessibilityLabel(label)
     .help(label)

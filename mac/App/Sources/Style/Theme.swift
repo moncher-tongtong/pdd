@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// 앱이 쓰는 색이에요. 바탕은 채도가 거의 없는 회색이고, 색은 상태와 지금 할 일에만 써요.
@@ -21,19 +20,24 @@ enum Theme {
   static let selected = Color.primary.opacity(0.09)
 
   private static func dynamic(light: Int, dark: Int) -> Color {
+    #if os(macOS)
     Color(nsColor: NSColor(name: nil) { appearance in
-      NSColor(hex: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+      let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+      return NSColor(Color(hex: isDark ? dark : light))
     })
+    #else
+    Color(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+    #endif
   }
 }
 
-extension NSColor {
-  fileprivate convenience init(hex: Int) {
+extension Color {
+  fileprivate init(hex: Int) {
     self.init(
-      srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
-      green: CGFloat(hex >> 8 & 0xFF) / 255,
-      blue: CGFloat(hex & 0xFF) / 255,
-      alpha: 1,
+      .sRGB,
+      red: Double(hex >> 16 & 0xFF) / 255,
+      green: Double(hex >> 8 & 0xFF) / 255,
+      blue: Double(hex & 0xFF) / 255,
     )
   }
 }

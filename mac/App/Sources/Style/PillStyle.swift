@@ -7,11 +7,13 @@ struct PillStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.callout)
+      .lineLimit(1)
       .foregroundStyle(isSelected ? .primary : .secondary)
       .padding(.horizontal, 10)
       .padding(.vertical, 4)
       .background(isSelected || configuration.isPressed ? Theme.selected : .clear, in: .capsule)
       .overlay { Capsule().strokeBorder(Theme.hairline) }
+      .frame(minHeight: Device.hitSize)
       .contentShape(.capsule)
       .accessibilityAddTraits(isSelected ? .isSelected : [])
   }

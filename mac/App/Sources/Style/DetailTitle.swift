@@ -5,6 +5,6 @@ struct DetailTitle: View {
   let text: String
 
   var body: some View {
-    Text(text).font(.system(size: 24, weight: .semibold)).accessibilityAddTraits(.isHeader)
+    Text(text).font(.heading).accessibilityAddTraits(.isHeader)
   }
 }

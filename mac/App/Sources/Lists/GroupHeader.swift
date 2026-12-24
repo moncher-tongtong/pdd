@@ -12,7 +12,7 @@ struct GroupHeader: View {
       Spacer()
     }
     .padding(.horizontal, 20)
-    .frame(height: 36)
+    .frame(minHeight: 36)
     .background(Theme.raised)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isHeader)

@@ -8,8 +8,8 @@ struct ListRowStyle: ButtonStyle {
     configuration.label
       .lineLimit(1)
       .padding(.horizontal, 20)
-      .frame(height: 44)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 8)
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
       .background(
         configuration.isPressed ? Theme.selected : isHighlighted ? Theme.hovered : .clear
       )

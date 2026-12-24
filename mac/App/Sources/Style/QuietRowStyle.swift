@@ -9,7 +9,7 @@ struct QuietRowStyle: ButtonStyle {
     configuration.label
       .padding(.horizontal, 8)
       .padding(.vertical, 6)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, minHeight: Device.hitSize, alignment: .leading)
       .background(
         isSelected || configuration.isPressed ? Theme.selected : isHovered ? Theme.hovered : .clear,
         in: .rect(cornerRadius: 7),

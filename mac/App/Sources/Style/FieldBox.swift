@@ -5,6 +5,15 @@ extension View {
   func fieldBox() -> some View {
     modifier(FieldBox())
   }
+
+  /// 모양을 정하지 않은 글칸의 테두리예요. 맥에는 처음부터 있어요.
+  func bezeled() -> some View {
+    #if os(macOS)
+    self
+    #else
+    fieldBox()
+    #endif
+  }
 }
 
 private struct FieldBox: ViewModifier {
@@ -17,6 +26,9 @@ private struct FieldBox: ViewModifier {
       .focused($isFocused)
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
+      .frame(minHeight: Device.hitSize)
+      .fieldRoom { isFocused = true }
       .raisedBox(cornerRadius: 8, edge: isFocused ? Theme.accent : Theme.edge)
+      .followsTyping(while: isFocused)
   }
 }

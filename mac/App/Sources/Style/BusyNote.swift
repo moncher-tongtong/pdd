@@ -8,13 +8,13 @@ struct BusyNote: View {
 
   var body: some View {
     HStack(spacing: 6) {
-      ProgressView().controlSize(.mini)
+      BusyMark()
       Text(text)
       if let since {
         ElapsedTime(since: since)
       }
     }
     .foregroundStyle(.secondary)
-    .lineLimit(1)
+    .oneLine()
   }
 }

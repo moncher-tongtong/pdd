@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 extension View {
@@ -12,6 +11,7 @@ extension View {
   }
 }
 
+#if os(macOS)
 /// SwiftUI의 `onKeyPress`는 초점이 있는 뷰만 받아서 창 전체의 단축키로 쓸 수 없어요.
 struct KeyListener: NSViewRepresentable {
   final class Listener: NSView {
@@ -21,7 +21,12 @@ struct KeyListener: NSViewRepresentable {
 
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
-      KeyListeners.app.add(self)
+      KeyMonitor.app.listeners.add(self)
+    }
+
+    /// 이 창에 시트가 떠 있는지예요.
+    var isCovered: Bool {
+      window?.attachedSheet != nil
     }
   }
 
@@ -38,14 +43,4 @@ struct KeyListener: NSViewRepresentable {
     listener.action = context.environment.isEnabled ? action : nil
   }
 }
-
-extension KeyListeners {
-  /// 앱의 모든 창에서 누른 키를 한 번만 들어요. 뷰마다 따로 들으면 AppKit이 누구를 먼저 부를지 정해져 있지 않아요.
-  fileprivate static let app: KeyListeners = {
-    let listeners = KeyListeners()
-    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-      listeners.handle(event) ? nil : event
-    }
-    return listeners
-  }()
-}
+#endif

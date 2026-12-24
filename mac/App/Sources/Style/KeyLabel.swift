@@ -5,9 +5,13 @@ struct KeyLabel: View {
   let title: String
   let keys: String
   var isBusy = false
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let label = BusyLabel(title: title, isBusy: isBusy).lineLimit(1).fixedSize()
+    let isHuge = typeSize.isAccessibilitySize
+    let label = BusyLabel(title: title, isBusy: isBusy)
+      .lineLimit(isHuge ? nil : 1)
+      .fixedSize(horizontal: !isHuge, vertical: true)
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 6) {
         label

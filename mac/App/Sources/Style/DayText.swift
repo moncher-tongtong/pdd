@@ -14,7 +14,7 @@ struct DayText: View {
       .font(.subheadline)
       .foregroundStyle(.secondary)
       .monospacedDigit()
-      .frame(width: 44, alignment: .trailing)
+      .tailColumn(width: 44)
       .help(date.formatted(date: .long, time: .shortened))
   }
 }

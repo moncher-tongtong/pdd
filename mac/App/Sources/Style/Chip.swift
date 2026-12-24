@@ -4,15 +4,26 @@ import SwiftUI
 struct Chip: View {
   let text: String
   let symbol: String
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     Label(text, systemImage: symbol)
       .labelStyle(.titleAndIcon)
       .font(.subheadline)
       .foregroundStyle(.secondary)
-      .lineLimit(1)
+      .oneLine()
       .padding(.horizontal, 8)
       .padding(.vertical, 3)
-      .overlay { Capsule().strokeBorder(Theme.hairline) }
+      .overlay { outline }
+  }
+
+  /// 여러 줄이 되면 양끝이 둥근 모양은 글자를 넘어가요.
+  @ContentBuilder
+  private var outline: some View {
+    if typeSize.isAccessibilitySize {
+      RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.hairline)
+    } else {
+      Capsule().strokeBorder(Theme.hairline)
+    }
   }
 }

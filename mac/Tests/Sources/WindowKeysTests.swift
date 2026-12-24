@@ -54,12 +54,12 @@ struct WindowKeysTests {
   @Test
   func `누르고 있거나 시트가 닫히는 동안 누른 ⌘Return은 뒤의 화면에 시키지 않아요`() async throws {
     let window = try await open()
-    let listeners = KeyListeners()
+    let monitor = KeyMonitor()
     let early = try #require(window.event("\r", .command))
     NotificationCenter.default.post(name: NSWindow.didEndSheetNotification, object: window.window)
-    #expect(listeners.handle(early))
-    #expect(try listeners.handle(#require(window.event("\r", .command, isRepeat: true))))
-    #expect(try !listeners.handle(#require(window.event("\r", .command))))
+    #expect(monitor.handle(early))
+    #expect(try monitor.handle(#require(window.event("\r", .command, isRepeat: true))))
+    #expect(try !monitor.handle(#require(window.event("\r", .command))))
   }
 
   @Test
@@ -75,7 +75,7 @@ struct WindowKeysTests {
       replacementRange: end,
     )
     #expect(heard.text == "색을 바")
-    #expect(try !KeyListeners().handle(#require(window.event("\r", .command))))
+    #expect(try !KeyMonitor().handle(#require(window.event("\r", .command))))
     #expect(heard.text == "색을 바꿔")
   }
 
