@@ -46,7 +46,7 @@ async function opened(form: object): Promise<string> {
 /** 주인이 `at`의 프로젝트에 사람을 더하고 그 사람이 받을 코드를 만들어요. */
 async function invited(at: string, Cookie: string): Promise<string> {
   const add = request(on.server).post(`${at}/api/team/members`).set({ Cookie });
-  const { body } = await add.send({ name: '지민', roles: [] }).expect(201);
+  const { body } = await add.send({ name: '지민', roles: [], manages: false }).expect(201);
   const { id } = (body as { members: { id: string }[] }).members.at(-1)!;
   const invite = request(on.server).post(`${at}/api/team/members/${id}/invite`).set({ Cookie });
   return ((await invite.expect(201)).body as { code: string }).code;
@@ -101,6 +101,29 @@ describe('프로젝트를 여럿 맡은 서버', () => {
     expect(body.members).toMatchObject([{ name: '민지' }, { name: '지민', email: guest.email }]);
   });
 
+  it('열린 프로젝트는 워크스페이스의 구성원에게 들어가야 볼 수 있다고 답하고, 들어가면 보여 줘요', async () => {
+    const [cafe, Owner] = [on.register('Cafe'), await opened(owner)];
+    const [workspace] = (await request(on.server).get('/api/directory').set({ Cookie: Owner })).body
+      .workspaces;
+    const people = `/api/workspaces/${workspace.id}/people`;
+    const { body } = await request(on.server).post(people).set({ Cookie: Owner }).send({ name: '지민' });
+    const invite = request(on.server)
+      .post(`${people}/${body.people.at(-1).id}/invite`)
+      .set({ Cookie: Owner });
+    const Cookie = await opened({ ...guest, invite: (await invite.expect(201)).body.code });
+
+    const project = `/api${cafe}`;
+    await request(on.server).post(`${project}/join`).set({ Cookie }).expect(404);
+    const form = { name: 'Cafe', private: false };
+    await request(on.server).put(project).set({ Cookie }).send(form).expect(404);
+    await request(on.server).put(project).set({ Cookie: Owner }).send(form).expect(200);
+    await request(on.server).get(`${cafe}/api/team`).set({ Cookie }).expect(403);
+    await request(on.server).post(`${project}/join`).set({ Cookie }).expect(201);
+    await request(on.server).get(`${cafe}/api/team`).set({ Cookie }).expect(200);
+    await request(on.server).put(project).set({ Cookie }).send(form).expect(403);
+    await request(on.server).get(`${on.at}/api/team`).set({ Cookie }).expect(404);
+  });
+
   it('스캐너는 들어온 사람이 처음 부를 때 한 번만 띄워요', async () => {
     const watch = vi.spyOn(MiseCodeScanner.prototype, 'watch').mockReturnValue(new Promise(() => {}));
     on.app.get(ProjectApps).url = 'http://127.0.0.1:3000';
@@ -122,7 +145,7 @@ describe('프로젝트를 여럿 맡은 서버', () => {
       .set({ Cookie: await opened(owner) })
       .expect(401);
     const { body } = await add().set({ Authorization }).expect(201);
-    expect(body).toEqual({ id: on.at.slice('/projects/'.length), name: 'Shop' });
+    expect(body).toEqual({ id: on.at.slice('/projects/'.length), name: 'Shop', private: true });
     const works = await request(on.server).get('/api/server/works').set({ Authorization }).expect(200);
     expect(works.body).toEqual({ count: 0 });
   });

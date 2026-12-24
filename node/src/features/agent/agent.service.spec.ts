@@ -68,7 +68,7 @@ describe('일을 맡길 에이전트', () => {
 
   it('서버를 띄운 사람만 골라요', async () => {
     const service = started();
-    const { me, members } = team.addMember({ name: '민지', roles: [] });
+    const { me, members } = team.addMember({ name: '민지', roles: [], manages: false });
     const owner = members.find(({ id }) => id === me)!.name;
     await acting.run({ member: members[1].id }, async () => {
       const locked = `${owner} 님만 에이전트를 고를 수 있어요.`;

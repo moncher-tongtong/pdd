@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { shapeErrors } from '../../utils/shape.util.js';
-import { OWNER } from '../team/constants/team.constant.js';
-import { onlyFor, TeamService } from '../team/team.service.js';
+import { notManager, TeamService } from '../team/team.service.js';
 import { AGENT_SPECS, AGENTS, STATUS_MS } from './constants/agent.constant.js';
 import type { AgentId } from './entities/agent.entity.js';
 import { AgentRepository } from './interfaces/agent-repository.interface.js';
@@ -31,7 +30,7 @@ export class AgentService {
     return {
       chosen: this.chosen().id,
       agents: await this.statuses(),
-      locked: team.me === OWNER ? undefined : onlyFor(OWNER, team, '에이전트를 고를'),
+      locked: notManager(team, '에이전트를 고를'),
     };
   }
 

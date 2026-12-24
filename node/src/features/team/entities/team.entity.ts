@@ -1,4 +1,7 @@
 import type { Person } from '../../account/entities/account.entity.js';
+import type { NEWCOMERS } from '../constants/team.constant.js';
+
+export type Newcomer = (typeof NEWCOMERS)[number];
 
 export interface Role {
   id: string;
@@ -8,6 +11,8 @@ export interface Role {
 export interface Member extends Person {
   /** 맡은 역할의 id예요. */
   roles: string[];
+  /** 프로젝트의 사람과 역할, 규칙을 정하는 관리자인지예요. */
+  manages: boolean;
 }
 
 /** 이 역할을 맡은 사람 가운데 `count`명이 결정해야 해요. */

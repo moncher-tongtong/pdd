@@ -15,15 +15,22 @@ export const FIRST_POLICIES = [
   },
 ] as const;
 
-/** 서버를 띄운 사람이에요. 팀은 이 사람만 바꿔요. */
-export const OWNER = 'owner';
+/**
+ * 새로 초대한 사람이 무엇이 되는지예요.
+ *
+ * - `member`: 워크스페이스의 구성원도 돼요.
+ * - `guest`: 이 프로젝트만 보는 손님이 돼요.
+ * - `choice`: 구성원이 되고, 이 프로젝트만 보게 고를 수도 있어요.
+ */
+export const NEWCOMERS = ['member', 'guest', 'choice'] as const;
 
+const flag: Field = { type: 'boolean', required: true };
 const ids: Field = { type: 'ids', low: 0, required: true };
 
 export const TEAM_SPECS: Specs = {
   role: { label: text },
-  member: { name: text, roles: ids },
-  seat: { roles: ids },
+  member: { name: text, roles: ids, manages: flag, guest: { type: 'boolean' } },
+  seat: { roles: ids, manages: flag },
   policy: { label: text, when: text, needs: list('need', 0, true) },
   quorum: { count: { type: 'number', required: true } },
   need: { role: id, count: { type: 'number', required: true } },

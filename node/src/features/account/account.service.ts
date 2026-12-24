@@ -13,8 +13,8 @@ import type { Request } from 'express';
 import { Root } from '../../place.js';
 import { isLocal } from '../../utils/loopback.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
-import { OWNER } from '../team/constants/team.constant.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
+import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import {
   ACCOUNT_SPECS,
   ADDRESS_MISSES,
@@ -22,6 +22,7 @@ import {
   INVITE_SECONDS,
   LOCKED_SECONDS,
   MISSES,
+  OWNER,
   PASSWORD_LENGTH,
   SESSION_SECONDS,
 } from './constants/account.constant.js';
@@ -63,6 +64,7 @@ export class AccountService {
   constructor(
     private readonly accountRepository: AccountRepository,
     private readonly directoryRepository: DirectoryRepository,
+    private readonly teamRepository: TeamRepository,
     private readonly root: Root,
   ) {
     this.cookie = `pdd_${hashOf(root.path).slice(0, 8)}`;
@@ -165,23 +167,45 @@ export class AccountService {
     return this.signedIn(person);
   }
 
-  find(person: string): AccountResponse {
+  person(id: string): Person {
+    return this.accountRepository.person(id)!;
+  }
+
+  find(person: string, reader: string): AccountResponse {
     const invite = this.accountRepository.inviteFor(person);
     return {
-      member: person,
       opened: this.isOpened(person),
       invitedUntil: invite && invite.expiresAt > now() ? invite.expiresAt : undefined,
+      blocked: this.uninvitable(person, reader),
     };
   }
 
   /** 자기 계정을 만들거나 비밀번호를 다시 정할 코드예요. 다시 만들면 앞의 것은 쓸 수 없어요. */
   invite(person: string, inviter: string): InviteResponse {
-    if (this.isOpened(person) && inviter !== OWNER)
-      throw new ForbiddenException('비밀번호는 서버를 띄운 사람만 다시 정하게 해 줄 수 있어요.');
+    const blocked = this.uninvitable(person, inviter);
+    if (blocked) throw new ForbiddenException(blocked);
     const code = randomBytes(9).toString('base64url');
     const expiresAt = now() + INVITE_SECONDS;
     this.accountRepository.replaceInvite({ hash: hashOf(code), person, expiresAt });
     return { code, expiresAt };
+  }
+
+  /** 코드를 쓴 사람은 그 자리의 주인이 들어간 곳에 모두 들어가요. 그래서 그 모든 곳의 관리자만 만들어 줘요. */
+  private uninvitable(person: string, inviter: string): string | undefined {
+    if (inviter === OWNER) return undefined;
+    if (this.isOpened(person)) return '비밀번호는 서버를 띄운 사람만 다시 정하게 해 줄 수 있어요.';
+    const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
+    const isManaged = (members: { id: string; manages: boolean }[]): boolean =>
+      members.some(({ id, manages }) => id === inviter && manages);
+    const workspaces = this.directoryRepository.workspaces();
+    const managed = workspaces.filter(({ members }) => isManaged(members)).map(({ id }) => id);
+    const elsewhere =
+      workspaces.some(({ id, members }) => isIn(members) && !managed.includes(id)) ||
+      this.directoryRepository.projects().some(({ id, workspace }) => {
+        const { members } = this.teamRepository.latest(id);
+        return isIn(members) && !isManaged(members) && !managed.includes(workspace);
+      });
+    return elsewhere ? '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.' : undefined;
   }
 
   private isNew(): boolean {

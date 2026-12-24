@@ -30,8 +30,8 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     },
     {
       provide: DirectoryRepository,
-      inject: [SharedDatabase, Root],
-      useFactory: (database: SharedDatabase, { path }: Root) => new SqliteDirectoryRepository(database, path),
+      inject: [SharedDatabase],
+      useFactory: (database: SharedDatabase) => new SqliteDirectoryRepository(database),
     },
   ],
   exports: [SharedDatabase, AccountRepository, TeamRepository, DirectoryRepository],

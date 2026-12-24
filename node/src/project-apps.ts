@@ -48,13 +48,9 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     );
   }
 
-  async ask<Answer>(
-    project: string,
-    person: string,
-    question: (app: INestApplicationContext) => Answer,
-  ): Promise<Answer> {
+  async ask<Answer>(project: string, question: (app: INestApplicationContext) => Answer): Promise<Answer> {
     const { app } = await this.opened(this.directoryService.place(project)!);
-    return acting.run({ member: person }, () => question(app));
+    return question(app);
   }
 
   /** 처음 부를 때 띄우고, 앱 저장소를 옮겼으면 옮긴 자리에서 다시 띄워요. 띄우지 못하면 다음에 부를 때 다시 해요. */

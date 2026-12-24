@@ -10,7 +10,6 @@ import type {
   Workspace,
 } from '../../features/directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
-import type { Team } from '../../features/team/entities/team.entity.js';
 import type { SharedDatabase } from './shared-database.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
@@ -22,10 +21,7 @@ const ELSEWHERE = ['session', 'invite'];
 export class SqliteDirectoryRepository extends DirectoryRepository {
   readonly changes: Observable<void>;
 
-  constructor(
-    private readonly database: SharedDatabase,
-    private readonly root: string,
-  ) {
+  constructor(private readonly database: SharedDatabase) {
     super();
     this.changes = database.writes.pipe(
       filter((table) => !ELSEWHERE.includes(table)),
@@ -66,15 +62,22 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       }));
   }
 
-  addWorkspace({ id, organization, name, members }: Workspace): void {
+  workspaceOf(project: string): Workspace {
+    const { workspace } = this.projects().find(({ id }) => id === project)!;
+    return this.workspaces().find(({ id }) => id === workspace)!;
+  }
+
+  keepWorkspace({ id, organization, name, members }: Workspace): void {
     this.atomically(() => {
       this.database.run(
-        'INSERT INTO workspace (id, organization_id, created_at, name) VALUES (?, ?, ?, ?)',
+        `INSERT INTO workspace (id, organization_id, created_at, name) VALUES (?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
         id,
         organization,
         now(),
         name ?? null,
       );
+      this.database.run('DELETE FROM workspace_member WHERE workspace_id = ?', id);
       for (const member of members)
         this.database.run(
           'INSERT INTO workspace_member (workspace_id, person, manages) VALUES (?, ?, ?)',
@@ -99,7 +102,8 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
   keepProject(project: Project): void {
     this.database.run(
       `INSERT INTO project (id, workspace_id, created_at, name, folder, data, private) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET folder = excluded.folder`,
+         ON CONFLICT (id) DO UPDATE
+         SET workspace_id = excluded.workspace_id, name = excluded.name, folder = excluded.folder, private = excluded.private`,
       project.id,
       project.workspace,
       now(),
@@ -124,7 +128,12 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         const team = teams.latest(project);
         const given = team.members.find(({ id }) => id === from)!;
         const own = team.members.find(({ id }) => id === to);
-        const seat = { ...given, id: to, roles: [...new Set([...given.roles, ...(own?.roles ?? [])])] };
+        const seat = {
+          id: to,
+          name: given.name,
+          roles: [...new Set([...given.roles, ...(own?.roles ?? [])])],
+          manages: given.manages || own?.manages === true,
+        };
         const others = team.members.filter((member) => member !== own);
         teams.add(
           project,
@@ -132,14 +141,20 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
           to,
         );
       }
-      this.database.run('UPDATE OR IGNORE workspace_member SET person = ? WHERE person = ?', to, from);
+      this.database.run(
+        `INSERT INTO workspace_member (workspace_id, person, manages)
+           SELECT workspace_id, ?, manages FROM workspace_member WHERE person = ?
+           ON CONFLICT DO UPDATE SET manages = max(manages, excluded.manages)`,
+        to,
+        from,
+      );
       this.database.run('DELETE FROM workspace_member WHERE person = ?', from);
       this.database.run('DELETE FROM invite WHERE person = ?', from);
     });
   }
 
   oldTeam(data: string): OldTeam | undefined {
-    const path = join(this.root, data, 'pdd.db');
+    const path = join(data, 'pdd.db');
     if (!existsSync(path)) return undefined;
     const old = new DatabaseSync(path, { readOnly: true });
     try {
@@ -154,7 +169,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         : [];
       return (
         row && {
-          team: JSON.parse(row.body as string) as Team,
+          team: JSON.parse(row.body as string) as OldTeam['team'],
           passwords: passwords as OldTeam['passwords'],
         }
       );

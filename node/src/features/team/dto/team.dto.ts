@@ -1,6 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { Member, Need, Policy, Role } from '../entities/team.entity.js';
-import type { TeamResponse } from '../interfaces/team-response.interface.js';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+import { AccountDto, PersonDto } from '../../account/dto/account.dto.js';
+import { NEWCOMERS } from '../constants/team.constant.js';
+import type { Member, Need, Newcomer, Policy, Role } from '../entities/team.entity.js';
+import type {
+  TeamPeopleResponse,
+  TeamPersonResponse,
+  TeamResponse,
+} from '../interfaces/team-response.interface.js';
 
 export class RoleFormDto {
   @ApiProperty() label!: string;
@@ -12,15 +18,44 @@ export class RoleDto extends RoleFormDto implements Pick<Role, keyof RoleDto> {
 
 export class SeatFormDto {
   @ApiProperty({ type: [String], description: '맡은 역할의 id예요.' }) roles!: string[];
+  @ApiProperty({ description: '프로젝트의 사람과 역할, 규칙을 정하는 관리자인지예요.' }) manages!: boolean;
 }
 
 export class MemberFormDto extends SeatFormDto {
   @ApiProperty({ description: '계정을 만들 때 본인이 다시 적어요.' }) name!: string;
+  @ApiPropertyOptional({
+    description: '이 프로젝트만 보여 줄지예요. 워크스페이스의 관리자가 아니면 늘 이 프로젝트만 보여 줘요.',
+  })
+  guest?: boolean;
 }
 
-export class MemberDto extends MemberFormDto implements Pick<Member, keyof MemberDto> {
-  @ApiProperty() id!: string;
-  @ApiPropertyOptional({ description: '이 주소로 로그인해요. 계정을 만들기 전이면 없어요.' }) email?: string;
+export class MemberDto
+  extends IntersectionType(PersonDto, SeatFormDto)
+  implements Pick<Member, keyof MemberDto> {}
+
+export class TeamPersonDto
+  extends IntersectionType(MemberDto, AccountDto)
+  implements Pick<TeamPersonResponse, keyof TeamPersonDto>
+{
+  @ApiProperty({ description: '워크스페이스에는 없고 이 프로젝트만 보는 사람이에요.' }) guest!: boolean;
+  @ApiPropertyOptional({ description: '이 사람을 빼거나 관리자에서 내릴 수 없는 까닭이에요.' })
+  kept?: string;
+}
+
+export class TeamPeopleDto implements Pick<TeamPeopleResponse, keyof TeamPeopleDto> {
+  @ApiProperty({ type: [TeamPersonDto] }) people!: TeamPersonDto[];
+  @ApiProperty({
+    type: [PersonDto],
+    description: '워크스페이스에 있어서 초대 코드 없이 바로 더할 수 있는 사람이에요.',
+  })
+  candidates!: PersonDto[];
+  @ApiProperty({
+    enum: NEWCOMERS,
+    enumName: 'Newcomer',
+    description:
+      '새로 초대한 사람이 무엇이 되는지예요. member는 워크스페이스의 구성원, guest는 이 프로젝트만 보는 손님, choice는 둘 가운데 고를 수 있어요.',
+  })
+  newcomer!: Newcomer;
 }
 
 export class NeedDto implements Pick<Need, keyof NeedDto> {
@@ -67,4 +102,6 @@ export const COVERED: [
   Covers<NeedDto, Need>,
   Covers<PolicyDto, Policy>,
   Covers<TeamDto, TeamResponse>,
-] = [true, true, true, true, true];
+  Covers<TeamPersonDto, TeamPersonResponse>,
+  Covers<TeamPeopleDto, TeamPeopleResponse>,
+] = [true, true, true, true, true, true, true];

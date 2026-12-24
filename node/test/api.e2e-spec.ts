@@ -111,7 +111,7 @@ describe('서버', () => {
     const { paths, components } = describeApi(await projectAt(on, on.at));
     expect(new Set(Object.keys(paths))).toEqual(
       new Set([
-        '/api/team/accounts',
+        '/api/team/people',
         '/api/team/members/{id}/invite',
         '/api/definition',
         '/api/structure',

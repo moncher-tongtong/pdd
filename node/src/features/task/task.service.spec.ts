@@ -103,7 +103,7 @@ function joined(...members: string[]): void {
 }
 /** 민지를 팀에 더하고 함께 확정하게 해요. */
 function minji(roles: string[] = []): string {
-  const { id: member } = team.addMember({ name: '민지', roles }).members[1];
+  const { id: member } = team.addMember({ name: '민지', roles, manages: false }).members[1];
   joined('owner', member);
   return member;
 }
@@ -183,7 +183,7 @@ describe('PRD 확정', () => {
   });
 
   it('바로 시작한 작업은 참여자가 정한 수만큼 모이고 모두 확정해야 끝나요', () => {
-    const { id: member } = team.addMember({ name: '민지', roles: [] }).members[1];
+    const { id: member } = team.addMember({ name: '민지', roles: [], manages: false }).members[1];
     team.editIdeaQuorum({ count: 2 });
     expect(first().blocked).toBeUndefined();
     database.run('UPDATE feature_request SET direct = 1');

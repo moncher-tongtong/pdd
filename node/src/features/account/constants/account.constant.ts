@@ -1,6 +1,9 @@
 import { text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
 
+/** 서버를 띄운 사람의 id예요. 조직과 모든 워크스페이스의 관리자예요. */
+export const OWNER = 'owner';
+
 /**
  * - `new`: 서버를 띄운 사람이 아직 계정을 만들지 않았어요. 그 컴퓨터에서는 로그인하지 않고 써요.
  * - `signed-out`: 로그인해야 쓸 수 있어요.

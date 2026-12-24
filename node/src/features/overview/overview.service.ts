@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { filter, map, merge, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
+import { acting } from '../account/account.service.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import { TOPIC_MILLISECONDS } from '../live/constants/live.constant.js';
-import { OWNER } from '../team/constants/team.constant.js';
 import { WorkService } from '../work/work.service.js';
 import type { OverviewChange } from './entities/overview.entity.js';
 
@@ -29,10 +29,11 @@ export class OverviewService {
     );
   }
 
+  /** 누가 묻든 답이 같아서 서버가 스스로 묻는 것으로 봐요. 끄려는 사람은 로그인하지 않았을 수 있어요. */
   async workCount(): Promise<number> {
     const works = this.directoryService
       .projects()
-      .map(({ id }) => this.runningProjects.ask(id, OWNER, (app) => app.get(WorkService).list()));
+      .map(({ id }) => this.runningProjects.ask(id, (app) => acting.exit(() => app.get(WorkService).list())));
     return (await Promise.all(works)).flat().length;
   }
 }

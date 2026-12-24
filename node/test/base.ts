@@ -10,7 +10,7 @@ import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
-import { OWNER } from '../src/features/team/constants/team.constant.js';
+import { OWNER } from '../src/features/account/constants/account.constant.js';
 import { foundedBy, TeamService } from '../src/features/team/team.service.js';
 import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
@@ -140,7 +140,7 @@ export function split(mutate?: Mutate): { definition: ProductDefinition; structu
 /** 서버를 띄운 사람이 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
 export function teamIn(database: SharedDatabase): TeamService {
   const accounts = new SqliteAccountRepository(database);
-  const directory = new SqliteDirectoryRepository(database, '');
+  const directory = new SqliteDirectoryRepository(database);
   const teams = new SqliteTeamRepository(database);
   const place = new Place('shop', '/Shop', '/data/Shop');
   if (!accounts.person(OWNER)) {
@@ -148,7 +148,7 @@ export function teamIn(database: SharedDatabase): TeamService {
     accounts.add(founder);
     directory.addOrganization({ id: 'maker' });
     const members = [{ id: OWNER, manages: true }];
-    directory.addWorkspace({ id: 'apps', organization: 'maker', members });
+    directory.keepWorkspace({ id: 'apps', organization: 'maker', members });
     directory.keepProject({
       id: place.id,
       workspace: 'apps',
@@ -159,5 +159,6 @@ export function teamIn(database: SharedDatabase): TeamService {
     });
     teams.add(place.id, foundedBy(founder), OWNER);
   }
-  return new TeamService(teams, new AccountService(accounts, directory, new Root('/data')), place);
+  const accountService = new AccountService(accounts, directory, teams, new Root('/data'));
+  return new TeamService(teams, directory, accountService, place);
 }

@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { teamIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
+import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { acting } from '../account/account.service.js';
+import type { Member } from './entities/team.entity.js';
 import type { TeamService } from './team.service.js';
 
 let root: string;
@@ -14,6 +16,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true }));
 
 const started = (): TeamService => teamIn(new SharedDatabase(join(root, 'pdd.db')));
+const seatOf = ({ roles, manages }: Member): Pick<Member, 'roles' | 'manages'> => ({ roles, manages });
 
 describe('팀', () => {
   it('처음에는 서버를 띄운 사람이 모두 결정해요', () => {
@@ -29,7 +32,7 @@ describe('팀', () => {
     const team = started();
     const [planner, developer] = team.addRole({ label: ' 개발 ' }).roles;
     expect(developer.label).toBe('개발');
-    team.addMember({ name: '민지', roles: [developer.id] });
+    team.addMember({ name: '민지', roles: [developer.id], manages: false });
     const needs = [
       { role: planner.id, count: 1 },
       { role: developer.id, count: 1 },
@@ -43,7 +46,7 @@ describe('팀', () => {
     const team = started();
     expect(team.find().ideaQuorum).toBe(1);
     expect(() => team.editIdeaQuorum({ count: 2 })).toThrow('사람이 1명이에요');
-    const minji = team.addMember({ name: '민지', roles: [] }).members[1].id;
+    const minji = team.addMember({ name: '민지', roles: [], manages: false }).members[1].id;
     expect(team.editIdeaQuorum({ count: 2 })).toMatchObject({ ideaQuorum: 2, short: [] });
     expect(team.removeMember(minji)).toMatchObject({
       ideaQuorum: 2,
@@ -55,13 +58,15 @@ describe('팀', () => {
     const team = started();
     const developer = team.addRole({ label: '개발' }).roles[1].id;
     const legal = team.addRole({ label: '법무' }).roles[2].id;
-    const minji = team.addMember({ name: '민지', roles: [developer, legal] }).members[1].id;
+    const minji = team.addMember({ name: '민지', roles: [developer, legal], manages: false }).members[1].id;
     for (const role of [developer, legal]) {
       team.addPolicy({ label: role, when: '언제나', needs: [{ role, count: 1 }] });
     }
     const missing = (label: string): string => `${label} 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.`;
     expect(team.removeMember(minji).short).toEqual([missing('개발'), missing('법무')]);
-    expect(team.addMember({ name: '하린', roles: [developer] }).short).toEqual([missing('법무')]);
+    expect(team.addMember({ name: '하린', roles: [developer], manages: false }).short).toEqual([
+      missing('법무'),
+    ]);
     const needs = [{ role: legal, count: 2 }];
     expect(() => team.addPolicy({ label: '계약', when: '언제나', needs })).toThrow('법무 역할은 2명이');
   });
@@ -70,7 +75,7 @@ describe('팀', () => {
     const team = started();
     const { me, roles } = team.find();
     const short = '기획 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
-    expect(() => team.editMember(me, { roles: [] })).toThrow(short);
+    expect(() => team.editMember(me, { roles: [], manages: true })).toThrow(short);
     expect(() =>
       team.addPolicy({ label: '디자인', when: '색', needs: [{ role: roles[0].id, count: 2 }] }),
     ).toThrow('기획 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
@@ -84,13 +89,13 @@ describe('팀', () => {
   it('헷갈리는 이름이나 없는 역할은 받지 않아요', () => {
     const team = started();
     expect(() => team.addRole({ label: '기획' })).toThrow('이름이 같은 역할');
-    expect(() => team.addMember({ name: '지민', roles: ['none'] })).toThrow('없는 역할');
-    expect(() => team.addMember({ name: ' ', roles: [] })).toThrow(BadRequestException);
+    expect(() => team.addMember({ name: '지민', roles: ['none'], manages: false })).toThrow('없는 역할');
+    expect(() => team.addMember({ name: ' ', roles: [], manages: false })).toThrow(BadRequestException);
   });
 
-  it('팀은 주인만 바꾸고, 로그인하지 않은 요청을 주인이 부른 것으로 보지 않아요', () => {
+  it('팀은 관리자만 바꾸고, 로그인하지 않은 요청을 관리자가 부른 것으로 보지 않아요', () => {
     const team = started();
-    const { id } = team.addMember({ name: '민지', roles: [] }).members[1];
+    const { id } = team.addMember({ name: '민지', roles: [], manages: false }).members[1];
     const add = (): unknown => team.addRole({ label: '개발' });
     acting.run({ member: id }, () => {
       expect(team.find().locked).toBe('나 님만 팀을 바꿀 수 있어요.');
@@ -100,16 +105,99 @@ describe('팀', () => {
     expect(() => acting.run({}, add)).toThrow('로그인해야 해요.');
   });
 
+  it('워크스페이스의 관리자가 더하면 구성원이 되고, 프로젝트의 관리자가 더하면 이 프로젝트만 보는 손님이 돼요', () => {
+    const database = new SharedDatabase(':memory:');
+    const directory = new SqliteDirectoryRepository(database);
+    const team = teamIn(database);
+    const seat = { roles: [], manages: true };
+    const [, minji] = team.addMember({ ...seat, name: '민지' }).members;
+    const [, , jimin] = team.addMember({ ...seat, name: '지민', guest: true }).members;
+    const guests = (): string[] =>
+      team
+        .people()
+        .people.filter(({ guest }) => guest)
+        .map(({ name }) => name);
+    expect(guests()).toEqual(['지민']);
+    for (const { id, name } of [minji, jimin]) {
+      acting.run({ member: id }, () => {
+        expect(team.people().newcomer).toBe('guest');
+        team.addMember({ ...seat, name: `${name}가 부른 사람`, guest: false });
+      });
+    }
+    expect(guests()).toEqual(['지민', '민지가 부른 사람', '지민가 부른 사람']);
+
+    expect(team.people().newcomer).toBe('member');
+    const [project] = directory.projects();
+    directory.keepProject({ ...project, id: 'cafe', folder: '/Cafe', dataName: 'Cafe', private: false });
+    expect(team.people().newcomer).toBe('choice');
+  });
+
+  it('워크스페이스에 있는 사람은 초대하지 않고 더하고, 손님에게는 누가 있는지 보여 주지 않아요', () => {
+    const team = started();
+    const [, minji] = team.addMember({ name: '민지', roles: [], manages: false }).members;
+    const [, , jimin] = team.addMember({ name: '지민', roles: [], manages: true, guest: true }).members;
+    team.removeMember(minji.id);
+    const seat = { roles: [], manages: false };
+    acting.run({ member: jimin.id }, () => {
+      expect(team.people().candidates).toEqual([]);
+      expect(() => team.editMember(minji.id, seat)).toThrow(NotFoundException);
+    });
+    expect(team.people().candidates).toMatchObject([{ id: minji.id, name: '민지' }]);
+    expect(team.editMember(minji.id, seat).members.at(-1)).toMatchObject({ id: minji.id, name: '민지' });
+    expect(team.people().candidates).toEqual([]);
+  });
+
+  it('초대 코드는 그 사람이 들어간 모든 곳의 관리자만 만들어서, 남의 자리를 가로채지 못해요', () => {
+    const team = started();
+    const [, minji] = team.addMember({ name: '민지', roles: [], manages: false }).members;
+    const [, , jimin] = team.addMember({ name: '지민', roles: [], manages: true, guest: true }).members;
+    acting.run({ member: jimin.id }, () => {
+      const blocked = '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.';
+      expect(team.people().people[1].blocked).toBe(blocked);
+      expect(() => team.invite(minji.id)).toThrow(blocked);
+      const own = team.addMember({ name: '하린', roles: [], manages: false }).members.at(-1)!;
+      expect(team.invite(own.id).code).toEqual(expect.any(String));
+    });
+  });
+
   it('역할을 지우면 맡은 사람에게서도 빠져요', () => {
     const team = started();
     const { id } = team.addRole({ label: '개발' }).roles[1];
-    team.addMember({ name: '민지', roles: [id] });
+    team.addMember({ name: '민지', roles: [id], manages: false });
     expect(team.removeRole(id).members[1].roles).toEqual([]);
   });
 
-  it('서버를 띄운 사람은 빼지 않고, 없는 것은 바꾸지 않아요', () => {
+  it('관리자를 여럿 두고, 마지막 관리자는 나가거나 내려오지 못해요', () => {
     const team = started();
-    expect(() => team.removeMember(team.find().me)).toThrow('서버를 띄운 사람은 뺄 수 없어요.');
+    const { me, roles } = team.find();
+    const [mine] = team.find().members;
+    const only = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
+    expect(team.people().people[0].kept).toBe(only);
+    expect(() => team.removeMember(me)).toThrow(only);
+    expect(() => team.editMember(me, { ...seatOf(mine), manages: false })).toThrow(only);
+
+    const minji = team.addMember({ name: '민지', roles: [roles[0].id], manages: true }).members[1].id;
+    acting.run({ member: minji }, () => {
+      expect(team.find().locked).toBeUndefined();
+      expect(team.removeMember(me).members).toMatchObject([{ id: minji }]);
+    });
+    expect(team.find().locked).toBe('민지 님만 팀을 바꿀 수 있어요.');
+  });
+
+  it('관리자가 아니어도 스스로 나가고, 남은 빼지 못해요', () => {
+    const team = started();
+    const [, minji, harin] = ['민지', '하린'].reduce(
+      (_, name) => team.addMember({ name, roles: [], manages: false }).members,
+      team.find().members,
+    );
+    acting.run({ member: minji.id }, () => {
+      expect(() => team.removeMember(harin.id)).toThrow('나 님만 팀을 바꿀 수 있어요.');
+      expect(team.removeMember(minji.id).members).toHaveLength(2);
+    });
+  });
+
+  it('없는 것은 바꾸지 않아요', () => {
+    const team = started();
     expect(() => team.editRole('none', { label: '개발' })).toThrow(NotFoundException);
     expect(() => team.removeMember('none')).toThrow(NotFoundException);
     expect(() => team.removePolicy('none')).toThrow(NotFoundException);

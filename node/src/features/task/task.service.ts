@@ -217,7 +217,9 @@ export class TaskService {
       const labels = seats.map(({ label }) => label).join(', ');
       return seats.some(({ role }) => role)
         ? `${labels} 역할을 맡은 사람만 결정할 수 있어요.`
-        : `참여자만 결정할 수 있어요: ${labels}`;
+        : labels
+          ? `참여자만 결정할 수 있어요: ${labels}`
+          : '관리자만 결정할 수 있어요.';
     }
     const short = task.ask ? 0 : this.short(task.requestId, seats.length);
     if (short > 0) return `참여자가 ${short}명 더 있어야 확정할 수 있어요.`;

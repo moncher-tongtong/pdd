@@ -12,11 +12,11 @@ export interface SessionResponse {
 
 /** 그 사람이 계정을 만들었는지예요. */
 export interface AccountResponse {
-  /** 사람의 id예요. */
-  member: string;
   opened: boolean;
   /** 아직 쓰지 않은 초대 코드를 쓸 수 있는 때예요. 1970년부터 센 초예요. */
   invitedUntil?: number;
+  /** 이 사람에게 초대 코드를 만들어 줄 수 없는 까닭이에요. */
+  blocked?: string;
 }
 
 export interface InviteResponse {

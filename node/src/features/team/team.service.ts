@@ -10,19 +10,24 @@ import { Place } from '../../place.js';
 import { shapeErrors } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
 import type { Person } from '../account/entities/account.entity.js';
-import type { AccountResponse, InviteResponse } from '../account/interfaces/account-response.interface.js';
-import { FIRST_POLICIES, OWNER, TEAM_SPECS } from './constants/team.constant.js';
-import type { Member, Policy, Role, Team } from './entities/team.entity.js';
-import type { TeamResponse } from './interfaces/team-response.interface.js';
+import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
+import type { Workspace } from '../directory/entities/directory.entity.js';
+import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
+import { FIRST_POLICIES, TEAM_SPECS } from './constants/team.constant.js';
+import type { Member, Newcomer, Policy, Role, Team } from './entities/team.entity.js';
+import type { TeamPeopleResponse, TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
 
 const newId = (): string => randomUUID().slice(0, 8);
+
+const NO_MANAGER = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
 
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
 export class TeamService {
   constructor(
     private readonly teamRepository: TeamRepository,
+    private readonly directoryRepository: DirectoryRepository,
     private readonly accountService: AccountService,
     private readonly place: Place,
   ) {}
@@ -33,7 +38,7 @@ export class TeamService {
     return {
       ...team,
       me,
-      locked: me === OWNER ? undefined : onlyFor(OWNER, team, '팀을 바꿀'),
+      locked: notManager({ ...team, me }, '팀을 바꿀'),
       short: shortagesIn(team).map(({ told }) => told),
     };
   }
@@ -42,12 +47,29 @@ export class TeamService {
     return this.team().members.find((member) => member.id === id);
   }
 
-  accounts(): AccountResponse[] {
-    return this.team().members.map(({ id }) => this.accountService.find(id));
+  /** 사람마다 계정과 자리를 함께 내놓아요. 더할 수 있는 사람은 관리자이면서 워크스페이스에 있는 사람에게만 보여 줘요. */
+  people(): TeamPeopleResponse {
+    const { me, locked, members } = this.find();
+    const workspace = this.workspace();
+    const isHere = (person: string): boolean => workspace.members.some(({ id }) => id === person);
+    const isAlone = members.filter(({ manages }) => manages).length === 1;
+    return {
+      people: members.map((member) => {
+        const kept = member.manages && isAlone ? NO_MANAGER : undefined;
+        return { ...member, ...this.accountService.find(member.id, me), guest: !isHere(member.id), kept };
+      }),
+      candidates:
+        locked || !isHere(me)
+          ? []
+          : workspace.members
+              .filter(({ id }) => !members.some((member) => member.id === id))
+              .map(({ id }) => this.accountService.person(id)),
+      newcomer: this.newcomer(workspace),
+    };
   }
 
   invite(id: string): InviteResponse {
-    this.assertOwner();
+    this.assertManager();
     return this.accountService.invite(this.existing(id).id, actor());
   }
 
@@ -72,23 +94,38 @@ export class TeamService {
     }));
   }
 
+  /** 이 서버를 처음 쓰는 사람을 더해요. 워크스페이스의 관리자가 더하면 워크스페이스에도 들어가요. */
   addMember(form: unknown): TeamResponse {
-    const member = { ...shaped<Pick<Member, 'name' | 'roles'>>(form, 'member'), id: newId() };
-    return this.save((team) => ({ ...team, members: [...team.members, member] }));
+    const { guest, ...seat } = shaped<Omit<Member, 'id'> & { guest?: boolean }>(form, 'member');
+    const member = { ...seat, id: newId() };
+    return this.directoryRepository.atomically(() => {
+      const saved = this.save((team) => ({ ...team, members: [...team.members, member] }));
+      const workspace = this.workspace();
+      if (!guest && this.newcomer(workspace) !== 'guest') {
+        const members = [...workspace.members, { id: member.id, manages: false }];
+        this.directoryRepository.keepWorkspace({ ...workspace, members });
+      }
+      return saved;
+    });
   }
 
+  /** 맡은 일을 바꿔요. 아직 팀에 없어도 더할 수 있는 사람이면 더해요. */
   editMember(id: string, form: unknown): TeamResponse {
-    const { roles } = shaped<Pick<Member, 'roles'>>(form, 'seat');
-    const member = { ...this.existing(id), roles };
-    return this.save((team) => ({ ...team, members: replaced(team.members, member) }));
+    const seat = shaped<Pick<Member, 'roles' | 'manages'>>(form, 'seat');
+    const candidate = this.people().candidates.find((person) => person.id === id);
+    return this.save((team) => ({
+      ...team,
+      members: candidate
+        ? [...team.members, { ...candidate, ...seat }]
+        : replaced(team.members, { ...this.existing(id), ...seat }),
+    }));
   }
 
-  /** 결정할 사람이 모자라게 되어도 빼요. 남은 사람이 `short`를 보고 채워요. */
+  /** 관리자가 빼거나 스스로 나가요. 결정할 사람이 모자라게 되어도 빼고, 남은 사람이 `short`를 보고 채워요. */
   removeMember(id: string): TeamResponse {
-    this.assertOwner();
-    if (id === OWNER) throw new ConflictException('서버를 띄운 사람은 뺄 수 없어요.');
+    if (id !== actor()) this.assertManager();
     const team = this.team();
-    this.keep({ ...team, members: without(team.members, id) });
+    this.keep({ ...team, members: without(team.members, id) }, team);
     return this.find();
   }
 
@@ -112,12 +149,12 @@ export class TeamService {
   }
 
   private save(change: (team: Team) => Team): TeamResponse {
-    this.assertOwner();
+    this.assertManager();
     const team = this.team();
     const next = change(team);
     const shorter = shorterThan(team, next);
     if (shorter) throw new ConflictException(shorter);
-    this.keep(next);
+    this.keep(next, team);
     return this.find();
   }
 
@@ -127,19 +164,33 @@ export class TeamService {
     return member;
   }
 
-  private assertOwner(): void {
+  private assertManager(): void {
     const { locked } = this.find();
     if (locked) throw new ForbiddenException(locked);
+  }
+
+  private workspace(): Workspace {
+    return this.directoryRepository.workspaceOf(this.place.id);
+  }
+
+  /** 손님으로 둘지는, 구성원이 되면 더 보게 될 프로젝트가 있을 때만 물어요. */
+  private newcomer({ id, members }: Workspace): Newcomer {
+    if (!members.some((member) => member.id === actor() && member.manages)) return 'guest';
+    const others = this.directoryRepository
+      .projects()
+      .filter((project) => project.workspace === id && project.id !== this.place.id);
+    return others.some((project) => !project.private) ? 'choice' : 'member';
   }
 
   private team(): Team {
     return this.teamRepository.latest(this.place.id);
   }
 
-  private keep(team: Team): void {
-    const problem = conflictIn(team);
+  private keep(next: Team, before: Team): void {
+    const isLast = managersIn(before).length > 0 && managersIn(next).length === 0;
+    const problem = isLast ? NO_MANAGER : conflictIn(next);
     if (problem) throw new ConflictException(problem);
-    this.teamRepository.add(this.place.id, team, actor());
+    this.teamRepository.add(this.place.id, next, actor());
   }
 }
 
@@ -148,7 +199,7 @@ export function foundedBy(founder: Person): Team {
   const role = { id: 'planner', label: '기획' };
   return {
     roles: [role],
-    members: [{ ...founder, roles: [role.id] }],
+    members: [{ ...founder, roles: [role.id], manages: true }],
     policies: FIRST_POLICIES.map((policy) => ({ ...policy, needs: [{ role: role.id, count: 1 }] })),
     ideaQuorum: 1,
   };
@@ -234,18 +285,27 @@ function shorterThan(before: Team, after: Team): string | undefined {
 export const nameOf = (id: string, { members }: Team): string =>
   members.find((member) => member.id === id)?.name ?? '나간 사람';
 
-/** 이 사람이 아니면 할 수 없는 까닭이에요. */
-export const onlyFor = (id: string, team: Team, what: string): string =>
-  `${nameOf(id, team)} 님만 ${what} 수 있어요.`;
+const managersIn = ({ members }: Team): string[] =>
+  members.filter(({ manages }) => manages).map(({ id }) => id);
 
-/** 일을 맡은 사람 가운데 팀에 남은 사람이에요. 모두 나갔으면 서버를 띄운 사람이 이어받아요. */
-export function heldBy(ids: string[], { members }: Team): string[] {
-  const left = ids.filter((id) => members.some((member) => member.id === id));
-  return left.length ? left : [OWNER];
+/** 일을 맡은 사람 가운데 팀에 남은 사람이에요. 모두 나갔으면 관리자가 이어받아요. */
+export function heldBy(ids: string[], team: Team): string[] {
+  const left = ids.filter((id) => team.members.some((member) => member.id === id));
+  return left.length ? left : managersIn(team);
 }
+
+type Reader = Team & Pick<TeamResponse, 'me'>;
+
+/** 이 사람들이 아니라서 내가 할 수 없는 까닭이에요. */
+function notAmong(ids: string[], team: Reader, what: string): string | undefined {
+  if (ids.includes(team.me)) return undefined;
+  const names = ids.map((id) => `${nameOf(id, team)} 님`).join(', ');
+  return `${names || '관리자'}만 ${what} 수 있어요.`;
+}
+
+export const notManager = (team: Reader, what: string): string | undefined =>
+  notAmong(managersIn(team), team, what);
 
 /** 올린 사람의 일이라 내가 할 수 없는 까닭이에요. */
-export function notAuthor(author: string, team: TeamResponse, what: string): string | undefined {
-  const [holder] = heldBy([author], team);
-  return holder === team.me ? undefined : onlyFor(holder, team, what);
-}
+export const notAuthor = (author: string, team: Reader, what: string): string | undefined =>
+  notAmong(heldBy([author], team), team, what);

@@ -1,4 +1,6 @@
-import type { Team } from '../entities/team.entity.js';
+import type { Person } from '../../account/entities/account.entity.js';
+import type { AccountResponse } from '../../account/interfaces/account-response.interface.js';
+import type { Member, Newcomer, Team } from '../entities/team.entity.js';
 
 export interface TeamResponse extends Team {
   /** 지금 쓰고 있는 사람의 id예요. */
@@ -7,4 +9,18 @@ export interface TeamResponse extends Team {
   locked?: string;
   /** 사람이 빠져서 끝낼 수 없게 된 결정이에요. 사람을 더하거나 규칙을 바꿔야 해요. */
   short: string[];
+}
+
+export interface TeamPersonResponse extends Member, AccountResponse {
+  /** 워크스페이스에는 없고 이 프로젝트만 보는 사람이에요. */
+  guest: boolean;
+  /** 이 사람을 빼거나 관리자에서 내릴 수 없는 까닭이에요. */
+  kept?: string;
+}
+
+export interface TeamPeopleResponse {
+  people: TeamPersonResponse[];
+  /** 워크스페이스에 있어서 초대 코드 없이 바로 더할 수 있는 사람이에요. */
+  candidates: Person[];
+  newcomer: Newcomer;
 }

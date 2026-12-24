@@ -3,13 +3,14 @@ import type { DynamicModule } from '@nestjs/common';
 import { AccountModule } from './features/account/account.module.js';
 import { DirectoryModule } from './features/directory/directory.module.js';
 import { RunningProjects } from './features/directory/interfaces/running-projects.interface.js';
+import { MembershipModule } from './features/membership/membership.module.js';
 import { OverviewModule } from './features/overview/overview.module.js';
 import { SharedModule } from './infrastructure/sqlite/shared.module.js';
 import { Root } from './place.js';
 import { ProjectApps } from './project-apps.js';
 
 @Module({
-  imports: [SharedModule, AccountModule, DirectoryModule, OverviewModule],
+  imports: [SharedModule, AccountModule, DirectoryModule, MembershipModule, OverviewModule],
   providers: [ProjectApps, { provide: RunningProjects, useExisting: ProjectApps }],
   exports: [RunningProjects],
 })

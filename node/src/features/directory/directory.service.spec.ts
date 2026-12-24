@@ -8,13 +8,13 @@ import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-acco
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { Root } from '../../place.js';
-import { OWNER } from '../team/constants/team.constant.js';
-import type { Team } from '../team/entities/team.entity.js';
+import { OWNER } from '../account/constants/account.constant.js';
 import { DirectoryService } from './directory.service.js';
+import type { OldTeam, Project } from './entities/directory.entity.js';
 
 const ROLES = [{ id: 'planner', label: '기획' }];
 const NEEDS = [{ role: 'planner', count: 1 }];
-const OLD: Team = {
+const OLD: OldTeam['team'] = {
   roles: ROLES,
   members: [
     { id: OWNER, name: '민지', email: 'minji@example.com', roles: ['planner'] },
@@ -27,13 +27,14 @@ const OLD: Team = {
 let root: string;
 let accounts: SqliteAccountRepository;
 let teams: SqliteTeamRepository;
+let repository: SqliteDirectoryRepository;
 let directory: DirectoryService;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-directory-'));
   const database = new SharedDatabase(join(root, 'home', 'pdd.db'));
   accounts = new SqliteAccountRepository(database);
   teams = new SqliteTeamRepository(database);
-  const repository = new SqliteDirectoryRepository(database, join(root, 'home'));
+  repository = new SqliteDirectoryRepository(database);
   directory = new DirectoryService(repository, teams, accounts, new Root(join(root, 'home')));
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -98,7 +99,12 @@ describe('프로젝트를 맡기', () => {
   it('프로젝트마다 따로 뜨던 때의 팀과 비밀번호를 이어받아요', () => {
     old('Shop', OLD, { owner: 'salt.minji', jimin: 'salt.jimin' });
     const { id } = directory.register(folder('Shop'));
-    expect(teams.latest(id)).toEqual(OLD);
+    const [minji, jimin] = OLD.members;
+    const members = [
+      { ...minji, manages: true },
+      { ...jimin, manages: false },
+    ];
+    expect(teams.latest(id)).toEqual({ ...OLD, members });
     expect(accounts.personWith('JIMIN@example.com')).toMatchObject({ id: 'jimin', name: '지민' });
     expect(accounts.password('jimin')).toBe('salt.jimin');
   });
@@ -157,9 +163,11 @@ describe('내가 들어간 곳', () => {
           id: shop.workspace,
           title: '민지의 워크스페이스',
           projects: [
-            { id: shop.id, name: 'Shop' },
-            { id: cafe.id, name: 'Cafe' },
+            { id: shop.id, name: 'Shop', private: true },
+            { id: cafe.id, name: 'Cafe', private: true },
           ],
+          open: 0,
+          guest: false,
         },
       ],
     });
@@ -187,7 +195,48 @@ describe('프로젝트를 볼 수 있는 사람', () => {
     old('Shop', OLD, { jimin: 'salt.jimin' });
     const { id } = directory.register(folder('Shop'));
     expect(directory.refusal(id, 'jimin')).toBeUndefined();
-    teams.add(id, { ...OLD, members: [OLD.members[0]] }, OWNER);
+    const team = teams.latest(id);
+    teams.add(id, { ...team, members: [team.members[0]] }, OWNER);
     expect(directory.refusal(id, 'jimin')?.getStatus()).toBe(404);
+  });
+});
+
+describe('열린 프로젝트', () => {
+  let shop: Project;
+  let cafe: Project;
+  /** 워크스페이스의 구성원이고 아직 아무 프로젝트에도 들어가지 않았어요. */
+  const minji = { id: 'minji', name: '민지' };
+  beforeEach(() => {
+    [shop, cafe] = [directory.register(folder('Shop')), directory.register(folder('Cafe'))];
+    accounts.add(minji);
+    const [workspace] = repository.workspaces();
+    repository.keepWorkspace({
+      ...workspace,
+      members: [...workspace.members, { id: minji.id, manages: false }],
+    });
+  });
+
+  it('워크스페이스의 구성원이 보고 들어가고, 초대한 사람만 아는 프로젝트는 있는 줄도 몰라요', () => {
+    expect(directory.find(minji.id).workspaces).toMatchObject([{ projects: [], open: 0, guest: false }]);
+    directory.edit(cafe.id, { name: ' 카페 ', private: false }, OWNER);
+    expect(directory.find(minji.id).workspaces).toMatchObject([{ title: '카페', projects: [], open: 1 }]);
+    expect(directory.refusal(cafe.id, minji.id)).toMatchObject({
+      message: '프로젝트에 들어가야 볼 수 있어요.',
+    });
+
+    expect(directory.join(cafe.id, minji.id)).toMatchObject({ name: '카페', locked: expect.any(String) });
+    expect(directory.refusal(cafe.id, minji.id)).toBeUndefined();
+    expect(teams.latest(cafe.id).members.at(-1)).toEqual({ ...minji, roles: [], manages: false });
+    expect(() => directory.join(cafe.id, minji.id)).toThrow('이미 들어가 있는 프로젝트예요.');
+    expect(() => directory.edit(cafe.id, { name: 'x', private: true }, minji.id)).toThrow('관리자만');
+    for (const id of [shop.id, 'none'])
+      expect(() => directory.join(id, minji.id)).toThrow('없는 프로젝트예요.');
+  });
+
+  it('관리자가 모두 나간 프로젝트에는 워크스페이스의 관리자가 관리자로 들어가요', () => {
+    teams.add(shop.id, { ...teams.latest(shop.id), members: [] }, OWNER);
+    expect(directory.find(OWNER)).toMatchObject({ workspaces: [{ projects: [{ id: cafe.id }], open: 1 }] });
+    expect(directory.add({ folder: shop.folder })).toMatchObject({ id: shop.id });
+    expect(teams.latest(shop.id).members).toMatchObject([{ id: OWNER, manages: true }]);
   });
 });

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AccountDto, InviteDto } from '../account/dto/account.dto.js';
-import type { AccountResponse, InviteResponse } from '../account/interfaces/account-response.interface.js';
+import { InviteDto } from '../account/dto/account.dto.js';
+import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import {
   MemberFormDto,
   PolicyFormDto,
@@ -9,8 +9,9 @@ import {
   RoleFormDto,
   SeatFormDto,
   TeamDto,
+  TeamPeopleDto,
 } from './dto/team.dto.js';
-import type { TeamResponse } from './interfaces/team-response.interface.js';
+import type { TeamPeopleResponse, TeamResponse } from './interfaces/team-response.interface.js';
 import { TeamGuard } from './team.guard.js';
 import { TeamService } from './team.service.js';
 
@@ -52,7 +53,7 @@ export class TeamController {
   }
 
   @Post('members')
-  @ApiOperation({ operationId: 'postMember', summary: '사람을 더해요.' })
+  @ApiOperation({ operationId: 'postMember', summary: '이 서버를 처음 쓰는 사람을 더해요.' })
   @ApiBody({ type: MemberFormDto })
   @ApiCreatedResponse({ type: TeamDto })
   postMember(@Body() body: unknown): TeamResponse {
@@ -60,7 +61,10 @@ export class TeamController {
   }
 
   @Put('members/:id')
-  @ApiOperation({ operationId: 'putMember', summary: '사람이 맡은 역할을 바꿔요.' })
+  @ApiOperation({
+    operationId: 'putMember',
+    summary: '사람이 맡은 일을 바꾸거나, 워크스페이스에 있는 사람을 더해요.',
+  })
   @ApiBody({ type: SeatFormDto })
   @ApiOkResponse({ type: TeamDto })
   putMember(@Param('id') id: string, @Body() body: unknown): TeamResponse {
@@ -68,20 +72,20 @@ export class TeamController {
   }
 
   @Delete('members/:id')
-  @ApiOperation({ operationId: 'deleteMember', summary: '사람을 빼요.' })
+  @ApiOperation({ operationId: 'deleteMember', summary: '사람을 빼거나 내가 나가요.' })
   @ApiOkResponse({ type: TeamDto })
   deleteMember(@Param('id') id: string): TeamResponse {
     return this.teamService.removeMember(id);
   }
 
-  @Get('accounts')
+  @Get('people')
   @ApiOperation({
-    operationId: 'getAccounts',
-    summary: '팀의 누가 계정을 만들었고 누구를 초대해 뒀는지 내놓아요.',
+    operationId: 'getPeople',
+    summary: '팀의 사람과 그 사람의 계정, 더할 수 있는 사람을 내놓아요.',
   })
-  @ApiOkResponse({ type: [AccountDto] })
-  getAccounts(): AccountResponse[] {
-    return this.teamService.accounts();
+  @ApiOkResponse({ type: TeamPeopleDto })
+  getPeople(): TeamPeopleResponse {
+    return this.teamService.people();
   }
 
   @Post('members/:id/invite')

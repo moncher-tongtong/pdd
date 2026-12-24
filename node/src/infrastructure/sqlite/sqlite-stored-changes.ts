@@ -25,7 +25,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   invite: 'team',
   organization: undefined,
   workspace: undefined,
-  workspace_member: undefined,
+  workspace_member: 'team',
   project: undefined,
   team: 'team',
 };

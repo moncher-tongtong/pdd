@@ -2,8 +2,9 @@ import { teamIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { Root } from '../../place.js';
-import { OWNER } from '../team/constants/team.constant.js';
+import { OWNER } from './constants/account.constant.js';
 import type { TeamService } from '../team/team.service.js';
 import { AccountService } from './account.service.js';
 
@@ -11,12 +12,14 @@ const owner = { name: '민지', email: 'minji@example.com', password: 'correct h
 const guest = { name: '지민', email: 'jimin@example.com', password: 'battery staple' };
 
 let team: TeamService;
+let directory: SqliteDirectoryRepository;
 let accounts: AccountService;
 beforeEach(() => {
   const database = new SharedDatabase(':memory:');
   team = teamIn(database);
-  const directory = new SqliteDirectoryRepository(database, '');
-  accounts = new AccountService(new SqliteAccountRepository(database), directory, new Root('/data'));
+  directory = new SqliteDirectoryRepository(database);
+  const teams = new SqliteTeamRepository(database);
+  accounts = new AccountService(new SqliteAccountRepository(database), directory, teams, new Root('/data'));
 });
 
 const HERE = '127.0.0.1';
@@ -25,9 +28,9 @@ const PHONE = '192.168.0.7';
 const login = ({ email, password }: typeof owner, address = PHONE): Promise<unknown> =>
   accounts.login({ email, password }, address);
 
-/** 팀에 자리를 하나 더하고 그 자리의 초대 코드를 만들어요. */
+/** 프로젝트에만 들어올 자리를 하나 더하고 그 자리의 초대 코드를 만들어요. */
 function seat(name: string): { id: string; code: string } {
-  const { id } = team.addMember({ name, roles: [] }).members.at(-1)!;
+  const { id } = team.addMember({ name, roles: [], manages: false, guest: true }).members.at(-1)!;
   return { id, code: accounts.invite(id, OWNER).code };
 }
 
@@ -66,15 +69,15 @@ describe('계정', () => {
 
   it('누가 계정을 만들었고 누구의 초대가 아직 남았는지 알려요', async () => {
     const { id } = await joined();
-    const late = team.addMember({ name: '하린', roles: [] }).members[2].id;
+    const late = team.addMember({ name: '하린', roles: [], manages: false }).members[2].id;
     const { expiresAt } = accounts.invite(late, OWNER);
-    expect(team.accounts()).toEqual([
-      { member: OWNER, opened: true },
-      { member: id, opened: true },
-      { member: late, opened: false, invitedUntil: expiresAt },
+    expect(team.people().people).toMatchObject([
+      { id: OWNER, opened: true },
+      { id, opened: true },
+      { id: late, opened: false, invitedUntil: expiresAt },
     ]);
     vi.useFakeTimers({ now: Date.now() + 8 * 24 * 60 * 60 * 1000, toFake: ['Date'] });
-    expect(team.accounts()[2]).toEqual({ member: late, opened: false });
+    expect(team.people().people[2].invitedUntil).toBeUndefined();
     vi.useRealTimers();
   });
 
@@ -95,12 +98,28 @@ describe('계정', () => {
     const { id } = await joined();
     const developer = team.addRole({ label: '개발' }).roles[1].id;
     const { id: empty, code } = seat('지민');
-    team.editMember(empty, { roles: [developer] });
+    team.editMember(empty, { roles: [developer], manages: true });
     accounts.accept({ code }, id, PHONE);
-    expect(team.find().members).toMatchObject([{ id: OWNER }, { id, name: '지민', roles: [developer] }]);
+    expect(team.find().members).toMatchObject([
+      { id: OWNER },
+      { id, name: '지민', roles: [developer], manages: true },
+    ]);
     expect(() => accounts.accept({ code }, id, PHONE)).toThrow('쓸 수 없는 초대 코드');
     const reset = accounts.invite(id, OWNER).code;
     expect(() => accounts.accept({ code: reset }, id, PHONE)).toThrow('로그아웃한 뒤에 써요.');
+  });
+
+  it('자리를 이어받으면 워크스페이스에서도 더 높은 쪽을 따라요', async () => {
+    const { id } = await joined();
+    const { id: empty, code } = seat('지민');
+    const [workspace] = directory.workspaces();
+    const members = [...workspace.members, { id: empty, manages: true }, { id, manages: false }];
+    directory.keepWorkspace({ ...workspace, members });
+    accounts.accept({ code }, id, PHONE);
+    expect(directory.workspaces()[0].members).toEqual([
+      { id: OWNER, manages: true },
+      { id, manages: true },
+    ]);
   });
 
   it('남의 이메일을 적어서는 코드가 있어도 그 계정에 들어가지 못해요', async () => {

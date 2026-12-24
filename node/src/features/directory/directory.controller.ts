@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -11,7 +11,7 @@ import { actor } from '../account/account.service.js';
 import { TeamGuard } from '../team/team.guard.js';
 import { HostGuard } from './directory.guard.js';
 import { DirectoryService } from './directory.service.js';
-import { DirectoryDto, FolderFormDto, ProjectDto } from './dto/directory.dto.js';
+import { DirectoryDto, FolderFormDto, ProjectDto, ProjectFormDto } from './dto/directory.dto.js';
 import type { DirectoryResponse, ProjectResponse } from './interfaces/directory-response.interface.js';
 
 @ApiTags('directory')
@@ -38,5 +38,25 @@ export class DirectoryController {
   @ApiCreatedResponse({ type: ProjectDto })
   postProject(@Body() body: unknown): ProjectResponse {
     return this.directoryService.add(body);
+  }
+
+  @Put('projects/:id')
+  @UseGuards(TeamGuard)
+  @ApiOperation({ operationId: 'putProject', summary: '프로젝트의 이름과 누가 볼 수 있는지를 바꿔요.' })
+  @ApiBody({ type: ProjectFormDto })
+  @ApiOkResponse({ type: ProjectDto })
+  putProject(@Param('id') id: string, @Body() body: unknown): ProjectResponse {
+    return this.directoryService.edit(id, body, actor());
+  }
+
+  @Post('projects/:id/join')
+  @UseGuards(TeamGuard)
+  @ApiOperation({
+    operationId: 'postJoin',
+    summary: '프로젝트에 들어가요. 워크스페이스의 관리자는 프로젝트의 관리자가 돼요.',
+  })
+  @ApiCreatedResponse({ type: ProjectDto })
+  postJoin(@Param('id') id: string): ProjectResponse {
+    return this.directoryService.join(id, actor());
   }
 }

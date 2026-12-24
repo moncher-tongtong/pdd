@@ -10,10 +10,6 @@ export interface ProjectChange {
 /** 프로젝트마다 떠 있는 앱이에요. */
 export abstract class RunningProjects {
   abstract readonly changes: Observable<ProjectChange>;
-  /** 그 프로젝트의 앱에 `person`으로서 물어요. */
-  abstract ask<Answer>(
-    project: string,
-    person: string,
-    question: (app: INestApplicationContext) => Answer,
-  ): Promise<Answer>;
+  /** 그 프로젝트의 앱에 물어요. 묻는 사람은 지금 하는 일을 시킨 사람이에요. */
+  abstract ask<Answer>(project: string, question: (app: INestApplicationContext) => Answer): Promise<Answer>;
 }
