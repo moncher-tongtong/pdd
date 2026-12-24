@@ -11,6 +11,8 @@ struct DirectoryRows: View {
   @State private var isEnteringCode = false
 
   var body: some View {
+    // 본문이 읽지 않으면, 다른 화면에서 목록으로 돌아왔을 때 iOS가 바뀐 것을 놓쳐서 시트를 띄우지 않아요.
+    let _ = (browsed, isEnteringCode)
     VStack(alignment: .leading, spacing: 2) {
       ForEach(directory.workspaces, id: \.id) { workspace in
         Text(workspace.title)
