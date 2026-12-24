@@ -19,6 +19,8 @@ final class LocalServer: NearbyHost {
   /// 세 번 이어서 이만큼 버티지 못하면 그만 띄워요.
   private static let settled: Duration = .seconds(10)
   private static let nearbyPortKey = "nearbyPort"
+  /// 셸이 설정을 다 읽고 서버를 부르기 직전에 찍는 줄이에요. 그 앞은 셸 설정이 남긴 말이라 서버가 꺼진 까닭으로 보여 주지 않아요.
+  nonisolated static let handover = "pdd:serve"
 
   /// 다시 띄우는 동안에도 그대로 둬요. 같은 주소로 다시 떠서 창은 이어지기만 기다리면 돼요.
   private(set) var server: Server?
@@ -164,7 +166,7 @@ final class LocalServer: NearbyHost {
           connect(to: announced)
           await announceNearby()
         } else {
-          log = (log + [line]).suffix(20)
+          log = line == Self.handover ? [] : (log + [line]).suffix(20)
         }
       }
     }
@@ -225,7 +227,7 @@ final class LocalServer: NearbyHost {
     return [
       ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh",
       "-ilc",
-      "exec \(quoted) serve --attached --host \(host) --port \(port)",
+      "echo \(handover); exec \(quoted) serve --attached --host \(host) --port \(port)",
     ]
   }
 }

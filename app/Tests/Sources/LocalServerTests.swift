@@ -65,6 +65,16 @@ struct LocalServerTests {
   }
 
   @Test
+  func `셸 설정이 남긴 말은 서버가 꺼진 까닭에 섞지 않아요`() async {
+    let server = server(running: """
+      echo 설정을 읽지 못했어요 >&2; echo \(LocalServer.handover); echo node를 찾지 못했어요 >&2; exit 1
+      """)
+    server.start()
+    await waitForProblem(of: server)
+    #expect(server.problem == "node를 찾지 못했어요")
+  }
+
+  @Test
   func `셸이 멈춰서 서버가 뜨지 않으면 끄고 알려요`() async {
     let server = server(running: "trap '' TERM; echo 기다려요; sleep 30 & wait")
     server.start()
