@@ -112,6 +112,6 @@ describe('플래그와 이벤트', () => {
   });
 
   it('선언만 하고 코드에서 쓰지 않으면 문제예요', () => {
-    expect(charted().problems).toEqual(['events (shared): 코드에서 Event.shared로 쓰는 곳이 없어요']);
+    expect(charted().problems).toEqual(['events (shared): 쓰는 코드가 없어요: Event.shared']);
   });
 });

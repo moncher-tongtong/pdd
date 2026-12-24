@@ -46,10 +46,10 @@ function unusedSignals({ flags = [], events = [] }: Pick<CodeStructure, 'flags' 
   return [
     ...flags
       .filter((flag) => !flag.uses.length)
-      .map(({ name }) => `flags (${name}): 코드에서 Flag.${name}로 쓰는 곳이 없어요`),
+      .map(({ name }) => `flags (${name}): 쓰는 코드가 없어요: Flag.${name}`),
     ...events
       .filter((event) => !event.uses.length)
-      .map(({ name }) => `events (${name}): 코드에서 Event.${name}로 쓰는 곳이 없어요`),
+      .map(({ name }) => `events (${name}): 쓰는 코드가 없어요: Event.${name}`),
   ];
 }
 

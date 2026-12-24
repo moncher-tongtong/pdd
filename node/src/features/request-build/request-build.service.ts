@@ -356,10 +356,10 @@ function uncovered({ rules }: Prd, covered: BuildOutcome['covered'], { results }
     .filter(({ check }) => check === 'test')
     .flatMap(({ id, text }) => {
       const tests = covered.filter(({ rule }) => rule === id).flatMap((cover) => cover.tests);
-      if (!tests.length) return [`규칙 ${id}를 확인하는 테스트가 없어요: ${text}`];
+      if (!tests.length) return [`규칙(${id})을 확인하는 테스트가 없어요: ${text}`];
       return tests
         .filter((test) => results?.outcomes[test] !== 'passed')
-        .map((test) => `규칙 ${id}의 테스트가 통과한 기록이 없어요: ${test}`);
+        .map((test) => `규칙(${id})의 테스트가 통과한 기록이 없어요: ${test}`);
     });
 }
 
@@ -370,6 +370,6 @@ function unsent({ events }: Prd, counted: BuildOutcome['counted'], structure: Co
     if (!keys.length) return [`셀 행동을 남기는 이벤트가 없어요: ${event}`];
     return keys
       .filter((key) => !structure.events?.some((signal) => signal.key === key && signal.uses.length))
-      .map((key) => `이벤트 ${key}를 남기는 코드가 없어요: ${event}`);
+      .map((key) => `이벤트(${key})를 남기는 코드가 없어요: ${event}`);
   });
 }

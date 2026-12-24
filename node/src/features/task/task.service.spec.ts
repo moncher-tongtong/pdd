@@ -359,7 +359,9 @@ describe('역할에게 넘긴 물음', () => {
       state: 'approved',
       doing: 'AI가 이야기를 PRD에 반영하고 있어요.',
     });
-    expect(chat.find(id).messages.at(-1)?.text).toBe('비즈니스 결정이 끝났어요.\n\n돈을 받나요?\n→ 무료요');
+    expect(chat.find(id).messages.at(-1)?.text).toBe(
+      '비즈니스 결정 결과가 나왔어요.\n\n돈을 받나요?\n→ 무료요',
+    );
     await answered();
     expect(listed()).toMatchObject([
       { kind: 'prd', prd: { answered: [{ question: ASK.question, answer: '무료요' }] } },
@@ -370,7 +372,7 @@ describe('역할에게 넘긴 물음', () => {
   it('역할이 정할 일이 아니면 까닭을 적어 대화로 돌려보내요', async () => {
     next = () => ({ ...PRD, open: [ASK.question] });
     tasks.decide(first().id, { approve: false, note: '작은 일이에요' });
-    expect(chat.find(id).messages.at(-1)?.text).toContain('비즈니스 결정으로 넘기지 않고 여기서 정해요.');
+    expect(chat.find(id).messages.at(-1)?.text).toContain('비즈니스 결정 없이 여기서 정해요.');
     await answered();
     expect(states()).toEqual(['returned']);
   });
@@ -454,7 +456,7 @@ describe('구현하다 막힌 물음', () => {
 
   it('돌려보내면 대화에서 정하고, 바뀐 PRD의 확정을 다시 받아요', async () => {
     tasks.decide(first().id, { approve: false, note: '더 이야기해요' });
-    expect(chat.find(id).messages.at(-1)?.text).toContain('구현 중 결정으로 넘기지 않고 여기서 정해요.');
+    expect(chat.find(id).messages.at(-1)?.text).toContain('구현 중 결정 없이 여기서 정해요.');
     expect(tasks.prdStage(id)).toBe('drafting');
     next = () => FASTER;
     await answered();

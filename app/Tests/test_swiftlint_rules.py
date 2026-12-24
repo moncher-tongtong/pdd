@@ -15,6 +15,8 @@ CAUGHT = [
     ("focus_on_appear", "Row.swift", "let a = b.task(id: c) { focused = .label }"),
     ("hidden_dialog_title", "Row.swift", 'let a = b.confirmationDialog("지울까요?", isPresented: $c) {}'),
     ("pale_main_button", "Row.swift", "let a = Button(title) {}.buttonStyle(.touch(.borderedProminent))"),
+    ("particle_after_value", "Row.swift", 'let a = "\\(name)을 지울까요?"'),
+    ("particle_after_value", "Row.swift", 'let a = "\\(name(of: b))로 가요."'),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.plain)"),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.borderless)"),
     ("tap_gesture", "Row.swift", "let a = Text(title).onTapGesture { open() }"),
@@ -30,6 +32,8 @@ ALLOWED = [
         'let a = b.confirmationDialog(\n  "지울까요?",\n  isPresented: $c,\n  titleVisibility: .visible,\n) {}',
     ),
     ("pale_main_button", "Style/ProminentStyle.swift", "let a = Button(title) {}.buttonStyle(.borderedProminent)"),
+    ("particle_after_value", "Row.swift", 'let a = "\\(name) 님이 지웠어요."'),
+    ("particle_after_value", "Row.swift", 'let a = "\\(name)에서 나가요."'),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.touch(.plain))"),
     ("small_touch_target", "Map/MapBoard.swift", "let a = Button(title) {}.buttonStyle(.plain)"),
 ]

@@ -49,7 +49,7 @@ describe('다리 서버', () => {
 
   it('다리 서버가 실패하면 상태 코드와 까닭을 담아 던져요', async () => {
     await expect(new HttpFlagSource(`${base}/broken`).read()).rejects.toThrow(
-      '503로 답했어요: 권한이 없어요',
+      '503 응답을 받았어요: 권한이 없어요',
     );
   });
 });

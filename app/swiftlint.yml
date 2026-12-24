@@ -15,6 +15,10 @@ custom_rules:
     regex: '\.confirmationDialog\((?![^{]*\btitleVisibility:\s*\.visible)'
     excluded_match_kinds: *not_code
     message: "iOS는 `titleVisibility: .visible`이 없으면 무엇을 묻는지 보여 주지 않아요."
+  particle_after_value:
+    regex: '\\\([^)"]+\)+(?:을|를|이|가|은|는|와|과|으로|로)(?![가-힣])'
+    excluded_match_kinds: [comment, doccomment]
+    message: "앞말의 받침에 따라 달라지는 조사라서, 끼워 넣은 말 바로 뒤에 붙이면 절반은 틀려요. 조사가 필요 없는 말로 바꿔요."
   small_touch_target:
     regex: '\.buttonStyle\(\.(?:plain|borderless)\)'
     # 맵의 카드는 스스로 충분히 크고, 나머지 둘은 누르는 자리를 넓히는 곳이에요.

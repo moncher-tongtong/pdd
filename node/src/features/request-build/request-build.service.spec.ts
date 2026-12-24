@@ -205,7 +205,7 @@ describe('확정한 PRD 만들기', () => {
     expect(turns[1].turn.rework?.problem).toBe('셀 행동을 남기는 이벤트가 없어요: 친구에게 보내기');
     turns[1].finish(COVERED);
     await asked(3);
-    expect(turns[2].turn.rework?.problem).toBe('이벤트 photo_sent를 남기는 코드가 없어요: 친구에게 보내기');
+    expect(turns[2].turn.rework?.problem).toBe('이벤트(photo_sent)를 남기는 코드가 없어요: 친구에게 보내기');
     turns[2].finish(COVERED);
     await vi.waitFor(() => expect(state()).toBe('merged'));
   });
@@ -219,11 +219,11 @@ describe('확정한 PRD 만들기', () => {
     expect(turns[1].turn.rework).toEqual({ session: 's', problem: '빌드가 깨졌어요' });
     turns[1].finish(COVERED);
     await asked(3);
-    expect(turns[2].turn.rework?.problem).toBe(`규칙 one-friend의 테스트가 통과한 기록이 없어요: ${TEST}`);
+    expect(turns[2].turn.rework?.problem).toBe(`규칙(one-friend)의 테스트가 통과한 기록이 없어요: ${TEST}`);
     turns[2].finish({ ...COVERED, covered: [] });
     await vi.waitFor(() => expect(state()).toBe('stopped'));
     expect(builds.find('a').problem).toBe(
-      '규칙 one-friend를 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
+      '규칙(one-friend)을 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
     );
     expect(builds.steps('a').filter(({ kind }) => kind === 'failed')).toHaveLength(3);
     expect(builds.start('a').state).toBe('building');

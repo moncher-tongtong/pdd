@@ -11,7 +11,7 @@ async function getJson<T>(url: URL): Promise<T> {
   if (!response.ok) {
     const { message } = (await response.json().catch(() => ({}))) as { message?: unknown };
     const reason = typeof message === 'string' ? `: ${message}` : '';
-    throw new Error(`${url.origin}${url.pathname}가 ${response.status}로 답했어요${reason}`);
+    throw new Error(`${url.origin}${url.pathname}: ${response.status} 응답을 받았어요${reason}`);
   }
   return (await response.json()) as T;
 }

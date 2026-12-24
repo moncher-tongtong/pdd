@@ -136,7 +136,7 @@ export class TaskService {
       return;
     }
     const topic = topicOf({ ask }, team);
-    const told = approve ? `${topic}이 끝났어요.` : `${topic}으로 넘기지 않고 여기서 정해요.`;
+    const told = approve ? `${topic} 결과가 나왔어요.` : `${topic} 없이 여기서 정해요.`;
     this.requestPrdService.settle(requestId, ask.id, approve ? note : undefined);
     if (ask.fromBuild && approve) {
       this.follow(requestId);
