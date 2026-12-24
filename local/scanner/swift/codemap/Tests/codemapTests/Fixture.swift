@@ -10,6 +10,23 @@ enum Fixture {
       }
     }
 
+    struct ShopWidget: Widget {
+      var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Left", provider: LeftProvider()) { entry in
+          LeftView(left: entry.left)
+        }
+        .supportedFamilies([.systemSmall])
+      }
+    }
+
+    struct LeftView: View {
+      let left: Int
+
+      var body: some View {
+        Text("\(left)")
+      }
+    }
+
     struct HomeView: View {
       @State private var model: HomeModel = .init()
 

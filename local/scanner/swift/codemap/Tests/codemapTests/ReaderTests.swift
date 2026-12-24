@@ -4,7 +4,13 @@ import Testing
 struct ReaderTests {
   private let structure: Structure = Reader.structure(
     sources: [(Fixture.path, Fixture.app)],
-    tests: [Fixture.tests],
+    tests: [
+      ("Tests/StoreTests.swift", Fixture.tests),
+      (
+        "Server/src/store.spec.ts",
+        "describe('StoreServerTests', () => {\n  it('순서를 지켜요', () => {});\n});",
+      ),
+    ],
   )
 
   private var kinds: [String: String] {
@@ -38,6 +44,13 @@ struct ReaderTests {
     #expect(kinds["HomeView>ErrorView"] == "element")
     #expect(kinds["HomeView>ItemList"] == "element")
     #expect(kinds["ErrorView>Button(Settings)"] == nil)
+  }
+
+  @Test
+  func `위젯도 앱처럼 들어오는 곳이고 위젯이 만드는 뷰가 화면이에요`() {
+    #expect(kinds["ShopWidget"] == "entry")
+    #expect(kinds["LeftView"] == "screen")
+    #expect(links("ShopWidget", "LeftView", "navigate"))
   }
 
   @Test
@@ -110,7 +123,7 @@ struct ReaderTests {
   }
 
   @Test
-  func `테스트 표시가 붙은 함수를 스위트와 이름으로 찾아요`() {
-    #expect(structure.tests == ["StoreTests/keeps order"])
+  func `Swift와 서버의 테스트를 스위트와 이름으로 함께 찾아요`() {
+    #expect(structure.tests == ["StoreTests/keeps order", "StoreServerTests/순서를 지켜요"])
   }
 }

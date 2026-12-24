@@ -16,8 +16,41 @@ struct FilesTests {
   }
 
   @Test
-  func `xcresult 묶음을 받으면 그대로 써요`() throws {
-    #expect(try Files.result(at: "Logs/run.xcresult") == "Logs/run.xcresult")
+  func `xcresult 묶음이나 JSON 보고서를 받으면 그대로 써요`() throws {
+    try make("run.xcresult", modified: 100)
+    try make("server-test.json", modified: 100)
+    defer { try? FileManager.default.removeItem(at: folder) }
+
+    for path in ["run.xcresult", "server-test.json"].map({ folder.appending(path: $0).path }) {
+      #expect(try Files.result(at: path) == path)
+    }
+  }
+
+  @Test
+  func `아직 없는 결과는 건너뛰고 생기면 찾아요`() throws {
+    let report = folder.appending(path: "server-test.json").path
+    #expect(try Files.result(at: folder.path) == nil)
+    #expect(try Files.result(at: report) == nil)
+
+    try make("server-test.json", modified: 100)
+    defer { try? FileManager.default.removeItem(at: folder) }
+
+    #expect(try Files.result(at: folder.path) == nil)
+    #expect(try Files.result(at: report) == report)
+  }
+
+  @Test
+  func `vitest 테스트는 테스트 폴더에서만 읽어요`() throws {
+    try make("hello.spec.ts", modified: 100)
+    try make("hello.ts", modified: 100)
+    try make("HelloTests.swift", modified: 100)
+    defer { try? FileManager.default.removeItem(at: folder) }
+
+    #expect(try Files.swift(in: [folder.path]) == ["\(folder.path)/HelloTests.swift"])
+    #expect(try Files.tests(in: [folder.path]) == [
+      "\(folder.path)/HelloTests.swift",
+      "\(folder.path)/hello.spec.ts",
+    ])
   }
 
   @Test

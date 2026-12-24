@@ -13,6 +13,7 @@ struct OptionsTests {
       "Tests",
       "--results",
       "Logs",
+      "server-test.json",
       "--definition",
       "product/map.json",
       "--send",
@@ -21,7 +22,7 @@ struct OptionsTests {
     ])
     #expect(options.sources == ["App", "Core"])
     #expect(options.tests == ["Tests"])
-    #expect(options.results == "Logs")
+    #expect(options.results == ["Logs", "server-test.json"])
     #expect(options.definition == "product/map.json")
     #expect(options.server == URL(string: "http://127.0.0.1:3000"))
     #expect(options.watches)

@@ -1,9 +1,12 @@
 import Foundation
 
-/// Swift 코드를 읽어 ``Structure``를 JSON으로 내놓아요.
+/// 앱 저장소의 코드를 읽어 ``Structure``를 JSON으로 내놓아요.
 ///
-/// `codemap --sources <경로>... [--tests <경로>...] [--results <xcresult나 폴더>]`로 부르면 표준 출력에 써요.
-/// 경로는 Swift 파일이나 폴더예요.
+/// `codemap --sources <경로>... [--tests <경로>...] [--results <결과>...]`로 부르면 표준 출력에 써요.
+/// 경로는 파일이나 폴더예요. `--sources`에서는 Swift만, `--tests`에서는 vitest의 `.spec.ts`도 읽어요.
+///
+/// 결과는 저마다 xcresult 묶음, 묶음이 쌓이는 폴더, vitest의 JSON 보고서(`.json`) 가운데 하나예요. 아직 없는
+/// 결과는 건너뛰고 나머지를 하나로 합쳐요.
 ///
 /// `--send <서버 주소>`를 붙이면 표준 출력에 쓰지 않고 PDD 서버에 보내요. `--definition <제품 정의>`를 함께
 /// 주면 제품 정의도 보내요. `--watch`를 붙이면 끝나지 않고 파일이 바뀔 때마다 다시 보내요.
@@ -57,24 +60,25 @@ enum CodeMap {
 
   private static func structure(_ options: Options) throws -> Data {
     var structure = try Reader.structure(
-      sources: Files.swift(in: options.sources).map { try ($0, read($0)) },
-      tests: Files.swift(in: options.tests).map(read),
+      sources: Files.swift(in: options.sources).map(read),
+      tests: Files.tests(in: options.tests).map(read),
     )
-    if let xcresult = try options.results.flatMap(Files.result) {
-      structure.results = try TestResults(xcresult: xcresult)
-    }
+    structure.results = try TestResults(
+      merging: options.results.compactMap(Files.result)
+        .map { try TestResults(path: $0, tests: structure.tests) }
+    )
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     return try encoder.encode(structure)
   }
 
   private static func inputs(_ options: Options) throws -> [String] {
-    try Files.swift(in: options.sources + options.tests)
-      + [options.definition, options.results.flatMap(Files.result)].compactMap(\.self)
+    try Files.swift(in: options.sources) + Files.tests(in: options.tests)
+      + options.results.compactMap(Files.result) + [options.definition].compactMap(\.self)
   }
 
-  private static func read(_ path: String) throws -> String {
-    try String(contentsOfFile: path, encoding: .utf8)
+  private static func read(_ path: String) throws -> (path: String, text: String) {
+    try (path, String(contentsOfFile: path, encoding: .utf8))
   }
 
   private static func say(_ message: String) {

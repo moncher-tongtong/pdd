@@ -4,8 +4,8 @@ import Foundation
 struct Options {
   var sources: [String]
   var tests: [String]
-  /// xcresult 묶음이거나 묶음이 쌓이는 폴더예요.
-  var results: String?
+  /// 저마다 xcresult 묶음, 묶음이 쌓이는 폴더, vitest의 JSON 보고서 가운데 하나예요.
+  var results: [String]
   var definition: String?
   var server: URL?
   var watches: Bool
@@ -25,7 +25,7 @@ extension Options {
     }
     sources = values["--sources"] ?? []
     tests = values["--tests"] ?? []
-    results = values["--results"]?.first
+    results = values["--results"] ?? []
     definition = values["--definition"]?.first
     watches = values["--watch"] != nil
     if let address = values["--send"] {

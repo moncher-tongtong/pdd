@@ -2,8 +2,17 @@ import Foundation
 
 /// 읽을 파일을 찾아요.
 enum Files {
-  /// 폴더는 그 아래의 Swift 파일로 풀어요. 경로의 `*` 자리는 ``expand(_:)``로 풀어요.
   static func swift(in paths: [String]) throws -> [String] {
+    try files(in: paths, endings: [".swift"])
+  }
+
+  /// Swift 테스트와 서버의 vitest 테스트예요.
+  static func tests(in paths: [String]) throws -> [String] {
+    try files(in: paths, endings: [".swift", ".spec.ts"])
+  }
+
+  /// 폴더는 그 아래에서 `endings`로 끝나는 파일로 풀어요. 경로의 `*` 자리는 ``expand(_:)``로 풀어요.
+  private static func files(in paths: [String], endings: [String]) throws -> [String] {
     let manager = FileManager.default
     return try paths.flatMap(expand).flatMap { path in
       var isFolder: ObjCBool = false
@@ -11,7 +20,7 @@ enum Files {
         return [path]
       }
       return try manager.subpathsOfDirectory(atPath: path)
-        .filter { $0.hasSuffix(".swift") }
+        .filter { file in endings.contains { file.hasSuffix($0) } }
         .sorted()
         .map { "\(path)/\($0)" }
     }
@@ -38,9 +47,10 @@ enum Files {
     return names.filter { !$0.hasPrefix(".") }.sorted()
   }
 
-  /// 폴더를 받으면 그 안에서 가장 늦게 바뀐 xcresult 묶음을 골라요.
+  /// 폴더를 받으면 그 안에서 가장 늦게 바뀐 xcresult 묶음을 골라요. 아직 돌린 결과가 없으면 `nil`이에요.
   static func result(at path: String) throws -> String? {
-    guard !path.hasSuffix(".xcresult") else { return path }
+    guard FileManager.default.fileExists(atPath: path) else { return nil }
+    guard !path.hasSuffix(".xcresult"), !path.hasSuffix(".json") else { return path }
     let bundles = try FileManager.default.contentsOfDirectory(atPath: path)
       .filter { $0.hasSuffix(".xcresult") }
       .map { "\(path)/\($0)" }

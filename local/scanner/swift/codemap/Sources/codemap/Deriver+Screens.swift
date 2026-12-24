@@ -5,9 +5,7 @@ extension Deriver {
   static let settings = "Settings"
 
   func addScreens() {
-    for name in order {
-      guard let app = types[name], app.attributes.contains("main"), app.inherits.contains("App")
-      else { continue }
+    for name in order where isEntry(name) {
       addNode(name, "entry", name)
       let screens = members(of: name).flatMap(\.views).map(\.type).filter(isView)
       for screen in screens {
@@ -21,6 +19,12 @@ extension Deriver {
         }
       }
     }
+  }
+
+  private func isEntry(_ name: String) -> Bool {
+    guard let type = types[name] else { return false }
+    return type.inherits.contains("Widget")
+      || type.attributes.contains("main") && type.inherits.contains("App")
   }
 
   private func addElement(_ view: Facts.ViewUse, on screen: String, among screens: [String]) {
