@@ -13,6 +13,11 @@ struct SpotStack<Tools: ToolbarContent>: View {
     window.shownName(of: window.current)
   }
 
+  /// 제목 자리에 화면을 바꿔 보는 칸이 있는지예요.
+  private var picksView: Bool {
+    !WindowTab.views(in: tab).isEmpty
+  }
+
   var body: some View {
     NavigationStack(
       path: Binding { window.path(in: tab) } set: { window.pop(to: $0, in: tab) }
@@ -29,10 +34,16 @@ struct SpotStack<Tools: ToolbarContent>: View {
     PageView(spot: spot, session: session, window: window)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaBar(edge: .top, spacing: 0) {
-        // 기능 탭은 제목 자리에 보기를 고르는 칸이 있어요.
-        SpotBar(projectName: tab == .features ? projectName : nil, status: session.live.status)
+        SpotBar(
+          projectName: picksView && !spot.isPushed ? projectName : nil,
+          status: session.live.status,
+        )
       }
-      .modifier(Subtitle(text: spot.page.isInProject && tab != .features ? projectName : nil))
+      .modifier(Subtitle(
+        text: spot.page.isInProject && (!picksView || spot.isPushed)
+          ? projectName
+          : nil
+      ))
       .background(Theme.surface)
   }
 }

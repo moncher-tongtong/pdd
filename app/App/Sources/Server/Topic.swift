@@ -8,6 +8,7 @@ enum Topic: String, CaseIterable {
   case prd
   case task
   case build
+  case release
   case team
   case directory
 }

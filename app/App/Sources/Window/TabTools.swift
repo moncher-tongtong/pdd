@@ -21,8 +21,10 @@ struct TabTools: ToolbarContent {
         }
       }
     }
+    if !WindowTab.views(in: tab).isEmpty {
+      ToolbarItem(placement: .principal) { TabViewPicker(tab: tab, window: window) }
+    }
     if tab == .features {
-      ToolbarItem(placement: .principal) { FeatureViewPicker(window: window) }
       ToolbarItem { ProductFilter(window: window, project: window.project) }
     }
     // 아이디어와 PRD는 목록이 스스로 버튼을 둬요.

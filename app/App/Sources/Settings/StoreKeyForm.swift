@@ -1,0 +1,106 @@
+import PDDApi
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// App Store Connect에서 만든 열쇠를 이은 Mac에 맡겨요.
+struct StoreKeyForm: View {
+  private enum Kind {
+    case read
+    case connect
+  }
+
+  let feed: Feed<ReleaseSetting>
+  let client: Client
+  @State private var form: Components.Schemas.StoreKeyFormDto = .init(
+    issuer: "",
+    key: "",
+    secret: "",
+  )
+  @State private var isPicking = false
+  @State private var errand: Errand<Kind> = .init()
+  @Environment(\.dismiss) private var dismiss
+
+  private var isBusy: Bool {
+    errand.running != nil
+  }
+
+  private var isReady: Bool {
+    [form.issuer, form.key, form.secret].allSatisfy { !$0.isBlank }
+  }
+
+  var body: some View {
+    SheetForm(width: 460, padding: 24) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("App Store Connect 잇기").font(.title2.weight(.semibold))
+        Text("‘사용자 및 액세스’의 ‘통합’에서 관리 권한으로 팀 키를 만들고 .p8 파일을 받아요. 파일은 이 프로젝트에 이은 Mac에만 둬요.")
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        if let page = URL(string: "https://appstoreconnect.apple.com/access/integrations/api") {
+          Link("App Store Connect 열기", destination: page)
+        }
+      }
+      Group {
+        TextField("Issuer ID", text: $form.issuer).fieldBox()
+        HStack(spacing: 10) {
+          Button(form.secret.isEmpty ? ".p8 파일 고르기" : "다른 파일 고르기") { isPicking = true }
+          if !form.secret.isEmpty {
+            Label("파일을 읽었어요", systemImage: "checkmark").foregroundStyle(Theme.passed)
+          }
+        }
+        TextField("키 ID", text: $form.key).fieldBox()
+      }
+      .textFieldStyle(.plain)
+      .autocorrectionDisabled()
+      .disabled(isBusy)
+      RefusalLabel(reason: errand.refusal)
+    } actions: {
+      HStack {
+        Spacer()
+        Button("취소", role: .cancel) { dismiss() }
+          .keyboardShortcut(.cancelAction)
+          .disabled(isBusy)
+        Button { Task { await connect() } } label: { BusyLabel(
+          title: "잇기",
+          isBusy: errand.running == .connect,
+        ) }
+        .buttonStyle(.prominent)
+        .keyboardShortcut(.defaultAction)
+        .disabled(!isReady || isBusy)
+      }
+    }
+    .interactiveDismissDisabled(isBusy)
+    .fileImporter(
+      isPresented: $isPicking,
+      allowedContentTypes: [UTType(filenameExtension: "p8") ?? .data],
+    ) { picked in
+      Task { await read(picked) }
+    }
+  }
+
+  /// 파일의 이름은 `AuthKey_<키 ID>.p8`이라서 키 ID도 함께 채워요.
+  private func read(_ picked: Result<URL, any Error>) async {
+    await errand.run(.read) {
+      let file = try picked.get()
+      let isOpened = file.startAccessingSecurityScopedResource()
+      defer {
+        if isOpened {
+          file.stopAccessingSecurityScopedResource()
+        }
+      }
+      form.secret = try String(contentsOf: file, encoding: .utf8)
+      let name = file.deletingPathExtension().lastPathComponent
+      if name.hasPrefix("AuthKey_") {
+        form.key = String(name.dropFirst("AuthKey_".count))
+      }
+    }
+  }
+
+  private func connect() async {
+    let isDone = await errand.run(.connect) {
+      try await feed.replace(with: client.putReleaseKey(body: .json(form)).ok.body.json)
+    }
+    if isDone {
+      dismiss()
+    }
+  }
+}

@@ -221,6 +221,7 @@ final class WindowDesk {
 
     case .ideas,
          .requests,
+         .release,
          .features,
          .settings:
       project(owner).lastOpened[page] = id

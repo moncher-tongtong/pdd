@@ -1,7 +1,7 @@
 import PDDApi
 import SwiftUI
 
-/// 만들고 합치는 데서 지금 누를 수 있는 버튼 하나예요. 다음으로 나아가는 일만 강조해요.
+/// 만들고 합쳐서 배포하는 데서 지금 누를 수 있는 버튼 하나예요. 다음으로 나아가는 일만 강조해요.
 struct BuildButton: View {
   let request: Request
   let action: BuildDesk.Action?
@@ -29,6 +29,18 @@ struct BuildButton: View {
       }
       .keyboardShortcut(".")
       .help("하던 것은 남아서 이어서 할 수 있어요", keys: "⌘.")
+
+    case .release:
+      Button { Task { await desk.press() } } label: {
+        BusyLabel(title: "배포", isBusy: desk.errand.running == .release)
+      }
+      .buttonStyle(.touch(.prominent))
+      .help("App Store 심사에 내요. 심사 중인 버전이 있으면 끝난 뒤에 모아서 내요")
+
+    case .withdraw:
+      Button { Task { await desk.withdraw() } } label: {
+        BusyLabel(title: "배포에서 빼기", isBusy: desk.errand.running == .withdraw)
+      }
 
     default:
       if request.phase.value1 == .canceling {

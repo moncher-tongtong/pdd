@@ -31,11 +31,18 @@ final class RequestDesk {
 
   @ObservationIgnored private let client: Client
   @ObservationIgnored private let requests: Feed<[RequestGroup]>
+  @ObservationIgnored private let release: Feed<Release>
   @ObservationIgnored private let toaster: Toaster
 
-  init(client: Client, requests: Feed<[RequestGroup]>, toaster: Toaster) {
+  init(
+    client: Client,
+    requests: Feed<[RequestGroup]>,
+    release: Feed<Release>,
+    toaster: Toaster,
+  ) {
     self.client = client
     self.requests = requests
+    self.release = release
     self.toaster = toaster
   }
 
@@ -46,7 +53,12 @@ final class RequestDesk {
   }
 
   func build(of id: Request.ID) -> BuildDesk {
-    let build = builds[id] ?? BuildDesk(id: id, client: client, requests: requests)
+    let build = builds[id] ?? BuildDesk(
+      id: id,
+      client: client,
+      requests: requests,
+      release: release,
+    )
     builds[id] = build
     return build
   }

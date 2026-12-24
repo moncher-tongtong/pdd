@@ -17,6 +17,9 @@ extension WindowDesk {
          .chatStopped: openChat(of: notice.requestId, in: project)
 
     case .prdStopped: openRequest(notice.requestId, showing: .prd, in: project)
+
+    case .released,
+         .releaseStopped: go(to: Spot(page: .release, project: project))
     }
   }
 
@@ -27,6 +30,8 @@ extension WindowDesk {
     case .answered,
          .chatStopped: showsChat(about: notice)
     case .prdStopped: hasOpened(notice) && project.requestDesk.section == .prd
+    case .released,
+         .releaseStopped: trail.current == Spot(page: .release, project: notice.project.id)
     }
   }
 

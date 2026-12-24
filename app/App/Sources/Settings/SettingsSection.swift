@@ -10,6 +10,7 @@ enum SettingsSection: Hashable, Identifiable {
   case roles
   case deciders
   case agent
+  case release
   case workspace
   case members
   /// 관리하는 조직이 여럿일 수 있어서 그 조직의 id를 들고 있어요.
@@ -34,7 +35,7 @@ enum SettingsSection: Hashable, Identifiable {
       ("나", [.account, .appearance, .notices]),
       (
         directory.project(project)?.name ?? "",
-        [.project, .people, .roles, .deciders, .agent],
+        [.project, .people, .roles, .deciders, .agent, .release],
       ),
     ]
     if let workspace = directory.workspace(of: project), !workspace.guest {
@@ -56,6 +57,7 @@ enum SettingsSection: Hashable, Identifiable {
     case .roles: "역할"
     case .deciders: "누가 결정하나요"
     case .agent: "에이전트"
+    case .release: "배포"
     case .workspace: "워크스페이스"
     case .members: "구성원"
     case .organization: "조직"
@@ -73,6 +75,7 @@ enum SettingsSection: Hashable, Identifiable {
     case .roles: "tag"
     case .deciders: "checkmark.seal"
     case .agent: "sparkles"
+    case .release: "paperplane"
     case .workspace: "square.stack"
     case .members: "person.text.rectangle"
     case .organization: "building.2"

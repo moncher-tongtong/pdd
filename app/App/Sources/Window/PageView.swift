@@ -19,6 +19,7 @@ struct PageView: View {
     case .decisions: DecisionsScreen(window: window, opened: spot.decision)
     case .ideas: IdeasScreen(window: window, project: project, opened: spot.item)
     case .requests: RequestsScreen(window: window, project: project, opened: spot.item)
+    case .release: ReleaseScreen(window: window, project: project)
     case .features: FeaturesScreen(window: window, project: project, productId: spot.item)
     case .map: MapScreen(window: window, project: project)
     case .settings: SettingsScreen(

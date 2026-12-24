@@ -23,6 +23,7 @@ struct Sidebar: View {
           decisions
           PageRow(page: .ideas, window: window)
           PageRow(page: .requests, window: window)
+          PageRow(page: .release, window: window)
           SidebarHeading(title: "제품")
           ProductPages(window: window, project: project)
         }

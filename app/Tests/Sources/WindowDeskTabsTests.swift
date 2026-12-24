@@ -42,6 +42,19 @@ struct WindowDeskTabsTests {
   }
 
   @Test
+  func `배포는 PRD 탭에서 바꿔 보고, 연 PRD에서 뒤로 가면 목록이 보여요`() async throws {
+    let window = try await window()
+    window.arrange(.tabs)
+    window.go(to: .release)
+    #expect(window.tab == .page(.requests))
+    #expect(window.root(of: .requests) == Spot(page: .release))
+    window.open("r", on: .requests)
+    #expect(window.path(in: .requests) == [Spot(page: .requests, item: "r")])
+    window.pop(to: [], in: .requests)
+    #expect(window.trail.current == Spot(page: .requests))
+  }
+
+  @Test
   func `다른 자리로 보내면 탭과 화면이 함께 옮겨 가요`() async throws {
     let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     window.arrange(.tabs)

@@ -83,7 +83,28 @@ struct BuildDeskTests {
   }
 
   @Test
-  func `만들고 합치는 것과 상관없는 일은 버튼으로 내놓지 않아요`() {
+  func `배포를 누르거나 빼면 배포 화면에도 바로 보이고, 받지 않으면 까닭을 남겨요`() async throws {
+    let project = ProjectDesk(fake)
+    let desk = project.requestDesk.build(of: "a")
+    let waiting = Release(
+      queue: [.init(requestId: "a", label: "인사말 바꾸기", at: 0)],
+      past: [],
+    )
+    try fake.answer("postRelease", of: "a", status: 201, with: waiting)
+    try fake.answer("getStatuses", with: [
+      RequestGroup.fixture([.fixture(phase: .merged, actions: [.withdraw, .deploy])])
+    ])
+    await desk.press()
+    #expect(project.release.value == waiting)
+    #expect(try desk.action(on: #require(project.request("a")))?.kind.value1 == .withdraw)
+
+    try fake.refuse("deleteRelease", status: 404, because: "배포를 기다리는 기능이 아니에요.")
+    await desk.withdraw()
+    #expect(desk.errand.refusal(of: .withdraw) == "배포를 기다리는 기능이 아니에요.")
+  }
+
+  @Test
+  func `만들고 합쳐서 배포하는 것과 상관없는 일은 버튼으로 내놓지 않아요`() {
     let desk = ProjectDesk(fake).requestDesk.build(of: "a")
     #expect(desk.action(on: .fixture(phase: .built, actions: [.merge, .edit, .deploy]))?.kind
       .value1 == .merge)

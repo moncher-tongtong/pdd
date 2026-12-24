@@ -5,7 +5,8 @@ extension WindowDesk {
     case .decisions: desk.current.map { _ in desk.panel }
     case .ideas: trail.current.item.map { _ in project.ideaDesk.panel }
     case .requests: openedRequestDesk?.panel
-    case .features,
+    case .release,
+         .features,
          .map,
          .settings: nil
     }
@@ -22,6 +23,7 @@ extension WindowDesk {
     case .requests: trail.current.item.map(project.chat)
     case .features,
          .ideas,
+         .release,
          .map,
          .settings: nil
     }

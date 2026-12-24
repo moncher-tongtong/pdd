@@ -5,6 +5,7 @@ typealias Idea = Components.Schemas.IdeaDto
 typealias IdeaGroup = Components.Schemas.IdeaGroupDto
 typealias Request = Components.Schemas.RequestStatusDto
 typealias RequestGroup = Components.Schemas.StatusGroupDto
+typealias Release = Components.Schemas.ReleaseDto
 typealias Team = Components.Schemas.TeamDto
 /// 아이디어나 작업이 붙은 기능 맵의 자리예요.
 typealias MapPlace = Components.Schemas.NamedMapPlaceDto
@@ -22,6 +23,7 @@ final class ProjectDesk {
   let requestDesk: RequestDesk
   let ideas: Feed<[IdeaGroup]>
   let requests: Feed<[RequestGroup]>
+  let release: Feed<Release>
   let plans: Feed<[PlacePlan]>
   let team: Feed<Team>
   let mute: MuteDesk
@@ -39,8 +41,11 @@ final class ProjectDesk {
     live = ProjectLive(live: session.live, project: id)
     map = MapDesk(client: client)
     ideas = Feed([.idea, .prd, .task, .team]) { try await client.getIdeas().ok.body.json }
-    requests = Feed([.request, .prd, .task, .build, .chat, .team]) {
+    requests = Feed([.request, .prd, .task, .build, .release, .chat, .team]) {
       try await client.getStatuses().ok.body.json
+    }
+    release = Feed([.release, .build, .request, .team]) {
+      try await client.getRelease().ok.body.json
     }
     plans = Feed([.idea, .request, .prd, .task, .build]) {
       try await client.getPlans().ok.body.json
@@ -49,7 +54,12 @@ final class ProjectDesk {
     mute = MuteDesk(id, of: session)
     lifecycle = LifecycleDesk(id, of: session)
     ideaDesk = IdeaDesk(client: client, project: id, ideas: ideas, toaster: toaster)
-    requestDesk = RequestDesk(client: client, requests: requests, toaster: toaster)
+    requestDesk = RequestDesk(
+      client: client,
+      requests: requests,
+      release: release,
+      toaster: toaster,
+    )
   }
 
   /// 이 프로젝트의 자리예요.
@@ -78,8 +88,9 @@ final class ProjectDesk {
     async let map: Void = map.feed.follow(live)
     async let ideas: Void = ideas.follow(live)
     async let requests: Void = requests.follow(live)
+    async let release: Void = release.follow(live)
     async let plans: Void = plans.follow(live)
     async let team: Void = team.follow(live)
-    _ = await (map, ideas, requests, plans, team)
+    _ = await (map, ideas, requests, release, plans, team)
   }
 }

@@ -33,6 +33,7 @@ struct ProjectRows: View {
         Group {
           PageRow(page: .ideas, window: window)
           PageRow(page: .requests, window: window)
+          PageRow(page: .release, window: window)
           ProductPages(window: window, project: desk)
         }
         .padding(.leading, 16)

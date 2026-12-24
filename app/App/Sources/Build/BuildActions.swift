@@ -1,7 +1,7 @@
 import PDDApi
 import SwiftUI
 
-/// 지금 만들거나 합치거나 취소할 수 있으면 그 버튼이에요. 도는 동안에는 얼마나 지났는지도 보여 줘요.
+/// 지금 만들거나 합치거나 배포하거나 취소할 수 있으면 그 버튼이에요. 도는 동안에는 얼마나 지났는지도 보여 줘요.
 struct BuildActions: View {
   enum Place {
     /// 본문 위의 줄이에요.

@@ -1,0 +1,115 @@
+import PDDApi
+import SwiftUI
+
+/// 합친 기능이 App Store에 나가기까지예요. 심사하는 버전과 기다리는 기능, 나간 버전을 보여 줘요.
+struct ReleaseScreen: View {
+  let window: WindowDesk
+  let project: ProjectDesk
+
+  /// 합쳤지만 아직 배포를 누르지 않은 기능이에요.
+  private var ready: [Request] {
+    (project.requests.value ?? []).flatMap(\.requests).filter { $0.action(.release) != nil }
+  }
+
+  var body: some View {
+    Group {
+      if let release = project.release.value {
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 28) { sections(of: release) }
+            .readingColumn()
+        }
+      } else {
+        FeedNotice(problem: project.release.problem)
+      }
+    }
+    .navigationTitle(Page.release.title)
+    .toolbar {
+      ToolbarItem {
+        Button("배포 설정", systemImage: Page.settings.symbol, action: openSettings)
+      }
+    }
+  }
+
+  @ContentBuilder
+  private func sections(of release: Release) -> some View {
+    if let blocked = release.blocked {
+      SettingsCard {
+        SettingsRow(title: "아직 배포할 수 없어요", guide: blocked) {
+          Button("배포 설정", action: openSettings)
+        }
+      }
+    }
+    if let current = release.current?.value1 {
+      ReleaseSection(title: "하고 있는 배포") {
+        CurrentRelease(release: current, project: project)
+        features(current.features)
+      }
+    }
+    queue(of: release)
+    let ready = ready
+    if !ready.isEmpty {
+      ReleaseSection(title: "아직 배포하지 않은 기능", note: "먼저 합친 기능은 누르지 않아도 함께 나가요.") {
+        ForEach(ready) { request in
+          ReleaseRow(
+            label: request.label,
+            action: .release,
+            blocked: request.action(.release)?.blocked,
+            // 모두 같은 까닭으로 막혔으면 위에 한 번만 적어요.
+            showsBlocked: release.blocked == nil,
+            desk: project.requestDesk.build(of: request.id),
+          ) { open(request.id) }
+        }
+      }
+    } else if release.current == nil, release.queue.isEmpty {
+      ContentUnavailableView(
+        "배포할 기능이 없어요",
+        systemImage: Page.release.symbol,
+        description: Text("PRD를 구현해서 main에 합치면 여기에서 배포할 수 있어요."),
+      )
+    }
+    ForEach(release.past, id: \.version) { past in
+      ReleaseSection(
+        title: "\(past.version) 버전",
+        note: Date(timeIntervalSince1970: past.at).formatted(date: .long, time: .shortened),
+      ) { features(past.features) }
+    }
+    if let store = release.store?.value1 {
+      StoreState(store: store)
+    }
+  }
+
+  @ContentBuilder
+  private func queue(of release: Release) -> some View {
+    if !release.queue.isEmpty {
+      ReleaseSection(title: "다음 배포", note: release.queueNote) {
+        ForEach(release.queue, id: \.requestId) { feature in
+          ReleaseRow(
+            label: feature.label,
+            action: .withdraw,
+            blocked: feature.locked,
+            desk: project.requestDesk.build(of: feature.requestId),
+          ) { open(feature.requestId) }
+        }
+      }
+    }
+  }
+
+  private func features(_ features: [Components.Schemas.ReleasedFeatureDto]) -> some View {
+    ForEach(features, id: \.requestId) { feature in
+      ReleaseLine(label: feature.label) { open(feature.requestId) } tail: {
+        if feature.carried {
+          Text("함께 나가요").font(.callout).foregroundStyle(.secondary)
+            .help("배포를 누르지 않았지만 먼저 합쳐 둬서 같은 버전에 들어 있어요")
+        }
+      }
+    }
+  }
+
+  private func open(_ request: Request.ID) {
+    window.open(request, on: .requests, in: project.live.project)
+  }
+
+  private func openSettings() {
+    window.open(SettingsSection.release.id, on: .settings, in: project.live.project)
+  }
+}

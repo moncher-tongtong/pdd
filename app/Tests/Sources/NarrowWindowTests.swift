@@ -41,6 +41,10 @@ struct NarrowWindowTests {
     },
     Scene("구현 과정", asks: ["getBuild", "getBuildSteps"]) { $0.openRequest("a", showing: .steps) },
     Scene("변경", asks: ["getBuild", "getBuildChanges"]) { $0.openRequest("a", showing: .changes) },
+    Scene("배포") {
+      $0.project.release.replace(with: release)
+      $0.go(to: .release)
+    },
     Scene("기능") { $0.go(to: .features) },
     Scene("기능 맵") { $0.open("a", on: .map) },
   ] + sections.map { section in
@@ -57,11 +61,36 @@ struct NarrowWindowTests {
 
   private nonisolated static let asks: [SettingsSection: String] = [
     .people: "getPeople",
+    .release: "getReleaseSetting",
     .workspace: "getWorkspace",
     .members: "getWorkspace",
     .organization("maker"): "getOrganization",
     .everyone("maker"): "getOrganization",
   ]
+
+  private nonisolated static let release: Release = .init(
+    current: .init(value1: .init(
+      version: "1.3.0",
+      text: "스토어에 적은 정보가 반려됐어요. App Store Connect에서 고친 뒤 다시 제출해요.",
+      stuck: true,
+      since: 0,
+      features: [.init(requestId: "a", label: "인사말의 글자 크기를 세 가지 가운데 고르기", carried: true)],
+      locked: "함께 나가는 기능의 참여자와 관리자만 다시 제출할 수 있어요.",
+    )),
+    queue: [.init(
+      requestId: "b",
+      label: "인사말의 글자 크기를 세 가지 가운데 고르기",
+      at: 0,
+      locked: "참여자만 뺄 수 있어요.",
+    )],
+    queueNote: "멈춘 1.3.0 버전을 다시 제출할 때 함께 내요.",
+    past: [.init(version: "1.2.0", at: 0, features: [])],
+    store: .init(value1: .init(
+      at: 0,
+      text: "1.3.0 정보 반려됨",
+      problem: "App Store Connect에 닿지 못했어요.",
+    )),
+  )
 
   private nonisolated static let prd: RequestPrd = .init(
     state: .init(value1: .open),
@@ -163,6 +192,14 @@ struct NarrowWindowTests {
     try fake.answer("getDirectory", with: Directory.organized)
     try fake.answer("getWorkspace", with: Workspace.crowded)
     try fake.answer("getOrganization", with: Organization.crowded)
+    try fake.answer("getReleaseSetting", with: ReleaseSetting(
+      issuer: "69a6de70-0000-47e3-e053-5b8c7c11a4d1",
+      key: "ABCDE12345",
+      app: .init(value1: .init(id: "1", name: "인사말을 골라 보내는 앱")),
+      notes: "쓰기 편하게 다듬었어요.",
+      exempt: true,
+      apps: [.init(id: "1", name: "인사말을 골라 보내는 앱")],
+    ))
     try fake.answer("getPeople", with: TeamPeople(
       people: [
         .init(

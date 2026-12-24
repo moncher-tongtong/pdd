@@ -46,6 +46,8 @@ struct SettingsPane: View {
 
         case .agent: AgentSettings(project: project)
 
+        case .release: ReleaseSettings(project: project)
+
         case .workspace: inWorkspace { WorkspaceNameSettings(workspace: $0, desk: $1) }
 
         case .members: inWorkspace { MembersSettings(workspace: $0, desk: $1) }
