@@ -36,6 +36,18 @@ struct WorkspaceTests {
   }
 
   @Test
+  func `결정할 일을 다시 고르면 끝난 결정을 떠나 내 차례의 맨 위를 봐요`() async throws {
+    let workspace = try await workspace([
+      .fixture(id: "closed", state: .approved),
+      .fixture(id: "a"),
+    ])
+    workspace.open("closed", on: .decisions)
+    workspace.choose(.decisions)
+    #expect(workspace.desk.tab == .mine)
+    #expect(workspace.desk.selection == "a")
+  }
+
+  @Test
   func `물음의 말로 결정을 찾아요`() async throws {
     let ask = Decision.Ask(id: "ask", question: "몇 번부터 바꿀까요?", why: "", suggestion: "5번")
     let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b", ask: ask)])

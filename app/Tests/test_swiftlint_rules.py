@@ -11,6 +11,8 @@ CONFIGS = [REPOSITORY / "template/swift/dot-swiftlint.yml", REPOSITORY / "app/sw
 
 CAUGHT = [
     ("fixed_font_size", "Row.swift", "let a = Text(title).font(.system(size: 12, weight: .bold))"),
+    ("focus_on_appear", "Row.swift", "let a = b.onAppear { isFocused = true }"),
+    ("focus_on_appear", "Row.swift", "let a = b.task(id: c) { focused = .label }"),
     ("hidden_dialog_title", "Row.swift", 'let a = b.confirmationDialog("지울까요?", isPresented: $c) {}'),
     ("pale_main_button", "Row.swift", "let a = Button(title) {}.buttonStyle(.touch(.borderedProminent))"),
     ("small_touch_target", "Row.swift", "let a = Button(title) {}.buttonStyle(.plain)"),
@@ -21,6 +23,7 @@ CAUGHT = [
 ALLOWED = [
     ("fixed_font_size", "Row.swift", "let a = Text(title).font(.system(size: size))"),
     ("fixed_font_size", "Font+Card.swift", "let a = Font.system(size: 13)"),
+    ("focus_on_appear", "Row.swift", "let a = b.onPlaced { isFocused = true }"),
     (
         "hidden_dialog_title",
         "Row.swift",

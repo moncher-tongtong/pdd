@@ -48,7 +48,7 @@ struct CommandPalette: View {
         .gesture(TapGesture().onEnded { workspace.showsCommands = false })
     }
     .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
-    .onAppear { isFocused = true }
+    .onPlaced { isFocused = true }
     .onChange(of: text) { highlighted = nil }
   }
 

@@ -40,7 +40,7 @@ struct GiveBackForm: View {
       send(reason)
       return .handled
     }
-    .onAppear { isFocused = true }
+    .onPlaced { isFocused = true }
   }
 
   private var prompt: String {

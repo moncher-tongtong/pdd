@@ -24,7 +24,7 @@ struct GoMenu: Commands {
         .disabled(workspace?.trail.canGoForward != true)
       Divider()
       ForEach(Page.numbered, id: \.page) { page, number in
-        Button(page.title) { workspace?.go(to: page) }
+        Button(page.title) { workspace?.choose(page) }
           .keyboardShortcut(KeyEquivalent(number))
           .disabled(workspace == nil)
       }

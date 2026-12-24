@@ -23,13 +23,14 @@ final class Projects {
       }
   }
 
-  /// 앱을 켜고 처음 여는 창에서는 마지막에 보던 프로젝트로 돌아가요.
+  /// 앱을 켜고 처음 여는 창에서는 마지막에 보던 프로젝트로 돌아가요. 맥이 되살린 창이 있으면 그 창이 처음이라서 돌려줄 것이 없어요.
   func resumed() -> Project? {
     defer { hasResumed = true }
     return hasResumed ? nil : recent.first
   }
 
   func remember(_ project: Project) {
+    hasResumed = true
     keep([project] + recent.filter { $0 != project })
   }
 

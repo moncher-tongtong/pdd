@@ -127,6 +127,14 @@ final class Workspace {
     }
   }
 
+  /// 갈 화면을 사람이 골랐을 때 불러요. 이미 보고 있으면 연 것을 닫고 처음으로 돌아가요.
+  func choose(_ page: Page) {
+    if page == .decisions, self.page == page {
+      desk.open(.mine)
+    }
+    go(to: page)
+  }
+
   func go(to page: Page) {
     go(to: Spot(page: page))
   }

@@ -59,6 +59,10 @@ jobs:
         working-directory: app
         run: mise run test
 
+      - name: 앱이 꺼졌으면 꺼진 자리를 보여 줘요
+        if: failure()
+        run: python3 app/Tests/crash_places.py
+
       - name: iPhone과 iPad용으로 빌드해요
         working-directory: app
         run: mise run ios

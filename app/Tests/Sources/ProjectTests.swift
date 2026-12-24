@@ -37,8 +37,19 @@ struct ProjectTests {
     projects.remember(Project(folder: URL(filePath: "/tmp/Other")))
     projects.remember(Project(folder: URL(filePath: "/tmp/Shop/")))
     #expect(Projects(defaults: defaults).recent.map(\.name) == ["Shop", "Other"])
-    #expect(projects.resumed() == shop)
-    #expect(projects.resumed() == nil)
+  }
+
+  @Test
+  func `처음 여는 창만 마지막에 보던 프로젝트로 돌아가고 되살린 창이 있으면 돌아가지 않아요`() {
+    defer { defaults.removePersistentDomain(forName: name) }
+    let shop = Project(folder: URL(filePath: "/tmp/Shop"))
+    Projects(defaults: defaults).remember(shop)
+    let launched = Projects(defaults: defaults)
+    #expect(launched.resumed() == shop)
+    #expect(launched.resumed() == nil)
+    let restored = Projects(defaults: defaults)
+    restored.remember(shop)
+    #expect(restored.resumed() == nil)
   }
 
   @Test
