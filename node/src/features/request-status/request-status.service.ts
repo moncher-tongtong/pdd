@@ -56,10 +56,6 @@ export class RequestStatusService {
       .toSorted((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
   }
 
-  find(id: string): RequestStatusResponse {
-    return this.told(this.featureRequestService.find(id), this.teamService.find());
-  }
-
   private told(request: FeatureRequest, team: TeamResponse): RequestStatusResponse {
     const { id, author, participants } = request;
     const build = this.requestBuildService.find(id);

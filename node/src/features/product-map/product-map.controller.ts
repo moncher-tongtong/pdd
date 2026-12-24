@@ -1,8 +1,5 @@
-import { Controller, Get, Sse, UseGuards } from '@nestjs/common';
-import type { MessageEvent } from '@nestjs/common';
-import { ApiExcludeEndpoint, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { map } from 'rxjs';
-import type { Observable } from 'rxjs';
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
 import { ChartedDto } from './dto/product-map.dto.js';
 import type { ProductMapResponse } from './interfaces/product-map-response.interface.js';
@@ -23,13 +20,5 @@ export class ProductMapController {
   @ApiOkResponse({ type: ChartedDto })
   getMap(): ProductMapResponse {
     return this.productMapService.charted();
-  }
-
-  /** GET /api/events 로 제품 맵이 바뀔 때마다 알려요. */
-  // 알리는 흐름이라 요청과 응답으로 적을 수 없어서 OpenAPI에서는 빼요.
-  @Sse('events')
-  @ApiExcludeEndpoint()
-  streamChanges(): Observable<MessageEvent> {
-    return this.productMapService.changes.pipe(map(() => ({ data: 'changed' })));
   }
 }

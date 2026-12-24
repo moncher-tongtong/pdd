@@ -104,11 +104,10 @@ class HookTests(unittest.TestCase):
 
     def test_Write로_새_파일을_쓰면_주석을_말해요(self):
         text = HEADER + "// 설명\nconst a = 1;\n"
-        for suffix in (".ts", ".tsx"):
-            path = self.write(suffix, text)
-            done = self.run_hook({"tool_name": "Write", "tool_input": {"file_path": path, "content": text}})
-            self.assertEqual(done.returncode, 2)
-            self.assertIn("새 주석 1줄(3행)", done.stderr)
+        path = self.write(".ts", text)
+        done = self.run_hook({"tool_name": "Write", "tool_input": {"file_path": path, "content": text}})
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("새 주석 1줄(3행)", done.stderr)
 
     def test_Write로_같은_내용을_다시_쓰면_조용해요(self):
         text = HEADER + "// 설명\nconst a = 1;\n"

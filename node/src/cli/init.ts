@@ -48,6 +48,6 @@ export async function init(args: string[]): Promise<number> {
     console.log(values.install ? '여기서 멈췄어요. 고친 뒤에 이어서 돌려요.' : '이어서 돌려요.');
     for (const command of left) console.log(`  ${command.join(' ')}`);
   }
-  console.log('다 되면 `pdd start`로 Xcode 워크스페이스와 맵을 열어요.');
+  console.log('다 되면 `pdd start`로 Xcode 워크스페이스를 열어요.');
   return values.install && left.length ? 1 : 0;
 }

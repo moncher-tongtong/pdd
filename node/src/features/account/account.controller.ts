@@ -132,5 +132,5 @@ export class AccountController {
 /** 부르는 쪽이 적는 `X-Forwarded-For`는 꾸밀 수 있어서 보지 않아요. */
 const addressOf = ({ socket }: Request): string => socket.remoteAddress ?? '';
 
-/** 화면의 스크립트가 읽지 못하고, 다른 웹사이트에서 부를 때는 실리지 않는 쿠키예요. */
+/** 웹사이트가 시켜서 부를 때는 실리지 않는 쿠키예요. */
 const cookie = ({ secure }: Request): CookieOptions => ({ httpOnly: true, sameSite: 'strict', secure });

@@ -104,13 +104,13 @@ describe('서버', () => {
     await other.close();
   });
 
-  it('다른 웹사이트가 시킨 대화는 받지 않아요', async () => {
+  it('웹사이트가 시킨 대화는 받지 않아요', async () => {
     const reply = (headers: Record<string, string>) =>
       request(app.getHttpServer()).post('/api/requests/none/chat/reply').set(headers);
     await reply({ Origin: 'https://evil.example' }).expect(403);
     await reply({ Host: 'evil.example' }).expect(401);
-    await reply({ Origin: 'http://localhost:5173' }).expect(403);
-    await reply({ Origin: 'http://localhost:5173', Host: 'localhost:5173' }).expect(404);
+    await reply({ Origin: 'http://localhost:3000', Host: 'localhost:3000' }).expect(403);
+    await reply({ Host: 'localhost:3000' }).expect(404);
     const rewrite = request(app.getHttpServer()).post('/api/requests/none/prd');
     await rewrite.set({ Origin: 'https://evil.example' }).expect(403);
     const scan = request(app.getHttpServer()).put('/api/structure').send(split().structure);
@@ -128,7 +128,7 @@ describe('서버', () => {
 
     const open = ['/api/session', '/api/account', '/api/definition', '/api/structure'];
     const guarded = Object.entries(describeApi(app).paths).filter(([path]) => !open.includes(path));
-    for (const [path, methods] of [...guarded, ['/api/events', { get: {} }] as const])
+    for (const [path, methods] of guarded)
       for (const method of Object.keys(methods) as ('get' | 'post' | 'put' | 'delete')[])
         await request(server)[method](path).expect(401);
     await request(server).put('/api/structure').send(split().structure).expect(204);
@@ -162,10 +162,8 @@ describe('서버', () => {
         '/api/ideas/{id}/participants/me',
         '/api/ideas/{id}/summary',
         '/api/ideas/{id}/confirmation',
-        '/api/requests',
         '/api/requests/{id}',
         '/api/requests/statuses',
-        '/api/requests/{id}/status',
         '/api/live',
         '/api/requests/direct',
         '/api/requests/direct/{id}/participants/me',

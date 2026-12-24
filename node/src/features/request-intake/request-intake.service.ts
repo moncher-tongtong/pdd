@@ -25,14 +25,6 @@ export class RequestIntakeService {
     private readonly teamService: TeamService,
   ) {}
 
-  /** 바로 시작한 작업을 나중에 시작한 것부터 돌려줘요. */
-  list(): DirectWorkResponse[] {
-    return this.featureRequestService
-      .list()
-      .filter(({ direct }) => direct)
-      .map((request) => this.told(request));
-  }
-
   /** 에이전트가 먼저 묻게 해요. 시작한 사람은 참여자가 돼요. */
   start(form: unknown): DirectWorkResponse {
     const filled = tidied(form);
