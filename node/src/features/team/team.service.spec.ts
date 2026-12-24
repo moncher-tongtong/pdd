@@ -45,8 +45,26 @@ describe('팀', () => {
     expect(team.find().ideaQuorum).toBe(1);
     expect(() => team.editIdeaQuorum({ count: 2 })).toThrow('사람이 1명이에요');
     const minji = team.addMember({ name: '민지', roles: [] }).members[1].id;
-    expect(team.editIdeaQuorum({ count: 2 }).ideaQuorum).toBe(2);
-    expect(() => team.removeMember(minji)).toThrow('사람이 1명이에요');
+    expect(team.editIdeaQuorum({ count: 2 })).toMatchObject({ ideaQuorum: 2, short: [] });
+    expect(team.removeMember(minji)).toMatchObject({
+      ideaQuorum: 2,
+      short: ['컨펌하려면 참여자 2명이 모여야 하는데 사람이 1명이에요.'],
+    });
+  });
+
+  it('결정할 사람이 모자라도 사람을 빼고, 모자란 곳을 하나씩 채우게 해요', () => {
+    const team = started();
+    const developer = team.addRole({ label: '개발' }).roles[1].id;
+    const legal = team.addRole({ label: '법무' }).roles[2].id;
+    const minji = team.addMember({ name: '민지', roles: [developer, legal] }).members[1].id;
+    for (const role of [developer, legal]) {
+      team.addPolicy({ label: role, when: '언제나', needs: [{ role, count: 1 }] });
+    }
+    const missing = (label: string): string => `${label} 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.`;
+    expect(team.removeMember(minji).short).toEqual([missing('개발'), missing('법무')]);
+    expect(team.addMember({ name: '하린', roles: [developer] }).short).toEqual([missing('법무')]);
+    const needs = [{ role: legal, count: 2 }];
+    expect(() => team.addPolicy({ label: '계약', when: '언제나', needs })).toThrow('법무 역할은 2명이');
   });
 
   it('결정할 사람이 모자라게 바꾸지 않아요', () => {

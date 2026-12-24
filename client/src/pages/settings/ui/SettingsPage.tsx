@@ -13,6 +13,11 @@ export function SettingsPage() {
       {team && (
         <>
           {team.locked && <p className="fm-muted">{team.locked}</p>}
+          {team.short.map((shortage) => (
+            <p key={shortage} role="alert">
+              {shortage}
+            </p>
+          ))}
           <fieldset className="team-form" disabled={Boolean(team.locked)}>
             <Members team={team} />
             <Roles team={team} />
