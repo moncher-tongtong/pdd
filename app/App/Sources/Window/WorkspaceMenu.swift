@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 보고 있는 워크스페이스의 이름이에요. 누르면 다른 워크스페이스를 열거나, 둘러보거나 초대받아서 들어가요.
+/// 보고 있는 워크스페이스의 이름이에요. 누르면 조직마다 묶은 다른 워크스페이스를 열거나, 새로 만들거나 초대받아서 들어가요.
 struct WorkspaceMenu: View {
   let session: Session
   let window: WindowDesk
@@ -9,16 +9,20 @@ struct WorkspaceMenu: View {
 
   var body: some View {
     Menu {
-      let directory = session.directory.value
-      Section(directory?.organization?.value1.title ?? "워크스페이스") {
-        ForEach(directory?.workspaces ?? [], id: \.id) { workspace in
-          let isCurrent = workspace.id == window.workspace.id
-          let waiting = session.notices.waiting(in: workspace.id)
-          Button { open(workspace, from: window) } label: {
-            Label(workspace.title, systemImage: isCurrent ? "checkmark" : "square.stack")
-            if !isCurrent, waiting > 0 {
-              Text("결정할 일 \(waiting)개")
+      ForEach(session.directory.value?.organizations ?? [], id: \.id) { organization in
+        Section(organization.title) {
+          ForEach(organization.workspaces, id: \.id) { workspace in
+            let isCurrent = workspace.id == window.workspace.id
+            let waiting = session.notices.waiting(in: workspace.id)
+            Button { open(workspace, from: window) } label: {
+              Label(workspace.title, systemImage: isCurrent ? "checkmark" : "square.stack")
+              if !isCurrent, waiting > 0 {
+                Text("결정할 일 \(waiting)개")
+              }
             }
+          }
+          if organization.manages {
+            Button("워크스페이스 만들기…") { window.placeSheet = .newWorkspace(organization) }
           }
         }
       }
@@ -26,9 +30,7 @@ struct WorkspaceMenu: View {
       if window.workspace.browsable {
         Button("프로젝트 둘러보기…") { window.placeSheet = .browser }
       }
-      if let newWorkspace = session.directory.value?.newWorkspace?.value1 {
-        Button("워크스페이스 만들기…") { window.placeSheet = .newWorkspace(newWorkspace) }
-      }
+      Button("조직 만들기…") { window.placeSheet = .newOrganization }
       Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
     } label: {
       HStack(spacing: 6) {

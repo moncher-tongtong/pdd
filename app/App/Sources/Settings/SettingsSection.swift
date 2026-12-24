@@ -1,7 +1,7 @@
 import PDDServerApi
 
 /// 설정에서 고르는 묶음이에요.
-enum SettingsSection: String {
+enum SettingsSection: Hashable, Identifiable {
   case account
   case appearance
   case notices
@@ -12,10 +12,20 @@ enum SettingsSection: String {
   case agent
   case workspace
   case members
-  case organization
-  case everyone
+  /// 관리하는 조직이 여럿일 수 있어서 그 조직의 id를 들고 있어요.
+  case organization(String)
+  case everyone(String)
 
-  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 다룰 수 있는 사람에게만 있어요.
+  /// 창이 보는 자리에 적어 두는 이름이에요.
+  var id: String {
+    switch self {
+    case .organization(let id): "organization \(id)"
+    case .everyone(let id): "everyone \(id)"
+    default: "\(self)"
+    }
+  }
+
+  /// 왼쪽 목록에 나누어 보여 줄 차례예요. 손님은 워크스페이스에 없어서 그 묶음이 없고, 조직은 관리하는 것만 있어요.
   static func groups(
     of project: String,
     in directory: Directory,
@@ -30,8 +40,8 @@ enum SettingsSection: String {
     if let workspace = directory.workspace(of: project), !workspace.guest {
       groups.append((workspace.title, [.workspace, .members]))
     }
-    if let organization = directory.organization?.value1, organization.id != nil {
-      groups.append((organization.title, [.organization, .everyone]))
+    groups += directory.organizations.filter(\.manages).map {
+      ($0.title, [.organization($0.id), .everyone($0.id)])
     }
     return groups
   }

@@ -2,16 +2,9 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue, SQLOutputValue, StatementSync } from 'node:sqlite';
-import { Subject } from 'rxjs';
-
-/** 적는 말에서 바뀌는 표의 이름을 읽어요. */
-const WRITES = /^\s*(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+(\w+)/;
 
 /** 저장소들이 함께 쓰는 파일이에요. */
 export abstract class SqliteDatabase {
-  /** 적을 때마다 그 표의 이름을 알려요. */
-  readonly writes = new Subject<string>();
-
   private readonly connection: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
   private isClosed = false;
@@ -22,13 +15,10 @@ export abstract class SqliteDatabase {
 
   run(sql: string, ...values: SQLInputValue[]): void {
     this.statement(sql).run(...values);
-    this.tell(sql);
   }
 
   all(sql: string, ...values: SQLInputValue[]): Record<string, SQLOutputValue>[] {
-    const rows = this.statement(sql).all(...values);
-    this.tell(sql);
-    return rows;
+    return this.statement(sql).all(...values);
   }
 
   /**
@@ -47,11 +37,6 @@ export abstract class SqliteDatabase {
     this.isClosed = true;
     this.statements.clear();
     if (this.connection.isOpen) this.connection.close();
-  }
-
-  private tell(sql: string): void {
-    const table = WRITES.exec(sql)?.[1];
-    if (table) this.writes.next(table);
   }
 
   private statement(sql: string): StatementSync {

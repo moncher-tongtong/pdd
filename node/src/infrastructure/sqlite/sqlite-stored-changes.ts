@@ -5,7 +5,7 @@ import { StoredChanges } from '../../features/live/interfaces/stored-changes.int
 import type { ProjectDatabase } from './project-database.js';
 import type { SharedDatabase } from './shared-database.js';
 
-/** 프로젝트가 내주지 않는 표는 비워 둬요. 표를 더하고 여기에 적지 않으면 테스트가 실패해요. */
+/** 내주지 않는 표는 비워 둬요. 프로젝트의 표를 더하고 여기에 적지 않으면 테스트가 실패해요. */
 export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   idea: 'idea',
   idea_opinion: 'idea',
@@ -23,26 +23,17 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build_shot: undefined,
   scan: undefined,
   agent_choice: 'team',
-  person: 'team',
-  session: undefined,
-  sign_in: undefined,
-  invite: 'team',
-  organization: undefined,
-  workspace: undefined,
-  workspace_member: 'team',
-  project: 'team',
-  team: 'team',
-  mute: undefined,
 };
 
 export class SqliteStoredChanges extends StoredChanges {
   readonly topics: Observable<Topic>;
 
-  constructor(own: ProjectDatabase, shared: SharedDatabase) {
+  /** 조직의 사람과 프로젝트는 팀의 화면에 함께 나와서, 어느 것이 바뀌었든 `team`으로 알려요. */
+  constructor(own: ProjectDatabase, shared: SharedDatabase, organization: string) {
     super();
-    this.topics = merge(own.writes, shared.writes).pipe(
-      map((table) => TABLE_TOPICS[table]),
-      filter((topic) => topic !== undefined),
-    );
+    this.topics = merge(
+      own.writes.pipe(map((table) => TABLE_TOPICS[table])),
+      shared.changes.pipe(map((changed) => (changed === organization ? 'team' : undefined))),
+    ).pipe(filter((topic) => topic !== undefined));
   }
 }

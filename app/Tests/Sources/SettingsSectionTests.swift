@@ -14,11 +14,14 @@ struct SettingsSectionTests {
   }
 
   @Test
-  func `조직은 워크스페이스 다음에 나오고, 이름만 아는 사람에게는 없어요`() {
-    var directory = Directory.fixture([.fixture()])
-    directory.organization = .init(value1: .init(id: "maker", title: "메이커"))
-    #expect(titles(in: directory) == ["나", "Shop", "민지의 워크스페이스", "메이커"])
-    directory.organization?.value1.id = nil
-    #expect(titles(in: directory) == ["나", "Shop", "민지의 워크스페이스"])
+  func `관리하는 조직마다 묶음이 하나씩 워크스페이스 다음에 나오고, 관리하지 않는 조직은 없어요`() {
+    let directory = Directory(organizations: [
+      .fixture(manages: true, workspaces: [.fixture([.fixture()])]),
+      .fixture(id: "guild", title: "길드", workspaces: [.fixture(id: "b")]),
+      .fixture(id: "lab", title: "연구소", manages: true, workspaces: [.fixture(id: "c")]),
+    ])
+    #expect(titles(in: directory) == ["나", "Shop", "민지의 워크스페이스", "메이커", "연구소"])
+    let sections = SettingsSection.groups(of: "shop", in: directory).flatMap(\.sections)
+    #expect(Set(sections.map(\.id)).count == sections.count)
   }
 }

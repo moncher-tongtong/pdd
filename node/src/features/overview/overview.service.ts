@@ -3,6 +3,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { filter, map, merge, throttleTime } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { DirectoryService } from '../directory/directory.service.js';
+import type { WorkspaceResponse } from '../directory/interfaces/directory-response.interface.js';
 import { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import { TOPIC_MILLISECONDS } from '../live/constants/live.constant.js';
 import { NoticeService } from '../notice/notice.service.js';
@@ -33,7 +34,7 @@ export class OverviewService {
       this.runningProjects.changes.pipe(
         filter(({ project }) => this.directoryService.isInside(project, person)),
       ),
-      this.directoryService.changes.pipe(
+      this.directoryService.changes(person).pipe(
         throttleTime(TOPIC_MILLISECONDS, undefined, { leading: true, trailing: true }),
         map((): OverviewChange => ({ topic: 'directory' })),
       ),
@@ -70,7 +71,7 @@ export class OverviewService {
   async notices(person: string, after?: number): Promise<OverviewNoticesResponse> {
     const cursor = Date.now() / 1000;
     const since = after ?? cursor;
-    const { workspaces } = this.directoryService.find(person);
+    const workspaces = this.workspacesOf(person);
     const projects = workspaces.flatMap(({ id: workspace, showsProjects, projects }) =>
       projects.map(({ id, name }) => ({ id, name, workspace, showsProjects })),
     );
@@ -101,9 +102,13 @@ export class OverviewService {
 
   /** 이 사람이 그 워크스페이스에서 들어간 프로젝트예요. 있는 줄 몰라야 하는 곳은 없는 곳과 똑같이 답해요. */
   private projectsIn(workspace: string, person: string): OverviewProject[] {
-    const known = this.directoryService.find(person).workspaces.find(({ id }) => id === workspace);
+    const known = this.workspacesOf(person).find(({ id }) => id === workspace);
     if (!known) throw new NotFoundException('없는 워크스페이스예요.');
     return known.projects.map(({ id, name }) => ({ id, name }));
+  }
+
+  private workspacesOf(person: string): WorkspaceResponse[] {
+    return this.directoryService.find(person).organizations.flatMap(({ workspaces }) => workspaces);
   }
 
   /** 하나를 읽지 못해도 나머지는 내놓아요. 빠진 것은 까닭을 로그에 남기고 무엇이 빠졌는지 알려요. */

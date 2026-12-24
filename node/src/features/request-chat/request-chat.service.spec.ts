@@ -5,7 +5,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { choosing, FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA, MANAGER } from '../../../test/base.js';
 import type { AgentId } from '../agent/entities/agent.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
@@ -52,7 +52,7 @@ beforeEach(() => {
   rewritten = [];
   prd = { state: 'new', left: [], waiting: [] };
   latest = undefined;
-  caller = { me: 'owner', name: '나' };
+  caller = { me: MANAGER, name: '나' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
 

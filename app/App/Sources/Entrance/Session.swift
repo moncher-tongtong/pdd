@@ -15,6 +15,7 @@ final class Session {
     case signOut
     case introduce
     case accept
+    case makeOrganization
     case makeWorkspace
   }
 
@@ -136,8 +137,19 @@ final class Session {
     return acceptance
   }
 
+  /// 함께 만들어진 첫 워크스페이스의 id를 돌려줘요. 만들지 못했으면 답이 없어요.
+  func makeOrganization(named name: String) async -> String? {
+    var made: String?
+    await errand.run(.makeOrganization) {
+      made = try await server.client.postOrganization(body: .json(.init(name: name)))
+        .created.body.json.workspace
+      await directory.refresh()
+    }
+    return made
+  }
+
   /// 만든 워크스페이스의 id를 돌려줘요. 만들지 못했으면 답이 없어요.
-  func makeWorkspace(named name: String, organization: String?) async -> String? {
+  func makeWorkspace(named name: String, in organization: String) async -> String? {
     var made: String?
     await errand.run(.makeWorkspace) {
       let form = Components.Schemas.WorkspaceFormDto(name: name, organization: organization)

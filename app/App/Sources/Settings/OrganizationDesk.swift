@@ -4,7 +4,7 @@ import PDDServerApi
 typealias Organization = Components.Schemas.OrganizationDto
 typealias OrganizationPerson = Components.Schemas.OrganizationPersonDto
 
-/// 조직의 이름을 바꾸고, 모든 워크스페이스에 있는 사람을 초대하거나 내보내요.
+/// 조직의 이름과 관리자를 바꾸고, 모든 워크스페이스에 있는 사람을 초대하거나 내보내요.
 @MainActor
 @Observable
 final class OrganizationDesk {
@@ -48,6 +48,17 @@ final class OrganizationDesk {
     }
   }
 
+  func regrade(_ person: OrganizationPerson, manages: Bool) async {
+    await errands.run(.person(person.id)) { [self] in
+      let regraded = try await client.putOrganizationPerson(
+        path: .init(id: id, person: person.id),
+        body: .json(.init(manages: manages)),
+      )
+      .ok.body.json
+      organization.replace(with: regraded)
+    }
+  }
+
   func remove(_ person: OrganizationPerson) async {
     await errands.run(.person(person.id)) { [self] in
       let left = try await client.deleteOrganizationPerson(path: .init(id: id, person: person.id))
@@ -56,7 +67,7 @@ final class OrganizationDesk {
     }
   }
 
-  /// 초대 코드를 만든 것은 목록이 바뀐 것으로 치지 않아서, 언제까지 쓸 수 있는지 다시 받아요.
+  /// 답에는 바뀐 사람이 없어서, 줄에 언제까지 쓸 수 있는지 나오게 다시 받아요.
   func invite(_ person: OrganizationPerson) async {
     await errands.run(.person(person.id)) { [self] in
       let invite = try await client.postOrganizationInvite(path: .init(id: id, person: person.id))

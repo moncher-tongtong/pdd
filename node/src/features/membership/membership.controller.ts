@@ -23,7 +23,7 @@ export class MembershipController {
   @Post()
   @ApiOperation({
     operationId: 'postWorkspace',
-    summary: '워크스페이스를 만들고 그 관리자가 돼요. 서버를 띄운 사람만 만들어요.',
+    summary: '조직에 워크스페이스를 만들어요. 조직의 관리자가 모두 그 관리자가 돼요.',
   })
   @ApiBody({ type: WorkspaceFormDto })
   @ApiCreatedResponse({ type: MembershipDto })
@@ -39,7 +39,7 @@ export class MembershipController {
   }
 
   @Put(':id')
-  @ApiOperation({ operationId: 'putWorkspace', summary: '워크스페이스의 이름을 정해요.' })
+  @ApiOperation({ operationId: 'putWorkspace', summary: '워크스페이스의 이름을 바꿔요.' })
   @ApiBody({ type: NameFormDto })
   @ApiOkResponse({ type: MembershipDto })
   putWorkspace(@Param('id') id: string, @Body() body: unknown): MembershipResponse {
@@ -47,7 +47,7 @@ export class MembershipController {
   }
 
   @Post(':id/people')
-  @ApiOperation({ operationId: 'postPerson', summary: '이 서버를 처음 쓰는 사람을 더해요.' })
+  @ApiOperation({ operationId: 'postPerson', summary: '초대 코드로 들어올 사람을 더해요.' })
   @ApiBody({ type: NameFormDto })
   @ApiCreatedResponse({ type: NewPersonDto })
   postPerson(@Param('id') id: string, @Body() body: unknown): NewPersonResponse {

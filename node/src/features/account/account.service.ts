@@ -14,11 +14,10 @@ import {
   ACCOUNT_SPECS,
   CODE_SECONDS,
   INVITE_SECONDS,
-  OWNER,
   SESSION_COOKIE,
   SESSION_SECONDS,
 } from './constants/account.constant.js';
-import type { Person } from './entities/account.entity.js';
+import type { InvitePass, Person } from './entities/account.entity.js';
 import { AccountRepository } from './interfaces/account-repository.interface.js';
 import type {
   AcceptanceResponse,
@@ -64,7 +63,7 @@ export class AccountService {
   /** GitHub이 확인한 사람을 찾거나 더하고, 로그인을 시작한 앱만 로그인으로 바꿀 코드를 만들어요. */
   welcome({ id, login, name }: GitHubUser, challenge: string): string {
     const known = this.accountRepository.personWith(id);
-    const person = known?.id ?? (this.isOpened(OWNER) ? newId() : OWNER);
+    const person = known?.id ?? newId();
     // 이름은 본인이 앱에서 바꿀 수 있어서 처음에만 GitHub의 것을 써요.
     this.accountRepository.keep({ id: person, name: known?.name ?? name ?? login, login }, id);
     const code = secret();
@@ -93,14 +92,11 @@ export class AccountService {
   accept(form: unknown, person: string): AcceptanceResponse {
     const { code } = shaped<{ code: string }>(form, 'code');
     const invite = this.accountRepository.invite(hashOf(code));
-    if (!invite || invite.expiresAt < now() || !this.directoryRepository.isSeated(invite.person))
+    if (!invite || !this.isAcceptable(invite))
       throw new ForbiddenException('쓸 수 없는 초대 코드예요. 새로 받아요.');
-    const seat = invite.person;
-    const project = this.directoryRepository
-      .projects()
-      .find(({ id }) => this.teamRepository.latest(id).members.some((member) => member.id === seat))?.id;
-    this.directoryRepository.handOver(seat, person);
-    return { project };
+    const [project] = this.directoryRepository.projectsOf(invite.person);
+    this.directoryRepository.handOver(invite.person, person);
+    return { project: project?.id };
   }
 
   introduce(form: unknown, person: string): SessionResponse {
@@ -117,7 +113,7 @@ export class AccountService {
     const invite = this.accountRepository.inviteFor(person);
     return {
       opened: this.isOpened(person),
-      invitedUntil: invite && invite.expiresAt > now() ? invite.expiresAt : undefined,
+      invitedUntil: invite && this.isAcceptable(invite) ? invite.expiresAt : undefined,
       blocked: this.uninvitable(person, reader),
     };
   }
@@ -128,26 +124,38 @@ export class AccountService {
     if (blocked) throw new ForbiddenException(blocked);
     const code = randomBytes(9).toString('base64url');
     const expiresAt = now() + INVITE_SECONDS;
-    this.accountRepository.replaceInvite({ hash: hashOf(code), person, expiresAt });
+    this.accountRepository.replaceInvite({ hash: hashOf(code), person, inviter, expiresAt });
     return { code, expiresAt };
+  }
+
+  /** 코드를 만든 뒤에 그 자리가 높아지거나 만든 사람이 물러날 수 있어서, 받을 때 다시 봐요. */
+  private isAcceptable({ person, inviter, expiresAt }: InvitePass): boolean {
+    return (
+      expiresAt >= now() &&
+      this.directoryRepository.isSeated(person) &&
+      this.uninvitable(person, inviter) === undefined
+    );
   }
 
   /** 코드를 쓴 사람은 그 자리의 주인이 들어간 곳에 모두 들어가요. 그래서 그 모든 곳의 관리자만 만들어 줘요. */
   private uninvitable(person: string, inviter: string): string | undefined {
     if (this.isOpened(person)) return '이미 들어온 사람이에요.';
-    if (inviter === OWNER) return undefined;
-    const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
-    const isManaged = (members: { id: string; manages: boolean }[]): boolean =>
+    const isManaged = ({ members }: { members: { id: string; manages: boolean }[] }): boolean =>
       members.some(({ id, manages }) => id === inviter && manages);
-    const workspaces = this.directoryRepository.workspaces();
-    const managed = workspaces.filter(({ members }) => isManaged(members)).map(({ id }) => id);
-    const elsewhere =
-      workspaces.some(({ id, members }) => isIn(members) && !managed.includes(id)) ||
-      this.directoryRepository.projects().some(({ id, workspace }) => {
-        const { members } = this.teamRepository.latest(id);
-        return isIn(members) && !isManaged(members) && !managed.includes(workspace);
-      });
-    return elsewhere ? '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.' : undefined;
+    const isEverywhereManaged =
+      this.directoryRepository
+        .organizationsOf(person)
+        .every(({ managers }) => !managers.includes(person) || managers.includes(inviter)) &&
+      this.directoryRepository.workspacesOf(person).every(isManaged) &&
+      this.directoryRepository
+        .projectsOf(person)
+        .every(
+          ({ id }) =>
+            isManaged(this.teamRepository.latest(id)) || isManaged(this.directoryRepository.workspaceOf(id)),
+        );
+    return isEverywhereManaged
+      ? undefined
+      : '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.';
   }
 
   private isOpened(person: string): boolean {

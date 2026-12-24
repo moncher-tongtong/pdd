@@ -1,5 +1,6 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
+import { MANAGER } from '../../../test/base.js';
 import type { DirectoryService } from '../directory/directory.service.js';
 import type { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import type { Notice, Waiting } from '../notice/entities/notice.entity.js';
@@ -26,8 +27,7 @@ function gathering(answers: Answers): OverviewService {
   };
   return new OverviewService(
     stub<DirectoryService>({
-      find: () => ({ workspaces }),
-      projects: () => workspaces.flatMap(({ projects }) => projects),
+      find: () => ({ organizations: workspaces.map((workspace) => ({ workspaces: [workspace] })) }),
     }),
     stub<RunningProjects>({ ask }),
   );
@@ -44,7 +44,7 @@ const waiting = (id: string, createdAt: number, mine = true): Partial<TaskRespon
 const closed = (id: string, createdAt: number): Partial<TaskResponse> => ({
   ...waiting(id, 0, false),
   state: 'approved',
-  votes: [{ member: 'owner', name: '나', roles: [], approve: true, createdAt }],
+  votes: [{ member: MANAGER, name: '나', roles: [], approve: true, createdAt }],
 });
 const answered = (at: number): Notice => ({
   kind: 'answered',
@@ -64,7 +64,7 @@ describe('여러 프로젝트의 것', () => {
       Cafe: [waiting('a', 2), waiting('e', 2, false), closed('f', 6)],
       Tool: [waiting('g', 0)],
     });
-    const { mine, others, closed: done } = await service.tasks('apps', 'owner');
+    const { mine, others, closed: done } = await service.tasks('apps', MANAGER);
     const names = (tasks: typeof mine): string[] => tasks.map(({ id, project }) => `${project.name} ${id}`);
     expect([mine, others, done].map(names)).toEqual([
       ['Shop a', 'Cafe a', 'Shop b'],
@@ -83,7 +83,7 @@ describe('여러 프로젝트의 것', () => {
       startedAt,
     });
     const service = gathering({ Shop: [work('a'), work('b', 3)], Cafe: [work('c', 2), work('d')] });
-    const works = await service.works('apps', 'owner');
+    const works = await service.works('apps', MANAGER);
     expect(works.map(({ id }) => id)).toEqual(['c', 'b', 'a', 'd']);
   });
 
@@ -91,39 +91,39 @@ describe('여러 프로젝트의 것', () => {
     const [shop, cafe] = [QUIET, QUIET].map((quiet) => structuredClone(quiet));
     const service = gathering({ Shop: shop, Cafe: cafe });
     shop.notices.push(answered(9));
-    const { cursor, notices } = await service.notices('owner');
+    const { cursor, notices } = await service.notices(MANAGER);
     expect([cursor, notices]).toEqual([10, []]);
 
     cafe.notices.push(answered(10));
     vi.setSystemTime(12_000);
     shop.notices.push(answered(11), answered(12));
-    const next = await service.notices('owner', cursor);
+    const next = await service.notices(MANAGER, cursor);
     expect(next.notices.map(({ project, at }) => [project.name, at])).toEqual([
       ['Cafe', 10],
       ['Shop', 11],
     ]);
     vi.setSystemTime(13_000);
-    const last = await service.notices('owner', next.cursor);
+    const last = await service.notices(MANAGER, next.cursor);
     expect(last.notices).toMatchObject([{ project: { name: 'Shop' }, workspace: 'apps', at: 12 }]);
-    expect((await service.notices('owner', last.cursor)).notices).toEqual([]);
+    expect((await service.notices(MANAGER, last.cursor)).notices).toEqual([]);
   });
 
   it('두 프로젝트의 같은 요청에서 한꺼번에 생긴 일도 서로 다른 일이에요', async () => {
     const same = { count: 0, notices: [answered(9)] };
-    const { notices } = await gathering({ Shop: same, Cafe: same }).notices('owner', 9);
+    const { notices } = await gathering({ Shop: same, Cafe: same }).notices(MANAGER, 9);
     expect(new Set(notices.map(({ id }) => id)).size).toBe(2);
   });
 
   it('프로젝트가 여럿인 워크스페이스의 알림에만 프로젝트의 이름을 함께 적어요', async () => {
     const quiet = { count: 0, notices: [answered(9)] };
-    const { notices } = await gathering({ Cafe: quiet, Tool: quiet }).notices('owner', 9);
+    const { notices } = await gathering({ Cafe: quiet, Tool: quiet }).notices(MANAGER, 9);
     expect(notices.map(({ subtitle }) => subtitle)).toEqual(['Cafe', undefined]);
   });
 
   it('내가 결정할 차례인 것을 워크스페이스마다 세요', async () => {
     const count = (count: number): Waiting => ({ count, notices: [] });
     const service = gathering({ Shop: count(2), Cafe: count(1) });
-    expect((await service.notices('owner')).workspaces).toEqual([
+    expect((await service.notices(MANAGER)).workspaces).toEqual([
       { id: 'apps', waiting: 3 },
       { id: 'lab', waiting: 0 },
     ]);
@@ -134,15 +134,15 @@ describe('여러 프로젝트의 것', () => {
     const broken = new Error('파일이 깨졌어요');
     const service = gathering({ Shop: broken, Cafe: [waiting('a', 1)] });
     const problem = '읽지 못한 프로젝트가 있어요: Shop';
-    expect(await service.tasks('apps', 'owner')).toMatchObject({ mine: [{ id: 'a' }], problem });
-    const { problem: told } = await gathering({ Shop: broken }).notices('owner');
+    expect(await service.tasks('apps', MANAGER)).toMatchObject({ mine: [{ id: 'a' }], problem });
+    const { problem: told } = await gathering({ Shop: broken }).notices(MANAGER);
     expect(told).toBe(problem);
-    expect((await gathering({}).notices('owner')).problem).toBeUndefined();
+    expect((await gathering({}).notices(MANAGER)).problem).toBeUndefined();
     quiet.mockRestore();
   });
 
   it('내게 보이지 않는 워크스페이스는 없는 것으로 답해요', async () => {
-    await expect(gathering({}).tasks('none', 'owner')).rejects.toThrow(NotFoundException);
-    await expect(gathering({}).works('none', 'owner')).rejects.toThrow(NotFoundException);
+    await expect(gathering({}).tasks('none', MANAGER)).rejects.toThrow(NotFoundException);
+    await expect(gathering({}).works('none', MANAGER)).rejects.toThrow(NotFoundException);
   });
 });

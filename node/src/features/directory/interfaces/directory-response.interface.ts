@@ -27,7 +27,7 @@ export type ArchivedProjectResponse = Pick<Project, 'id' | 'name'>;
 export interface WorkspaceResponse {
   id: string;
   title: string;
-  /** 프로젝트를 오가는 화면을 보일지예요. 프로젝트 하나만 쓰고 더 갈 곳도 되살릴 것도 없는 사람에게는 워크스페이스를 드러내지 않아요. */
+  /** 프로젝트를 오가는 화면을 보일지예요. 갈 곳이 프로젝트 하나뿐이고 되살릴 것도 없는 손님에게는 워크스페이스를 드러내지 않아요. */
   showsProjects: boolean;
   /** 내가 들어간 프로젝트예요. */
   projects: ProjectResponse[];
@@ -40,22 +40,16 @@ export interface WorkspaceResponse {
 }
 
 export interface DirectoryOrganizationResponse {
-  /** 내가 이름과 사람을 다루는 조직일 때만 있어요. */
-  id?: string;
+  id: string;
   title: string;
-}
-
-export interface NewWorkspaceResponse {
-  /** 조직에 아직 이름이 없어서 조직의 이름도 함께 물어야 하는지예요. */
-  asksOrganization: boolean;
+  /** 내가 조직의 관리자인지예요. 이름과 사람을 정하고 워크스페이스를 만들어요. */
+  manages: boolean;
+  /** 이 조직에서 내가 있는 줄 아는 워크스페이스예요. */
+  workspaces: WorkspaceResponse[];
 }
 
 export interface DirectoryResponse {
-  /** 이름을 정하기 전에는 없어요. */
-  organization?: DirectoryOrganizationResponse;
-  /** 내가 워크스페이스를 만들 수 있을 때만 있어요. */
-  newWorkspace?: NewWorkspaceResponse;
-  workspaces: WorkspaceResponse[];
+  organizations: DirectoryOrganizationResponse[];
   /** 갈 수 있는 곳이 들어가 있는 프로젝트 하나뿐이면 그 프로젝트의 id예요. 고르게 하지 않고 바로 열어요. */
   only?: string;
 }

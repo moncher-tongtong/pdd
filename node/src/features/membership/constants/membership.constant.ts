@@ -12,7 +12,7 @@ export const RANKS = ['manager', 'member', 'guest'] as const;
 
 export const MEMBERSHIP_SPECS: Specs = {
   workspace: { name: text },
-  newWorkspace: { name: text, organization: { type: 'text' } },
+  newWorkspace: { organization: text, name: text },
   newcomer: { name: text },
   seat: { manages: { type: 'boolean', required: true } },
 };

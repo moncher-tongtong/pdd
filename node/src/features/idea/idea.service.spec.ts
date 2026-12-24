@@ -219,7 +219,7 @@ describe('아이디어', () => {
     expect(ideas.leave('a').joined).toBe(false);
   });
 
-  it('올린 사람이 팀에서 나가면 서버를 띄운 사람이 이어받아 고치고 컨펌해요', async () => {
+  it('올린 사람이 팀에서 나가면 관리자가 이어받아 고치고 컨펌해요', async () => {
     const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
     repository.join('a', author);

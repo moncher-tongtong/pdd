@@ -5,42 +5,26 @@ import SwiftUI
 struct DirectoryRows: View {
   let session: Session
   let directory: Directory
+  @Binding var sheet: EntrySheet?
   let open: (WindowPlace) -> Void
-  @State private var browsed: Components.Schemas.WorkspaceDto?
-  @State private var isEnteringCode = false
 
   var body: some View {
-    // 본문이 읽지 않으면, 다른 화면에서 목록으로 돌아왔을 때 iOS가 바뀐 것을 놓쳐서 시트를 띄우지 않아요.
-    let _ = (browsed, isEnteringCode)
     VStack(alignment: .leading, spacing: 2) {
-      ForEach(directory.workspaces, id: \.id) { workspace in
-        Text(workspace.title)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .padding(.leading, 8)
-          .padding(.vertical, 4)
-          .accessibilityAddTraits(.isHeader)
-        ForEach(workspace.projects, id: \.id) { project in
-          Button { open(project: project.id) } label: { ProjectRow(project: project) }
-            .buttonStyle(.quietRow(isSelected: false))
-        }
-        if workspace.projects.isEmpty {
-          EntryRow(title: "워크스페이스 열기", symbol: "square.stack") {
-            open(WindowPlace(workspace: workspace.id))
+      ForEach(directory.organizations, id: \.id) { organization in
+        heading(organization.title).font(.headline).padding(.top, 8)
+        // 조직과 이름이 같은 워크스페이스 하나만 있으면 같은 이름을 두 번 적지 않아요.
+        let isPlain = organization.workspaces.map(\.title) == [organization.title]
+        ForEach(organization.workspaces, id: \.id) { workspace in
+          if !isPlain {
+            heading(workspace.title).font(.subheadline).foregroundStyle(.secondary)
           }
-        }
-        if workspace.browsable {
-          EntryRow(title: "프로젝트 둘러보기", symbol: "square.grid.2x2") { browsed = workspace }
+          rows(of: workspace)
         }
       }
-      if directory.workspaces.isEmpty {
-        Text("아직 들어간 프로젝트가 없어요. 받은 초대 코드를 넣으면 여기에 나와요.")
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 6)
-      }
+      EntryRow(title: "조직 만들기", symbol: "building.2") { sheet = .newOrganization }
+        .padding(.top, 14)
+      EntryRow(title: "초대 코드 넣기", symbol: "ticket") { sheet = .inviteCode }
       if let me = session.me {
-        EntryRow(title: "초대 코드 넣기", symbol: "ticket") { isEnteringCode = true }
         EntryRow(
           title: "\(me.name) 계정에서 로그아웃",
           symbol: "rectangle.portrait.and.arrow.right",
@@ -51,11 +35,30 @@ struct DirectoryRows: View {
       }
     }
     .padding(.horizontal, -8)
-    .sheet(item: $browsed) { ProjectBrowser(workspace: $0, session: session, open: open(project:)) }
-    .sheet(isPresented: $isEnteringCode) { InviteCodeForm(session: session, open: open(project:)) }
   }
 
-  private func open(project: String) {
-    open(WindowPlace(project: project))
+  private func heading(_ title: String) -> some View {
+    Text(title)
+      .padding(.leading, 8)
+      .padding(.vertical, 4)
+      .accessibilityAddTraits(.isHeader)
+  }
+
+  @ContentBuilder
+  private func rows(of workspace: Components.Schemas.WorkspaceDto) -> some View {
+    ForEach(workspace.projects, id: \.id) { project in
+      Button { open(WindowPlace(project: project.id)) } label: { ProjectRow(project: project) }
+        .buttonStyle(.quietRow(isSelected: false))
+    }
+    if workspace.projects.isEmpty {
+      EntryRow(title: "워크스페이스 열기", symbol: "square.stack") {
+        open(WindowPlace(workspace: workspace.id))
+      }
+    }
+    if workspace.browsable {
+      EntryRow(title: "프로젝트 둘러보기", symbol: "square.grid.2x2") {
+        sheet = .browser(workspace)
+      }
+    }
   }
 }

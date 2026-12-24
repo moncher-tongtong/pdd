@@ -2,6 +2,11 @@ import PDDServerApi
 @testable import PDD
 
 extension Directory {
+  /// 관리하지 않는 조직 하나에 있어요.
+  init(workspaces: [Components.Schemas.WorkspaceDto], only: String? = nil) {
+    self.init(organizations: [.fixture(workspaces: workspaces)], only: only)
+  }
+
   static func fixture(
     _ projects: [Components.Schemas.ProjectDto],
     guest: Bool = false,
@@ -10,11 +15,11 @@ extension Directory {
     .init(workspaces: [.fixture(projects, guest: guest)], only: only)
   }
 
-  /// 서버를 띄운 사람이 보는, 이름을 정한 조직이에요. 워크스페이스를 만들고, 프로젝트를 옮기고, 보관한 것을 되살릴 수 있어요.
+  /// 조직의 관리자가 봐요. 워크스페이스를 만들고, 프로젝트를 옮기고, 보관한 것을 되살릴 수 있어요.
   static var organized: Self {
-    .init(
-      organization: .init(value1: .init(id: "maker", title: "동네에서 쓰는 앱을 함께 만드는 사람들의 조직")),
-      newWorkspace: .init(value1: .init(asksOrganization: false)),
+    .init(organizations: [.fixture(
+      title: "동네에서 쓰는 앱을 함께 만드는 사람들의 조직",
+      manages: true,
       workspaces: [
         .fixture(
           [.fixture(destinations: [.init(id: "b", title: "연구소")])],
@@ -26,7 +31,7 @@ extension Directory {
           archived: [.init(name: "연구소에서 하나만 만들어 쓰다가 보관한 재고 정리 앱", id: "stock")],
         ),
       ],
-    )
+    )])
   }
 
   /// 이름이 모두 한 줄을 넘는 워크스페이스 둘이에요.
@@ -36,6 +41,17 @@ extension Directory {
       title: "다른 사람들과 함께 쓰려고 만들면서 무엇을 하는 곳인지 이름에 모두 적어 둔 워크스페이스",
       [.fixture(id: "docs", name: "Docs")],
     )])
+  }
+}
+
+extension DirectoryOrganization {
+  static func fixture(
+    id: String = "maker",
+    title: String = "메이커",
+    manages: Bool = false,
+    workspaces: [Components.Schemas.WorkspaceDto],
+  ) -> Self {
+    .init(id: id, title: title, manages: manages, workspaces: workspaces)
   }
 }
 

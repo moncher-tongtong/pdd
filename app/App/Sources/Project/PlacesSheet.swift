@@ -57,17 +57,21 @@ struct PlacesSheet: View {
     }
   }
 
-  @ContentBuilder
   private var workspaces: some View {
-    let commands = openWorkspace.commands(from: window)
-    if !commands.isEmpty {
-      VStack(alignment: .leading, spacing: 2) {
-        SidebarHeading(
-          title: session.directory.value?.organization?.value1.title ?? "다른 워크스페이스"
-        )
-        ForEach(commands) { command in
-          Button(action: command.run) { CommandRow(command: command) }
-            .buttonStyle(.quietRow(isSelected: false))
+    ForEach(session.directory.value?.organizations ?? [], id: \.id) { organization in
+      let commands = openWorkspace.commands(in: organization, from: window)
+      if !commands.isEmpty || organization.manages {
+        VStack(alignment: .leading, spacing: 2) {
+          SidebarHeading(title: organization.title)
+          ForEach(commands) { command in
+            Button(action: command.run) { CommandRow(command: command) }
+              .buttonStyle(.quietRow(isSelected: false))
+          }
+          if organization.manages {
+            EntryRow(title: "워크스페이스 만들기…", symbol: "rectangle.stack.badge.plus") {
+              window.placeSheet = .newWorkspace(organization)
+            }
+          }
         }
       }
     }
@@ -75,11 +79,7 @@ struct PlacesSheet: View {
 
   private var others: some View {
     VStack(alignment: .leading, spacing: 2) {
-      if let newWorkspace = session.directory.value?.newWorkspace?.value1 {
-        EntryRow(title: "워크스페이스 만들기…", symbol: "rectangle.stack.badge.plus") {
-          window.placeSheet = .newWorkspace(newWorkspace)
-        }
-      }
+      EntryRow(title: "조직 만들기…", symbol: "building.2") { window.placeSheet = .newOrganization }
       EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
       EntryRow(title: "설정", symbol: Page.settings.symbol) { window.go(to: .settings) }
     }

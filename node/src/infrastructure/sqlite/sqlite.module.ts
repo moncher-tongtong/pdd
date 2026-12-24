@@ -41,8 +41,9 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     },
     {
       provide: StoredChanges,
-      inject: [ProjectDatabase, SharedDatabase],
-      useFactory: (own: ProjectDatabase, shared: SharedDatabase) => new SqliteStoredChanges(own, shared),
+      inject: [ProjectDatabase, SharedDatabase, Place],
+      useFactory: (own: ProjectDatabase, shared: SharedDatabase, { organization }: Place) =>
+        new SqliteStoredChanges(own, shared, organization),
     },
     {
       provide: AgentRepository,

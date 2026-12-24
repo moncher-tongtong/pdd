@@ -8,8 +8,14 @@ struct SettingsScreen: View {
   /// 연 묶음의 이름이에요.
   let opened: String?
 
+  private var groups: [(title: String, sections: [SettingsSection])] {
+    guard let directory = session.directory.value else { return [] }
+    return SettingsSection.groups(of: project.live.project, in: directory)
+  }
+
+  /// 더 볼 수 없게 된 묶음이면 없어요.
   private var section: SettingsSection? {
-    opened.flatMap(SettingsSection.init)
+    groups.flatMap(\.sections).first { $0.id == opened }
   }
 
   var body: some View {
@@ -19,7 +25,7 @@ struct SettingsScreen: View {
         let section = section ?? .account
         HStack(spacing: 0) {
           ScrollView {
-            SettingsList(current: section, session: session, project: project, open: open)
+            SettingsList(groups: groups, current: section, open: open)
           }
           .frame(width: 200)
           Theme.hairline.frame(width: 1).ignoresSafeArea()
@@ -34,9 +40,7 @@ struct SettingsScreen: View {
             .navigationTitle(section.title)
         } else {
           ScrollView {
-            SettingsList(current: nil, session: session, project: project) {
-              window.open($0.rawValue, on: .settings)
-            }
+            SettingsList(groups: groups, current: nil) { window.open($0.id, on: .settings) }
           }
           .navigationTitle(Page.settings.title)
         }
@@ -50,7 +54,7 @@ struct SettingsScreen: View {
     if section == .account {
       window.go(to: .settings)
     } else {
-      window.open(section.rawValue, on: .settings)
+      window.open(section.id, on: .settings)
     }
   }
 }

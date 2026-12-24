@@ -39,7 +39,7 @@ describe('GitHub으로 로그인하기', () => {
     // 남의 앱이 한 번 맞춰 본 코드는 버려요.
     await session({ code, verifier }).expect(403);
     const { body } = await session({ code: await coded(verifier), verifier }).expect(201);
-    expect(body).toEqual({ me: { id: 'owner', name: '민지', login: 'minji' } });
+    expect(body).toEqual({ me: { id: on.person, name: '민지', login: 'minji' } });
   });
 
   it('로그인 코드는 한 번만, 2분 안에만 써요', async () => {
@@ -113,13 +113,13 @@ describe('GitHub으로 로그인하기', () => {
     await request(on.server).put('/api/account').set({ Cookie }).send({ name: ' 민 ' }).expect(200);
     on.gitHub.users.set('minji-kim', { id: fakeId('minji'), login: 'minji-kim', name: '김민지' });
     expect(await me(await signedIn(on, 'minji-kim'))).toEqual({
-      id: 'owner',
+      id: on.person,
       name: '민',
       login: 'minji-kim',
     });
     on.gitHub.users.set('minji', { id: 7, login: 'minji', name: null });
     const { id } = (await me(await signedIn(on, 'minji'))) as { id: string };
-    expect(id).not.toBe('owner');
+    expect(id).not.toBe(on.person);
   });
 
   it('받은 토큰은 어디에도 남지 않아요', async () => {

@@ -6,7 +6,7 @@ extension Workspace {
     people: [WorkspacePerson] = [],
     projects: [WorkspaceProject] = [],
   ) -> Self {
-    .init(id: "a", title: "민지의 워크스페이스", me: "a", people: people, projects: projects)
+    .init(id: "a", name: "민지의 워크스페이스", me: "a", people: people, projects: projects)
   }
 
   /// 관리자와 초대한 손님이 있고, 들어간 것과 들어갈 수 있는 프로젝트가 있어요.
@@ -19,7 +19,7 @@ extension Workspace {
         opened: true,
         rank: .init(value1: .manager),
         projects: ["Shop", "Cafe"],
-        kept: "서버를 띄운 사람은 언제나 관리자예요.",
+        kept: "조직의 관리자예요. 조직 설정에서 먼저 바꿔요.",
       ),
       .init(
         id: "b",

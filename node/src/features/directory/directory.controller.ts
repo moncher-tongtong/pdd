@@ -13,7 +13,10 @@ export class DirectoryController {
 
   @Get('directory')
   @UseGuards(TeamGuard)
-  @ApiOperation({ operationId: 'getDirectory', summary: '내가 들어간 워크스페이스와 프로젝트를 내놓아요.' })
+  @ApiOperation({
+    operationId: 'getDirectory',
+    summary: '내가 있는 조직과 워크스페이스, 프로젝트를 내놓아요.',
+  })
   @ApiOkResponse({ type: DirectoryDto })
   getDirectory(): DirectoryResponse {
     return this.directoryService.find(actor());

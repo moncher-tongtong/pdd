@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 조직을 보고 바꾸는 묶음이에요. 서버를 띄운 사람에게만 보여요.
+/// 조직을 보고 바꾸는 묶음이에요. 조직의 관리자에게만 보여요.
 struct OrganizationSettings<Rows: View>: View {
   @ContentBuilder let rows: (Organization, OrganizationDesk) -> Rows
   @State private var desk: OrganizationDesk

@@ -11,8 +11,7 @@ struct WorkspaceNameSettings: View {
       .foregroundStyle(.secondary)
     SettingsCard {
       SavedNameRow(
-        name: workspace.name ?? "",
-        prompt: workspace.title,
+        name: workspace.name,
         isSaving: desk.errands.isRunning(.name),
         refusal: desk.errands.refusals[.name],
       ) { await desk.rename(to: $0) }

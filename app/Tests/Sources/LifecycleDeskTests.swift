@@ -136,7 +136,7 @@ struct LifecycleDeskTests {
   @Test
   func `옮기면 창이 보던 화면 그대로 새 워크스페이스를 봐요`() async throws {
     window.choose(project: "cafe")
-    window.open(SettingsSection.project.rawValue, on: .settings)
+    window.open(SettingsSection.project.id, on: .settings)
     try fake.answer("postMove", status: 201, with: cafe)
     try fake.answer("getDirectory", with: Directory(workspaces: [
       .fixture([.fixture()]),

@@ -14,6 +14,11 @@ export interface Pass {
   expiresAt: number;
 }
 
+/** 초대 코드예요. 만든 사람이 지금도 그 자리에 초대할 수 있을 때만 받아요. */
+export interface InvitePass extends Pass {
+  inviter: string;
+}
+
 /** GitHub에서 돌아온 앱이 로그인으로 바꿀 표예요. `challenge`가 가리키는 값을 아는 앱만 바꿔요. */
 export interface SignInPass extends Pass {
   challenge: string;

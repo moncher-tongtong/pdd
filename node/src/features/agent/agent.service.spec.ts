@@ -66,7 +66,7 @@ describe('일을 맡길 에이전트', () => {
     expect(service.chosen().id).toBe('claude');
   });
 
-  it('서버를 띄운 사람만 골라요', async () => {
+  it('프로젝트의 관리자만 골라요', async () => {
     const service = started();
     const [{ name: owner }] = team.find().members;
     const { id: member } = team.addMember({ name: '민지', roles: [], manages: false });

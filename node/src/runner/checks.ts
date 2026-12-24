@@ -1,5 +1,5 @@
 import { AGENTS } from '../features/agent/constants/agent.constant.js';
-import { shapeErrors } from '../utils/shape.util.js';
+import { isObject, shapeErrors } from '../utils/shape.util.js';
 import type { Call, CallKind, Calls } from './runner.contract.js';
 
 type Check = (value: unknown) => boolean;
@@ -7,8 +7,6 @@ type Check = (value: unknown) => boolean;
 /** 칸마다 하나씩 있어야 해요. 새 칸을 검사하지 않고 쓰면 컴파일되지 않아요. */
 type Checks<Shape> = { [Field in keyof Shape]-?: Check };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText: Check = (value) => typeof value === 'string';
 const areTexts: Check = (value) => Array.isArray(value) && value.every(isText);
 const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);

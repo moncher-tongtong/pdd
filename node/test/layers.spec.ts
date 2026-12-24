@@ -87,13 +87,12 @@ describe('서버의 층', () => {
     expect(reached).toEqual([]);
   });
 
-  it('서버를 띄운 사람인지는 계정과, 누가 어디에 들어가는지 정하는 기능만 봐요', () => {
-    // 프로젝트 안에서 누가 할 수 있는지는 그 프로젝트의 관리자인지로 정해요.
-    const named = (readdirSync(join(SRC, 'features'), { recursive: true }) as string[])
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
-      .filter((file) => /\bOWNER\b/.test(readFileSync(join(SRC, 'features', file), 'utf8')))
-      .map((file) => file.split('/')[0]);
-    expect([...new Set(named)].toSorted()).toEqual(['account', 'directory', 'membership']);
+  it('서버의 주인은 없어요', () => {
+    // 조직과 워크스페이스, 프로젝트마다 저마다의 관리자가 정해요.
+    const named = (readdirSync(SRC, { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.ts'))
+      .filter((file) => /\bOWNER\b/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(named).toEqual([]);
   });
 
   it('Google 인증은 원격을 잇는 곳에서만 써요', () => {

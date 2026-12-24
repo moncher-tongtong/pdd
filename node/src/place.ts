@@ -2,6 +2,7 @@
 export class Place {
   constructor(
     readonly id: string,
+    readonly organization: string,
     readonly folder: string,
     readonly data: string,
   ) {}

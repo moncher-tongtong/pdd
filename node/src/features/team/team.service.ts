@@ -110,7 +110,7 @@ export class TeamService {
     }));
   }
 
-  /** 이 서버를 처음 쓰는 사람을 더해요. 워크스페이스의 관리자가 더하면 워크스페이스에도 들어가요. */
+  /** 초대 코드로 들어올 사람을 더해요. 워크스페이스의 관리자가 더하면 워크스페이스에도 들어가요. */
   addMember(form: unknown): NewMemberResponse {
     const { guest, ...seat } = shaped<Omit<Member, 'id'> & { guest?: boolean }>(form, 'member');
     const member = { ...seat, id: newId() };
@@ -193,8 +193,8 @@ export class TeamService {
   private newcomer({ id, members }: Workspace): Newcomer {
     if (!members.some((member) => member.id === actor() && member.manages)) return 'guest';
     const others = this.directoryRepository
-      .projects()
-      .filter((project) => project.workspace === id && project.id !== this.place.id && !project.archivedAt);
+      .projectsIn(id)
+      .filter((project) => project.id !== this.place.id && !project.archivedAt);
     return others.some((project) => !project.private) ? 'choice' : 'member';
   }
 

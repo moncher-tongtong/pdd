@@ -19,7 +19,7 @@ export async function askEmpty<Answer>(
   const settings = new Settings(folder, NOWHERE, { id: '', secret: '', web: NOWHERE, api: NOWHERE });
   const server = await NestFactory.create(serverAt(settings), { logger: false });
   try {
-    const { app } = await server.get(ProjectApps).opened(new Place('', folder, join(folder, 'project')));
+    const { app } = await server.get(ProjectApps).opened(new Place('', '', folder, join(folder, 'project')));
     return question(app, server);
   } finally {
     await server.close();

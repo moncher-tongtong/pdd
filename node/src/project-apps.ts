@@ -48,13 +48,6 @@ export class ProjectApps extends RunningProjects implements OnModuleDestroy {
     super();
   }
 
-  /** 맡은 프로젝트를 모두 띄워요. 서버가 꺼질 때 하던 일을 아무도 열지 않아도 마무리해요. */
-  async openAll(): Promise<void> {
-    await Promise.all(
-      this.directoryService.projects().map(({ id }) => this.opened(this.directoryService.place(id)!)),
-    );
-  }
-
   async ask<Answer>(project: string, question: (app: INestApplicationContext) => Answer): Promise<Answer> {
     const { app } = await this.opened(this.directoryService.place(project)!);
     return question(app);

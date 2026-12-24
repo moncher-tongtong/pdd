@@ -50,11 +50,13 @@ struct SettingsPane: View {
 
         case .members: inWorkspace { MembersSettings(workspace: $0, desk: $1) }
 
-        case .organization: inOrganization {
+        case .organization(let id): OrganizationSettings(id: id, session: session) {
             OrganizationNameSettings(organization: $0, desk: $1)
           }
 
-        case .everyone: inOrganization { EveryoneSettings(organization: $0, desk: $1) }
+        case .everyone(let id): OrganizationSettings(id: id, session: session) {
+            EveryoneSettings(organization: $0, desk: $1)
+          }
         }
       }
       .frame(maxWidth: 640, alignment: .leading)
@@ -72,15 +74,6 @@ struct SettingsPane: View {
       WorkspaceSettings(id: id, session: session, rows: rows)
         // 보던 프로젝트를 옮기면 옮긴 워크스페이스를 새로 받아요.
         .id(id)
-    }
-  }
-
-  @ContentBuilder
-  private func inOrganization(
-    @ContentBuilder rows: @escaping (Organization, OrganizationDesk) -> some View
-  ) -> some View {
-    if let id = directory?.organization?.value1.id {
-      OrganizationSettings(id: id, session: session, rows: rows)
     }
   }
 }

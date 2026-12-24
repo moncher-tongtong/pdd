@@ -218,19 +218,56 @@ struct ServerWindowTests {
   }
 
   @Test
-  func `빈 워크스페이스에서 워크스페이스를 만들 수 있는 사람에게는 초대를 기다리지 말고 프로젝트를 옮기라고 해요`() async throws {
-    for makes in [true, false] {
-      try fake.answer("getDirectory", with: Directory(
-        newWorkspace: makes ? .init(value1: .init(asksOrganization: false)) : nil,
-        workspaces: [.fixture()],
-      ))
+  func `빈 워크스페이스에서 조직의 관리자에게는 초대를 기다리라고 하지 않아요`() async throws {
+    let empty = Components.Schemas.WorkspaceDto.fixture()
+    let other = Components.Schemas.WorkspaceDto.fixture(id: "b", [.fixture()])
+    let left = { id in
+      Components.Schemas.WorkspaceDto.fixture(id: id, archived: [.init(name: "Shop", id: "shop")])
+    }
+    let guides: [(organization: DirectoryOrganization, guide: String)] = [
+      (.fixture(manages: true, workspaces: [empty, other]), "그 프로젝트의 설정에서 옮겨요."),
+      (.fixture(manages: true, workspaces: [empty, left("b")]), "그 프로젝트의 설정에서 옮겨요."),
+      (.fixture(manages: true, workspaces: [empty]), "프로젝트가 생기면"),
+      (.fixture(manages: true, workspaces: [left("a"), other]), "둘러보고 들어가거나 되살리면"),
+      (.fixture(workspaces: [empty, other]), "프로젝트에 초대받으면"),
+    ]
+    for (organization, guide) in guides {
+      try fake.answer("getDirectory", with: Directory(organizations: [organization]))
       await session.directory.refresh()
       let window = try await open(WindowPlace(workspace: "a"))
       let texts = try await window.written()
-      #expect(texts.contains { $0.contains("그 프로젝트의 설정에서 옮겨요") } == makes)
-      #expect(texts.contains { $0.contains("초대받으면") } == !makes)
+      #expect(Set(guides.map(\.guide)).filter { guide in
+        texts.contains { $0.contains(guide) }
+      } == [guide])
       window.window.close()
     }
+  }
+
+  @Test
+  func `처음 온 사람은 조직을 만들거나 초대 코드를 넣어요`() async throws {
+    try fake.answer("getDirectory", with: Directory(organizations: []))
+    let window = try await open(nil)
+    let ways = try await window.spoken()
+    #expect(ways.contains("조직 만들기"))
+    #expect(ways.contains("초대 코드 넣기"))
+    try fake.answer("postOrganization", status: 201, with: Components.Schemas.NewOrganizationDto(
+      id: "maker",
+      workspace: "a",
+    ))
+    try fake.answer("getDirectory", with: Directory(workspaces: [.fixture()]))
+    let height = try #require(window.window.contentView).bounds.height
+    for y in stride(from: height, to: 0, by: -10) where window.window.attachedSheet == nil {
+      try await window.click(CGPoint(x: 620, y: y))
+    }
+    try await window.settle()
+    let field = try #require(window.window.attachedSheet?.firstResponder as? NSTextView)
+    field.insertText("메이커", replacementRange: NSRange(location: NSNotFound, length: 0))
+    try await window.settle()
+    field.insertNewline(nil)
+    try await window.settle()
+    #expect(opened.place == WindowPlace(workspace: "a"))
+    #expect(window.window.attachedSheet == nil)
+    window.window.close()
   }
 
   @Test

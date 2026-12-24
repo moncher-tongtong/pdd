@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 이 서버를 처음 쓰는 사람을 워크스페이스에 더하고 초대해요.
+/// 워크스페이스에 새 사람을 더하고 초대해요.
 struct NewPersonForm: View {
   let desk: WorkspaceDesk
   @State private var name = ""

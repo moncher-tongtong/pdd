@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// 이 서버를 쓰려면 GitHub으로 로그인해요. 초대 코드는 로그인한 뒤에 넣어요.
+/// GitHub으로 로그인해요. 앱을 처음 켜면 맨 먼저 보여요.
 struct SignInForm: View {
   let session: Session
   @Environment(\.webAuthenticationSession) private var browser
@@ -11,20 +11,17 @@ struct SignInForm: View {
   }
 
   var body: some View {
-    CenteredForm(width: 340, spacing: 20) {
-      VStack(alignment: .leading, spacing: 6) {
-        Text("로그인").font(.title.weight(.semibold))
-        Text("처음이어도 GitHub 계정만 있으면 돼요. 받은 초대 코드는 로그인한 뒤에 넣어요.")
-          .foregroundStyle(.secondary)
+    EntranceForm(title: "시작하기", guide: "받은 초대 코드는 로그인한 뒤에 넣어요.", width: 300) {
+      VStack(spacing: 14) {
+        Button(action: signIn) {
+          BusyLabel(title: "GitHub으로 로그인", isBusy: isBusy).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.prominent)
+        .controlSize(.large)
+        .keyboardShortcut(.defaultAction)
+        .disabled(isBusy)
+        RefusalLabel(reason: session.errand.refusal(of: .signIn))
       }
-      RefusalLabel(reason: session.errand.refusal(of: .signIn))
-      Button(action: signIn) {
-        BusyLabel(title: "GitHub으로 로그인", isBusy: isBusy).padding(.horizontal, 10)
-      }
-      .buttonStyle(.prominent)
-      .controlSize(.large)
-      .keyboardShortcut(.defaultAction)
-      .disabled(isBusy)
     }
   }
 

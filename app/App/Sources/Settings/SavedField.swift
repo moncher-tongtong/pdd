@@ -4,8 +4,6 @@ import SwiftUI
 struct SavedField: View {
   let title: String
   let value: String
-  /// 정한 값이 없을 때 흐리게 보여 주는 글이에요.
-  var prompt: String?
   var axis: Axis = .horizontal
   let save: (String) async -> Void
   @State private var draft: String?
@@ -20,9 +18,7 @@ struct SavedField: View {
       if isEnabled {
         field
       } else {
-        Text(value.isEmpty ? prompt ?? "" : value)
-          .foregroundStyle(value.isEmpty ? .tertiary : .primary)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        Text(value).frame(maxWidth: .infinity, alignment: .leading)
       }
     }
     .padding(.horizontal, 6)
@@ -43,7 +39,6 @@ struct SavedField: View {
     TextField(
       title,
       text: Binding { draft ?? sent ?? value } set: { draft = $0 },
-      prompt: prompt.map { Text($0) },
       axis: axis,
     )
     .textFieldStyle(.plain)

@@ -23,17 +23,19 @@ struct PlacesSheetTests {
   }
 
   @Test
-  func `다른 워크스페이스는 조직의 이름으로 묶고, 만들 수 있는 사람에게만 만들기가 있어요`() async throws {
-    var directory = Directory.organized
-    var rows = try await rows(in: directory)
-    #expect(try rows.contains(#require(directory.organization).value1.title))
-    #expect(rows.contains("연구소"))
-    #expect(rows.contains("워크스페이스 만들기…"))
-    #expect(rows.contains("프로젝트 둘러보기"))
-    directory.organization = nil
-    directory.newWorkspace = nil
-    rows = try await self.rows(in: directory)
-    #expect(rows.contains("다른 워크스페이스"))
-    #expect(!rows.contains("워크스페이스 만들기…"))
+  func `다른 워크스페이스는 조직마다 묶고, 워크스페이스 만들기는 관리하는 조직에만 있어요`() async throws {
+    for manages in [true, false] {
+      let rows = try await rows(in: Directory(organizations: [
+        .fixture(manages: manages, workspaces: [
+          .fixture([.fixture()]),
+          .fixture(id: "b", title: "연구소"),
+        ]),
+        .fixture(id: "guild", title: "길드", workspaces: [.fixture(id: "c", title: "모임")]),
+      ]))
+      let places = ["메이커", "연구소", "워크스페이스 만들기…", "길드", "모임"]
+      let shown = manages ? places : places.filter { $0 != "워크스페이스 만들기…" }
+      #expect(rows.filter(places.contains) == shown)
+      #expect(rows.contains("조직 만들기…"))
+    }
   }
 }

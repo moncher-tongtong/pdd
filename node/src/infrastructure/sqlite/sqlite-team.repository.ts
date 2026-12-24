@@ -29,7 +29,11 @@ export class SqliteTeamRepository extends TeamRepository {
           members: members.map(({ name: _name, login: _login, ...seat }): Seat => seat),
         }),
       );
+      this.database.run('DELETE FROM project_member WHERE project_id = ?', project);
+      for (const { id } of members)
+        this.database.run('INSERT INTO project_member (project_id, person) VALUES (?, ?)', project, id);
     });
+    this.database.tellOrganizationOf(project);
   }
 
   latest(project: string): Team {

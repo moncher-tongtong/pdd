@@ -1,4 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import { Subject } from 'rxjs';
 import { SqliteDatabase } from './sqlite-database.js';
 
 export const PROJECT_TABLES = `
@@ -138,8 +139,30 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS build_step_build ON build_step (build_id);
 `;
 
+/** 적는 말에서 바뀌는 표의 이름을 읽어요. */
+const WRITES = /^\s*(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+(\w+)/;
+
 /** 프로젝트 하나의 일을 두는 파일이에요. */
 export class ProjectDatabase extends SqliteDatabase {
+  /** 적을 때마다 그 표의 이름을 알려요. */
+  readonly writes = new Subject<string>();
+
+  override run(sql: string, ...values: SQLInputValue[]): void {
+    super.run(sql, ...values);
+    this.tell(sql);
+  }
+
+  override all(sql: string, ...values: SQLInputValue[]): Record<string, SQLOutputValue>[] {
+    const rows = super.all(sql, ...values);
+    this.tell(sql);
+    return rows;
+  }
+
+  private tell(sql: string): void {
+    const table = WRITES.exec(sql)?.[1];
+    if (table) this.writes.next(table);
+  }
+
   protected prepare(connection: DatabaseSync): void {
     connection.exec(PROJECT_TABLES);
     connection.exec(INDEXES);

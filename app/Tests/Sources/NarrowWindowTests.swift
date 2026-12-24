@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import PDDApi
+import PDDServerApi
 import SwiftUI
 import Testing
 @testable import PDD
@@ -44,7 +45,7 @@ struct NarrowWindowTests {
     Scene("기능 맵") { $0.open("a", on: .map) },
   ] + sections.map { section in
     Scene("설정의 \(section.title)", asks: asks[section].map { [$0] } ?? []) {
-      $0.open(section.rawValue, on: .settings)
+      $0.open(section.id, on: .settings)
     }
   }
 
@@ -58,8 +59,8 @@ struct NarrowWindowTests {
     .people: "getPeople",
     .workspace: "getWorkspace",
     .members: "getWorkspace",
-    .organization: "getOrganization",
-    .everyone: "getOrganization",
+    .organization("maker"): "getOrganization",
+    .everyone("maker"): "getOrganization",
   ]
 
   private nonisolated static let prd: RequestPrd = .init(
@@ -307,16 +308,36 @@ struct NarrowWindowTests {
     let invitation = Invitation(code: "abcd-efgh-ijkl", expiresAt: 0, name: "하린")
     let organized = try #require(Directory.organized.workspace("a"))
     let empty = try #require(Directory.organized.workspace("b"))
+    let organization = try #require(Directory.organized.organizations.first)
     let place = WindowPlace(workspace: "b")
     let screens: [(name: String, view: any View)] = [
       ("사람 더하기", NewMemberForm(roles: roles, desk: team)),
       ("구성원 더하기", NewPersonForm(desk: workspace)),
       ("초대 코드", InviteSheet(invitation: invitation)),
       ("둘러보기", ProjectBrowser(workspace: organized, session: session) { _ in }),
-      ("프로젝트 고르기", ProjectChooser(session: session, directory: .organized) { _ in }),
-      ("워크스페이스 만들기", NewWorkspaceForm(asksOrganization: true, session: session) { _ in }),
-      ("빈 워크스페이스", EmptyWorkspace(workspace: empty, session: session, place: .constant(place))),
-    ] + [.project, .people, .workspace, .members, .organization, .everyone].map { section in
+      ("로그인", SignInForm(session: session)),
+      ("처음 고르기", FirstPlace(session: session, sheet: .constant(nil))),
+      ("프로젝트 고르기", ProjectChooser(
+        session: session,
+        directory: .organized,
+        sheet: .constant(nil),
+      ) { _ in }),
+      ("조직 만들기", NewOrganizationForm(session: session) { _ in }),
+      ("워크스페이스 만들기", NewWorkspaceForm(organization: organization, session: session) { _ in }),
+      ("빈 워크스페이스", EmptyWorkspace(
+        workspace: empty,
+        session: session,
+        place: .constant(place),
+        sheet: .constant(nil),
+      )),
+    ] + [
+      SettingsSection.project,
+      .people,
+      .workspace,
+      .members,
+      .organization("maker"),
+      .everyone("maker"),
+    ].map { section in
       (section.title, SettingsPane(
         section: section,
         session: session,

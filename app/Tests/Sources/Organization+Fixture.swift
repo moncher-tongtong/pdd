@@ -6,13 +6,14 @@ extension Organization {
     .init(id: "maker", name: "메이커", me: "a", people: people)
   }
 
-  /// 서버를 띄운 사람과 이미 들어온 구성원, 두 워크스페이스에 초대했지만 아직 들어오지 않은 손님이 있어요.
+  /// 하나뿐인 관리자와 이미 들어온 구성원, 두 워크스페이스에 초대했지만 아직 들어오지 않은 손님이 있어요.
   static let crowded: Self = .fixture([
     .init(
       id: "a",
       name: "민지",
       login: "minji",
       opened: true,
+      manages: true,
       workspaces: [
         .init(
           id: "a",
@@ -21,7 +22,7 @@ extension Organization {
           projects: ["Shop", "동네 카페의 주문 앱 (보관)"],
         )
       ],
-      kept: "서버를 띄운 사람은 내보낼 수 없어요.",
+      kept: "조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요.",
     ),
     .init(
       id: "c",
@@ -29,6 +30,7 @@ extension Organization {
       login: "jimin-with-a-long-github-login-name",
       opened: true,
       blocked: "이미 들어온 사람이에요.",
+      manages: false,
       workspaces: [.init(id: "b", title: "연구소", rank: .init(value1: .member), projects: [])],
     ),
     .init(
@@ -36,6 +38,7 @@ extension Organization {
       name: "디자인을 맡은 하린",
       opened: false,
       invitedUntil: 0,
+      manages: false,
       workspaces: [
         .init(
           id: "a",

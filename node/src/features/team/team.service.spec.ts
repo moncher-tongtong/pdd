@@ -21,7 +21,7 @@ const seatOf = ({ roles, manages }: Member): Pick<Member, 'roles' | 'manages'> =
 describe('팀', () => {
   afterEach(() => void vi.useRealTimers());
 
-  it('처음에는 서버를 띄운 사람이 모두 결정해요', () => {
+  it('처음에는 만든 사람이 모두 결정해요', () => {
     const { me, members, roles, policies } = started().find();
     expect(members).toMatchObject([{ id: me, roles: [roles[0].id] }]);
     expect(policies.map(({ label, needs }) => [label, needs])).toEqual([
@@ -145,9 +145,9 @@ describe('팀', () => {
     expect(guests()).toEqual(['지민', '부른 사람', '부른 사람']);
 
     expect(team.people().newcomer).toBe('member');
-    const [project] = directory.projects();
-    const cafe = { ...project, id: 'cafe', folder: '/Cafe', dataName: 'Cafe', private: false };
-    directory.keepProject(cafe);
+    const project = directory.project('shop')!;
+    const cafe = { ...project, id: 'cafe', folder: '/Cafe', private: false };
+    directory.addProject(cafe);
     expect(team.people().newcomer).toBe('choice');
     directory.keepProject({ ...cafe, archivedAt: 1 });
     expect(team.people().newcomer).toBe('member');

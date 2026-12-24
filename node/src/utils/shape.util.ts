@@ -32,7 +32,7 @@ export const list = (of: string, low = 1, required = false): Field => ({ type: '
 /** 이름으로 서로를 가리키는 모양의 묶음이에요. */
 export type Specs = Record<string, Record<string, Field>>;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';

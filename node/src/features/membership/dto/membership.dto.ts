@@ -16,14 +16,11 @@ export class NameFormDto {
 }
 
 export class WorkspaceFormDto extends NameFormDto {
-  @ApiPropertyOptional({
-    description: '조직의 이름이에요. 조직에 아직 이름이 없으면 꼭 적고, 이미 있으면 쓰지 않아요.',
-  })
-  organization?: string;
+  @ApiProperty({ description: '내가 관리하는 조직의 id예요.' }) organization!: string;
 }
 
 export class GradeFormDto {
-  @ApiProperty({ description: '워크스페이스의 관리자인지예요.' }) manages!: boolean;
+  @ApiProperty({ description: '관리자인지예요.' }) manages!: boolean;
 }
 
 export class WorkspacePersonDto
@@ -62,8 +59,7 @@ export class WorkspaceProjectDto implements Pick<WorkspaceProjectResponse, keyof
 
 export class MembershipDto implements Pick<MembershipResponse, keyof MembershipDto> {
   @ApiProperty() id!: string;
-  @ApiProperty() title!: string;
-  @ApiPropertyOptional({ description: '정하기 전에는 없어요.' }) name?: string;
+  @ApiProperty() name!: string;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
   @ApiPropertyOptional({ description: '이름과 사람을 내가 바꿀 수 없는 까닭이에요.' }) locked?: string;
   @ApiProperty({ type: [WorkspacePersonDto] }) people!: WorkspacePersonDto[];

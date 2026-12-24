@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { founded, MANAGER } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
@@ -17,18 +18,16 @@ const stub = <Service>(service: object): Service => service as Service;
 let mutes: SqliteMuteRepository;
 beforeEach(() => {
   const database = new SharedDatabase(':memory:');
-  database.run("INSERT INTO person (id, created_at, name) VALUES ('owner', 1, '나')");
+  const { id: workspace } = founded(database);
   const directory = new SqliteDirectoryRepository(database);
-  directory.keepOrganization({ id: 'maker' });
-  directory.keepWorkspace({ id: 'apps', organization: 'maker', members: [] });
   for (const id of ['shop', 'cafe'])
-    directory.keepProject({ id, workspace: 'apps', name: id, folder: `/${id}`, dataName: id, private: true });
+    directory.addProject({ id, workspace, name: id, folder: `/${id}`, private: true });
   mutes = new SqliteMuteRepository(database);
 });
 
 /** 요청 하나에서 에이전트가 답을 마치거나 멈춘 때와 올라온 결정이 이럴 때의 알림이에요. */
 function noticing({
-  participants = ['owner'],
+  participants = [MANAGER],
   answered,
   chatStopped,
   prdStopped,
@@ -45,7 +44,7 @@ function noticing({
   project?: string;
 }): NoticeService {
   const members = [
-    { id: 'owner', manages: true },
+    { id: MANAGER, manages: true },
     { id: 'minji', manages: false },
   ];
   return new NoticeService(
@@ -54,9 +53,9 @@ function noticing({
     stub<RequestChatService>({ stoppedAt: () => chatStopped }),
     stub<RequestPrdService>({ stoppedAt: () => prdStopped }),
     stub<TaskService>({ list: () => tasks }),
-    stub<TeamService>({ find: () => ({ me: 'owner', members }), joinedAt: () => joined }),
+    stub<TeamService>({ find: () => ({ me: MANAGER, members }), joinedAt: () => joined }),
     mutes,
-    new Place(project, `/${project}`, '/home'),
+    new Place(project, 'maker', `/${project}`, '/home'),
   );
 }
 const TASK = { requestId: 'a', label: '공유', createdAt: 3, votes: [] };

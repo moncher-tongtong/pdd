@@ -5,12 +5,12 @@ import SwiftUI
 struct ProjectChooser: View {
   let session: Session
   let directory: Directory
+  @Binding var sheet: EntrySheet?
   let open: (WindowPlace) -> Void
 
   var body: some View {
-    CenteredForm(width: 440, spacing: 22) {
-      Text("프로젝트 고르기").font(.title.weight(.semibold))
-      DirectoryRows(session: session, directory: directory, open: open)
+    EntranceForm(title: "프로젝트 고르기", guide: nil, width: 440) {
+      DirectoryRows(session: session, directory: directory, sheet: $sheet, open: open)
     }
     .onChange(of: directory.only, initial: true) {
       if let only = directory.only {

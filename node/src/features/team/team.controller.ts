@@ -58,7 +58,7 @@ export class TeamController {
   }
 
   @Post('members')
-  @ApiOperation({ operationId: 'postMember', summary: '이 서버를 처음 쓰는 사람을 더해요.' })
+  @ApiOperation({ operationId: 'postMember', summary: '초대 코드로 들어올 사람을 더해요.' })
   @ApiBody({ type: MemberFormDto })
   @ApiCreatedResponse({ type: NewMemberDto })
   postMember(@Body() body: unknown): NewMemberResponse {

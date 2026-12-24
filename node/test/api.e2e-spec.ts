@@ -204,7 +204,7 @@ describe('서버', () => {
     expect(map).toMatchObject({ map: { title: '맵' } });
   });
 
-  /** 프로젝트의 앱에서 몇 가지를 바꿔 끼우고, 서버를 띄운 사람이 물었을 때의 답이에요. */
+  /** 프로젝트의 앱에서 몇 가지를 바꿔 끼우고, 민지가 물었을 때의 답이에요. */
   async function answered(
     path: string,
     replaced: (module: TestingModuleBuilder) => TestingModuleBuilder,
@@ -214,7 +214,7 @@ describe('서버', () => {
     const module = await replaced(Test.createTestingModule({ imports: [project] })).compile();
     const other = module.createNestApplication();
     other.use((_request: Request, _response: Response, next: NextFunction) =>
-      acting.run({ member: 'owner' }, next),
+      acting.run({ member: on.person }, next),
     );
     await other.init();
     const { body } = await request(other.getHttpServer()).get(path).expect(200);

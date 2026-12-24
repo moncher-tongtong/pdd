@@ -11,7 +11,7 @@ import { acting, actor } from '../account/account.service.js';
 import type { AgentId } from '../agent/entities/agent.entity.js';
 import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
-import { choosing, FROM_IDEA } from '../../../test/base.js';
+import { choosing, FROM_IDEA, MANAGER } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { ProductDefinition } from '../product-definition/entities/product-definition.entity.js';
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -134,7 +134,7 @@ function started(): RequestBuildService {
       decide,
     } as unknown as TaskService,
     {
-      find: () => ({ members: [{ id: 'owner' }, { id: 'minji' }], me: actor() }),
+      find: () => ({ members: [{ id: MANAGER }, { id: 'minji' }], me: actor() }),
       team: () => ({ policies: [] }),
     } as unknown as TeamService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,

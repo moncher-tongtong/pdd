@@ -9,7 +9,10 @@ import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
 import { FakeGitHub } from '../src/dev/fake-github.js';
+import { seeded } from '../src/dev/seed.js';
+import type { Seed } from '../src/dev/seed.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
+import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
 import { prepared } from '../src/prepared.js';
 import { ProjectApps } from '../src/project-apps.js';
 import { Settings } from '../src/settings.js';
@@ -18,7 +21,22 @@ import { challengeOf, secret } from '../src/features/sign-in/sign-in.service.js'
 /** 이 컴퓨터가 아닌 기기의 주소예요. */
 export const PHONE = '192.168.0.7';
 
-export interface Served {
+/** 확정을 기다리는 PRD예요. */
+export const PRD: Prd = {
+  line: { id: 'photo', label: '사진', goal: '사진을 남기고 싶어요.' },
+  product: { id: 'share', label: '공유', problem: '혼자만 봐요.' },
+  can: '사용자가 친구에게 사진을 보낼 수 있어요.',
+  hypothesis: '그래서 사용자가 친구를 데려올 거예요.',
+  rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+  screens: [],
+  excluded: [],
+  events: ['친구에게 보내기'],
+  decided: [],
+  asks: [],
+  open: [],
+};
+
+export interface Served extends Seed {
   app: INestApplication;
   server: Server;
   gitHub: FakeGitHub;
@@ -27,11 +45,11 @@ export interface Served {
   /** 그 폴더의 프로젝트가 붙은 주소예요. */
   at: string;
   /** 앱 저장소를 하나 더 맡기고 그 프로젝트가 붙은 주소를 돌려줘요. */
-  register: (name: string) => string;
+  register: (name: string, seed?: Seed) => string;
   close: () => Promise<void>;
 }
 
-/** 임시 폴더를 데이터 폴더로 쓰는 서버예요. `address`의 기기에서 부른 것처럼 받아요. */
+/** 임시 폴더를 데이터 폴더로 쓰고, 민지가 앱 저장소를 맡긴 서버예요. `address`의 기기에서 부른 것처럼 받아요. */
 export async function served({
   address = '127.0.0.1',
   url = 'http://127.0.0.1',
@@ -42,11 +60,12 @@ export async function served({
   const web = `http://127.0.0.1:${(gitHub.server.address() as AddressInfo).port}`;
   const settings = new Settings(join(root, 'home'), url, { id: 'pdd', secret: 'secret', web, api: web });
   const app = await prepared(settings);
-  const register = (name: string): string => {
+  const minji = seeded(app);
+  const register = (name: string, { person, workspace }: Seed = minji): string => {
     const folder = join(root, 'apps', name);
     mkdirSync(join(folder, 'product'), { recursive: true });
     writeFileSync(join(folder, 'product', 'map.json'), '{}');
-    return `/projects/${app.get(DirectoryService).register(folder).id}`;
+    return `/projects/${app.get(DirectoryService).register(folder, workspace, person).id}`;
   };
   const handle = app.getHttpAdapter().getInstance() as RequestListener;
   const server = createServer((request, response) => {
@@ -54,6 +73,7 @@ export async function served({
     handle(request, response);
   });
   return {
+    ...minji,
     app,
     server,
     gitHub,
@@ -76,6 +96,22 @@ export async function served({
 export async function projectAt({ app }: Served, at: string): Promise<INestApplication> {
   const place = app.get(DirectoryService).place(at.slice('/projects/'.length))!;
   return (await app.get(ProjectApps).opened(place)).app;
+}
+
+/** `served`의 서버를 빈 포트에서 띄우고 그 주소를 돌려줘요. */
+export async function listening({ server }: Served): Promise<string> {
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/** 이어서 알려 온 것을 하나씩 읽어요. */
+export async function* told({ body }: Response): AsyncGenerator<unknown, void> {
+  let rest = '';
+  for await (const chunk of body!.pipeThrough(new TextDecoderStream())) {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop()!;
+    for (const line of lines) if (line.startsWith('data: {')) yield JSON.parse(line.slice('data: '.length));
+  }
 }
 
 /** 앱이 연 브라우저가 서버를 거쳐 GitHub으로 가요. `cookie`는 그 브라우저에 남은 것이에요. */

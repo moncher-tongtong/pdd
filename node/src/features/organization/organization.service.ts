@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
@@ -9,12 +10,15 @@ import { DirectoryRepository } from '../directory/interfaces/directory-repositor
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { ORGANIZATION_SPECS } from './constants/organization.constant.js';
 import type {
+  NewOrganizationResponse,
   OrganizationPersonResponse,
   OrganizationResponse,
   OrganizationSeatResponse,
 } from './interfaces/organization-response.interface.js';
 
-/** 조직의 이름과, 모든 워크스페이스에 있는 사람을 다뤄요. 서버를 띄운 사람만 써요. */
+const LAST_MANAGER = '조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요.';
+
+/** 조직을 만들고, 조직의 이름과 모든 워크스페이스에 있는 사람을 다뤄요. 만드는 것 말고는 조직의 관리자만 써요. */
 @Injectable()
 export class OrganizationService {
   constructor(
@@ -25,77 +29,117 @@ export class OrganizationService {
     private readonly directoryService: DirectoryService,
   ) {}
 
+  create(form: unknown): NewOrganizationResponse {
+    const { name } = shaped<{ name: string }>(form, 'organization');
+    const [id, workspace, me] = [newId(), newId(), actor()];
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.addOrganization({ id, name, managers: [me] });
+      const members = [{ id: me, manages: true }];
+      this.directoryRepository.addWorkspace({ id: workspace, organization: id, name, members });
+    });
+    return { id, workspace };
+  }
+
   find(id: string): OrganizationResponse {
-    const organization = this.existing(id);
+    return this.told(this.managed(id));
+  }
+
+  rename(id: string, form: unknown): OrganizationResponse {
+    const { name } = shaped<{ name: string }>(form, 'organization');
+    this.directoryRepository.keepOrganization({ ...this.managed(id), name });
+    return this.find(id);
+  }
+
+  regrade(id: string, person: string, form: unknown): OrganizationResponse {
+    const { manages } = shaped<{ manages: boolean }>(form, 'seat');
+    const organization = this.managed(id);
+    const { kept } = this.person(organization, person);
+    if (kept && !manages) throw new ConflictException(kept);
+    const others = without(organization.managers, person);
+    const next = { ...organization, managers: manages ? [...others, person] : others };
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.keepOrganization(next);
+      if (!manages) return;
+      for (const workspace of this.directoryRepository.workspacesIn(id))
+        this.directoryService.seat(workspace, person, true);
+    });
+    return this.told(next);
+  }
+
+  /** 받아 둔 초대 코드도 거둬요. 남겨 두면 다시 더했을 때 옛 코드로 들어올 수 있어요. */
+  remove(id: string, person: string): OrganizationResponse {
+    const organization = this.managed(id);
+    const { kept } = this.person(organization, person);
+    if (kept) throw new ConflictException(kept);
+    const next = { ...organization, managers: without(organization.managers, person) };
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.keepOrganization(next);
+      this.directoryService.remove(person, this.directoryRepository.workspacesIn(id), actor());
+      this.accountRepository.removeInvite(person);
+    });
+    return this.told(next);
+  }
+
+  invite(id: string, person: string): InviteResponse {
+    return this.accountService.invite(this.person(this.managed(id), person).id, actor());
+  }
+
+  private managed(id: string): Organization {
+    return this.directoryService.managedOrganization(id, actor());
+  }
+
+  private person(organization: Organization, person: string): OrganizationPersonResponse {
+    const found = this.told(organization).people.find((item) => item.id === person);
+    if (!found) throw new NotFoundException('이미 내보냈어요.');
+    return found;
+  }
+
+  /** 스스로 관리자를 그만두거나 나간 사람에게도 바뀐 것을 답하게, 볼 수 있는지는 부르는 쪽이 먼저 봐요. */
+  private told({ id, name, managers }: Organization): OrganizationResponse {
     const me = actor();
-    const projects = this.directoryRepository.projects().map((project) => ({
-      workspace: project.workspace,
-      name: project.archivedAt ? `${project.name} (보관)` : project.name,
-      people: this.teamRepository.latest(project.id).members.map((member) => member.id),
-    }));
-    const workspaces = this.directoryRepository.workspaces().map((workspace) => ({
+    const workspaces = this.directoryRepository.workspacesIn(id).map((workspace) => ({
       ...workspace,
-      title: this.directoryService.title(workspace),
-      projects: projects.filter((project) => project.workspace === workspace.id),
+      projects: this.directoryRepository.projectsIn(workspace.id).map((project) => ({
+        name: project.archivedAt ? `${project.name} (보관)` : project.name,
+        people: this.teamRepository.latest(project.id).members.map((member) => member.id),
+      })),
     }));
     const people = workspaces.flatMap(({ members, projects }) => [
       ...members.map((member) => member.id),
       ...projects.flatMap((project) => project.people),
     ]);
     const seats = (person: string): OrganizationSeatResponse[] =>
-      workspaces.flatMap(({ id, title, members, projects }): OrganizationSeatResponse[] => {
+      workspaces.flatMap(({ id, name, members, projects }): OrganizationSeatResponse[] => {
         const seat = members.find((member) => member.id === person);
         const inside = projects.filter((project) => project.people.includes(person));
         if (!seat && !inside.length) return [];
         const rank = seat ? (seat.manages ? 'manager' : 'member') : 'guest';
-        return [{ id, title, rank, projects: inside.map(({ name }) => name) }];
+        return [{ id, title: name, rank, projects: inside.map(({ name }) => name) }];
       });
+    // 아직 들어오지 않은 관리자만 남으면 조직을 다룰 사람이 없어요.
+    const isLast = (person: string): boolean =>
+      managers.includes(person) &&
+      !without(managers, person).some((manager) => this.accountService.person(manager).login);
     return {
-      ...organization,
+      id,
+      name,
       me,
       people: [...new Set(people)].map((person): OrganizationPersonResponse => ({
         ...this.accountService.person(person),
         ...this.accountService.find(person, me),
+        manages: managers.includes(person),
         workspaces: seats(person),
-        kept: person === me ? '서버를 띄운 사람은 내보낼 수 없어요.' : undefined,
+        kept: isLast(person) ? LAST_MANAGER : undefined,
       })),
     };
   }
+}
 
-  rename(id: string, form: unknown): OrganizationResponse {
-    const organization = this.existing(id);
-    const filled = tidied(form);
-    const errors = shapeErrors(filled, ORGANIZATION_SPECS, 'organization', '$');
-    if (errors.length) throw new BadRequestException(errors);
-    this.directoryRepository.keepOrganization({ ...organization, ...(filled as { name: string }) });
-    return this.find(id);
-  }
+const without = (people: string[], person: string): string[] => people.filter((id) => id !== person);
 
-  /** 받아 둔 초대 코드도 거둬요. 남겨 두면 다시 더했을 때 옛 코드로 들어올 수 있어요. */
-  remove(id: string, person: string): OrganizationResponse {
-    const { kept } = this.person(id, person);
-    if (kept) throw new ConflictException(kept);
-    this.directoryRepository.atomically(() => {
-      this.directoryService.remove(person, this.directoryRepository.workspaces(), actor());
-      this.accountRepository.removeInvite(person);
-    });
-    return this.find(id);
-  }
-
-  invite(id: string, person: string): InviteResponse {
-    return this.accountService.invite(this.person(id, person).id, actor());
-  }
-
-  /** 다룰 수 없는 사람에게는 없는 조직과 똑같이 답해요. */
-  private existing(id: string): Organization {
-    const organization = this.directoryService.organizationOf(actor());
-    if (organization?.id !== id) throw new NotFoundException('없는 조직이에요.');
-    return organization;
-  }
-
-  private person(id: string, person: string): OrganizationPersonResponse {
-    const found = this.find(id).people.find((item) => item.id === person);
-    if (!found) throw new NotFoundException('이미 내보냈어요.');
-    return found;
-  }
+function shaped<Form>(form: unknown, name: string): Form {
+  const filled = tidied(form);
+  const errors = shapeErrors(filled, ORGANIZATION_SPECS, name, '$');
+  if (errors.length) throw new BadRequestException(errors);
+  return filled as Form;
 }

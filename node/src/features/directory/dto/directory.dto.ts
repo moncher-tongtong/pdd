@@ -4,7 +4,6 @@ import type {
   DestinationResponse,
   DirectoryOrganizationResponse,
   DirectoryResponse,
-  NewWorkspaceResponse,
   ProjectResponse,
   WorkspaceResponse,
 } from '../interfaces/directory-response.interface.js';
@@ -49,7 +48,7 @@ export class WorkspaceDto implements Pick<WorkspaceResponse, keyof WorkspaceDto>
   @ApiProperty() title!: string;
   @ApiProperty({
     description:
-      '프로젝트를 오가는 화면을 보일지예요. 프로젝트 하나만 쓰고 더 갈 곳도 되살릴 것도 없는 사람에게는 워크스페이스를 드러내지 않아요.',
+      '프로젝트를 오가는 화면을 보일지예요. 갈 곳이 프로젝트 하나뿐이고 되살릴 것도 없는 손님에게는 워크스페이스를 드러내지 않아요.',
   })
   showsProjects!: boolean;
   @ApiProperty({ type: [ProjectDto], description: '내가 들어간 프로젝트예요.' }) projects!: ProjectDto[];
@@ -69,21 +68,18 @@ export class DirectoryOrganizationDto implements Pick<
   DirectoryOrganizationResponse,
   keyof DirectoryOrganizationDto
 > {
-  @ApiPropertyOptional({ description: '내가 이름과 사람을 다루는 조직일 때만 있어요.' }) id?: string;
+  @ApiProperty() id!: string;
   @ApiProperty() title!: string;
-}
-
-export class NewWorkspaceDto implements Pick<NewWorkspaceResponse, keyof NewWorkspaceDto> {
-  @ApiProperty({ description: '조직에 아직 이름이 없어서 조직의 이름도 함께 물어야 하는지예요.' })
-  asksOrganization!: boolean;
+  @ApiProperty({
+    description: '내가 조직의 관리자인지예요. 이름과 사람을 정하고 워크스페이스를 만들어요.',
+  })
+  manages!: boolean;
+  @ApiProperty({ type: [WorkspaceDto], description: '이 조직에서 내가 있는 줄 아는 워크스페이스예요.' })
+  workspaces!: WorkspaceDto[];
 }
 
 export class DirectoryDto implements Pick<DirectoryResponse, keyof DirectoryDto> {
-  @ApiPropertyOptional({ description: '이름을 정하기 전에는 없어요.' })
-  organization?: DirectoryOrganizationDto;
-  @ApiPropertyOptional({ description: '내가 워크스페이스를 만들 수 있을 때만 있어요.' })
-  newWorkspace?: NewWorkspaceDto;
-  @ApiProperty({ type: [WorkspaceDto] }) workspaces!: WorkspaceDto[];
+  @ApiProperty({ type: [DirectoryOrganizationDto] }) organizations!: DirectoryOrganizationDto[];
   @ApiPropertyOptional({
     description:
       '갈 수 있는 곳이 들어가 있는 프로젝트 하나뿐이면 그 프로젝트의 id예요. 고르게 하지 않고 바로 열어요.',
@@ -99,6 +95,5 @@ export const COVERED: [
   Covers<ArchivedProjectDto, ArchivedProjectResponse>,
   Covers<WorkspaceDto, WorkspaceResponse>,
   Covers<DirectoryOrganizationDto, DirectoryOrganizationResponse>,
-  Covers<NewWorkspaceDto, NewWorkspaceResponse>,
   Covers<DirectoryDto, DirectoryResponse>,
-] = [true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true];

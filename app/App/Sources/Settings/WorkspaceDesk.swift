@@ -102,7 +102,7 @@ final class WorkspaceDesk {
     } && session.directory.value?.project(project.id) != nil
   }
 
-  /// 초대 코드를 만든 것은 목록이 바뀐 것으로 치지 않아서, 언제까지 쓸 수 있는지 다시 받아요.
+  /// 답에는 바뀐 사람이 없어서, 줄에 언제까지 쓸 수 있는지 나오게 다시 받아요.
   private func invitation(to person: String, named name: String) async throws -> Invitation {
     let invite = try await client.postPersonInvite(path: .init(id: id, person: person))
       .created.body.json

@@ -12,7 +12,7 @@ export interface IdeaResponse extends IdeaProposal {
   id: string;
   place?: NamedPlace;
   author: string;
-  /** 내가 맡았는지예요. 올린 사람이 맡고, 나갔으면 서버를 띄운 사람이 이어받아요. 맡은 사람만 컨펌해요. */
+  /** 내가 맡았는지예요. 올린 사람이 맡고, 나갔으면 관리자가 이어받아요. 맡은 사람만 컨펌해요. */
   mine: boolean;
   createdAt: number;
   stage: IdeaStage;

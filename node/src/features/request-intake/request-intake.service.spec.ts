@@ -8,7 +8,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteIdeaRepository } from '../../infrastructure/sqlite/sqlite-idea.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { FROM_IDEA, teamIn } from '../../../test/base.js';
+import { FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { RequestBuildService } from '../request-build/request-build.service.js';
@@ -68,8 +68,8 @@ describe('바로 시작하는 작업', () => {
       idea: WORK.body,
       deployNow: false,
       direct: true,
-      author: 'owner',
-      participants: ['owner'],
+      author: MANAGER,
+      participants: [MANAGER],
     });
     expect(asked).toEqual([id]);
     expect(ideas.findAll()).toEqual([]);
@@ -119,8 +119,8 @@ describe('PRD 지우기', () => {
   });
 
   it('아이디어에서 나왔으면 컨펌하기 전으로 돌아가요', async () => {
-    ideas.add({ ...WORK, id: 'a', author: 'owner', createdAt: 1 });
-    ideas.confirm('a', { member: 'owner', createdAt: 1 });
+    ideas.add({ ...WORK, id: 'a', author: MANAGER, createdAt: 1 });
+    ideas.confirm('a', { member: MANAGER, createdAt: 1 });
     requests.open({ id: 'a', label: WORK.label, idea: WORK.body, ...FROM_IDEA });
     await intake.remove('a');
     expect(ideas.findAll()).toMatchObject([{ id: 'a', body: WORK.body }]);

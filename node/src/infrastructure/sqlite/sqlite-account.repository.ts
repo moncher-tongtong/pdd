@@ -1,4 +1,4 @@
-import type { Pass, Person, SignInPass } from '../../features/account/entities/account.entity.js';
+import type { InvitePass, Pass, Person, SignInPass } from '../../features/account/entities/account.entity.js';
 import { AccountRepository } from '../../features/account/interfaces/account-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
@@ -37,10 +37,12 @@ export class SqliteAccountRepository extends AccountRepository {
       login,
       name,
     );
+    this.database.tellOrganizationsOf(id);
   }
 
   rename(person: string, name: string): void {
     this.database.run('UPDATE person SET name = ? WHERE id = ?', name, person);
+    this.database.tellOrganizationsOf(person);
   }
 
   addSignIn({ hash, person, challenge, expiresAt }: SignInPass): void {
@@ -78,25 +80,28 @@ export class SqliteAccountRepository extends AccountRepository {
     this.database.run('DELETE FROM session WHERE hash = ?', hash);
   }
 
-  replaceInvite({ hash, person, expiresAt }: Pass): void {
+  replaceInvite({ hash, person, inviter, expiresAt }: InvitePass): void {
     this.database.run(
-      'INSERT OR REPLACE INTO invite (person, hash, expires_at) VALUES (?, ?, ?)',
+      'INSERT OR REPLACE INTO invite (person, hash, inviter, expires_at) VALUES (?, ?, ?, ?)',
       person,
       hash,
+      inviter,
       expiresAt,
     );
+    this.database.tellOrganizationsOf(person);
   }
 
-  invite(hash: string): Pass | undefined {
-    return passIn(this.database.all('SELECT * FROM invite WHERE hash = ?', hash));
+  invite(hash: string): InvitePass | undefined {
+    return inviteIn(this.database.all('SELECT * FROM invite WHERE hash = ?', hash));
   }
 
-  inviteFor(person: string): Pass | undefined {
-    return passIn(this.database.all('SELECT * FROM invite WHERE person = ?', person));
+  inviteFor(person: string): InvitePass | undefined {
+    return inviteIn(this.database.all('SELECT * FROM invite WHERE person = ?', person));
   }
 
   removeInvite(person: string): void {
     this.database.run('DELETE FROM invite WHERE person = ?', person);
+    this.database.tellOrganizationsOf(person);
   }
 }
 
@@ -113,3 +118,8 @@ const passIn = ([row]: Rows): Pass | undefined =>
     person: row.person as string,
     expiresAt: row.expires_at as number,
   };
+
+const inviteIn = (rows: Rows): InvitePass | undefined => {
+  const pass = passIn(rows);
+  return pass && { ...pass, inviter: rows[0].inviter as string };
+};

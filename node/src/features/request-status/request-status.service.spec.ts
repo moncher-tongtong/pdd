@@ -1,3 +1,4 @@
+import { MANAGER } from '../../../test/base.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import type { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { RequestBuildService } from '../request-build/request-build.service.js';
@@ -22,14 +23,14 @@ interface Facts {
 /** 요청마다 흩어진 상태가 이럴 때 목록에서 묶어 보여 줄 모습이에요. 나는 `owner`예요. */
 function grouped(facts: Record<string, Facts>): StatusGroup[] {
   const members = [
-    { id: 'owner', name: '나', roles: [] },
+    { id: MANAGER, name: '나', roles: [] },
     { id: 'minji', name: '민지', roles: [] },
   ];
   const requests = Object.entries(facts).map(([id, { request }]) => ({
     id,
     label: id,
-    author: 'owner',
-    participants: ['owner'],
+    author: MANAGER,
+    participants: [MANAGER],
     direct: false,
     ...request,
   }));
@@ -40,7 +41,7 @@ function grouped(facts: Record<string, Facts>): StatusGroup[] {
     stub<RequestDeployService>({ find: () => ({}) }),
     stub<RequestPrdService>({ find: (id: string) => ({ left: [], waiting: [], ...facts[id].prd }) }),
     stub<TaskService>({ prdStage: (id: string) => facts[id].stage ?? 'drafting' }),
-    stub<TeamService>({ find: () => ({ me: 'owner', members }) }),
+    stub<TeamService>({ find: () => ({ me: MANAGER, members }) }),
   ).groups();
 }
 const told = (facts: Record<string, Facts>): RequestStatusResponse[] =>

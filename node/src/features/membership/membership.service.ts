@@ -8,7 +8,6 @@ import {
 import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
-import { OWNER } from '../account/constants/account.constant.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
 import { DirectoryService } from '../directory/directory.service.js';
@@ -23,7 +22,7 @@ import type {
   WorkspaceProjectResponse,
 } from './interfaces/membership-response.interface.js';
 
-const OWNER_KEPT = '서버를 띄운 사람은 언제나 관리자예요.';
+const ORGANIZATION_KEPT = '조직의 관리자예요. 조직 설정에서 먼저 바꿔요.';
 const SELF_KEPT = '내 자리는 다른 관리자가 바꿔요.';
 
 /** 워크스페이스의 사람을 정해요. 사람과 프로젝트는 부른 사람이 있는 줄 알아도 되는 것만 보여 줘요. */
@@ -40,7 +39,7 @@ export class MembershipService {
     const workspace = this.existing(id);
     const { name, members } = workspace;
     const me = actor();
-    const known = this.known(id);
+    const known = this.directoryService.known(id, me);
     const inside = known.flatMap(({ team }) => team.members.map((member) => member.id));
     const guests = [...new Set(inside)].filter((person) => !members.some((member) => member.id === person));
     const told = (person: string, rank: Rank): WorkspacePersonResponse => ({
@@ -50,11 +49,10 @@ export class MembershipService {
       projects: known
         .filter(({ team }) => team.members.some((member) => member.id === person))
         .map(({ project }) => project.name),
-      kept: keptFor(person, me),
+      kept: this.keptFor(person, workspace),
     });
     return {
       id,
-      title: this.directoryService.title(workspace),
       name,
       me,
       locked: lockedFor(workspace, me),
@@ -66,25 +64,13 @@ export class MembershipService {
     };
   }
 
-  /** 조직에 아직 이름이 없으면 함께 정해요. 워크스페이스가 둘이 되면 어느 조직의 것인지 보여 줘야 해요. */
+  /** 조직의 관리자가 모두 관리자로 들어가요. */
   create(form: unknown): MembershipResponse {
-    const { name, organization: chosen } = shaped<{ name: string; organization?: string }>(
-      form,
-      'newWorkspace',
-    );
-    const organization = this.directoryService.organizationOf(actor());
-    if (!organization)
-      throw new ForbiddenException(
-        '서버를 띄운 사람만 워크스페이스를 만들 수 있어요. 첫 프로젝트를 맡긴 뒤에 만들어요.',
-      );
-    const organizationName = organization.name ?? chosen;
-    if (!organizationName) throw new BadRequestException('조직의 이름도 적어야 해요.');
+    const { organization, name } = shaped<{ organization: string; name: string }>(form, 'newWorkspace');
+    const { managers } = this.directoryService.managedOrganization(organization, actor());
+    const members = managers.map((person) => ({ id: person, manages: true }));
     const id = newId();
-    this.directoryRepository.atomically(() => {
-      this.directoryRepository.keepOrganization({ ...organization, name: organizationName });
-      const members = [{ id: actor(), manages: true }];
-      this.directoryRepository.keepWorkspace({ id, organization: organization.id, name, members });
-    });
+    this.directoryRepository.addWorkspace({ id, organization, name, members });
     return this.find(id);
   }
 
@@ -101,8 +87,7 @@ export class MembershipService {
     const person = newId();
     this.directoryRepository.atomically(() => {
       this.accountRepository.add({ id: person, name });
-      const members = [...workspace.members, { id: person, manages: false }];
-      this.directoryRepository.keepWorkspace({ ...workspace, members });
+      this.directoryService.seat(workspace, person, false);
     });
     return { id: person, workspace: this.find(id) };
   }
@@ -110,19 +95,15 @@ export class MembershipService {
   regrade(id: string, person: string, form: unknown): MembershipResponse {
     const { manages } = shaped<{ manages: boolean }>(form, 'seat');
     const workspace = this.managed(id);
-    this.assertMovable(id, person);
-    const seat = { id: person, manages };
-    const members = workspace.members.some((member) => member.id === person)
-      ? workspace.members.map((member) => (member.id === person ? seat : member))
-      : [...workspace.members, seat];
-    this.directoryRepository.keepWorkspace({ ...workspace, members });
+    this.assertMovable(workspace, person);
+    this.directoryService.seat(workspace, person, manages);
     return this.find(id);
   }
 
   /** 맡던 일은 프로젝트에 남은 사람이 이어받아요. */
   remove(id: string, person: string): MembershipResponse {
     const workspace = this.managed(id);
-    this.assertMovable(id, person);
+    this.assertMovable(workspace, person);
     this.directoryService.remove(person, [workspace], actor());
     return this.find(id);
   }
@@ -133,13 +114,9 @@ export class MembershipService {
     return this.accountService.invite(person, actor());
   }
 
-  private known(id: string): KnownProject[] {
-    return this.directoryService.known(actor()).filter(({ project }) => project.workspace === id);
-  }
-
   /** 손님에게는 없는 워크스페이스와 똑같이 답해요. */
   private existing(id: string): Workspace {
-    const workspace = this.directoryRepository.workspaces().find((item) => item.id === id);
+    const workspace = this.directoryRepository.workspace(id);
     if (workspace?.members.some((member) => member.id === actor())) return workspace;
     throw new NotFoundException('없는 워크스페이스예요.');
   }
@@ -156,16 +133,17 @@ export class MembershipService {
       throw new NotFoundException('이미 내보냈어요.');
   }
 
-  private assertMovable(id: string, person: string): void {
-    this.assertHere(id, person);
-    const kept = keptFor(person, actor());
+  private assertMovable(workspace: Workspace, person: string): void {
+    this.assertHere(workspace.id, person);
+    const kept = this.keptFor(person, workspace);
     if (kept) throw new ConflictException(kept);
   }
-}
 
-function keptFor(person: string, me: string): string | undefined {
-  if (person === OWNER) return OWNER_KEPT;
-  return person === me ? SELF_KEPT : undefined;
+  private keptFor(person: string, { organization }: Workspace): string | undefined {
+    if (this.directoryRepository.organization(organization)!.managers.includes(person))
+      return ORGANIZATION_KEPT;
+    return person === actor() ? SELF_KEPT : undefined;
+  }
 }
 
 const lockedFor = ({ members }: Workspace, me: string): string | undefined =>

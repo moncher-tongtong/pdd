@@ -1,4 +1,3 @@
-import { filter, map } from 'rxjs';
 import type { Observable } from 'rxjs';
 import type { Organization, Project, Workspace } from '../../features/directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
@@ -7,121 +6,27 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 const now = (): number => Date.now() / 1000;
 
-/** 바뀌어도 누가 어디에 들어가는지는 그대로인 표예요. */
-const ELSEWHERE = ['session', 'sign_in', 'invite'];
-
 export class SqliteDirectoryRepository extends DirectoryRepository {
-  readonly changes: Observable<void>;
+  readonly changes: Observable<string>;
 
   constructor(private readonly database: SharedDatabase) {
     super();
-    this.changes = database.writes.pipe(
-      filter((table) => !ELSEWHERE.includes(table)),
-      map(() => undefined),
-    );
+    this.changes = database.changes;
   }
 
   atomically<Result>(work: () => Result): Result {
     return this.database.atomically(work);
   }
 
-  organizations(): Organization[] {
-    return this.database
-      .all('SELECT * FROM organization ORDER BY created_at')
-      .map(({ id, name }) => ({ id: id as string, name: (name as string | null) ?? undefined }));
-  }
-
-  keepOrganization({ id, name }: Organization): void {
-    this.database.run(
-      `INSERT INTO organization (id, created_at, name) VALUES (?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
-      id,
-      now(),
-      name ?? null,
-    );
-  }
-
-  workspaces(): Workspace[] {
-    const members = this.database.all('SELECT * FROM workspace_member');
-    return this.database
-      .all('SELECT * FROM workspace ORDER BY created_at')
-      .map(({ id, organization_id, name }) => ({
-        id: id as string,
-        organization: organization_id as string,
-        name: (name as string | null) ?? undefined,
-        members: members
-          .filter(({ workspace_id }) => workspace_id === id)
-          .map(({ person, manages }) => ({ id: person as string, manages: manages === 1 })),
-      }));
-  }
-
-  workspaceOf(project: string): Workspace {
-    const { workspace } = this.projects().find(({ id }) => id === project)!;
-    return this.workspaces().find(({ id }) => id === workspace)!;
-  }
-
-  keepWorkspace({ id, organization, name, members }: Workspace): void {
-    this.atomically(() => {
-      this.database.run(
-        `INSERT INTO workspace (id, organization_id, created_at, name) VALUES (?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
-        id,
-        organization,
-        now(),
-        name ?? null,
-      );
-      this.database.run('DELETE FROM workspace_member WHERE workspace_id = ?', id);
-      for (const member of members)
-        this.database.run(
-          'INSERT INTO workspace_member (workspace_id, person, manages) VALUES (?, ?, ?)',
-          id,
-          member.id,
-          Number(member.manages),
-        );
-    });
-  }
-
-  projects(): Project[] {
-    return this.database.all('SELECT * FROM project ORDER BY created_at').map((row) => ({
-      id: row.id as string,
-      workspace: row.workspace_id as string,
-      name: row.name as string,
-      folder: row.folder as string,
-      dataName: row.data as string,
-      private: row.private === 1,
-      archivedAt: (row.archived_at as number | null) ?? undefined,
-    }));
-  }
-
-  keepProject(project: Project): void {
-    this.database.run(
-      `INSERT INTO project (id, workspace_id, created_at, name, folder, data, private, archived_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE
-         SET workspace_id = excluded.workspace_id, name = excluded.name, folder = excluded.folder,
-           private = excluded.private, archived_at = excluded.archived_at`,
-      project.id,
-      project.workspace,
-      now(),
-      project.name,
-      project.folder,
-      project.dataName,
-      Number(project.private),
-      project.archivedAt ?? null,
-    );
-  }
-
   isSeated(person: string): boolean {
-    return (
-      this.database.all('SELECT 1 FROM workspace_member WHERE person = ?', person).length > 0 ||
-      this.teamsWith(person).length > 0
-    );
+    return this.database.organizationsOf(person).length > 0;
   }
 
   handOver(from: string, to: string): void {
     const teams = new SqliteTeamRepository(this.database);
+    const organizations = this.database.organizationsOf(from);
     this.atomically(() => {
-      for (const project of this.teamsWith(from)) {
+      for (const { id: project } of this.projectsOf(from)) {
         const team = teams.latest(project);
         const given = team.members.find(({ id }) => id === from)!;
         const own = team.members.find(({ id }) => id === to);
@@ -146,18 +51,176 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         from,
       );
       this.database.run('DELETE FROM workspace_member WHERE person = ?', from);
+      this.database.run(
+        `INSERT OR IGNORE INTO organization_manager (organization_id, person)
+           SELECT organization_id, ? FROM organization_manager WHERE person = ?`,
+        to,
+        from,
+      );
+      this.database.run('DELETE FROM organization_manager WHERE person = ?', from);
       this.database.run('DELETE FROM invite WHERE person = ?', from);
     });
+    for (const organization of organizations) this.database.changes.next(organization);
   }
 
-  /** 지금 이 사람이 들어가 있는 프로젝트예요. */
-  private teamsWith(person: string): string[] {
-    return this.database
-      .all(
-        `SELECT project_id FROM team, json_each(body, '$.members') AS seat
-           WHERE team.id IN (SELECT max(id) FROM team GROUP BY project_id) AND seat.value ->> 'id' = ?`,
+  organization(id: string): Organization | undefined {
+    const [row] = this.database.all('SELECT name FROM organization WHERE id = ?', id);
+    return (
+      row && {
+        id,
+        name: row.name as string,
+        managers: this.database
+          .all('SELECT person FROM organization_manager WHERE organization_id = ? ORDER BY rowid', id)
+          .map(({ person }) => person as string),
+      }
+    );
+  }
+
+  organizationsOf(person: string): Organization[] {
+    return this.database.organizationsOf(person).map((id) => this.organization(id)!);
+  }
+
+  addOrganization({ id, name, managers }: Organization): void {
+    this.atomically(() => {
+      this.database.run('INSERT INTO organization (id, created_at, name) VALUES (?, ?, ?)', id, now(), name);
+      this.appoint(id, managers);
+    });
+    this.database.changes.next(id);
+  }
+
+  keepOrganization({ id, name, managers }: Organization): void {
+    this.atomically(() => {
+      this.database.run('UPDATE organization SET name = ? WHERE id = ?', name, id);
+      this.database.run('DELETE FROM organization_manager WHERE organization_id = ?', id);
+      this.appoint(id, managers);
+    });
+    this.database.changes.next(id);
+  }
+
+  workspace(id: string): Workspace | undefined {
+    return this.workspacesWhere('id = ?', id).at(0);
+  }
+
+  workspaceOf(project: string): Workspace {
+    return this.workspacesWhere('id = (SELECT workspace_id FROM project WHERE id = ?)', project)[0];
+  }
+
+  workspacesOf(person: string): Workspace[] {
+    return this.workspacesWhere('id IN (SELECT workspace_id FROM workspace_member WHERE person = ?)', person);
+  }
+
+  workspacesIn(organization: string): Workspace[] {
+    return this.workspacesWhere('organization_id = ?', organization);
+  }
+
+  addWorkspace({ id, organization, name, members }: Workspace): void {
+    this.atomically(() => {
+      this.database.run(
+        'INSERT INTO workspace (id, organization_id, created_at, name) VALUES (?, ?, ?, ?)',
+        id,
+        organization,
+        now(),
+        name,
+      );
+      this.seat(id, members);
+    });
+    this.database.changes.next(organization);
+  }
+
+  keepWorkspace({ id, organization, name, members }: Workspace): void {
+    this.atomically(() => {
+      this.database.run('UPDATE workspace SET name = ? WHERE id = ?', name, id);
+      this.database.run('DELETE FROM workspace_member WHERE workspace_id = ?', id);
+      this.seat(id, members);
+    });
+    this.database.changes.next(organization);
+  }
+
+  project(id: string): Project | undefined {
+    return this.projectsWhere('id = ?', id).at(0);
+  }
+
+  projectAt(folder: string): Project | undefined {
+    return this.projectsWhere('folder = ?', folder).at(0);
+  }
+
+  projectsOf(person: string): Project[] {
+    return this.projectsWhere('id IN (SELECT project_id FROM project_member WHERE person = ?)', person);
+  }
+
+  projectsIn(workspace: string): Project[] {
+    return this.projectsWhere('workspace_id = ?', workspace);
+  }
+
+  addProject(project: Project): void {
+    this.database.run(
+      'INSERT INTO project (id, workspace_id, created_at, name, folder, private) VALUES (?, ?, ?, ?, ?, ?)',
+      project.id,
+      project.workspace,
+      now(),
+      project.name,
+      project.folder,
+      Number(project.private),
+    );
+    this.database.tellOrganizationOf(project.id);
+  }
+
+  keepProject(project: Project): void {
+    this.database.run(
+      `UPDATE project SET workspace_id = ?, name = ?, folder = ?, private = ?, archived_at = ? WHERE id = ?`,
+      project.workspace,
+      project.name,
+      project.folder,
+      Number(project.private),
+      project.archivedAt ?? null,
+      project.id,
+    );
+    this.database.tellOrganizationOf(project.id);
+  }
+
+  private appoint(organization: string, managers: string[]): void {
+    for (const person of managers)
+      this.database.run(
+        'INSERT INTO organization_manager (organization_id, person) VALUES (?, ?)',
+        organization,
         person,
-      )
-      .map(({ project_id }) => project_id as string);
+      );
+  }
+
+  private seat(workspace: string, members: Workspace['members']): void {
+    for (const { id, manages } of members)
+      this.database.run(
+        'INSERT INTO workspace_member (workspace_id, person, manages) VALUES (?, ?, ?)',
+        workspace,
+        id,
+        Number(manages),
+      );
+  }
+
+  private workspacesWhere(condition: string, value: string): Workspace[] {
+    return this.database
+      .all(`SELECT * FROM workspace WHERE ${condition} ORDER BY created_at, rowid`, value)
+      .map(({ id, organization_id, name }) => ({
+        id: id as string,
+        organization: organization_id as string,
+        name: name as string,
+        members: this.database
+          .all('SELECT person, manages FROM workspace_member WHERE workspace_id = ? ORDER BY rowid', id)
+          .map(({ person, manages }) => ({ id: person as string, manages: manages === 1 })),
+      }));
+  }
+
+  /** 보관한 것까지예요. */
+  private projectsWhere(condition: string, value: string): Project[] {
+    return this.database
+      .all(`SELECT * FROM project WHERE ${condition} ORDER BY created_at, rowid`, value)
+      .map((row) => ({
+        id: row.id as string,
+        workspace: row.workspace_id as string,
+        name: row.name as string,
+        folder: row.folder as string,
+        private: row.private === 1,
+        archivedAt: (row.archived_at as number | null) ?? undefined,
+      }));
   }
 }

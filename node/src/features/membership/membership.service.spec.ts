@@ -1,16 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { settingsIn } from '../../../test/base.js';
+import { founded, MANAGER, settingsIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { AccountService, acting } from '../account/account.service.js';
-import { OWNER } from '../account/constants/account.constant.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import type { Project } from '../directory/entities/directory.entity.js';
+import type { WorkspaceResponse } from '../directory/interfaces/directory-response.interface.js';
 import { MembershipService } from './membership.service.js';
 
 let root: string;
@@ -21,6 +21,7 @@ let membership: MembershipService;
 let shop: Project;
 let cafe: Project;
 let id: string;
+let organization: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-membership-'));
   const database = new SharedDatabase(':memory:');
@@ -31,16 +32,19 @@ beforeEach(() => {
   directory = new DirectoryService(repository, teams, accounts, mutes, settingsIn(root));
   const accountService = new AccountService(accounts, repository, teams);
   membership = new MembershipService(repository, accounts, accountService, directory);
+  ({ id, organization } = founded(database));
   [shop, cafe] = ['Shop', 'Cafe'].map((name) => {
     mkdirSync(join(root, name, 'product'), { recursive: true });
     writeFileSync(join(root, name, 'product', 'map.json'), '{}');
-    return directory.register(join(root, name));
+    return directory.register(join(root, name), id, MANAGER);
   });
-  id = shop.workspace;
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
 const as = <Result>(member: string, work: () => Result): Result => acting.run({ member }, work);
+
+const workspacesOf = (person: string): WorkspaceResponse[] =>
+  directory.find(person).organizations.flatMap(({ workspaces }) => workspaces);
 
 const added = (name: string): string => membership.add(id, { name }).id;
 
@@ -48,7 +52,7 @@ const added = (name: string): string => membership.add(id, { name }).id;
 function guest(person: string, project: Project): void {
   const team = teams.latest(project.id);
   const seat = { id: person, name: person, roles: [], manages: false };
-  teams.add(project.id, { ...team, members: [...team.members, seat] }, OWNER);
+  teams.add(project.id, { ...team, members: [...team.members, seat] }, MANAGER);
 }
 
 const ranks = (): [string, string, string[]][] =>
@@ -59,18 +63,18 @@ describe('워크스페이스', () => {
     const minji = added('민지');
     guest('jimin', cafe);
     expect(ranks()).toEqual([
-      [OWNER, 'manager', ['Shop', 'Cafe']],
+      [MANAGER, 'manager', ['Shop', 'Cafe']],
       [minji, 'member', []],
       ['jimin', 'guest', ['Cafe']],
     ]);
     as(minji, () => {
       expect(ranks()).toEqual([
-        [OWNER, 'manager', []],
+        [MANAGER, 'manager', []],
         [minji, 'member', []],
       ]);
       expect(membership.find(id)).toMatchObject({ me: minji, projects: [], locked: expect.any(String) });
     });
-    directory.edit(cafe.id, { name: 'Cafe', private: false }, OWNER);
+    directory.edit(cafe.id, { name: 'Cafe', private: false }, MANAGER);
     as(minji, () => {
       expect(ranks().at(-1)).toEqual(['jimin', 'guest', ['Cafe']]);
       expect(membership.find(id).projects).toMatchObject([{ id: cafe.id, people: 2, enters: 'member' }]);
@@ -88,7 +92,7 @@ describe('워크스페이스', () => {
     });
     membership.regrade(id, minji, { manages: true });
     as(minji, () => {
-      expect(membership.rename(id, { name: ' 앱 팀 ' })).toMatchObject({ name: '앱 팀', title: '앱 팀' });
+      expect(membership.rename(id, { name: ' 앱 팀 ' })).toMatchObject({ name: '앱 팀' });
       expect(membership.regrade(id, 'jimin', { manages: false }).people.at(-1)?.rank).toBe('member');
       expect(() => membership.regrade(id, minji, { manages: false })).toThrow('다른 관리자가 바꿔요');
       expect(() => membership.regrade(id, 'none', { manages: false })).toThrow('이미 내보냈어요.');
@@ -97,73 +101,65 @@ describe('워크스페이스', () => {
     expect(membership.find(id).projects[0].managers).toHaveLength(2);
   });
 
-  it('내보내면 이 워크스페이스의 모든 프로젝트에서도 빠지고, 서버를 띄운 사람은 내보내지 못해요', () => {
+  it('내보내면 이 워크스페이스의 모든 프로젝트에서도 빠지고, 조직의 관리자는 내보내지 못해요', () => {
     const minji = added('민지');
     for (const { id: project, name } of [shop, cafe]) {
-      directory.edit(project, { name, private: false }, OWNER);
+      directory.edit(project, { name, private: false }, MANAGER);
       directory.join(project, minji);
     }
     guest('jimin', cafe);
-    expect(membership.remove(id, minji).people.map((person) => person.id)).toEqual([OWNER, 'jimin']);
+    expect(membership.remove(id, minji).people.map((person) => person.id)).toEqual([MANAGER, 'jimin']);
     expect(membership.remove(id, 'jimin').projects.map(({ people }) => people)).toEqual([1, 1]);
-    expect(directory.find(minji)).toEqual({ workspaces: [] });
+    expect(workspacesOf(minji)).toEqual([]);
     expect(() => membership.remove(id, minji)).toThrow('이미 내보냈어요.');
-    expect(() => membership.remove(id, OWNER)).toThrow('서버를 띄운 사람은 언제나 관리자예요.');
-    expect(() => membership.regrade(id, OWNER, { manages: false })).toThrow('언제나 관리자예요.');
+    const kept = '조직의 관리자예요. 조직 설정에서 먼저 바꿔요.';
+    expect(membership.find(id).people[0].kept).toBe(kept);
+    expect(() => membership.remove(id, MANAGER)).toThrow(kept);
+    expect(() => membership.regrade(id, MANAGER, { manages: false })).toThrow(kept);
   });
 
   it('내보내면 보관한 프로젝트에서도 빠져서 되살려도 돌아오지 않고, 다른 워크스페이스에는 그대로 있어요', () => {
     const minji = added('민지');
     for (const project of [shop, cafe]) guest(minji, project);
-    const { id: lab } = membership.create({ name: '연구소', organization: '메이커' });
-    directory.move(cafe.id, { workspace: lab }, OWNER);
-    directory.archive(shop.id, OWNER);
+    const { id: lab } = membership.create({ organization, name: '연구소' });
+    directory.move(cafe.id, { workspace: lab }, MANAGER);
+    directory.archive(shop.id, MANAGER);
     membership.remove(id, minji);
-    directory.restore(shop.id, OWNER);
-    expect(teams.latest(shop.id).members).toMatchObject([{ id: OWNER }]);
-    expect(directory.find(minji).workspaces).toMatchObject([{ id: lab, projects: [{ id: cafe.id }] }]);
+    directory.restore(shop.id, MANAGER);
+    expect(teams.latest(shop.id).members).toMatchObject([{ id: MANAGER }]);
+    expect(workspacesOf(minji)).toMatchObject([{ id: lab, projects: [{ id: cafe.id }] }]);
   });
 });
 
 describe('둘째 워크스페이스', () => {
-  it('서버를 띄운 사람이 조직의 이름과 함께 만들어 관리하고, 그다음부터는 조직의 이름을 묻지 않아요', () => {
-    expect(directory.find(OWNER)).toMatchObject({ newWorkspace: { asksOrganization: true } });
-    expect(directory.find(OWNER).organization).toBeUndefined();
-    expect(() => membership.create({ name: '연구소' })).toThrow('조직의 이름도 적어야 해요.');
-    expect(() => membership.create({ organization: '메이커' })).toThrow('Bad Request');
-    expect(repository.workspaces()).toHaveLength(1);
-
-    const lab = membership.create({ name: ' 연구소 ', organization: ' 메이커 ' });
-    expect(lab).toMatchObject({ title: '연구소', projects: [], people: [{ id: OWNER, rank: 'manager' }] });
-    expect(lab.locked).toBeUndefined();
-    expect(directory.find(OWNER)).toMatchObject({
-      organization: { id: repository.organizations()[0].id, title: '메이커' },
-      newWorkspace: { asksOrganization: false },
-      workspaces: [{ id }, { id: lab.id, title: '연구소', projects: [], browsable: false }],
-    });
-    membership.create({ name: '작업실', organization: '다른 이름' });
-    expect(directory.find(OWNER)).toMatchObject({ organization: { title: '메이커' } });
-
-    const minji = added('민지');
-    membership.regrade(id, minji, { manages: true });
+  it('새 워크스페이스에는 조직의 관리자가 모두 들어가요', () => {
+    const [minji, jimin] = [added('민지'), added('지민')];
+    for (const person of [minji, jimin]) membership.regrade(id, person, { manages: true });
+    repository.keepOrganization({ id: organization, name: '메이커', managers: [MANAGER, jimin] });
+    const lab = as(jimin, () => membership.create({ organization, name: ' 연구소 ' }));
+    expect(lab).toMatchObject({ name: '연구소', projects: [] });
+    expect(lab.people.map(({ id: person, rank }) => [person, rank])).toEqual([
+      [MANAGER, 'manager'],
+      [jimin, 'manager'],
+    ]);
     as(minji, () => {
-      expect(() => membership.create({ name: '남의 곳' })).toThrow('서버를 띄운 사람만');
+      expect(() => membership.create({ organization, name: '남의 곳' })).toThrow('조직의 관리자만');
+      expect(() => membership.create({ organization: 'none', name: '남의 곳' })).toThrow('없는 조직이에요.');
     });
-    expect(directory.find(minji).newWorkspace).toBeUndefined();
+    expect(() => membership.create({ name: '작업실' })).toThrow('Bad Request');
+    expect(workspacesOf(MANAGER).map(({ title }) => title)).toEqual(['앱 팀', '연구소']);
   });
 
   it('그 사람은 첫 워크스페이스를 모르고, 조직은 이름만 봐요', () => {
-    const { id: lab } = membership.create({ name: '연구소', organization: '메이커' });
-    directory.edit(cafe.id, { name: 'Cafe', private: false }, OWNER);
+    const { id: lab } = membership.create({ organization, name: '연구소' });
+    directory.edit(cafe.id, { name: 'Cafe', private: false }, MANAGER);
     const { id: minji } = membership.add(lab, { name: '민지' });
-    expect(directory.find(minji)).toMatchObject({
-      organization: { title: '메이커' },
-      workspaces: [{ id: lab, title: '연구소' }],
-    });
-    expect(directory.find(minji).workspaces).toHaveLength(1);
-    expect(directory.find(minji).organization?.id).toBeUndefined();
+    const { organizations } = directory.find(minji);
+    expect(organizations).toMatchObject([
+      { id: organization, title: '메이커', manages: false, workspaces: [{ id: lab, title: '연구소' }] },
+    ]);
+    expect(organizations[0].workspaces).toHaveLength(1);
     as(minji, () => expect(() => membership.find(id)).toThrow('없는 워크스페이스예요.'));
     expect(directory.refusal(cafe.id, minji)?.getStatus()).toBe(404);
-    expect(directory.find('stranger').organization).toBeUndefined();
   });
 });

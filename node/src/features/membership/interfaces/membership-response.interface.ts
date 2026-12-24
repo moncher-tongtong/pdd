@@ -28,9 +28,7 @@ export interface WorkspaceProjectResponse {
 
 export interface MembershipResponse {
   id: string;
-  title: string;
-  /** 정하기 전에는 없어요. */
-  name?: string;
+  name: string;
   /** 지금 쓰고 있는 사람의 id예요. */
   me: string;
   /** 이름과 사람을 내가 바꿀 수 없는 까닭이에요. */

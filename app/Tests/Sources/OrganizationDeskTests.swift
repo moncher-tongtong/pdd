@@ -29,6 +29,25 @@ struct OrganizationDeskTests {
   }
 
   @Test
+  func `관리자로 올리면 서버가 돌려준 조직으로 바뀌고, 받지 않으면 까닭을 그 사람의 줄에 남겨요`() async throws {
+    let last = "조직에 하나뿐인 관리자예요. 다른 관리자가 들어온 뒤에 바꿔요."
+    try fake.refuse("putOrganizationPerson", status: 409, because: last)
+    await desk.regrade(harin, manages: true)
+    #expect(desk.organization.value == .crowded)
+    #expect(desk.errands.refusals == [.person("b"): last])
+    var raised = Organization.crowded
+    raised.people[2].manages = true
+    try fake.answer("putOrganizationPerson", with: raised)
+    await desk.regrade(harin, manages: true)
+    #expect(desk.organization.value == raised)
+    let forms = try fake.received(
+      "putOrganizationPerson",
+      as: Components.Schemas.GradeFormDto.self,
+    )
+    #expect(forms.map(\.manages) == [true, true])
+  }
+
+  @Test
   func `초대하면 그 사람에게 보낼 코드를 보여 줘요`() async throws {
     let invite = Components.Schemas.InviteDto(code: "code", expiresAt: 0)
     try fake.answer("postOrganizationInvite", status: 201, with: invite)

@@ -10,7 +10,7 @@ import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
-import { OWNER } from '../src/features/account/constants/account.constant.js';
+import type { Workspace } from '../src/features/directory/entities/directory.entity.js';
 import { foundedBy, TeamService } from '../src/features/team/team.service.js';
 import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
@@ -75,8 +75,11 @@ export const FOUND: CodeStructure = {
 /** 멈추지도 보내지도 않는 스캐너예요. */
 export const QUIET_SCANNER: CodeScanner = { watch: () => new Promise(() => {}) };
 
-/** 서버를 띄운 사람이 올린 아이디어에서 나온 요청이에요. */
-export const FROM_IDEA = { author: 'owner', participants: ['owner'], direct: false };
+/** 테스트의 조직과 그 안의 모든 곳을 관리하는 사람이에요. 따로 정하지 않으면 이 사람이 시키는 일이에요. */
+export const MANAGER = 'manager';
+
+/** 관리자가 올린 아이디어에서 나온 요청이에요. */
+export const FROM_IDEA = { author: MANAGER, participants: [MANAGER], direct: false };
 
 /**
  * 테스트에서 시키는 일만 할 줄 아는 에이전트를 골라 둬요. 부를 때마다 `chosen`으로 다시 골라요.
@@ -151,27 +154,27 @@ export function split(mutate?: Mutate): { definition: ProductDefinition; structu
 export const settingsIn = (data: string): Settings =>
   new Settings(data, 'http://127.0.0.1', { id: '', secret: '', web: '', api: '' });
 
-/** 서버를 띄운 사람이 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
+/** 관리자가 혼자 있는 조직과, 아직 프로젝트가 없는 그 워크스페이스예요. */
+export function founded(database: SharedDatabase): Workspace {
+  new SqliteAccountRepository(database).add({ id: MANAGER, name: '나' });
+  const directory = new SqliteDirectoryRepository(database);
+  directory.addOrganization({ id: 'maker', name: '메이커', managers: [MANAGER] });
+  const members = [{ id: MANAGER, manages: true }];
+  const workspace = { id: 'apps', organization: 'maker', name: '앱 팀', members };
+  directory.addWorkspace(workspace);
+  return workspace;
+}
+
+/** 관리자가 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */
 export function teamIn(database: SharedDatabase): TeamService {
   const accounts = new SqliteAccountRepository(database);
   const directory = new SqliteDirectoryRepository(database);
   const teams = new SqliteTeamRepository(database);
-  const place = new Place('shop', '/Shop', '/data/Shop');
-  if (!accounts.person(OWNER)) {
-    const founder = { id: OWNER, name: '나' };
-    accounts.add(founder);
-    directory.keepOrganization({ id: 'maker' });
-    const members = [{ id: OWNER, manages: true }];
-    directory.keepWorkspace({ id: 'apps', organization: 'maker', members });
-    directory.keepProject({
-      id: place.id,
-      workspace: 'apps',
-      name: 'Shop',
-      folder: place.folder,
-      dataName: 'Shop',
-      private: true,
-    });
-    teams.add(place.id, foundedBy(founder), OWNER);
+  const place = new Place('shop', 'maker', '/Shop', '/data/projects/shop');
+  if (!accounts.person(MANAGER)) {
+    const { id: workspace } = founded(database);
+    directory.addProject({ id: place.id, workspace, name: 'Shop', folder: place.folder, private: true });
+    teams.add(place.id, foundedBy(accounts.person(MANAGER)!), MANAGER);
   }
   const accountService = new AccountService(accounts, directory, teams);
   return new TeamService(teams, directory, accountService, place);

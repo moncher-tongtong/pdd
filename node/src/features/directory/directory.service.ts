@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { userInfo } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
   BadRequestException,
@@ -10,13 +9,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { HttpException } from '@nestjs/common';
+import { filter, map, merge } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { Place } from '../../place.js';
 import { Settings } from '../../settings.js';
 import { newId } from '../../utils/id.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
-import { OWNER } from '../account/constants/account.constant.js';
 import { MuteRepository } from '../notice/interfaces/mute-repository.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy } from '../team/team.service.js';
@@ -25,6 +24,7 @@ import { entersAs, knows, moves, settles, standingOf } from './directory-standin
 import type { KnownProject, Organization, Project, Workspace } from './entities/directory.entity.js';
 import { DirectoryRepository } from './interfaces/directory-repository.interface.js';
 import type {
+  DirectoryOrganizationResponse,
   DirectoryResponse,
   ProjectResponse,
   WorkspaceResponse,
@@ -45,70 +45,90 @@ export class DirectoryService {
     private readonly settings: Settings,
   ) {}
 
-  get changes(): Observable<void> {
-    return this.directoryRepository.changes;
+  /** 이 사람이 있는 조직과 이 사람의 알림이 바뀐 것이에요. 내보낸 것도 알아야 해서, 방금까지 있던 조직의 것도 알려요. */
+  changes(person: string): Observable<void> {
+    const inside = (): string[] => this.directoryRepository.organizationsOf(person).map(({ id }) => id);
+    let known = inside();
+    return merge(
+      this.directoryRepository.changes.pipe(
+        filter((changed) => {
+          const before = known;
+          known = inside();
+          return before.includes(changed) || known.includes(changed);
+        }),
+      ),
+      this.muteRepository.changes.pipe(filter((changed) => changed === person)),
+    ).pipe(map(() => undefined));
   }
 
   find(person: string): DirectoryResponse {
-    const all = this.known(person);
-    const archives = this.directoryRepository.projects().filter(({ archivedAt }) => archivedAt);
-    const restorable = this.knownAmong(archives, person).filter(({ standing }) => settles(standing));
+    const everything = this.everything(person);
+    const all = everything.filter(({ project }) => !project.archivedAt);
+    const restorable = everything.filter(({ project, standing }) => project.archivedAt && settles(standing));
     const isIn = (members: { id: string }[]): boolean => members.some(({ id }) => id === person);
-    const visible = this.directoryRepository
-      .workspaces()
-      .filter(
-        ({ id, members }) =>
-          isIn(members) || [...all, ...restorable].some(({ project }) => project.workspace === id),
-      );
-    const isAlone = all.length === 1 && visible.length === 1;
-    const workspaces = visible.map((workspace): WorkspaceResponse => {
+    const organizations = this.directoryRepository.organizationsOf(person).map((organization) => ({
+      ...organization,
+      visible: this.directoryRepository
+        .workspacesIn(organization.id)
+        .filter(
+          ({ id, members }) =>
+            isIn(members) || [...all, ...restorable].some(({ project }) => project.workspace === id),
+        ),
+    }));
+    const isAlone = all.length === 1 && organizations.flatMap(({ visible }) => visible).length === 1;
+    const told = (workspace: Workspace): WorkspaceResponse => {
       const isHere = ({ project }: KnownProject): boolean => project.workspace === workspace.id;
       const known = all.filter(isHere);
       const mine = known.filter(({ standing }) => standing.project);
       const archived = restorable.filter(isHere).map(({ project: { id, name } }) => ({ id, name }));
+      const guest = !isIn(workspace.members);
       return {
         id: workspace.id,
-        title: this.title(workspace),
-        showsProjects: workspace.name !== undefined || !isAlone || archived.length > 0,
+        title: workspace.name,
+        showsProjects: !guest || !isAlone || archived.length > 0,
         projects: mine.map((project) => this.told(project, person)),
         browsable: archived.length > 0 || known.some(({ enters }) => enters),
         archived,
-        guest: !isIn(workspace.members),
+        guest,
       };
-    });
+    };
     const mine = all.filter(({ standing }) => standing.project);
-    const [organization] = this.directoryRepository.organizations();
-    const managed = this.organizationOf(person);
     return {
-      // 어디에도 들어가 있지 않은 사람에게는 조직의 이름도 알리지 않아요.
-      organization:
-        organization?.name && workspaces.length ? { id: managed?.id, title: organization.name } : undefined,
-      newWorkspace: managed && { asksOrganization: !managed.name },
-      workspaces,
+      organizations: organizations
+        .filter(({ visible }) => visible.length)
+        .map(({ id, name, managers, visible }): DirectoryOrganizationResponse => ({
+          id,
+          title: name,
+          manages: managers.includes(person),
+          workspaces: visible.map(told),
+        })),
       only: isAlone ? mine[0]?.project.id : undefined,
     };
   }
 
-  /** 이 사람이 다루는 조직이에요. 서버를 띄운 사람만 다뤄요. 조직은 첫 프로젝트를 맡길 때 생겨요. */
-  organizationOf(person: string): Organization | undefined {
-    const [organization] = this.directoryRepository.organizations();
-    return person === OWNER ? organization : undefined;
+  /** 이 사람이 관리하는 조직이에요. 있는 줄 몰라야 하는 조직은 없는 조직과 똑같이 답해요. */
+  managedOrganization(id: string, person: string): Organization {
+    const organization = this.directoryRepository.organizationsOf(person).find((item) => item.id === id);
+    if (!organization) throw new NotFoundException('없는 조직이에요.');
+    if (!organization.managers.includes(person))
+      throw new ForbiddenException('조직의 관리자만 할 수 있어요.');
+    return organization;
   }
 
-  /** 이 사람이 있는 줄 아는 프로젝트예요. */
-  known(person: string): KnownProject[] {
-    return this.knownAmong(this.projects(), person);
-  }
-
-  /** 보관하지 않은 프로젝트예요. */
-  projects(): Project[] {
-    return this.directoryRepository.projects().filter(({ archivedAt }) => !archivedAt);
+  /** 이 워크스페이스에서 이 사람이 있는 줄 아는 프로젝트예요. */
+  known(workspace: string, person: string): KnownProject[] {
+    return this.directoryRepository
+      .projectsIn(workspace)
+      .filter(({ archivedAt }) => !archivedAt)
+      .flatMap((project) => this.knownAs(project, person) ?? []);
   }
 
   /** 보관한 프로젝트는 띄우지 않아서 자리가 없어요. */
   place(id: string): Place | undefined {
-    const project = this.projects().find((project) => project.id === id);
-    return project && new Place(id, project.folder, join(this.settings.data, project.dataName));
+    const project = this.directoryRepository.project(id);
+    if (!project || project.archivedAt) return undefined;
+    const { organization } = this.directoryRepository.workspaceOf(id);
+    return new Place(id, organization, project.folder, join(this.settings.data, 'projects', id));
   }
 
   isInside(project: string, person: string): boolean {
@@ -169,37 +189,50 @@ export class DirectoryService {
     return this.one(id, person);
   }
 
+  /** 워크스페이스에 더하거나, 이미 있으면 관리자로 올리거나 내려요. */
+  seat(workspace: Workspace, person: string, manages: boolean): void {
+    const seat = { id: person, manages };
+    const members = workspace.members.some(({ id }) => id === person)
+      ? workspace.members.map((member) => (member.id === person ? seat : member))
+      : [...workspace.members, seat];
+    this.directoryRepository.keepWorkspace({ ...workspace, members });
+  }
+
   /** 이 워크스페이스들과 그 안의 모든 프로젝트에서 내보내요. 되살렸을 때 돌아오지 않게 보관한 프로젝트에서도 빼요. */
   remove(person: string, workspaces: Workspace[], author: string): void {
     const isLeft = (member: { id: string }): boolean => member.id !== person;
     this.directoryRepository.atomically(() => {
-      for (const workspace of workspaces)
+      for (const workspace of workspaces) {
         this.directoryRepository.keepWorkspace({ ...workspace, members: workspace.members.filter(isLeft) });
-      for (const { id, workspace } of this.directoryRepository.projects()) {
-        if (!workspaces.some((item) => item.id === workspace)) continue;
-        const team = this.teamRepository.latest(id);
-        const members = team.members.filter(isLeft);
-        if (members.length < team.members.length) this.teamRepository.add(id, { ...team, members }, author);
+        for (const { id } of this.directoryRepository.projectsIn(workspace.id)) {
+          const team = this.teamRepository.latest(id);
+          const members = team.members.filter(isLeft);
+          if (members.length < team.members.length) this.teamRepository.add(id, { ...team, members }, author);
+        }
       }
     });
   }
 
   /**
-   * 폴더를 맡아요. 이미 맡은 폴더면 그대로 돌려주고, 맡은 폴더가 옮겨졌으면 자리만 고쳐요.
+   * 이 사람의 프로젝트로 폴더를 맡아요. 이미 맡은 폴더면 그대로 돌려주고, 맡은 폴더가 옮겨졌으면 자리만 고쳐요.
    *
    * 보관한 뒤에 지운 앱과 이름만 같은 새 앱일 수 있어서, 보관한 프로젝트의 폴더가 옮겨졌다고 보지는 않아요.
    */
-  register(folder: string): Project {
+  register(folder: string, workspace: string, person: string): Project {
     const at = appIn(folder);
     return this.directoryRepository.atomically(() => {
-      const projects = this.directoryRepository.projects();
-      const known = projects.find((project) => project.folder === at);
-      if (known?.archivedAt) throw new ConflictException(ARCHIVED);
-      if (known) return known;
-      const moved = this.projects().find(
-        (project) => basename(project.folder) === basename(at) && !existsSync(project.folder),
-      );
-      if (!moved) return this.founded(at, projects);
+      const held = this.directoryRepository.projectAt(at);
+      if (held) {
+        if (!this.knownAs(held, person))
+          throw new ConflictException(`다른 사람의 프로젝트가 이미 맡은 폴더예요: ${at}`);
+        if (held.archivedAt) throw new ConflictException(ARCHIVED);
+        return held;
+      }
+      const moved = this.everything(person).find(
+        ({ project }) =>
+          !project.archivedAt && basename(project.folder) === basename(at) && !existsSync(project.folder),
+      )?.project;
+      if (!moved) return this.founded(at, workspace, person);
       const project = { ...moved, folder: at };
       this.directoryRepository.keepProject(project);
       return project;
@@ -228,34 +261,45 @@ export class DirectoryService {
       archivable,
       destinations: this.destinations(known, person).map((workspace) => ({
         id: workspace.id,
-        title: this.title(workspace),
+        title: workspace.name,
       })),
       muted: this.muteRepository.has(id, person),
       problem: existsSync(folder) ? undefined : '폴더가 없어졌어요. 옮겼으면 옮긴 폴더를 열어요.',
     };
   }
 
-  /** 이 사람이 프로젝트를 옮길 수 있는 곳이에요. */
+  /** 이 사람이 프로젝트를 옮길 수 있는 곳이에요. 다른 조직으로는 옮기지 않아요. */
   private destinations({ project, team, standing }: KnownProject, person: string): Workspace[] {
+    const { organization } = this.directoryRepository.workspaceOf(project.id);
     return this.directoryRepository
-      .workspaces()
+      .workspacesIn(organization)
       .filter(
         (workspace) =>
           workspace.id !== project.workspace && moves(standing, standingOf(person, workspace, team)),
       );
   }
 
-  private knownAmong(projects: Project[], person: string): KnownProject[] {
-    return projects.flatMap(({ id }) => this.knownBy(person, id) ?? []);
+  /** 이 사람이 있는 줄 아는 모든 프로젝트예요. 보관한 것까지예요. */
+  private everything(person: string): KnownProject[] {
+    const workspaces = this.directoryRepository.workspacesOf(person);
+    const elsewhere = this.directoryRepository
+      .projectsOf(person)
+      .filter(({ workspace }) => !workspaces.some(({ id }) => id === workspace));
+    return [...workspaces.flatMap(({ id }) => this.directoryRepository.projectsIn(id)), ...elsewhere].flatMap(
+      (project) => this.knownAs(project, person) ?? [],
+    );
+  }
+
+  private knownAs(project: Project, person: string): KnownProject | undefined {
+    const team = this.teamRepository.latest(project.id);
+    const standing = standingOf(person, this.directoryRepository.workspaceOf(project.id), team);
+    if (!knows(standing, project)) return undefined;
+    return { project, team, standing, enters: entersAs(standing, project) };
   }
 
   private knownBy(person: string, id: string): KnownProject | undefined {
-    const project = this.directoryRepository.projects().find((project) => project.id === id);
-    if (!project) return undefined;
-    const team = this.teamRepository.latest(id);
-    const standing = standingOf(person, this.directoryRepository.workspaceOf(id), team);
-    if (!knows(standing, project)) return undefined;
-    return { project, team, standing, enters: entersAs(standing, project) };
+    const project = this.directoryRepository.project(id);
+    return project && this.knownAs(project, person);
   }
 
   /** 보관한 것까지예요. */
@@ -272,39 +316,17 @@ export class DirectoryService {
   }
 
   /** 초대한 사람만 아는 프로젝트로 만들어요. */
-  private founded(folder: string, projects: Project[]): Project {
-    const id = newId();
-    const name = basename(folder).normalize('NFC');
-    const isTaken = projects.some(({ dataName }) => dataName.toLowerCase() === name.toLowerCase());
+  private founded(folder: string, workspace: string, person: string): Project {
     const project = {
-      id,
-      workspace: this.workspace().id,
-      name,
+      id: newId(),
+      workspace,
+      name: basename(folder).normalize('NFC'),
       folder,
-      dataName: isTaken ? id : name,
       private: true,
     };
-    this.directoryRepository.keepProject(project);
-    this.teamRepository.add(id, foundedBy(this.accountRepository.person(OWNER)!), OWNER);
+    this.directoryRepository.addProject(project);
+    this.teamRepository.add(project.id, foundedBy(this.accountRepository.person(person)!), person);
     return project;
-  }
-
-  /** 이름을 정하기 전에는 누구의 것인지로 불러요. */
-  title({ name, members: [{ id }] }: Workspace): string {
-    return name ?? `${this.accountRepository.person(id)!.name}의 워크스페이스`;
-  }
-
-  /** 처음 만든 곳이에요. 없으면 서버를 띄운 사람의 것을 만들어요. */
-  private workspace(): Workspace {
-    const [first] = this.directoryRepository.workspaces();
-    if (first) return first;
-    if (!this.accountRepository.person(OWNER))
-      this.accountRepository.add({ id: OWNER, name: userInfo().username });
-    const organization = { id: newId() };
-    const workspace = { id: newId(), organization: organization.id, members: [{ id: OWNER, manages: true }] };
-    this.directoryRepository.keepOrganization(organization);
-    this.directoryRepository.keepWorkspace(workspace);
-    return workspace;
   }
 }
 

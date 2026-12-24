@@ -1,4 +1,4 @@
-import type { Pass, Person, SignInPass } from '../entities/account.entity.js';
+import type { InvitePass, Pass, Person, SignInPass } from '../entities/account.entity.js';
 
 /** 이 서버를 쓰는 사람과, 그 사람이 로그인한 곳과 초대를 둬요. */
 export abstract class AccountRepository {
@@ -17,8 +17,8 @@ export abstract class AccountRepository {
   abstract session(hash: string): Pass | undefined;
   abstract removeSession(hash: string): void;
   /** 앞서 준 초대는 쓸 수 없게 돼요. */
-  abstract replaceInvite(invite: Pass): void;
-  abstract invite(hash: string): Pass | undefined;
-  abstract inviteFor(person: string): Pass | undefined;
+  abstract replaceInvite(invite: InvitePass): void;
+  abstract invite(hash: string): InvitePass | undefined;
+  abstract inviteFor(person: string): InvitePass | undefined;
   abstract removeInvite(person: string): void;
 }

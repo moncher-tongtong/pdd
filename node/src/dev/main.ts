@@ -4,6 +4,7 @@ import { prepared } from '../prepared.js';
 import { ProjectApps } from '../project-apps.js';
 import { Settings } from '../settings.js';
 import { FakeGitHub } from './fake-github.js';
+import { seeded } from './seed.js';
 
 const HOST = '127.0.0.1';
 const PORT = 3000;
@@ -22,18 +23,24 @@ const settings = new Settings(
 );
 const app = await prepared(settings);
 app.enableShutdownHooks([], { useProcessExit: true });
-for (const folder of process.argv.slice(2)) {
-  try {
-    const { id, name } = app.get(DirectoryService).register(folder);
-    console.log(`${name}: ${settings.url}/projects/${id}`);
-  } catch (error) {
-    // 보관한 프로젝트는 서버가 떠 있어야 앱에서 되살릴 수 있어요. 그래서 맡지 못한 폴더가 있어도 까닭만 알리고 띄워요.
-    console.error((error as Error).message);
+const projects = app.get(ProjectApps);
+projects.url = settings.url;
+const folders = process.argv.slice(2);
+if (folders.length) {
+  const { person, workspace } = seeded(app);
+  const directoryService = app.get(DirectoryService);
+  for (const folder of folders) {
+    try {
+      const { id, name } = directoryService.register(folder, workspace, person);
+      console.log(`${name}: ${settings.url}/projects/${id}`);
+      // 서버가 꺼질 때 만들던 것을 아무도 열지 않아도 이어서 만들어요.
+      void projects.opened(directoryService.place(id)!);
+    } catch (error) {
+      // 보관한 프로젝트는 서버가 떠 있어야 앱에서 되살릴 수 있어요. 그래서 맡지 못한 폴더가 있어도 까닭만 알리고 띄워요.
+      console.error((error as Error).message);
+    }
   }
 }
 await app.listen(PORT, HOST);
-const projects = app.get(ProjectApps);
-projects.url = settings.url;
-void projects.openAll();
 console.log(`서버를 띄웠어요: ${settings.url}`);
 console.log('끄려면 Ctrl-C를 눌러요.');

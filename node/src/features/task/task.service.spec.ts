@@ -15,7 +15,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { choosing, FROM_IDEA, teamIn } from '../../../test/base.js';
+import { choosing, FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
 import { acting } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
@@ -113,7 +113,7 @@ function joined(...members: string[]): void {
 /** 민지를 팀에 더하고 함께 확정하게 해요. */
 function minji(roles: string[] = []): string {
   const { id: member } = team.addMember({ name: '민지', roles, manages: false });
-  joined('owner', member);
+  joined(MANAGER, member);
   return member;
 }
 /** 다른 사람은 아직 서버에 들어올 수 없어서 저장소에 바로 적어요. */
@@ -135,7 +135,7 @@ describe('PRD 확정', () => {
     expect(deploys.choose(id, { deployNow: true })).toEqual({ deployNow: true, blocked: undefined });
     expect(first()).toMatchObject({ state: 'waiting', votes: [], prdVersion: before.prdVersion });
     expect(first().id).not.toBe(before.id);
-    joined('owner');
+    joined(MANAGER);
     tasks.decide(first().id, { approve: true });
     expect(deploys.find(id).blocked).toBe('PRD를 확정한 뒤에는 바꿀 수 없어요.');
     expect(() => deploys.choose(id, { deployNow: false })).toThrow(ConflictException);
@@ -161,7 +161,7 @@ describe('PRD 확정', () => {
     expect(tasks.decide(first().id, { approve: true })).toMatchObject({
       state: 'approved',
       mine: false,
-      votes: [{ member: 'owner', roles: ['기획'], approve: true }],
+      votes: [{ member: MANAGER, roles: ['기획'], approve: true }],
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
   });
@@ -189,7 +189,7 @@ describe('PRD 확정', () => {
     database.run('UPDATE feature_request SET direct = 1');
     expect(first().blocked).toBe('참여자가 1명 더 있어야 확정할 수 있어요.');
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
-    joined('owner', member);
+    joined(MANAGER, member);
     expect(tasks.decide(first().id, { approve: true }).state).toBe('waiting');
   });
 
@@ -200,7 +200,7 @@ describe('PRD 확정', () => {
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ForbiddenException(blocked));
   });
 
-  it('참여자가 모두 팀에서 나가면 서버를 띄운 사람이 이어받아 확정해요', () => {
+  it('참여자가 모두 팀에서 나가면 관리자가 이어받아 확정해요', () => {
     const member = minji();
     joined(member);
     team.removeMember(member);
@@ -213,7 +213,7 @@ describe('PRD 확정', () => {
     joined('gone');
     const teams = new SqliteTeamRepository(new SharedDatabase(join(root, 'shared.db')));
     const { members, ...rules } = teams.latest('shop');
-    teams.add('shop', { ...rules, members: [{ ...members[0], manages: false }] }, 'owner');
+    teams.add('shop', { ...rules, members: [{ ...members[0], manages: false }] }, MANAGER);
     expect(first()).toMatchObject({
       needs: [{ label: '관리자', count: 1, done: 0 }],
       waited: '관리자',
@@ -397,12 +397,12 @@ describe('역할에게 넘긴 물음', () => {
     const member = minji([roles[0].id]);
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: roles[0].id, count: 2 }] });
     expect(first()).toMatchObject({ waited: '기획', progress: 0, proposed: ASK.suggestion });
-    expect(turnedAt(first(), 'owner')).toBe(first().createdAt);
+    expect(turnedAt(first(), MANAGER)).toBe(first().createdAt);
     tasks.decide(first().id, { approve: true, note: '무료요' });
     expect(first()).toMatchObject({ state: 'waiting', mine: false, needs: [{ done: 1 }] });
     votes(member, '유료요');
     expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }], progress: 0.5, proposed: '유료요' });
-    expect(turnedAt(first(), 'owner')).toBe(9e9);
+    expect(turnedAt(first(), MANAGER)).toBe(9e9);
     expect(tasks.decide(first().id, { approve: true, note: '유료요' }).state).toBe('approved');
   });
 });

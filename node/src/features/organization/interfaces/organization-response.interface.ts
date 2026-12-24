@@ -14,12 +14,20 @@ export interface OrganizationSeatResponse {
 }
 
 export interface OrganizationPersonResponse extends Person, AccountResponse {
+  /** 조직의 관리자인지예요. */
+  manages: boolean;
   workspaces: OrganizationSeatResponse[];
-  /** 이 사람을 내보낼 수 없는 까닭이에요. */
+  /** 이 사람을 내보내거나 관리자에서 내릴 수 없는 까닭이에요. */
   kept?: string;
 }
 
-export interface OrganizationResponse extends Organization {
+export interface NewOrganizationResponse {
+  id: string;
+  /** 함께 만든 워크스페이스의 id예요. */
+  workspace: string;
+}
+
+export interface OrganizationResponse extends Pick<Organization, 'id' | 'name'> {
   /** 지금 쓰고 있는 사람의 id예요. */
   me: string;
   /** 초대받은 프로젝트만 보는 손님까지 있어요. */

@@ -15,10 +15,24 @@ struct WorkspaceOpener: DynamicProperty {
     open(notifier.place(in: workspace.id) ?? first ?? WindowPlace(workspace: workspace.id))
   }
 
-  /// 명령 메뉴에서 고를 수 있는 다른 워크스페이스예요.
+  /// 명령 메뉴에서 고를 수 있는 다른 워크스페이스예요. 조직이 여럿이면 어느 조직의 것인지도 적어요.
   func commands(from window: WindowDesk) -> [PaletteCommand] {
-    let workspaces = window.session.directory.value?.workspaces ?? []
-    return workspaces.filter { $0.id != window.workspace.id }.map { workspace in
+    let organizations = window.session.directory.value?.organizations ?? []
+    return organizations.flatMap { organization in
+      commands(in: organization, from: window).map { command in
+        var command = command
+        command.detail = organizations.count > 1 ? organization.title : ""
+        return command
+      }
+    }
+  }
+
+  /// 이 조직에서 갈 수 있는 다른 워크스페이스예요.
+  func commands(
+    in organization: DirectoryOrganization,
+    from window: WindowDesk,
+  ) -> [PaletteCommand] {
+    organization.workspaces.filter { $0.id != window.workspace.id }.map { workspace in
       PaletteCommand(
         id: "workspace \(workspace.id)",
         section: .workspaces,

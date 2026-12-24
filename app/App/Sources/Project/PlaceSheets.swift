@@ -17,10 +17,13 @@ struct PlaceSheets: ViewModifier {
         ProjectBrowser(workspace: window.workspace, session: session) { open($0, from: window) }
           .id(window.workspace.id)
 
-      case .newWorkspace(let asked):
-        NewWorkspaceForm(asksOrganization: asked.asksOrganization, session: session) {
+      case .newWorkspace(let organization):
+        NewWorkspaceForm(organization: organization, session: session) {
           open(WindowPlace(workspace: $0))
         }
+
+      case .newOrganization:
+        NewOrganizationForm(session: session) { open(WindowPlace(workspace: $0)) }
 
       case .inviteCode:
         InviteCodeForm(session: session) { open($0, from: window) }
