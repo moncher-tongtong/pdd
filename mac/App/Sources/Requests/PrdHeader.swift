@@ -25,7 +25,7 @@ struct PrdHeader: View {
     VStack(alignment: .leading, spacing: 10) {
       WrapRow {
         DetailTitle(text: request.label)
-          .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+          .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
         HStack {
           if let edit {
             Button(action: desk.edit) { KeyLabel(title: "수정", keys: "E") }

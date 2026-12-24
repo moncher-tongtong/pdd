@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import PDD
 
-/// 창을 가장 좁히고 사이드바를 가장 넓혀도 내용이 제자리에 들어가는지 재요.
+/// 창을 가장 좁히고 사이드바를 가장 넓혀도 내용이 제자리에 들어가는지 재요. 마우스를 쓰는 Mac처럼 스크롤 막대가 늘 자리를 차지하게 두고 재요.
 @MainActor
 struct NarrowWindowTests {
   /// 재 볼 화면이에요.
@@ -69,6 +69,7 @@ struct NarrowWindowTests {
   private let workspace: Workspace
 
   init() async throws {
+    UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "Always"])
     workspace = Workspace(server: fake.server)
     try answerLists()
     try answerRequest()
@@ -169,7 +170,8 @@ struct NarrowWindowTests {
     let page = PageView(session: Session { _ in fake.server }, workspace: workspace)
       .environment(\.nearbyHost, OpenHost())
     // 창의 최소 폭 900에서 사이드바의 최대 폭 320을 뺀 폭이에요.
-    #expect(try await width(of: page, offered: 580, after: scene.asks) <= 580)
+    let width = try await width(of: page, offered: 580, after: scene.asks)
+    #expect(width <= 580)
   }
 
   /// 폭을 정해 두고 놓는 칸은 내용이 넘쳐도 화면의 폭이 그대로라 따로 재요.

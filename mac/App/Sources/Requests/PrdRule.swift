@@ -7,7 +7,7 @@ struct PrdRule: View {
 
   var body: some View {
     WrapRow {
-      Text(rule.text).frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+      Text(rule.text).frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
       Label(rule.check.value1.label, systemImage: rule.check.value1.symbol)
         .font(.subheadline)
         .foregroundStyle(rule.check.value1 == .screen ? Theme.waiting : Theme.secondary)
