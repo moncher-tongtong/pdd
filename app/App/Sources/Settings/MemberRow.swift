@@ -8,6 +8,7 @@ struct MemberRow: View {
   let account: PeopleSettings.Account?
   let team: Team
   let desk: TeamDesk
+  let server: URL
   @State private var invite: Invite?
   @State private var isRemoving = false
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -79,6 +80,7 @@ struct MemberRow: View {
       invite: $0,
       name: member.name,
       isReset: account?.opened == true,
+      server: server,
     ) }
     .confirmationDialog(
       "\(member.name) 님을 팀에서 지울까요?",

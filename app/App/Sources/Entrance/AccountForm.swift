@@ -91,7 +91,7 @@ struct AccountForm: View {
       .controlSize(.large)
     }
     .navigationTitle(session.visit?.project ?? "")
-    .onAppear { focused = purpose == .signIn ? .email : .name }
+    .onChange(of: purpose, initial: true) { focused = blank }
   }
 
   private var main: some View {

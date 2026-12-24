@@ -71,6 +71,6 @@ private struct Extent: Equatable {
   init(_ geometry: ScrollGeometry) {
     height = geometry.contentSize.height
     room = geometry.containerSize.height - geometry.contentInsets.bottom
-    isAtEnd = height + geometry.contentInsets.bottom - geometry.visibleRect.maxY < 40
+    isAtEnd = geometry.below < 40
   }
 }
