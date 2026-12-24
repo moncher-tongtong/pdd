@@ -56,6 +56,12 @@ struct BuildActions: View {
       MergeSheet(desk: desk, toaster: toaster)
     }
     .onDisappear { desk.isConfirming = false }
+    // 묻는 사이에 다시 만들었으면 앞의 화면을 보고 합치지 않게, 처음부터 다시 보게 해요.
+    .onChange(of: desk.build.value?.head) { seen, _ in
+      if seen != nil {
+        desk.isConfirming = false
+      }
+    }
   }
 
   private var isIdle: Bool {

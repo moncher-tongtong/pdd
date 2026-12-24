@@ -162,6 +162,59 @@ struct MainWindowTests {
   }
 
   @Test
+  func `보고 합칠 결정을 열면 확인할 규칙을 찍은 화면과 함께 보여 주고, 받아들이면 합치게 해요`() async throws {
+    let held = "화면으로 확인할 규칙이 남아 있어요."
+    try fake.answer(tasks: [.fixture(
+      kind: .merge,
+      reason: held,
+      toSee: [.init(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")],
+    )])
+    try fake.answer("getBuild", with: RequestBuild(state: .init(value1: .built), cancelable: false))
+    try fake.refuse("getBuildShot", status: 404, because: "찍은 이미지가 없어요.")
+    let desk = windowDesk.desk
+    await desk.queue.list.refresh()
+    windowDesk.open(.init("a"))
+    let window = try await open()
+    for _ in 1 ... 5 {
+      try await window.settle()
+    }
+    let written = try await window.written()
+    #expect(written.contains(held))
+    #expect(written.contains("찍은 이미지가 없어요."))
+    let spoken = try await window.spoken()
+    #expect(spoken.contains("사진이 날짜 가까이에 보여요."))
+    #expect(spoken.contains { $0.contains("main에 합치기") })
+    let approved = Components.Schemas.TaskDto.fixture(kind: .merge, state: .approved, reason: held)
+    try fake.answer("postVote", status: 201, with: approved)
+    await desk.approve()
+    let sent = try fake.received("postVote", as: Components.Schemas.VoteFormDto.self)
+    #expect(sent == [.init(approve: true)])
+    #expect(windowDesk.toaster.toast?.title == "합치라고 했어요")
+  }
+
+  @Test
+  func `합칠지 묻는 사이에 다시 만들었으면 새로 만든 것을 처음부터 보게 창을 닫아요`() async throws {
+    try fake.answer("getStatuses", with: [
+      RequestGroup.fixture([.fixture(phase: .built, actions: [.merge])])
+    ])
+    var built = RequestBuild(state: .init(value1: .built), cancelable: false, head: "first")
+    try fake.answer("getBuild", with: built)
+    await windowDesk.project.requests.refresh()
+    windowDesk.open("a", on: .requests)
+    let window = try await open()
+    let desk = windowDesk.project.requestDesk.build(of: "a")
+    await desk.build.refresh()
+    desk.isConfirming = true
+    try await window.settle()
+    #expect(window.window.attachedSheet != nil)
+    built.head = "second"
+    try fake.answer("getBuild", with: built)
+    await desk.build.refresh()
+    try await window.settle()
+    #expect(window.window.attachedSheet == nil)
+  }
+
+  @Test
   func `합칠지 묻다가 다른 곳으로 가면 돌아와도 다시 묻지 않아요`() async throws {
     try fake.answer("getStatuses", with: [
       RequestGroup.fixture([.fixture(phase: .built, actions: [.merge])])

@@ -7,7 +7,7 @@ extension StatusGlyph {
     case .waiting:
       self.init(form: .pie(decision.progress ?? 0), color: Theme.waiting, label: "기다림")
     case .approved:
-      self.init(form: .mark("checkmark"), color: Theme.accent, label: "확정함")
+      self.init(form: .mark("checkmark"), color: Theme.accent, label: "받아들임")
     case .returned:
       self.init(form: .mark("arrow.uturn.backward"), color: Theme.returned, label: "돌려보냄")
     case .withdrawn:

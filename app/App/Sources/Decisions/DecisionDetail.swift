@@ -32,12 +32,15 @@ struct DecisionDetail: View {
         if let ask = decision.ask {
           QuestionCard(question: ask.question, why: ask.why)
         }
+        if decision.state == .waiting, let reason = decision.reason {
+          RestingBuild(reason: reason, decision: decision, window: window, project: project)
+        }
         if let prd = decision.prd {
           PrdDocument(prd: prd)
         } else if decision.state == .waiting, opened.value == nil {
           FeedNotice(problem: opened.problem)
         }
-        Activity(createdAt: decision.createdAt, votes: decision.votes)
+        Activity(decision: decision)
       }
       .textSelection(.enabled)
       .readingColumn()

@@ -9,6 +9,8 @@ extension Decision {
       switch task.kind.value1 {
       case .ask: .ask
       case .prd: .prd
+      case .merge: .merge
+      case .build: .build
       }
     state =
       switch task.state.value1 {
@@ -22,6 +24,7 @@ extension Decision {
     topic = task.topic
     createdAt = Date(timeIntervalSince1970: task.createdAt)
     ask = task.ask.map { Ask(question: $0.value1.question, why: $0.value1.why) }
+    reason = task.reason
     votes = task.votes.map {
       Vote(
         member: $0.member,
@@ -37,5 +40,6 @@ extension Decision {
     blocked = task.blocked
     doing = task.doing
     prd = task.prd?.value1
+    toSee = task.toSee
   }
 }

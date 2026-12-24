@@ -1,5 +1,7 @@
 import { list, text } from '../../../utils/shape.util.js';
 import type { Specs } from '../../../utils/shape.util.js';
+import type { BuildTaskKind } from '../../task/entities/task.entity.js';
+import type { BuildState } from '../entities/request-build.entity.js';
 
 /**
  * - `none`: 확정한 PRD가 없어요. 확정한 PRD가 바뀌면 다시 여기로 돌아와요.
@@ -27,6 +29,21 @@ export const BUILD_STATES = [
   'canceling',
   'stopped',
 ] as const;
+
+/** 상태마다 사람에게 올릴 결정이에요. 비어 있으면 저절로 넘어가거나 이미 다른 결정을 기다려요. */
+export const BUILD_DECISIONS: Record<BuildState, BuildTaskKind | undefined> = {
+  none: undefined,
+  ready: 'build',
+  queued: undefined,
+  building: undefined,
+  checking: undefined,
+  asking: undefined,
+  built: 'merge',
+  merging: undefined,
+  merged: undefined,
+  canceling: undefined,
+  stopped: 'build',
+};
 
 /**
  * - `stage`: 서버가 다음 단계로 넘어갔어요.

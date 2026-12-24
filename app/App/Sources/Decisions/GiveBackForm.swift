@@ -27,7 +27,7 @@ struct GiveBackForm: View {
           Button("취소", role: .cancel) { dismiss() }
         }
         Spacer()
-        Button(kind == .prd ? "고칠 것 보내기" : "대화로 돌려보내기") { send(reason) }
+        Button(kind == .ask ? "대화로 돌려보내기" : "고칠 것 보내기") { send(reason) }
           .mainButton()
           .keyboardShortcut(.defaultAction)
           .disabled(reason.isBlank)
@@ -46,6 +46,8 @@ struct GiveBackForm: View {
     switch kind {
     case .prd: "무엇을 고쳐야 하는지 적으면 AI가 이어서 고쳐요"
     case .ask: "여기서 정하지 않는 까닭을 적으면 AI와 이야기하며 정해요"
+    case .merge: "무엇을 고쳐야 하는지 적으면 AI가 고친 뒤에 다시 올려요"
+    case .build: "무엇을 고쳐야 하는지 적으면 AI가 그것부터 고치고 이어서 만들어요"
     }
   }
 }

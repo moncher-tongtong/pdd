@@ -20,7 +20,7 @@ struct DeskMenu: Commands {
     let decides = !isWriting && desk?.canDecide == true
     CommandMenu("결정") {
       // 꺼진 메뉴도 단축키를 가져가서, 단축키까지 떼야 까닭이나 할 말을 적는 칸이 받아요.
-      Button("이대로 확정하기") { Task { await desk?.approve() } }
+      Button(desk?.current?.kind.approval ?? "확정하기") { Task { await desk?.approve() } }
         .keyboardShortcut(approves ? KeyboardShortcut(.return) : nil)
         .disabled(!approves)
       Button("돌려보내기") { desk?.isGivingBack = true }

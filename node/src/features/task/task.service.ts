@@ -10,10 +10,18 @@ import { Subject } from 'rxjs';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { BuildAsk, PrdVersion } from '../request-prd/entities/request-prd.entity.js';
-import { RequestPrdService } from '../request-prd/request-prd.service.js';
+import { RequestPrdService, screenRules } from '../request-prd/request-prd.service.js';
 import type { Member, Team } from '../team/entities/team.entity.js';
 import { heldBy, TeamService } from '../team/team.service.js';
-import type { PrdStage, Task, TaskState, Vote } from './entities/task.entity.js';
+import type {
+  BuildDecision,
+  BuildTaskKind,
+  PrdStage,
+  Task,
+  TaskKind,
+  TaskState,
+  Vote,
+} from './entities/task.entity.js';
 import { TaskRepository } from './interfaces/task-repository.interface.js';
 import type { NeedProgress, TaskResponse } from './interfaces/task-response.interface.js';
 
@@ -24,6 +32,9 @@ const now = (): number => Date.now() / 1000;
 export class TaskService {
   /** 참여자가 모두 PRD를 확정하거나 구현하다 막힌 물음에 답해서, 만들 수 있게 된 요청을 알려요. */
   readonly settled = new Subject<string>();
+
+  /** 쉬고 있던 구현을 이어 가기로 한 것을 알려요. */
+  readonly resumed = new Subject<BuildDecision>();
 
   constructor(
     private readonly taskRepository: TaskRepository,
@@ -64,7 +75,7 @@ export class TaskService {
       .of(requestId)
       .filter(({ state }) => state === 'waiting')
       .map((task) => this.told(task))
-      .filter(({ mine, ask }) => mine || ask);
+      .filter(({ mine, kind }) => mine || kind !== 'prd');
   }
 
   decide(id: string, form: unknown): TaskResponse {
@@ -87,18 +98,20 @@ export class TaskService {
     if (state !== 'waiting') this.tell(task, vote, team);
     const closed: Task = { ...task, votes, state };
     this.taskRepository.save(closed);
-    const unblocks = state === 'approved' && (!task.ask || task.ask.fromBuild);
-    if (unblocks && this.prdStage(task.requestId) === 'settled') this.settled.next(task.requestId);
+    const { kind, requestId } = task;
+    if (isAboutBuild(kind)) this.resumed.next({ requestId, kind, note });
+    const unblocks = state === 'approved' && (kind === 'prd' || task.ask?.fromBuild);
+    if (unblocks && this.prdStage(requestId) === 'settled') this.settled.next(requestId);
     return this.told(closed);
   }
 
-  /** 확정한 뒤에 다시 이야기해서 정할 것이 생겼으면 PRD를 쓰는 중으로 돌아가요. */
+  /** 확정한 뒤에 다시 이야기해서 정할 것이 생겼거나 판이 바뀌었으면 PRD를 쓰는 중으로 돌아가요. */
   prdStage(requestId: string): PrdStage {
     const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd');
     if (last?.state === 'waiting') return 'deciding';
     if (last?.state !== 'approved') return 'drafting';
-    const { left, waiting } = this.requestPrdService.find(requestId);
-    return left.length || waiting.length ? 'drafting' : 'settled';
+    const { version, left, waiting } = this.requestPrdService.find(requestId);
+    return last.prdVersion !== version || left.length || waiting.length ? 'drafting' : 'settled';
   }
 
   /** PRD와 함께 확정할 것이 바뀌었을 때, 앞의 것을 보고 한 확정을 거두고 새로 올려요. */
@@ -117,6 +130,14 @@ export class TaskService {
     this.add({ kind: 'ask', requestId, ask }, this.follow(requestId));
   }
 
+  /** 쉬고 있는 구현을 어떻게 이어 갈지 물어요. 이미 묻고 있으면 그 결정을 돌려줘요. */
+  askToResume(requestId: string, kind: BuildTaskKind, reason: string): Task {
+    const asked = this.taskRepository
+      .of(requestId)
+      .find((task) => task.kind === kind && task.state === 'waiting');
+    return asked ?? this.add({ kind, requestId, reason }, this.requestPrdService.find(requestId).version!);
+  }
+
   /** 물음이나 답만 붙은 새 판을 앞서 올린 PRD 확정에 이어서, 확정을 다시 받지 않게 해요. 새 판을 돌려줘요. */
   private follow(requestId: string): number {
     const last = this.taskRepository.of(requestId).findLast(({ kind }) => kind === 'prd')!;
@@ -128,30 +149,35 @@ export class TaskService {
   /**
    * 끝난 결정을 대화하는 에이전트에게 말해요.
    *
-   * 받아들인 PRD는 고칠 것이 없고, 구현하다 막힌 물음의 답은 만드는 에이전트가 PRD에서 읽어서 말하지 않아요.
+   * 받아들인 PRD는 고칠 것이 없고, 구현에 대한 결정과 구현하다 막힌 물음의 답은 만드는 에이전트가 받아서 말하지 않아요.
    */
-  private tell({ requestId, ask }: Task, { approve, note }: Vote, team: Team): void {
+  private tell({ kind, requestId, ask }: Task, { approve, note }: Vote, team: Team): void {
     if (!ask) {
-      if (!approve) this.requestChatService.say(requestId, { text: note });
+      if (kind === 'prd' && !approve) this.requestChatService.say(requestId, { text: note });
       return;
     }
-    const topic = topicOf({ ask }, team);
+    const topic = topicOf({ kind, ask }, team);
     const told = approve ? `${topic} 결과가 나왔어요.` : `${topic} 없이 여기서 정해요.`;
+    const isDrafting = this.prdStage(requestId) === 'drafting';
     this.requestPrdService.settle(requestId, ask.id, approve ? note : undefined);
     if (ask.fromBuild && approve) {
-      this.follow(requestId);
+      if (!isDrafting) this.follow(requestId);
       return;
     }
     this.requestChatService.say(requestId, { text: `${told}\n\n${ask.question}\n→ ${note}` });
   }
 
-  /** 넘긴 물음은 역할에게, 다 정한 PRD는 참여자에게 올려요. */
+  /** 넘긴 물음은 역할에게, 다 정한 PRD는 참여자에게 올려요. 앞의 PRD로 만든 것에 대한 결정은 거둬요. */
   private raise({ requestId, version, settled, asks }: PrdVersion): void {
     const tasks = this.taskRepository.of(requestId);
     const waiting = tasks.filter(({ state }) => state === 'waiting');
     for (const ask of asks) {
       if (!waiting.some((task) => task.ask?.id === ask.id))
         this.add({ kind: 'ask', requestId, ask }, version);
+    }
+    for (const task of waiting) {
+      if (isAboutBuild(task.kind) && task.prdVersion !== version)
+        this.taskRepository.save({ ...task, state: 'withdrawn' });
     }
     this.raisePrd(
       tasks.findLast(({ kind, state }) => kind === 'prd' && state !== 'withdrawn'),
@@ -170,9 +196,11 @@ export class TaskService {
     if (settled) this.add({ kind: 'prd', requestId }, version);
   }
 
-  private add(task: Pick<Task, 'kind' | 'requestId' | 'ask'>, prdVersion: number): void {
+  private add(asked: Pick<Task, 'kind' | 'requestId' | 'ask' | 'reason'>, prdVersion: number): Task {
     const id = randomUUID().slice(0, 8);
-    this.taskRepository.save({ ...task, id, prdVersion, createdAt: now(), state: 'waiting', votes: [] });
+    const task: Task = { ...asked, id, prdVersion, createdAt: now(), state: 'waiting', votes: [] };
+    this.taskRepository.save(task);
+    return task;
   }
 
   private existing(id: string): Task {
@@ -194,6 +222,7 @@ export class TaskService {
     const me = team.members.find((member) => member.id === team.me)!;
     const seats = this.seats(task, team);
     const needs = seats.map((seat) => ({ label: seat.label, count: seat.count, done: doneIn(task, seat) }));
+    const { prd } = this.requestPrdService.find(task.requestId);
     const left = needs.filter(({ count, done }) => done < count);
     return {
       ...task,
@@ -206,12 +235,14 @@ export class TaskService {
       mine: canDecide(seats, me) && !isWaitingOthers(task, seats, me),
       blocked: this.blocked(task, seats, me),
       doing: this.doing(task),
-      prd: this.requestPrdService.find(task.requestId).prd,
+      prd: isAboutBuild(task.kind) ? undefined : prd,
+      toSee: task.kind === 'merge' && prd ? screenRules(prd) : undefined,
     };
   }
 
   /**
-   * 물음은 맡은 역할이, PRD는 참여자 모두가 결정해요. 맡은 역할이 없는 물음도 참여자가 해요.
+   * 물음은 맡은 역할이, PRD는 참여자 모두가 결정해요. 맡은 역할이 없는 물음도 참여자가 해요. 구현을 이어 가는 것은
+   * 참여자 가운데 한 명이면 돼요.
    *
    * 참여자가 모두 나갔는데 이어받을 관리자도 없으면 관리자의 자리를 비워 둬요.
    */
@@ -222,20 +253,21 @@ export class TaskService {
       return policy.needs.map(({ role, count }) => ({
         label: roles.find(({ id }) => id === role)!.label,
         count,
-        role: true,
+        by: 'role',
         members: members.filter((member) => member.roles.includes(role)).map(({ id }) => id),
       }));
     }
     const holders = heldBy(this.featureRequestService.find(task.requestId).participants, team);
-    if (!holders.length) return [{ label: '관리자', count: 1, role: false, members: [] }];
+    if (!holders.length) return [{ label: '관리자', count: 1, by: 'anyone', members: [] }];
+    if (isAboutBuild(task.kind)) return [{ label: '참여자', count: 1, by: 'anyone', members: holders }];
     return members
       .filter(({ id }) => holders.includes(id))
-      .map(({ id, name }) => ({ label: name, count: 1, role: false, members: [id] }));
+      .map(({ id, name }) => ({ label: name, count: 1, by: 'person', members: [id] }));
   }
 
   /** 에이전트가 PRD에 옮길 것이 있는 마지막 결정인지예요. */
   private isMoving(task: Task): boolean {
-    if (task.kind === 'prd' && task.state === 'approved') return false;
+    if (isAboutBuild(task.kind) || (task.kind === 'prd' && task.state === 'approved')) return false;
     return Math.max(...this.taskRepository.of(task.requestId).map(closedAt)) === closedAt(task);
   }
 
@@ -254,12 +286,10 @@ export class TaskService {
   private blocked(task: Task, seats: Seat[], me: Member): string | undefined {
     if (!canDecide(seats, me)) {
       const labels = seats.map(({ label }) => label).join(', ');
-      return seats.some(({ role }) => role)
-        ? `${labels} 역할을 맡은 사람만 결정할 수 있어요.`
-        : seats.some(({ members }) => members.length)
-          ? `참여자만 결정할 수 있어요: ${labels}`
-          : `${labels}만 결정할 수 있어요.`;
+      return REFUSALS[seats[0].by](labels);
     }
+    // 만드는 사이에 PRD가 바뀌면 합치기 전에 멈춰서, 이야기를 옮겨 적는 동안에도 결정할 수 있어요.
+    if (isAboutBuild(task.kind)) return undefined;
     const short = task.ask ? 0 : this.short(task.requestId, seats.length);
     if (short > 0) return `참여자가 ${short}명 더 있어야 확정할 수 있어요.`;
     if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
@@ -275,15 +305,24 @@ export class TaskService {
 interface Seat {
   label: string;
   count: number;
-  /** 역할로 맡은 자리인지예요. 아니면 참여자 한 사람이나 이어받을 관리자의 자리예요. */
-  role: boolean;
+  /** 역할을 맡은 사람의 자리인지, 정해진 한 사람의 자리인지, `label`인 사람이면 누구든 되는 자리인지예요. */
+  by: 'role' | 'person' | 'anyone';
   members: string[];
 }
+
+/** 앉을 자리가 없는 사람에게 누가 결정할 수 있는지 알려요. */
+const REFUSALS: Record<Seat['by'], (labels: string) => string> = {
+  role: (labels) => `${labels} 역할을 맡은 사람만 결정할 수 있어요.`,
+  person: (labels) => `참여자만 결정할 수 있어요: ${labels}`,
+  anyone: (labels) => `${labels}만 결정할 수 있어요.`,
+};
+
+const isAboutBuild = (kind: TaskKind): kind is BuildTaskKind => kind === 'merge' || kind === 'build';
 
 function shaped(form: unknown, { kind }: Task): { approve: boolean; note?: string } {
   const { approve, note } = (form ?? {}) as { approve?: unknown; note?: unknown };
   if (typeof approve !== 'boolean') throw new BadRequestException('받아들일지 돌려보낼지 정해야 해요.');
-  if (approve && kind === 'prd') return { approve };
+  if (approve && kind !== 'ask') return { approve };
   if (typeof note !== 'string' || !note.trim()) {
     throw new BadRequestException(
       approve ? '무엇으로 정했는지 적어야 해요.' : '돌려보내는 까닭을 적어야 해요.',
@@ -292,10 +331,16 @@ function shaped(form: unknown, { kind }: Task): { approve: boolean; note?: strin
   return { approve, note: note.trim() };
 }
 
-function topicOf({ ask }: Pick<Task, 'ask'>, { policies }: Team): string {
-  if (!ask) return 'PRD 확정';
-  const policy = policies.find(({ id }) => id === ask.topic);
-  return `${policy?.label ?? (ask.fromBuild ? '구현 중' : '넘긴')} 결정`;
+const TOPICS: Record<Exclude<TaskKind, 'ask'>, string> = {
+  prd: 'PRD 확정',
+  merge: '보고 합치기',
+  build: '멈춘 구현',
+};
+
+function topicOf({ kind, ask }: Pick<Task, 'kind' | 'ask'>, { policies }: Team): string {
+  if (kind !== 'ask') return TOPICS[kind];
+  const policy = policies.find(({ id }) => id === ask?.topic);
+  return `${policy?.label ?? (ask?.fromBuild ? '구현 중' : '넘긴')} 결정`;
 }
 
 const closedAt = ({ votes }: Task): number => votes.at(-1)?.createdAt ?? 0;

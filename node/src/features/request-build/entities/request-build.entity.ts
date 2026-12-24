@@ -18,6 +18,8 @@ export interface Build {
   merged: boolean;
   /** 에이전트에게 고치라고 했지만 아직 검사를 통과하지 못한 까닭이에요. 이어서 만드는 에이전트가 먼저 고쳐요. */
   unfixed?: string;
+  /** 사람이 돌려보내면서 적은 고칠 것이에요. 고친 것을 사람이 볼 때까지 만드는 에이전트에게 다시 알려요. */
+  wanted?: string;
   /** 만들면서 바뀐 범위예요. 검사를 통과해야 생겨요. */
   range?: ChangeRange;
 }

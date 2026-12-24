@@ -14,8 +14,7 @@ struct DecisionProperties: View {
           let glyph = StatusGlyph(decision)
           PropertyLine(title: "상태", value: glyph.label) { glyph }
           PropertyLine(title: "종류", value: decision.topic) {
-            Image(systemName: decision.kind == .ask ? "questionmark.bubble" : "checkmark.circle")
-              .accessibilityHidden(true)
+            Image(systemName: decision.kind.symbol).accessibilityHidden(true)
           }
           PropertyDate(title: "올라온 때", date: decision.createdAt)
           if let place = decision.prd?.place?.value1 {
@@ -28,6 +27,13 @@ struct DecisionProperties: View {
               window.openRequest(of: decision)
             } icon: {
               Image(systemName: Page.requests.symbol).accessibilityHidden(true)
+            }
+          }
+          if let section = decision.kind.section {
+            PropertyLine(title: "만든 것", value: "\(section.label) 보기") {
+              window.openRequest(decision.requestId, showing: section, in: decision.id.project)
+            } icon: {
+              Image(systemName: section.symbol).accessibilityHidden(true)
             }
           }
           if

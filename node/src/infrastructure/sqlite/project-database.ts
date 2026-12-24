@@ -70,6 +70,7 @@ export const PROJECT_TABLES = `
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
     ask TEXT,
+    reason TEXT,
     request_id TEXT NOT NULL REFERENCES feature_request (id),
     prd_id INTEGER NOT NULL REFERENCES prd (id),
     created_at REAL NOT NULL,
@@ -87,7 +88,8 @@ export const PROJECT_TABLES = `
     merged_at REAL,
     base TEXT,
     head TEXT,
-    unfixed TEXT
+    unfixed TEXT,
+    wanted TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS build_step (
     id INTEGER PRIMARY KEY,
@@ -126,12 +128,14 @@ const CONFIRMED_WITHOUT_EVENTS = `
 /** 표를 만든 뒤에 더한 칸이에요. 앞서 만든 파일에는 없어서 열 때 더해요. */
 const ADDED = [
   ['task', 'ask', 'TEXT'],
+  ['task', 'reason', 'TEXT'],
   ['idea', 'place', 'TEXT'],
   ['build', 'held', 'TEXT'],
   ['build', 'merged_at', 'REAL'],
   ['build', 'base', 'TEXT'],
   ['build', 'head', 'TEXT'],
   ['build', 'unfixed', 'TEXT'],
+  ['build', 'wanted', 'TEXT'],
   ['idea_opinion', 'dropped', 'INTEGER NOT NULL DEFAULT 0'],
   ['feature_request', 'direct', 'INTEGER NOT NULL DEFAULT 0'],
   ['feature_request', 'author', "TEXT NOT NULL DEFAULT 'owner'"],

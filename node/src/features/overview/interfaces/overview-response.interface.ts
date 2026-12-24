@@ -6,8 +6,8 @@ import type { Work } from '../../work/entities/work.entity.js';
 /** 모은 것마다 어느 프로젝트의 것인지 붙여요. */
 export type OverviewProject = Pick<Project, 'id' | 'name'>;
 
-/** 늘어놓을 결정이라 PRD는 싣지 않아요. */
-export interface OverviewTask extends Omit<TaskResponse, 'prd'> {
+/** 늘어놓을 결정이라 결정하면서 볼 것은 싣지 않아요. */
+export interface OverviewTask extends Omit<TaskResponse, 'prd' | 'toSee'> {
   project: OverviewProject;
 }
 

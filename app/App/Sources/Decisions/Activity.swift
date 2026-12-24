@@ -2,8 +2,7 @@ import SwiftUI
 
 /// 결정이 올라온 뒤 누가 무엇을 했는지 차례로 보여 줘요.
 struct Activity: View {
-  let createdAt: Date
-  let votes: [Decision.Vote]
+  let decision: Decision
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -13,12 +12,12 @@ struct Activity: View {
         Image(systemName: "sparkle").font(.caption).glyphColumn(width: 18)
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
-        Text("AI가 올렸어요")
-        AgoText(date: createdAt)
+        Text("결정할 일에 올라왔어요")
+        AgoText(date: decision.createdAt)
       }
       .font(.callout)
       .foregroundStyle(.secondary)
-      ForEach(votes, id: \.member) { ActivityVote(vote: $0) }
+      ForEach(decision.votes, id: \.member) { ActivityVote(vote: $0, kind: decision.kind) }
     }
   }
 }

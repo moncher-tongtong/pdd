@@ -1,4 +1,4 @@
-import type { PrdRule } from '../../request-prd/entities/request-prd.entity.js';
+import type { ScreenRule } from '../../request-prd/entities/request-prd.entity.js';
 import type { BuildState, BuildStep, FileChange } from '../entities/request-build.entity.js';
 
 /** 만들면서 바뀐 것이에요. */
@@ -29,9 +29,14 @@ export interface RequestBuildResponse {
   /** 내가 만들거나 취소하거나 합칠 수 없는 까닭이에요. */
   locked?: string;
   /** 합치기 전에 사람이 화면에서 봐야 하는 규칙이에요. */
-  toSee?: Pick<PrdRule, 'id' | 'text'>[];
+  toSee?: ScreenRule[];
   /** 지금 PRD를 지울 수 없는 까닭이에요. */
   kept?: string;
   /** 만든 것이 있는 앱 저장소의 브랜치예요. */
   branch?: string;
+  /** 만든 것의 커밋이에요. 합칠 때 함께 받아서, 본 것과 다른 것을 합치지 않아요. */
+  head?: string;
 }
+
+/** 사람이 보고 합치라고 한 것이에요. */
+export type MergeForm = Pick<RequestBuildResponse, 'head'>;

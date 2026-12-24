@@ -1,3 +1,4 @@
+import type { ScreenRule } from '../../request-prd/entities/request-prd.entity.js';
 import type { PrdResponse } from '../../request-prd/interfaces/request-prd-response.interface.js';
 import type { Task } from '../entities/task.entity.js';
 
@@ -18,8 +19,10 @@ export interface TaskResponse extends Task {
   mine: boolean;
   /** 지금 내가 결정할 수 없는 까닭이에요. */
   blocked?: string;
-  /** 기다리는 동안 보고 결정할 PRD예요. */
+  /** PRD를 확정하거나 물음에 답하는 동안 볼 PRD예요. */
   prd?: PrdResponse;
+  /** 보고 합칠지 정하는 동안 화면에서 봐야 하는 규칙이에요. */
+  toSee?: ScreenRule[];
   /** 에이전트가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
   doing?: string;
 }

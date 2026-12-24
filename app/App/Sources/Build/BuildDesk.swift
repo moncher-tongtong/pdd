@@ -72,8 +72,9 @@ final class BuildDesk {
   }
 
   func merge() async {
+    let form = Components.Schemas.MergeFormDto(head: build.value?.head)
     let isAccepted = await send(.merge) { [client, id] in
-      try await client.postBuildMerge(path: .init(id: id)).created.body.json
+      try await client.postBuildMerge(path: .init(id: id), body: .json(form)).created.body.json
     }
     if isAccepted {
       isConfirming = false

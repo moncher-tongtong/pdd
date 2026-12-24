@@ -10,6 +10,7 @@ import type {
   PrdRule,
   PrdScreen,
   PrdState,
+  ScreenRule,
 } from '../entities/request-prd.entity.js';
 import type { PrdResponse, RequestPrdResponse } from '../interfaces/request-prd-response.interface.js';
 
@@ -29,6 +30,11 @@ export class PrdRuleDto implements Pick<PrdRule, keyof PrdRuleDto> {
   @ApiProperty() id!: string;
   @ApiProperty() text!: string;
   @ApiProperty({ enum: RULE_CHECKS, enumName: 'RuleCheck' }) check!: PrdRule['check'];
+}
+
+export class ScreenRuleDto implements Pick<ScreenRule, keyof ScreenRuleDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() text!: string;
 }
 
 export class PrdScreenDto implements Pick<PrdScreen, keyof PrdScreenDto> {

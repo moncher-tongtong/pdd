@@ -28,6 +28,8 @@ struct NarrowWindowTests {
 
   private nonisolated static let scenes: [Scene] = [
     Scene("고른 것이 없는 결정할 일") { $0.desk.select(nil) },
+    Scene("보고 합칠 결정", asks: ["getBuild", "getBuildShot"]) { $0.open(.init("merge")) },
+    Scene("멈춘 구현의 결정", asks: ["getTask"]) { $0.open(.init("build")) },
     Scene("아이디어 목록") { $0.go(to: .ideas) },
     Scene("아이디어") { $0.open("a", on: .ideas) },
     Scene("PRD 목록") { $0.go(to: .requests) },
@@ -114,7 +116,20 @@ struct NarrowWindowTests {
       ),
       prd: Self.prd.prd?.value1,
     )
-    try fake.answer(tasks: [ask], problem: "읽지 못한 프로젝트가 있어요: 동네 카페의 주문 앱")
+    let held = Components.Schemas.TaskDto.fixture(
+      id: "merge",
+      kind: .merge,
+      requestId: "a",
+      reason: "화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.",
+      toSee: [.init(id: "largest", text: "가장 큰 크기에서도 글자가 잘리지 않아요.")],
+    )
+    let stopped = Components.Schemas.TaskDto.fixture(
+      id: "build",
+      kind: .build,
+      requestId: "a",
+      reason: "앱의 검사에 걸렸어요.\nTests/Sources/GreetingPickerTests.swift:12:5: error: Expectation failed",
+    )
+    try fake.answer(tasks: [ask, held, stopped], problem: "읽지 못한 프로젝트가 있어요: 동네 카페의 주문 앱")
     try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(
       opinions: [.init(text: "달력처럼 보여 줘요.", id: 0, author: "하린", createdAt: 0, dropped: false)],
       actions: [.confirm, .opine, .leave].map { .init(kind: .init(value1: $0)) },
@@ -199,8 +214,10 @@ struct NarrowWindowTests {
     try fake.answer("getBuild", with: RequestBuild(
       state: .init(value1: .built),
       cancelable: false,
+      toSee: [.init(id: "largest", text: "가장 큰 크기에서도 글자가 잘리지 않아요.")],
       branch: "request/a",
     ))
+    try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 화면을 찍은 이미지가 없어요.")
     try fake.answer("getBuildSteps", with: [Components.Schemas.BuildStepDto(
       at: 0,
       kind: .init(value1: .edit),

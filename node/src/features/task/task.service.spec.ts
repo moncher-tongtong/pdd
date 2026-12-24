@@ -24,6 +24,7 @@ import { RequestDeployService } from '../request-deploy/request-deploy.service.j
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { TeamService } from '../team/team.service.js';
 import { byTurn, TaskService, turnedAt } from './task.service.js';
+import type { BuildDecision } from './entities/task.entity.js';
 import type { TaskResponse } from './interfaces/task-response.interface.js';
 
 const PRD: Prd = {
@@ -454,6 +455,18 @@ describe('구현하다 막힌 물음', () => {
     expect(settled).toEqual([id]);
   });
 
+  it('바뀐 PRD의 확정이 아직 올라오지 않았으면, 답해도 확정한 것으로 보지 않아요', async () => {
+    next = () => ({ ...FASTER, asks: [ASK] });
+    await talked('돈은 받나요?');
+    const [stuck, handed] = listed();
+    expect([stuck.ask?.question, handed.ask?.question]).toEqual([STUCK.question, ASK.question]);
+    tasks.decide(handed.id, { approve: true, note: '무료요' });
+    chat.cancel(id);
+    tasks.decide(stuck.id, { approve: true, note: '안내를 보여 줘요' });
+    expect(tasks.prdStage(id)).toBe('drafting');
+    expect(settled).toEqual([]);
+  });
+
   it('돌려보내면 대화에서 정하고, 바뀐 PRD의 확정을 다시 받아요', async () => {
     tasks.decide(first().id, { approve: false, note: '더 이야기해요' });
     expect(chat.find(id).messages.at(-1)?.text).toContain('구현 중 결정 없이 여기서 정해요.');
@@ -462,5 +475,89 @@ describe('구현하다 막힌 물음', () => {
     await answered();
     expect(first()).toMatchObject({ kind: 'prd', state: 'waiting' });
     expect(settled).toEqual([]);
+  });
+});
+
+describe('쉬고 있는 구현의 결정', () => {
+  const HELD = '화면으로 확인할 규칙이 남아 있어요.';
+  let resumed: BuildDecision[];
+
+  beforeEach(() => {
+    tasks.decide(first().id, { approve: true });
+    resumed = [];
+    tasks.resumed.subscribe((decision) => resumed.push(decision));
+  });
+
+  it('까닭과 함께 한 번만 올라오고, 참여자 한 명만 받아들여도 이어 가요', () => {
+    minji();
+    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    expect(tasks.askToResume(id, 'merge', HELD).id).toBe(asked);
+    expect(first()).toMatchObject({
+      kind: 'merge',
+      topic: '보고 합치기',
+      reason: HELD,
+      needs: [{ label: '참여자', count: 1, done: 0 }],
+      waited: '참여자',
+      mine: true,
+    });
+    expect(first()).toMatchObject({ prd: undefined, toSee: [] });
+    expect(tasks.waitingIn(id)).toEqual([first()]);
+    const said = chat.find(id).messages.length;
+    expect(tasks.decide(asked, { approve: true })).toMatchObject({ state: 'approved', votes: [{}] });
+    expect(resumed).toEqual([{ requestId: id, kind: 'merge', note: undefined }]);
+    expect(chat.find(id).messages).toHaveLength(said);
+    expect(tasks.askToResume(id, 'build', '빌드가 깨졌어요').id).not.toBe(asked);
+    expect(first()).toMatchObject({ topic: '멈춘 구현', reason: '빌드가 깨졌어요' });
+  });
+
+  it('돌려보내면 적은 것을 대화가 아니라 만드는 쪽에 넘기고, PRD의 확정은 그대로예요', () => {
+    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    const said = chat.find(id).messages.length;
+    expect(() => tasks.decide(asked, { approve: false })).toThrow(BadRequestException);
+    const returned = tasks.decide(asked, { approve: false, note: ' 버튼을 더 크게요 ' });
+    expect(returned).toMatchObject({ state: 'returned', doing: undefined });
+    expect(resumed).toEqual([{ requestId: id, kind: 'merge', note: '버튼을 더 크게요' }]);
+    expect(chat.find(id).messages).toHaveLength(said);
+    expect(tasks.prdStage(id)).toBe('settled');
+  });
+
+  it('참여자가 아니면 누구를 기다리는지 보기만 하고 결정하지 못해요', () => {
+    joined(minji());
+    const { id: asked } = tasks.askToResume(id, 'build', '빌드가 깨졌어요');
+    const blocked = '참여자만 결정할 수 있어요.';
+    expect(tasks.waitingIn(id)).toMatchObject([{ mine: false, blocked }]);
+    expect(() => tasks.decide(asked, { approve: true })).toThrow(new ForbiddenException(blocked));
+    expect(resumed).toEqual([]);
+  });
+
+  it('역할의 답이 붙은 PRD는 참여자가 다시 확정할 때까지 확정한 것이 아니에요', async () => {
+    next = () => ({ ...PRD, asks: [ASK] });
+    await talked('돈은 받나요?');
+    expect(tasks.prdStage(id)).toBe('drafting');
+    tasks.decide(first().id, { approve: true, note: '무료요' });
+    expect(tasks.prdStage(id)).toBe('drafting');
+    await answered();
+    expect(tasks.prdStage(id)).toBe('deciding');
+    tasks.decide(first().id, { approve: true });
+    expect(tasks.prdStage(id)).toBe('settled');
+  });
+
+  it('보고 합칠 결정에는 화면에서 볼 규칙만 붙어요', async () => {
+    const seen = { id: 'near-photo', text: '버튼이 사진 옆에 보여요.' };
+    next = () => ({ ...PRD, rules: [...PRD.rules, { ...seen, check: 'screen' }] });
+    await talked('버튼은 사진 옆에 있어요');
+    tasks.decide(first().id, { approve: true });
+    expect(tasks.find(tasks.askToResume(id, 'merge', HELD).id).toSee).toEqual([seen]);
+  });
+
+  it('PRD가 바뀌면 앞의 것으로 만든 것에 대한 결정을 거두고, 이야기만 나눴으면 그대로 둬요', async () => {
+    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    await talked('고마워요');
+    expect(tasks.find(asked).state).toBe('waiting');
+    next = () => FASTER;
+    await talked('여러 명에게 보내기는 빼요');
+    expect(listed()).toMatchObject([{ kind: 'prd', state: 'waiting' }, { kind: 'prd' }]);
+    expect(tasks.find(asked)).toEqual(first());
+    expect(() => tasks.decide(asked, { approve: true })).toThrow(ConflictException);
   });
 });

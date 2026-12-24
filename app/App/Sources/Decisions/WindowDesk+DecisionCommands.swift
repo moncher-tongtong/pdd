@@ -5,11 +5,11 @@ extension WindowDesk {
     } + desk.decisions(in: .closed).map { openCommand($0, in: .closedDecisions) }
     guard let visibleDesk else { return open }
     var now = [PaletteCommand]()
-    if visibleDesk.canApprove {
+    if visibleDesk.canApprove, let kind = visibleDesk.current?.kind {
       now.append(PaletteCommand(
         id: "approve",
         section: .now,
-        title: "이대로 확정하기",
+        title: kind.approval,
         glyph: .symbol("checkmark"),
         shortcut: "⌘↩",
       ) { Task { await visibleDesk.approve() } })

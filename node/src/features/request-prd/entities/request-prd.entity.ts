@@ -35,6 +35,9 @@ export interface PrdRule {
   check: (typeof RULE_CHECKS)[number];
 }
 
+/** 테스트가 아니라 사람이 화면에서 봐야 하는 규칙이에요. */
+export type ScreenRule = Pick<PrdRule, 'id' | 'text'>;
+
 export interface PrdScreen {
   label: string;
   /** 어디에 나오는지예요. */

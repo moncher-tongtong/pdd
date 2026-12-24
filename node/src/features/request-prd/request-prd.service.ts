@@ -15,7 +15,14 @@ import { RequestChatRepository } from '../request-chat/interfaces/request-chat-r
 import type { Policy } from '../team/entities/team.entity.js';
 import { heldBy, TeamService } from '../team/team.service.js';
 import { PRD_SPECS } from './constants/request-prd.constant.js';
-import type { BuildAsk, Prd, PrdAsk, PrdEdit, PrdVersion } from './entities/request-prd.entity.js';
+import type {
+  BuildAsk,
+  Prd,
+  PrdAsk,
+  PrdEdit,
+  PrdVersion,
+  ScreenRule,
+} from './entities/request-prd.entity.js';
 import type { PrdSource } from './interfaces/prd-writer.interface.js';
 import { RequestPrdRepository } from './interfaces/request-prd-repository.interface.js';
 import type { PrdResponse, RequestPrdResponse } from './interfaces/request-prd-response.interface.js';
@@ -222,6 +229,9 @@ const handedIn = (prd: Prd): string[] =>
   waitingIn(prd)
     .filter(({ fromBuild }) => !fromBuild)
     .map(({ question }) => question);
+
+export const screenRules = ({ rules }: Pick<Prd, 'rules'>): ScreenRule[] =>
+  rules.filter(({ check }) => check === 'screen').map(({ id, text }) => ({ id, text }));
 
 const isSettled = (prd: Prd): boolean => !leftIn(prd).length && !handedIn(prd).length;
 

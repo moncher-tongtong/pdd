@@ -113,7 +113,7 @@ export class GitAppWorkspace extends AppWorkspace {
     this.bringLocalSettings(copy);
     for (const task of ['generate', 'check']) {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
-      if (!ok) return { problem: `\`mise run ${task}\`가 실패했어요.\n${tail}` };
+      if (!ok) return { problem: `앱의 검사(\`mise run ${task}\`)에 걸렸어요.\n${tail}` };
     }
     return this.map(requestId, signal);
   }

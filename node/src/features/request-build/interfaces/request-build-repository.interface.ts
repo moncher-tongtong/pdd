@@ -2,7 +2,11 @@ import type { Build, BuildStep } from '../entities/request-build.entity.js';
 
 export abstract class RequestBuildRepository {
   /** 만들기 시작한 것을 앞서 만든 것에서 이어받을 것과 함께 적고 그 id를 돌려줘요. */
-  abstract start(requestId: string, prdVersion: number, from: Pick<Build, 'range' | 'unfixed'>): number;
+  abstract start(
+    requestId: string,
+    prdVersion: number,
+    from: Pick<Build, 'range' | 'unfixed' | 'wanted'>,
+  ): number;
   /** 에이전트에게 고치라고 한 까닭을 바꿔 적어요. 다 고쳤으면 비워요. */
   abstract leave(id: number, unfixed: string): void;
   abstract finish(id: number, end: Pick<Build, 'problem' | 'held' | 'merged' | 'range'>): void;

@@ -45,7 +45,9 @@ export class OverviewService {
     const projects = this.projectsIn(workspace, person);
     const { answers, problem } = await this.gathered(projects, (app) => app.get(TaskService).list());
     const tasks = answers
-      .flatMap(({ project, answer }) => answer.map(({ prd: _prd, ...task }) => ({ ...task, project })))
+      .flatMap(({ project, answer }) =>
+        answer.map(({ prd: _prd, toSee: _toSee, ...task }) => ({ ...task, project })),
+      )
       .toSorted(byTurn);
     const waiting = tasks.filter(({ state }) => state === 'waiting');
     return {

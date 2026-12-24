@@ -35,9 +35,15 @@ struct BuildDeskTests {
   }
 
   @Test
-  func `서버가 합치기를 받지 않으면 묻던 창에 까닭을 남기고, 받으면 닫아요`() async throws {
+  func `서버가 합치기를 받지 않으면 묻던 창에 까닭을 남기고, 본 것을 받으면 닫아요`() async throws {
     let desk = ProjectDesk(fake).requestDesk.build(of: "a")
     try fake.answer("getStatuses", with: [RequestGroup]())
+    try fake.answer("getBuild", with: RequestBuild(
+      state: .init(value1: .built),
+      cancelable: false,
+      head: "seen",
+    ))
+    await desk.build.refresh()
     try fake.refuse("postBuildMerge", status: 409, because: "만든 것만 합칠 수 있어요.")
     desk.isConfirming = true
     await desk.merge()
@@ -48,6 +54,8 @@ struct BuildDeskTests {
     await desk.merge()
     #expect(!desk.isConfirming)
     #expect(desk.errand.refusal == nil)
+    let sent = try fake.received("postBuildMerge", as: Components.Schemas.MergeFormDto.self)
+    #expect(sent.map(\.head) == ["seen", "seen"])
   }
 
   @Test

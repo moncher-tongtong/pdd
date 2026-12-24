@@ -14,6 +14,10 @@ struct Decision: Identifiable, Equatable {
   enum Kind {
     case ask
     case prd
+    /// 만든 것을 보고 합쳐요.
+    case merge
+    /// 멈춘 구현을 이어서 만들게 해요.
+    case build
   }
 
   enum State {
@@ -54,6 +58,8 @@ struct Decision: Identifiable, Equatable {
   let topic: String
   let createdAt: Date
   let ask: Ask?
+  /// 구현을 저절로 이어 가지 못한 까닭이에요.
+  let reason: String?
   let votes: [Vote]
   let needs: [Need]
   /// 기다리는 동안 필요한 결정 가운데 모인 몫이에요. 0부터 1까지예요.
@@ -66,4 +72,6 @@ struct Decision: Identifiable, Equatable {
   let doing: String?
   /// 모아 받은 것에는 없어요.
   let prd: Prd?
+  /// 합치기 전에 화면으로 확인할 규칙이에요. 모아 받은 것에는 없어요.
+  let toSee: [Components.Schemas.ScreenRuleDto]?
 }

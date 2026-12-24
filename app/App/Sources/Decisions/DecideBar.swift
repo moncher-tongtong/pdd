@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 확정하거나 답을 정해요. 까닭을 적어 AI에게 돌려보낼 수도 있어요.
+/// 받아들이거나 답을 정해요. 까닭을 적어 AI에게 돌려보낼 수도 있어요.
 struct DecideBar: View {
   let decision: Decision
   @Bindable var desk: DecisionDesk
@@ -89,7 +89,7 @@ struct DecideBar: View {
   private var approve: some View {
     Button { Task { await desk.approve() } } label: {
       KeyLabel(
-        title: decision.ask == nil ? "확정하기" : "이대로 정하기",
+        title: decision.kind.approval,
         keys: "⌘↩",
         isBusy: sending != nil && !isGivingBack,
       )

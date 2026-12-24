@@ -24,7 +24,7 @@ ${policies.map(({ id, label, when }) => `  - ${label}에 들어가는 물음(${w
 PRD:
 \`\`\`json
 ${JSON.stringify(prd, null, 2)}
-\`\`\`${rework ? `\n\n만들던 것이 다음에서 멈췄어요. 고칠 것이 있으면 먼저 고쳐요.\n${rework.problem}` : ''}`;
+\`\`\`${rework ? `\n\n만들던 것이 다음에서 멈췄어요. 그 뒤에 PRD가 바뀌었을 수 있으니, 지금 PRD로도 고칠 것이 있으면 먼저 고쳐요. 사람이 고쳐 달라고 적은 것이 PRD의 규칙과 어긋나면 고치지 않고 \`ask\`로 물어요.\n${rework.problem}` : ''}`;
 
 /** `until`은 고치기를 언제 마칠지예요. */
 export const reworkPrompt = (problem: string, until: string): string => `\

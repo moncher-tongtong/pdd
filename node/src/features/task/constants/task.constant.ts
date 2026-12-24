@@ -1,5 +1,10 @@
-/** `prd`는 참여자가 PRD를 확정하는 일이고, `ask`는 맡은 역할이나 참여자가 물음 하나에 답하는 일이에요. */
-export const TASK_KINDS = ['prd', 'ask'] as const;
+/**
+ * - `prd`: 참여자가 모두 PRD를 확정해요.
+ * - `ask`: 맡은 역할이나 참여자가 물음 하나에 답해요.
+ * - `merge`: 참여자 한 명이 만든 것을 보고 합쳐요.
+ * - `build`: 참여자 한 명이 멈춘 구현을 이어서 만들게 해요.
+ */
+export const TASK_KINDS = ['prd', 'ask', 'merge', 'build'] as const;
 
 /**
  * - `waiting`: 결정할 사람을 기다려요.

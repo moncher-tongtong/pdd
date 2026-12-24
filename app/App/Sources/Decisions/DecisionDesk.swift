@@ -140,13 +140,13 @@ final class DecisionDesk {
       return panel.show(.chat)
     }
     toaster.show(
-      ballot.done,
+      ballot.done(on: decision.kind),
       detail: decision.label,
       at: Spot(page: .decisions, project: decision.id.project, item: decision.id.id),
     )
     guard let place, position == nil, selection == decision.id else { return }
     let next = shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id
-    // 돌려보낸 PRD가 마지막이었으면 남아서 AI가 고치는 것을 봐요.
+    // 돌려보낸 것이 마지막이었으면 남아서 AI가 고치는 것을 봐요.
     if case .giveBack = ballot, next == nil {
       return
     }

@@ -17,6 +17,7 @@ import type { OverviewNoticesResponse } from '../src/features/overview/interface
 import { RequestBuildService } from '../src/features/request-build/request-build.service.js';
 import { TOPIC_MILLISECONDS } from '../src/features/live/constants/live.constant.js';
 import { RequestChatRepository } from '../src/features/request-chat/interfaces/request-chat-repository.interface.js';
+import type { Prd } from '../src/features/request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../src/features/request-prd/interfaces/request-prd-repository.interface.js';
 import { TaskRepository } from '../src/features/task/interfaces/task-repository.interface.js';
 import { MiseCodeScanner } from '../src/infrastructure/workspace/mise-code-scanner.js';
@@ -249,7 +250,19 @@ describe('프로젝트를 여럿 맡은 서버', () => {
 });
 
 describe('여러 프로젝트에서 모은 것', () => {
-  const PRD = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
+  const PRD: Prd = {
+    line: { id: 'photo', label: '사진', goal: '사진을 남기고 싶어요.' },
+    product: { id: 'share', label: '공유', problem: '혼자만 봐요.' },
+    can: '사용자가 친구에게 사진을 보낼 수 있어요.',
+    hypothesis: '그래서 사용자가 친구를 데려올 거예요.',
+    rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
+    screens: [],
+    excluded: [],
+    events: ['친구에게 보내기'],
+    decided: [],
+    asks: [],
+    open: [],
+  };
 
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
   afterEach(() => void vi.useRealTimers());
@@ -389,6 +402,24 @@ describe('여러 프로젝트에서 모은 것', () => {
 
     for (const wrong of ['', 'yesterday', 'Infinity'])
       await ask(`/api/notices?after=${wrong}`, Cookie).expect(400);
+  });
+
+  it('서버가 꺼진 사이에 멈춰 있던 구현은 아무도 열지 않아도 결정할 일과 알림으로 와요', async () => {
+    const Cookie = await opened(owner);
+    await raised(on.at, ['owner']);
+    const tasks = (await projectAt(on, on.at)).get<TaskRepository>(TaskRepository);
+    tasks.save({ ...tasks.findAll()[0], state: 'approved' });
+    await on.app.get(ProjectApps).close(on.at.slice('/projects/'.length));
+
+    const { body: notices } = await ask('/api/notices', Cookie).expect(200);
+    expect(notices.workspaces).toMatchObject([{ waiting: 1 }]);
+    const { body } = await ask(`/api/workspaces/${notices.workspaces[0].id}/tasks`, Cookie).expect(200);
+    expect(body.mine).toMatchObject([
+      { kind: 'build', topic: '멈춘 구현', reason: '차례를 기다리다 멈춰서 아직 만들지 않았어요.' },
+    ]);
+    vi.setSystemTime(Date.now() + 1000);
+    const { body: next } = await ask(`/api/notices?after=${notices.cursor}`, Cookie).expect(200);
+    expect(next.notices).toMatchObject([{ kind: 'task', body: '결정할 일이 올라왔어요.' }]);
   });
 
   it('한 프로젝트의 데이터가 깨지거나 폴더가 사라져도 나머지를 내놓고, 읽지 못한 것은 알려서 보관하게 해요', async () => {

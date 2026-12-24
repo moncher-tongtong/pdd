@@ -1,7 +1,14 @@
-import { Controller, Delete, Get, Param, Post, StreamableFile, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Post, StreamableFile, UseGuards } from '@nestjs/common';
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
 import { TeamGuard } from '../team/team.guard.js';
-import { BuildChangesDto, BuildStepDto, RequestBuildDto } from './dto/request-build.dto.js';
+import { BuildChangesDto, BuildStepDto, MergeFormDto, RequestBuildDto } from './dto/request-build.dto.js';
 import type { BuildStep } from './entities/request-build.entity.js';
 import type { BuildChanges, RequestBuildResponse } from './interfaces/request-build-response.interface.js';
 import { RequestBuildService } from './request-build.service.js';
@@ -64,8 +71,9 @@ export class RequestBuildController {
   /** POST /api/requests/:id/build/merge 로 사람이 보고 난 것을 `main`에 합쳐요. */
   @Post('merge')
   @ApiOperation({ operationId: 'postBuildMerge', summary: '만든 것을 사람이 보고 `main`에 합쳐요.' })
+  @ApiBody({ type: MergeFormDto })
   @ApiCreatedResponse({ type: RequestBuildDto })
-  postBuildMerge(@Param('id') id: string): RequestBuildResponse {
-    return this.requestBuildService.merge(id);
+  postBuildMerge(@Param('id') id: string, @Body() body: unknown): RequestBuildResponse {
+    return this.requestBuildService.merge(id, body);
   }
 }

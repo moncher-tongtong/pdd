@@ -7,15 +7,16 @@ export class SqliteTaskRepository extends TaskRepository {
     super();
   }
 
-  save({ id, kind, requestId, ask, prdVersion, createdAt, state, votes }: Task): void {
+  save({ id, kind, requestId, ask, reason, prdVersion, createdAt, state, votes }: Task): void {
     this.database.run(
-      `INSERT INTO task (id, kind, request_id, ask, prd_id, created_at, state, votes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO task (id, kind, request_id, ask, reason, prd_id, created_at, state, votes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET prd_id = excluded.prd_id, state = excluded.state, votes = excluded.votes`,
       id,
       kind,
       requestId,
       ask ? JSON.stringify(ask) : null,
+      reason ?? null,
       prdVersion,
       createdAt,
       state,
@@ -37,6 +38,7 @@ const taskIn = (row: ReturnType<ProjectDatabase['all']>[number]): Task => ({
   kind: row.kind as Task['kind'],
   requestId: row.request_id as string,
   ask: row.ask ? (JSON.parse(row.ask as string) as Task['ask']) : undefined,
+  reason: (row.reason as string | null) ?? undefined,
   prdVersion: row.prd_id as number,
   createdAt: row.created_at as number,
   state: row.state as TaskState,

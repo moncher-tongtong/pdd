@@ -263,7 +263,7 @@ describe('앱 저장소의 사본', () => {
     expect(await workspace.check('a', signal)).toEqual({ definition: { title: '맵' }, structure: STRUCTURE });
     put('Failing.swift', '');
     expect(await workspace.check('a', signal)).toEqual({
-      problem: '`mise run check`가 실패했어요.\n테스트가 실패했어요',
+      problem: '앱의 검사(`mise run check`)에 걸렸어요.\n테스트가 실패했어요',
     });
   });
 
@@ -272,7 +272,7 @@ describe('앱 저장소의 사본', () => {
     put('Broken.swift', '');
     expect(await open()).toEqual({ folder: copy, clashed: [] });
     expect(await workspace.check('a', signal)).toEqual({
-      problem: '`mise run generate`가 실패했어요.\n빌드가 깨졌어요',
+      problem: '앱의 검사(`mise run generate`)에 걸렸어요.\n빌드가 깨졌어요',
     });
   });
 

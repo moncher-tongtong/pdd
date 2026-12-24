@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PrdAskDto, PrdDto } from '../../request-prd/dto/request-prd.dto.js';
+import { PrdAskDto, PrdDto, ScreenRuleDto } from '../../request-prd/dto/request-prd.dto.js';
 import { TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
 import type { TaskKind, TaskState, Vote } from '../entities/task.entity.js';
 import type { TaskResponse, NeedProgress } from '../interfaces/task-response.interface.js';
@@ -30,6 +30,7 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ description: '어느 요청의 결정인지예요.' }) label!: string;
   @ApiProperty({ description: '무엇을 결정하는지예요.' }) topic!: string;
   @ApiPropertyOptional({ type: PrdAskDto, description: '답할 물음이에요.' }) ask?: PrdAskDto;
+  @ApiPropertyOptional({ description: '구현을 저절로 이어 가지 못한 까닭이에요.' }) reason?: string;
   @ApiProperty({ description: '1970년부터 센 초예요.' }) createdAt!: number;
   @ApiProperty({ enum: TASK_STATES, enumName: 'TaskState' }) state!: TaskState;
   @ApiProperty({ type: [VoteDto] }) votes!: VoteDto[];
@@ -45,7 +46,12 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   proposed?: string;
   @ApiProperty({ description: '내가 결정할 차례인지예요.' }) mine!: boolean;
   @ApiPropertyOptional({ description: '지금 내가 결정할 수 없는 까닭이에요.' }) blocked?: string;
-  @ApiPropertyOptional({ description: '기다리는 동안 보고 결정할 PRD예요.' }) prd?: PrdDto;
+  @ApiPropertyOptional({ description: 'PRD를 확정하거나 물음에 답하는 동안 볼 PRD예요.' }) prd?: PrdDto;
+  @ApiPropertyOptional({
+    type: [ScreenRuleDto],
+    description: '보고 합칠지 정하는 동안 화면에서 봐야 하는 규칙이에요.',
+  })
+  toSee?: ScreenRuleDto[];
   @ApiPropertyOptional({ description: 'AI가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요.' })
   doing?: string;
 }
