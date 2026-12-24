@@ -9,7 +9,7 @@ struct MergeSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    SheetForm(width: 460) {
       VStack(alignment: .leading, spacing: 6) {
         Text("main에 합칠까요?").font(.title3).fontWeight(.semibold)
         Text("앱의 main이 바뀌고 기능 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요.")
@@ -42,9 +42,12 @@ struct MergeSheet: View {
         .raisedBox()
       }
       RefusalLabel(reason: desk.errand.refusal)
+    } actions: {
       HStack(spacing: 8) {
-        if let branch = desk.build.value?.branch {
-          BranchButton(name: branch, toaster: toaster)
+        WideOnly {
+          if let branch = desk.build.value?.branch {
+            BranchButton(name: branch, toaster: toaster)
+          }
         }
         Spacer()
         Button("취소", role: .cancel) { dismiss() }
@@ -57,7 +60,5 @@ struct MergeSheet: View {
         .disabled(desk.build.value == nil || desk.errand.running != nil)
       }
     }
-    .padding(20)
-    .frame(width: 460)
   }
 }

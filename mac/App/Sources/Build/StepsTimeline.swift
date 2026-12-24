@@ -10,6 +10,7 @@ struct StepsTimeline: View {
   @State private var opened: Set<BuildStep.ID> = []
   @State private var position: ScrollPosition = .init(edge: .bottom)
   @State private var isAtBottom = true
+  @Narrow private var isNarrow
 
   var body: some View {
     ScrollView {
@@ -49,7 +50,7 @@ struct StepsTimeline: View {
         }
       }
       .frame(maxWidth: 760)
-      .padding(.horizontal, 28)
+      .padding(.horizontal, isNarrow ? 16 : 28)
       .padding(.vertical, 20)
       .frame(maxWidth: .infinity)
     }
@@ -59,8 +60,8 @@ struct StepsTimeline: View {
       geometry.contentSize.height - geometry.visibleRect.maxY
     } action: { _, below in
       isAtBottom = below < 24
-      // 아래의 줄을 그리면서 높이를 다시 재면 맨 아래가 더 밀려나요.
-      if !isAtBottom, position.edge == .bottom {
+      // 아래의 줄을 그리면서 높이를 다시 재면 맨 아래에 못 미치거나 지나쳐요.
+      if abs(below) >= 24, position.edge == .bottom {
         position.scrollTo(edge: .bottom)
       }
     }
@@ -82,7 +83,7 @@ struct StepsTimeline: View {
             .overlay { Capsule().strokeBorder(Theme.edge) }
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.plain))
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .keyboardShortcut(.downArrow)
         .help("맨 아래로", keys: "⌘↓")

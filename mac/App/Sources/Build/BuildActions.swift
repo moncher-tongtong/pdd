@@ -14,6 +14,7 @@ struct BuildActions: View {
   let place: Place
   let toaster: Toaster
   @Bindable var desk: BuildDesk
+  @Narrow private var isNarrow
 
   /// 합치기 전에 묻는 창에서는 까닭도 그 창에서 보여 줘요.
   private var showsRefusal: Binding<Bool> {
@@ -28,15 +29,24 @@ struct BuildActions: View {
     Group {
       switch place {
       case .bar:
-        HStack(spacing: 10) {
-          notes
-          button.fixedSize()
+        VStack(alignment: .trailing, spacing: 2) {
+          HStack(spacing: 10) {
+            if !isNarrow {
+              obstacle.lineLimit(1)
+            }
+            progress
+            button.fixedSize()
+          }
+          if isNarrow {
+            obstacle.multilineTextAlignment(.trailing)
+          }
         }
 
       case .properties:
         VStack(alignment: .leading, spacing: 8) {
           button.buttonSizing(.flexible).controlSize(.large)
-          notes
+          obstacle
+          progress
         }
         .padding(.bottom, isIdle ? 0 : 24)
       }
@@ -57,18 +67,21 @@ struct BuildActions: View {
     return BuildButton(request: request, action: action?.kind.value1, desk: desk)
       .disabled(action?.blocked != nil || desk.errand.running != nil)
       .popover(isPresented: showsRefusal, arrowEdge: .bottom) {
-        RefusalLabel(reason: desk.errand.refusal).padding(14).frame(maxWidth: 360)
+        RefusalLabel(reason: desk.errand.refusal)
+          .padding(14)
+          .frame(maxWidth: 360)
+          .presentationCompactAdaptation(.popover)
       }
   }
 
-  @ContentBuilder private var notes: some View {
+  /// 지금 누를 수 없는 까닭이에요.
+  @ContentBuilder private var obstacle: some View {
     if let blocked = desk.action(on: request)?.blocked {
-      Text(blocked)
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .lineLimit(place == .bar ? 1 : nil)
-        .help(blocked)
+      Text(blocked).font(.callout).foregroundStyle(.secondary).help(blocked)
     }
+  }
+
+  @ContentBuilder private var progress: some View {
     if let build = desk.build.value, build.doing != nil, request.phase.value1 != .canceling {
       ViewThatFits(in: .horizontal) {
         BusyNote(text: request.phase.value1.label, since: build.startedAt).font(.callout)

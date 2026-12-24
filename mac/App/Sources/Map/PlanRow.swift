@@ -5,14 +5,21 @@ struct PlanRow: View {
   let title: String
   let status: StatusGlyph
   let open: () -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    let texts = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 24))
     Button(action: open) {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         status.alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }.accessibilityHidden(true)
-        Text(title).lineLimit(2)
-        Spacer(minLength: 8)
-        Text(status.label).font(.callout).foregroundStyle(.secondary).fixedSize()
+        texts {
+          Text(title)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Text(status.label).font(.callout).foregroundStyle(.secondary).fixedSize()
+        }
       }
     }
     .buttonStyle(.quietRow(isSelected: false))

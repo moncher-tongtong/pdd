@@ -7,7 +7,7 @@ struct MapTools: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      LevelPicker(desk: desk).fixedSize()
+      LevelPicker(desk: desk).layoutPriority(1)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) {
           notes(isBrief: false)
@@ -19,7 +19,7 @@ struct MapTools: View {
       .frame(maxWidth: .infinity, alignment: .trailing)
     }
     .padding(.horizontal, 20)
-    .frame(height: 40)
+    .frame(minHeight: 40)
     .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
   }
 

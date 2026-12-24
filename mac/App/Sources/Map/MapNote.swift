@@ -36,6 +36,7 @@ struct MapNote: View {
         .padding(16)
         .frame(width: 420)
         .frame(maxHeight: 360)
+        .presentationCompactAdaptation(.popover)
       }
     }
   }

@@ -27,7 +27,7 @@ struct BondDetail: View {
   }
 
   private func jump(_ id: String) -> some View {
-    Button(map.label(of: id) ?? id) { desk.pick(.node(id)) }.buttonStyle(.plain)
+    Button(map.label(of: id) ?? id) { desk.pick(.node(id)) }.buttonStyle(.touch(.plain))
   }
 
   /// 화면 안의 요소는 화면의 이름을 앞에 붙여요.

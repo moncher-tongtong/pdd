@@ -10,25 +10,24 @@ struct StepThread<Mark: View, Content: View>: View {
   @ContentBuilder let content: Content
 
   /// 글 첫 줄의 높이예요. 그림은 그 가운데에 와요.
-  private static var lineHeight: Double {
-    18
-  }
+  @Fitted private var lineHeight = 18
+  @Fitted private var markWidth = 20
 
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
       mark
-        .frame(width: 20, height: Self.lineHeight)
+        .frame(width: markWidth, height: lineHeight)
         .background(Theme.surface)
-      content.frame(maxWidth: .infinity, minHeight: Self.lineHeight, alignment: .leading)
+      content.frame(maxWidth: .infinity, minHeight: lineHeight, alignment: .leading)
     }
     .padding(.top, top)
     .padding(.bottom, 3)
     .background(alignment: .topLeading) {
       Theme.edge
         .frame(width: 1)
-        .padding(.leading, 9.5)
+        .padding(.leading, (markWidth - 1) / 2)
         .padding(.top, isFirst ? top : 0)
-        .frame(maxHeight: isLast ? top + Self.lineHeight / 2 : nil, alignment: .top)
+        .frame(maxHeight: isLast ? top + lineHeight / 2 : nil, alignment: .top)
         .accessibilityHidden(true)
     }
   }

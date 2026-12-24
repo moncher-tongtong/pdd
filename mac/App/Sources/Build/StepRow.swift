@@ -6,20 +6,29 @@ struct StepRow: View {
   let step: BuildStep
   let isOpen: Bool
   let toggle: () -> Void
+  @Fitted private var stageSize = 7
+  @Fitted private var symbolSize = 11
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    let isHuge = typeSize.isAccessibilitySize
+    let stage = isHuge
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
     StepThread(top: top, isFirst: step.id == 0) {
       Image(systemName: step.kind.symbol)
-        .font(.system(size: step.kind == .stage ? 7 : 11))
+        .font(.system(size: step.kind == .stage ? stageSize : symbolSize))
         .foregroundStyle(step.kind == .failed ? Theme.returned : .secondary)
         .accessibilityLabel(step.kind.label)
         .help(step.kind.label)
     } content: {
       switch step.kind {
       case .stage:
-        HStack(alignment: .firstTextBaseline) {
+        stage {
           Text(step.text.inlineMarkdown).fontWeight(.semibold)
-          Spacer(minLength: 12)
+          if !isHuge {
+            Spacer(minLength: 12)
+          }
           Text(step.at, format: .dateTime.hour().minute().second())
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -41,7 +50,7 @@ struct StepRow: View {
       case .edit:
         if let patch = step.patch {
           FoldedStep(text: step.text, isOpen: isOpen, toggle: toggle) {
-            PatchView(patch: patch).padding(.vertical, 6).codeBox()
+            PatchLines(patch: patch).padding(.vertical, 6).codeBox()
           }
         } else {
           ToolText(text: step.text)

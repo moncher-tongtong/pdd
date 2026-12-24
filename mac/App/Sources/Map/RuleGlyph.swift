@@ -4,6 +4,7 @@ import SwiftUI
 /// 규칙이 지켜지는지예요. 색을 구분하지 못해도 읽을 수 있게 상태마다 모양이 달라요.
 struct RuleGlyph: View {
   let state: RuleState
+  var font: Font = .callout
 
   private var symbol: String {
     switch state {
@@ -27,7 +28,7 @@ struct RuleGlyph: View {
 
   var body: some View {
     Image(systemName: symbol)
-      .font(.callout)
+      .font(font)
       .foregroundStyle(color)
       .accessibilityLabel(state.label)
       // 체크 모양 심볼은 저절로 "선택됨"으로 읽혀요.

@@ -13,13 +13,13 @@ struct BuildButton: View {
       Button { Task { await desk.start() } } label: {
         BusyLabel(title: request.buildTitle, isBusy: desk.errand.running == .build)
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.touch(.borderedProminent))
       .keyboardShortcut("b")
       .help("AI가 PRD대로 만들어요", keys: "⌘B")
 
     case .merge:
       Button("main에 합치기") { desk.isConfirming = true }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.touch(.borderedProminent))
         .keyboardShortcut("m", modifiers: [.shift, .command])
         .help("만든 것을 앱의 main에 합쳐요", keys: "⇧⌘M")
 

@@ -35,6 +35,12 @@ struct BoardScrollerTests {
     )
   }
 
+  private func resize(height: Double) async throws {
+    window.setContentSize(CGSize(width: 800, height: height))
+    scroller.layoutSubtreeIfNeeded()
+    try await Task.sleep(for: .milliseconds(400))
+  }
+
   @Test
   func `벌리면 커서 아래에 있던 것이 그 자리에 머물러요`() throws {
     // 공개된 API로는 벌리는 이벤트를 만들 수 없어서 이벤트의 번호를 적어요.
@@ -65,5 +71,37 @@ struct BoardScrollerTests {
       .offsetBy(dx: -BoardScroller.margin, dy: -BoardScroller.margin)
     #expect(shown.contains(target))
     #expect(abs(shown.minX - start.minX + BoardScroller.margin) < 1)
+  }
+
+  @Test
+  func `보이게 옮긴 곳은 판이 좁아져도 보이고, 고른 것을 풀거나 사람이 판을 옮긴 뒤에는 따라가지 않아요`() async throws {
+    let target = CGRect(x: 100, y: 2000, width: 200, height: 60)
+    for release in [{ scroller.reveal(nil) }, { scroller.fit() }] {
+      try await resize(height: 600)
+      scroller.reveal(target)
+      try await resize(height: 300)
+      let shown = scroller.documentVisibleRect
+        .offsetBy(dx: -BoardScroller.margin, dy: -BoardScroller.margin)
+      #expect(shown.contains(target))
+      release()
+      try await Task.sleep(for: .milliseconds(400))
+      let released = scroller.documentVisibleRect.origin
+      try await resize(height: 200)
+      #expect(scroller.documentVisibleRect.origin == released)
+    }
+  }
+
+  @Test
+  func `두 번 두드리면 그 자리를 본래 크기로, 다시 두드리면 다 보이게 놓아요`() async throws {
+    let fitted = scroller.camera
+    scroller.zoom(by: 0.5)
+    try await Task.sleep(for: .milliseconds(400))
+    scroller.zoom(at: CGPoint(x: 400, y: 100))
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(scroller.zoom.scale == 1)
+    #expect(scroller.camera != fitted)
+    scroller.zoom(at: CGPoint(x: 400, y: 100))
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(scroller.camera == fitted)
   }
 }

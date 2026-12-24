@@ -6,7 +6,7 @@ struct LevelPicker: View {
   let desk: MapDesk
 
   var body: some View {
-    HStack(spacing: 6) {
+    PillRow {
       ForEach(Level.allCases, id: \.self) { level in
         Button(level.label) { desk.open(level) }
           .buttonStyle(.pill(isSelected: level == desk.level))

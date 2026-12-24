@@ -6,7 +6,7 @@ struct CodeText: View {
 
   var body: some View {
     Text(text)
-      .font(.system(size: 12, design: .monospaced))
+      .font(.code)
       .lineSpacing(3)
       .textSelection(.enabled)
       .fixedSize(horizontal: false, vertical: true)

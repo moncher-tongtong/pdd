@@ -12,7 +12,7 @@ struct ChangedFiles: View {
     ScrollView {
       LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
         VStack(alignment: .leading, spacing: 10) {
-          HStack(spacing: 8) {
+          TextRow(spacing: 8) {
             Text("바뀐 파일 \(files.count)개").font(.headline)
             LineCounts(
               added: files.reduce(0) { $0 + $1.added },
@@ -28,7 +28,7 @@ struct ChangedFiles: View {
           let isOpen = file.isLong == toggled.contains(file.id)
           Section {
             if isOpen, let patch = file.patch {
-              PatchView(patch: patch).padding(.vertical, 6)
+              PatchLines(patch: patch).padding(.vertical, 6)
             }
           } header: {
             FileHeader(file: file, isOpen: isOpen, toaster: workspace.toaster) {

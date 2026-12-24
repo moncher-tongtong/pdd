@@ -12,7 +12,7 @@ struct BranchButton: View {
     } label: {
       Chip(text: name, symbol: "arrow.triangle.branch").contentShape(.capsule)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.touch(.plain))
     .help("앱 저장소의 브랜치예요. 누르면 이름을 복사해요.")
   }
 }

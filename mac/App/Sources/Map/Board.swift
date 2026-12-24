@@ -21,9 +21,12 @@ struct Board<Content: View>: View {
       clear: clear,
     ) {
       ZStack(alignment: .topLeading) { content }
+        .font(.card)
         .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
         .offset(x: -bounds.x, y: -bounds.y)
     }
+    // 판은 탭 막대 아래까지 깔리고 버튼은 그 위에 남아요.
+    .ignoresSafeArea(edges: .bottom)
     .overlay(alignment: .bottomTrailing) { BoardControls(remote: remote) }
   }
 }

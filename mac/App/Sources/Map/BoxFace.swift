@@ -13,7 +13,7 @@ struct BoxFace: View {
       .strokeBorder(isPicked ? Theme.accent : Theme.hairline, lineWidth: isPicked ? 2 : 1)
       .overlay(alignment: .topLeading) {
         HStack(spacing: 6) {
-          Text(box.card.sort.value1.label).font(.subheadline).foregroundStyle(.secondary)
+          Text(box.card.sort.value1.label).font(.cardNote).foregroundStyle(.secondary)
           Text(box.card.label).fontWeight(.medium).accessibilitySortPriority(1)
         }
         .fixedSize()

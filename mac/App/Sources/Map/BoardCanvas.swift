@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// SwiftUI로 그린 내용을 `BoardScroller` 위에 놓아요.
@@ -28,11 +29,7 @@ struct BoardCanvas<Content: View>: NSViewRepresentable {
     if context.coordinator.focus != focus {
       context.coordinator.focus = focus
       // 고르면 함께 열리는 패널이 판을 좁힌 뒤에 재야 해요.
-      Task {
-        if let focus {
-          scroller.reveal(focus)
-        }
-      }
+      Task { scroller.reveal(focus) }
     }
   }
 
@@ -45,3 +42,4 @@ struct BoardCanvas<Content: View>: NSViewRepresentable {
     var focus: CGRect?
   }
 }
+#endif

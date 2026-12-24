@@ -13,7 +13,7 @@ struct PlanList<Content: View>: View {
         content
         Button(action: action) {
           HStack(spacing: 8) {
-            Image(systemName: "plus").frame(width: 14).accessibilityHidden(true)
+            Image(systemName: "plus").glyphColumn(width: 14).accessibilityHidden(true)
             Text(add)
           }
           .foregroundStyle(.secondary)

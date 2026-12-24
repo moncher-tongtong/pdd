@@ -11,10 +11,10 @@ struct BondTag: View {
       HStack(spacing: 3) {
         Text(LinkSort(bond.kind.value1).label).foregroundStyle(.secondary)
         if let state = bond.state?.value1 {
-          RuleGlyph(state: state)
+          RuleGlyph(state: state, font: .cardState)
         }
       }
-      .font(.subheadline)
+      .font(.cardNote)
       .opacity(isFaded ? 0.35 : 1)
       .fixedSize()
       .padding(.horizontal, 4)

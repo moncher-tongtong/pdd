@@ -18,7 +18,7 @@ struct FeatureParts: View {
       Toggle("연결 모두 보기", isOn: $desk.showsAllLinks).toggleStyle(.checkbox).fixedSize()
     }
     .padding(.horizontal, 20)
-    .frame(height: 36)
+    .frame(minHeight: 36)
     PartsBoard(tree: feature.tree.value1, desk: desk).id(feature.id).frame(height: 250)
   }
 }

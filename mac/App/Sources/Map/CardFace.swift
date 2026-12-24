@@ -19,10 +19,10 @@ struct CardFace: View {
             .help("플래그로 끌 수 있어요")
         }
         if let state = card.state?.value1 {
-          RuleGlyph(state: state)
+          RuleGlyph(state: state, font: .cardState)
         }
       }
-      .font(.subheadline)
+      .font(.cardNote)
       .foregroundStyle(.secondary)
       Text(card.label).fontWeight(.medium).accessibilitySortPriority(1)
     }

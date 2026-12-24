@@ -13,6 +13,7 @@ struct BoardControls: View {
     .padding(3)
     .glassEffect(.regular, in: .capsule)
     .padding(12)
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 
   private func button(
@@ -23,7 +24,7 @@ struct BoardControls: View {
     Button(action: action) {
       Label(title, systemImage: symbol)
         .labelStyle(.iconOnly)
-        .frame(width: 26, height: 22)
+        .frame(width: Device.hitSize ?? 26, height: Device.hitSize ?? 22)
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
