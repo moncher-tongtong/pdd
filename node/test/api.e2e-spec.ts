@@ -3,7 +3,7 @@ import type { TestingModuleBuilder } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { appAt } from '../src/app.module.js';
-import { admitted } from '../src/dev/seed.js';
+import { admitted } from './seed.js';
 import { AccountService, acting } from '../src/features/account/account.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { ProductMapService } from '../src/features/product-map/product-map.service.js';

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
-import type { Seed } from '../src/dev/seed.js';
+import type { Seed } from './seed.js';
 import { FeatureRequestService } from '../src/features/feature-request/feature-request.service.js';
 import { IdeaRepository } from '../src/features/idea/interfaces/idea-repository.interface.js';
 import { RequestBuildRepository } from '../src/features/request-build/interfaces/request-build-repository.interface.js';

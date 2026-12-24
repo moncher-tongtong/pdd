@@ -1,0 +1,68 @@
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { PROJECT_MIGRATIONS, ProjectDatabase } from './project-database.js';
+import { SHARED_MIGRATIONS } from './shared-database.js';
+import { migrate } from './sqlite-database.js';
+
+let root: string;
+let path: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'pdd-sqlite-'));
+  path = join(root, 'pdd.db');
+});
+afterEach(() => rmSync(root, { recursive: true }));
+
+/** 파일을 열어 `work`를 하고 닫아요. */
+function at<Result>(work: (connection: DatabaseSync) => Result): Result {
+  using connection = new DatabaseSync(path);
+  return work(connection);
+}
+
+it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
+  const hashed = (migrations: readonly string[]): string[] =>
+    migrations.map((sql) => createHash('sha256').update(sql).digest('hex'));
+  // 표를 고칠 때는 SQL을 뒤에 더하고 그 해시도 여기에 더해요. 있던 해시는 바꾸지 않아요.
+  expect(hashed(SHARED_MIGRATIONS)).toEqual([
+    'a520d15933fb535218dddb2c0bdc7a7708124e7181d5a1439e7ed5f7281ea790',
+  ]);
+  expect(hashed(PROJECT_MIGRATIONS)).toEqual([
+    '89a7ecc175b6f62bcfe8b421889c9d388866636e01cdb74cc3358ffa06928bf5',
+  ]);
+});
+
+it('앞의 서버가 만든 파일은 적힌 것을 두고 아직 하지 않은 것만 해요', () => {
+  const first = 'CREATE TABLE note (text TEXT NOT NULL) STRICT;';
+  const second = "ALTER TABLE note ADD COLUMN author TEXT NOT NULL DEFAULT '민지';";
+  at((connection) => {
+    migrate(connection, [first]);
+    connection.exec("INSERT INTO note (text) VALUES ('남겨요')");
+  });
+  for (let time = 0; time < 2; time++) at((connection) => migrate(connection, [first, second]));
+  expect(at((connection) => connection.prepare('SELECT * FROM note').all())).toEqual([
+    { text: '남겨요', author: '민지' },
+  ]);
+});
+
+it('하다가 실패한 것은 처음부터 다시 해요', () => {
+  const [first, second] = ['CREATE TABLE a (id TEXT) STRICT;', 'CREATE TABLE b (id TEXT) STRICT;'];
+  expect(() =>
+    at((connection) => migrate(connection, [first, `${second} CREATE TABLE a (id TEXT);`])),
+  ).toThrow('table a already exists');
+  at((connection) => migrate(connection, [first, second]));
+});
+
+it('더 새로운 서버가 만든 파일은 열지 않아요', () => {
+  at((connection) => connection.exec(`PRAGMA user_version = ${PROJECT_MIGRATIONS.length + 1}`));
+  const database = new ProjectDatabase(path);
+  // 한 번 받지 않은 파일을 다음에 부를 때도 받지 않아요.
+  for (let time = 0; time < 2; time++)
+    expect(() => database.all('SELECT 1')).toThrow('더 새로운 서버가 만든 파일');
+});
+
+it('버전을 적지 않던 서버가 만든 파일은 열지 않고 개발용 데이터를 지우라고 알려요', () => {
+  at((connection) => connection.exec('CREATE TABLE idea (id TEXT)'));
+  expect(() => new ProjectDatabase(path).all('SELECT 1')).toThrow('.build/dev를 지우고');
+});

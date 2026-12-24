@@ -1,5 +1,7 @@
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { describe as describeApi } from '../src/commands/openapi.command.js';
+import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { calls, projectAt, served, signedIn } from './server.js';
 import type { Served } from './server.js';
 
@@ -39,5 +41,15 @@ describe('서버를 부르는 곳', () => {
     for (const host of ['evil.example', 'evil.pdd.example', 'localhost:3000', '127.0.0.1:3000'])
       await from(host).expect(403);
     for (const host of ['pdd.example', 'pdd.example:3000']) await from(host).expect(200);
+  });
+
+  it('서버를 살피는 쪽에는 IP로 불러도 데이터베이스를 열어 뒀는지 답해요', async () => {
+    on = await served({ url: 'https://pdd.example' });
+    const health = () => request(on.server).get('/healthz').set({ Host: '10.0.0.7:3000' });
+    await health().expect(200);
+    const quiet = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+    on.app.get(SharedDatabase).close();
+    await health().expect(500);
+    quiet.mockRestore();
   });
 });

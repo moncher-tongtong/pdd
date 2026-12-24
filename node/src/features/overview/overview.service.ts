@@ -126,7 +126,7 @@ export class OverviewService {
       if (result.status === 'fulfilled') {
         answers.push({ project, answer: result.value });
       } else {
-        this.logger.error(`프로젝트를 읽지 못했어요: ${project.name}`, (result.reason as Error).stack);
+        this.logger.error(`프로젝트를 읽지 못했어요: ${project.id}`, (result.reason as Error).stack);
         missed.push(project.name);
       }
     }

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "nest build && cp package.json dist/ && cp -R ../plugins/swift/skills dist/infrastructure/skills",
-    "bundle": "rm -rf ../.build/runner && rolldown --config && cp -R package.json dist/infrastructure/skills ../.build/runner/",
+    "bundle": "rm -rf ../.build/runner ../.build/hosted && rolldown --config && cp -R package.json dist/infrastructure/skills ../.build/runner/",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" && oxlint --type-aware --deny-warnings src/ test/",
     "test": "vitest run"

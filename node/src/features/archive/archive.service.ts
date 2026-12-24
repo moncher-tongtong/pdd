@@ -16,9 +16,9 @@ export class ArchiveService {
   ) {}
 
   async archive(id: string, person: string): Promise<void> {
-    const { project, standing } = this.directoryService.managed(id, person);
+    const { standing } = this.directoryService.managed(id, person);
     await this.runningProjects.askWhenIdle(id, (app) => {
-      assertIdle(this.worksIn(app, project.name), '보관해요.', standing.project !== undefined);
+      assertIdle(this.worksIn(app, id), '보관해요.', standing.project !== undefined);
       // 여기서 바로 적어야, 일이 없는 것을 본 뒤에 새로 시작하는 일이 없어요.
       this.directoryService.archive(id, person);
     });
@@ -26,11 +26,11 @@ export class ArchiveService {
   }
 
   /** 데이터가 깨진 프로젝트도 치울 수 있게, 읽지 못하면 없는 것으로 봐요. 그런 프로젝트에서는 일이 이어지지도 못해요. */
-  private worksIn(app: INestApplicationContext, name: string): Work[] {
+  private worksIn(app: INestApplicationContext, project: string): Work[] {
     try {
       return app.get(WorkService).list();
     } catch (error) {
-      this.logger.error(`보관할 프로젝트의 일을 읽지 못했어요: ${name}`, (error as Error).stack);
+      this.logger.error(`보관할 프로젝트의 일을 읽지 못했어요: ${project}`, (error as Error).stack);
       return [];
     }
   }

@@ -20,17 +20,20 @@ run = [
 ]
 
 [tasks.dev]
-description = "서버를 빌드해 127.0.0.1:3000에 띄우고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더를 주면 그 일을 할 러너도 띄워요. 데이터와 사본은 .build/dev에 둬요."
-# 폴더를 명령을 부른 자리에서 찾게 해요.
-dir = "{{cwd}}"
-run = [
-  "npm --prefix '{{config_root}}/node' run --silent build",
-  "node '{{config_root}}/node/dist/dev/main.js'",
-]
+description = "서버를 빌드해 127.0.0.1:3000에 띄우고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더는 맥앱에서 이어요. 데이터는 .build/dev에 둬요."
+run = ["npm --prefix node run --silent build", "node node/dist/dev/main.js"]
 
 [tasks.admin]
 description = "운영자 화면을 고치면서 보게 http://127.0.0.1:5173 에 띄워요. `mise run dev`를 먼저 띄워 둬요."
 run = ["npm --prefix admin run --silent api", "npm --prefix admin run dev"]
+
+[tasks.hosted]
+description = "올려서 운영할 서버를 이미지에 들어가는 모양 그대로 .build/hosted에 묶고, 뜨고 답하고 꺼지는지 봐요. 빌드한 뒤에 돌려요."
+run = [
+  "npm --prefix node run --silent bundle",
+  "cp -R admin/dist .build/hosted/admin",
+  "node/test/smoke.sh .build/hosted",
+]
 
 [tasks.pack]
 description = "앱 저장소가 받을 `pdd`와 `codemap`을 하나로 묶어요. 빌드한 뒤에 돌려요. 만든 것은 .build/pdd-<버전>-macos-arm64.tar.gz 이에요."

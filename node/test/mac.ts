@@ -1,5 +1,5 @@
 import { setTimeout as rest } from 'node:timers/promises';
-import { admitted } from '../src/dev/seed.js';
+import { admitted } from './seed.js';
 import type { CallKind, CallReport, Calls, Turn, TurnReport } from '../src/runner/runner.contract.js';
 import type { Served } from './server.js';
 

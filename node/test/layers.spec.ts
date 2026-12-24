@@ -74,8 +74,7 @@ describe('서버의 층', () => {
   });
 
   it('다른 프로그램은 러너의 명령과 터미널에서 받는 곳만 띄워요', () => {
-    // 개발용 시작점은 맥앱을 대신해 러너를 띄워요.
-    const known = ['infrastructure/process', 'cli', 'dev'];
+    const known = ['infrastructure/process', 'cli'];
     const reached = sources.filter(({ from }) => from === 'node:child_process');
     expect(reached.filter(({ file }) => !known.some((folder) => inside(file, folder)))).toEqual([]);
   });
@@ -110,6 +109,16 @@ describe('서버의 층', () => {
       .filter((file) => inside(file, 'features') || inside(file, 'infrastructure'))
       .filter((file) => /process\.(cwd|env)|homedir/.test(readFileSync(join(SRC, file), 'utf8')));
     expect(reached).toEqual([]);
+  });
+
+  it('올려서 띄우는 서버의 환경 변수는 그 시작점만 읽어요', () => {
+    // 터미널에서 부르는 명령과, Mac에 깔린 Codex를 찾는 것은 서버의 일이 아니에요.
+    const onMac = ['cli', 'infrastructure/codex'];
+    const read = (readdirSync(SRC, { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+      .filter((file) => !onMac.some((folder) => inside(file, folder)))
+      .filter((file) => /process\.env/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(read).toEqual(['hosted.ts']);
   });
 
   it('서버의 주인은 없어요', () => {

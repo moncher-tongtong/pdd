@@ -1,0 +1,28 @@
+# 올려서 운영할 이미지가 만들어지고 뜨는지 봐요. 어디에도 올리지 않아서 비밀이 필요 없어요.
+name: image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# PR에 새 커밋을 올리면 앞 커밋의 검사는 멈춰요. main에서는 커밋마다 끝까지 돌려요.
+concurrency:
+  group: image-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 이미지를 만들어요
+        run: docker build --tag nod .
+
+      - name: 띄우고 물어보고 꺼요
+        run: node/test/smoke.sh nod

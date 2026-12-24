@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { INestApplication } from '@nestjs/common';
@@ -114,6 +115,21 @@ async function harinJoined(): Promise<{ Cookie: string; id: string }> {
 }
 
 describe('운영자', () => {
+  it('운영자 화면은 로그인하기 전에도 운영자의 주소에서만 떠요', async () => {
+    const web = mkdtempSync(join(tmpdir(), 'pdd-web-'));
+    writeFileSync(join(web, 'index.html'), '<title>Nod 운영</title>');
+    const hosted = await preparedAdmin(on.settings, on.app, web);
+    const open = (path: string, Host: string): request.Test =>
+      request(hosted.getHttpServer()).get(path).set({ Host });
+    const { text, headers } = await open('/', '127.0.0.1').expect(200);
+    expect(text).toContain('Nod 운영');
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
+    await open('/', 'evil.example').expect(403);
+    await open('/healthz', '10.0.0.7').expect(200);
+    await hosted.close();
+    rmSync(web, { recursive: true });
+  });
+
   it('운영자가 아니면 어떤 요청에도 답하지 않아요', async () => {
     expect(await entered(admin, 'minji')).toMatchObject({ location: '/#/refused', Cookie: undefined });
     const refuses = async (Cookie = ''): Promise<void> => {

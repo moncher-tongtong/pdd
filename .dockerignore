@@ -1,0 +1,11 @@
+# 이미지를 만들 때 읽는 것만 보내요.
+*
+!node
+!admin
+!plugins/swift/skills
+
+# 이미지 안에서 새로 만드는 것이에요. `tsbuildinfo`가 남아 있으면 서버를 빌드해도 아무것도 나오지 않아요.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+admin/src/api

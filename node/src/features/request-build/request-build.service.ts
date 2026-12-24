@@ -90,7 +90,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       this.proceed();
       for (const { id } of this.featureRequestService.list()) this.askToResume(id);
     } catch (error) {
-      this.logger.error('만들던 것을 이어 가지 못했어요.', (error as Error).stack);
+      this.logger.error(`만들던 것을 이어 가지 못했어요: ${this.place.id}`, (error as Error).stack);
     }
   }
 

@@ -10,6 +10,7 @@ PDD(Product-Driven Development)로 제품을 만들 때 쓰는 글과 도구예�
 | `node/` | `pdd` 명령, 코드 구조에 제품 정의를 입힌 맵을 계산해 내놓는 NestJS 서버, 서버가 시킨 일을 하는 러너가 들어 있어요 | Node. 러너는 [프로젝트에 이은 Mac](#프로젝트의-일을-하는-mac) |
 | `app/` | 아이디어를 모으고, PRD를 고치고 결정하고, 만든 것을 보고 합치는 맥앱 Nod예요. 빌드할 때 정한 서버 하나에 붙어요. Mac에서는 러너도 함께 켜요. iPhone과 iPad에서도 돌아요. SwiftUI로 만들었고 macOS 26과 iOS 26부터 돌아요 | 쓰는 사람의 Mac, iPhone, iPad |
 | `admin/` | 운영자가 조직과 사람을 보고 멈추고 지우고, 기능을 끄고 켜는 [화면](#운영자-화면-쓰기)이에요. React로 만들었고 고객에게는 내놓지 않아요 | 운영자의 브라우저 |
+| `Dockerfile` | [올려서 운영할 서버](docs/hosting.md)와 운영자 화면을 담는 이미지예요 | 서비스를 운영하는 기계 |
 | `local/scanner/swift/` | Swift 코드와 서버의 테스트, xcresult와 vitest의 결과에서 구조를 읽는 `codemap`이에요 | 코드가 있는 개발자 컴퓨터와 CI |
 | `template/swift/` | `pdd init`이 앱 저장소에 까는 뼈대예요. `pdd init`이 자기 버전의 태그에서 받아 와요. Swift 앱, TypeScript 서버, 예시 기능, 구조 검사 테스트, 제품 정의가 들어 있어요 | 앱 저장소 |
 | `plugins/swift/` | 앱 저장소의 Claude가 제품군, 제품, 기능을 코드 구조로 지키게 하는 플러그인 `pdd-swift`예요. 마켓플레이스는 `.claude-plugin/marketplace.json`이에요 | 앱 저장소의 Claude Code와 러너가 부르는 Codex |
@@ -203,7 +204,7 @@ PRD는 두 가지로 시작해요.
 
 - [프로젝트에 이은 Mac](#프로젝트의-일을-하는-mac)에 [Claude Code나 Codex](#일을-맡길-에이전트-고르기)가 깔려 있고 로그인해 있어야 해요. 대화는 그 계정의 사용량을 써요.
 
-아이디어와 대화, PRD는 앱 저장소가 아니라 [서버의 데이터 폴더](#기능-맵-보기)에 SQLite로 저장해요. 프로젝트마다 `projects/<프로젝트 id>` 폴더가 하나씩 있고, 조직과 사람, 팀은 모든 프로젝트가 함께 쓰는 `pdd.db`에 있어요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 백업할 때는 서버를 끄고 데이터 폴더를 통째로 복사해요.
+아이디어와 대화, PRD는 앱 저장소가 아니라 [서버의 데이터 폴더](#기능-맵-보기)에 SQLite로 저장해요. 프로젝트마다 `projects/<프로젝트 id>` 폴더가 하나씩 있고, 조직과 사람, 팀은 모든 프로젝트가 함께 쓰는 `pdd.db`에 있어요. 앱 폴더를 지워도 남아 있어요. PRD는 고칠 때마다 앞의 것을 두고 새로 쌓아요. 올려서 운영하는 서버는 [볼륨을 통째로 백업해요](docs/hosting.md#백업하고-되살리기).
 
 앱 폴더를 다른 곳으로 옮겼으면 **설정**의 **프로젝트**에서 **폴더 다시 고르기**를 눌러 옮긴 폴더를 골라요. 보관한 프로젝트면 먼저 되살려요. 되살리지 않고 **폴더 열기**로 열면 새 프로젝트가 생겨요.
 
@@ -437,7 +438,7 @@ codemap --sources App/Sources --tests Tests/Sources | pdd check product/map.json
 mise run check
 ```
 
-PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트와 iPhone, iPad용 빌드, 앱 템플릿의 검사를 돌려요.
+PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은 `mise run check`를, macOS 러너에서 맥앱의 테스트와 iPhone, iPad용 빌드, 앱 템플릿의 검사를 돌려요. 올려서 운영할 이미지도 만들어 띄워 봐요.
 
 에이전트가 따를 지침은 `CLAUDE.md`와 `.claude/rules/`에 있어요. `.claude/hooks/`의 훅은 에이전트가 TypeScript 파일을 고칠 때마다 린트 위반과 새로 늘어난 주석을 알려 줘요.
 
@@ -501,7 +502,8 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 node/src/
 ├── main.ts                            pdd 명령의 진입점
 ├── cli/                               명령마다 파일 하나. 인자를 읽고 끝날 코드를 돌려줘요. check와 openapi만 서버 모듈을 불러요
-├── dev/                               개발용 서버의 진입점과 가짜 GitHub, 처음에 넣어 두는 사람과 조직. 맥앱 대신 러너도 띄워요. 내보내는 묶음에는 들어가지 않아요
+├── hosted.ts                          올려서 운영하는 서버의 진입점. 설정을 환경 변수에서 읽고, 빠지거나 틀린 것이 있으면 뜨지 않아요
+├── dev/                               개발용 서버의 진입점과 가짜 GitHub. 내보내는 묶음에는 들어가지 않아요
 ├── runner/                            이은 Mac에서 도는 러너. 서버는 여기서 runner.contract.ts만 봐요
 ├── settings.ts                        서버를 띄우는 쪽이 정하는 데이터 폴더, 고객과 운영자의 주소, 운영자, GitHub의 클라이언트
 ├── prepared.ts                        진입점마다 똑같이 쓰는 서버. 다른 이름으로 온 요청과 오래된 앱, 너무 큰 글을 먼저 걸러요
@@ -677,6 +679,14 @@ open ../.build/mac/Build/Products/Release/Nod.app
 - iPhone과 iPad에 깔려면 `app/PDD.xcworkspace`를 Xcode로 열어요. PDD 타깃의 **Signing & Capabilities**에서 팀을 고르고, **Build Settings**의 `PDD_SERVER_URL`에 서버의 주소를 적어요. 기기를 골라 실행해요. 프로젝트를 다시 만들면 팀과 주소도 다시 정해요.
 - 개발용 서버는 다른 기기에서 열 수 없어요. iPhone과 iPad에서 이 서버를 보려면 시뮬레이터에서 실행해요.
 - iPhone과 iPad용으로 빌드되는지는 `mise run ios`로 봐요.
+
+## 서버 올리기
+
+고객이 쓸 서버를 올리고 백업하는 법은 [docs/hosting.md](docs/hosting.md)에 있어요. 이미지에 들어갈 서버가 제대로 뜨고 꺼지는지는 [빌드한](#빌드하기) 뒤에 Docker 없이도 확인할 수 있어요.
+
+```sh
+mise run hosted
+```
 
 ## 내보내기
 

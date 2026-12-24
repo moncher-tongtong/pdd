@@ -1,6 +1,6 @@
 import { Subject } from 'rxjs';
 import { MANAGER, NO_MAC } from '../../../test/base.js';
-import { PROJECT_TABLES, ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
+import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteStoredChanges, TABLE_TOPICS } from '../../infrastructure/sqlite/sqlite-stored-changes.js';
 import { Place } from '../../place.js';
@@ -17,8 +17,10 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 it('표마다 화면이 다시 받을 주제를 정해 뒀어요', () => {
-  const tables = [...PROJECT_TABLES.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(([, table]) => table);
-  expect(Object.keys(TABLE_TOPICS).toSorted()).toEqual(tables.toSorted());
+  const tables = new ProjectDatabase(':memory:').all(
+    "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name",
+  );
+  expect(Object.keys(TABLE_TOPICS).toSorted()).toEqual(tables.map(({ name }) => name));
 });
 
 it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 꺼 둔 기능, 이은 Mac이 바뀌면 알리고, 잇달아 바뀌면 묶어서 알려요', () => {

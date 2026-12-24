@@ -339,6 +339,27 @@ describe('여러 프로젝트에서 모은 것', () => {
     quiet.mockRestore();
   });
 
+  it('기록에는 고객이 지은 이름이 없어요', async () => {
+    const [cafe, Cookie] = [on.register('민지의 카페'), await signedIn(on, 'minji')];
+    const id = cafe.slice('/projects/'.length);
+    const { data } = on.app.get(DirectoryService).place(id)!;
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(data, 'pdd.db'), '데이터베이스가 아니에요.'.repeat(100));
+
+    const streams = [process.stdout, process.stderr].map((stream) =>
+      vi.spyOn(stream, 'write').mockReturnValue(true),
+    );
+    await ask('/api/notices', Cookie).expect(200);
+    await ask(`${cafe}/api/ideas`, Cookie).expect(500);
+    await change('archive', Cookie, cafe).expect(204);
+    const written = streams.flatMap((stream) => stream.mock.calls.map(([text]) => String(text)));
+    for (const stream of streams) stream.mockRestore();
+
+    for (const failed of ['프로젝트를 읽지', '만들던 것을 이어', '보관할 프로젝트의 일을 읽지'])
+      expect(written).toContainEqual(expect.stringMatching(`${failed} .*: ${id}`));
+    expect(written.filter((text) => /민지|minji/.test(text))).toEqual([]);
+  });
+
   const say = (at: string, Cookie: string) =>
     request(on.server)
       .post(`${at}/api/requests/share/chat/messages`)
