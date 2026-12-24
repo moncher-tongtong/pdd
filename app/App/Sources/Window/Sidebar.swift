@@ -33,7 +33,7 @@ struct Sidebar: View {
     .safeAreaBar(edge: .top) {
       VStack(spacing: 6) {
         HStack(spacing: 4) {
-          ProjectMenu(name: session.visit?.project ?? "")
+          ProjectMenu(session: session)
           Button("아이디어 올리기", systemImage: "square.and.pencil") {
             window.composing = Composing(kind: .idea)
           }
@@ -60,7 +60,7 @@ struct Sidebar: View {
     }
     .safeAreaBar(edge: .bottom) {
       VStack(alignment: .leading, spacing: 2) {
-        ConnectionNotice(status: project.live.status)
+        ConnectionNotice(status: session.live.status)
         AccountRow(session: session, window: window)
       }
       .padding(10)

@@ -8,7 +8,7 @@ struct IdeaDeskTests {
 
   private func window(_ ideas: [Idea]) async throws -> WindowDesk {
     try fake.answer("getIdeas", with: ideas)
-    let window = WindowDesk(server: fake.server)
+    let window = WindowDesk(fake)
     await window.project.ideas.refresh()
     return window
   }

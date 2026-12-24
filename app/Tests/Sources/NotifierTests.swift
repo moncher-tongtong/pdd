@@ -8,8 +8,8 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct NotifierTests {
   private let notifier: Notifier
-  private let shop: Project = .init(folder: URL(filePath: "/tmp/Shop"))
-  private let other: Project = .init(folder: URL(filePath: "/tmp/Other"))
+  private let shop: WindowPlace = .init(server: .thisMac, project: "shop")
+  private let other: WindowPlace = .init(server: .thisMac, project: "other")
 
   init() throws {
     notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NotifierTests")))
@@ -20,7 +20,7 @@ struct NotifierTests {
     let fake = FakeServer()
     let tasks = (0 ..< count).map { Components.Schemas.TaskDto.fixture(id: "\($0)") }
     try fake.answer("getTasks", with: tasks)
-    let window = WindowDesk(server: fake.server)
+    let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     return window
   }
@@ -35,12 +35,12 @@ struct NotifierTests {
   func `알림을 누르면 그 알림이 온 프로젝트의 창에서 열고 그 창을 앞으로 가져와요`() async throws {
     let here = try await window(waiting: 1)
     let there = try await window(waiting: 1)
-    var raised = [Project]()
+    var raised = [WindowPlace]()
     notifier.raise = { raised.append($0) }
     async let _: Void = notifier.follow(NoticeWatch(here), in: shop)
     async let _: Void = notifier.follow(NoticeWatch(there), in: other)
     await wait(untilCount: 2)
-    notifier.open(.init(project: shop, notice: .fixture(.prdStopped, of: "request")))
+    notifier.open(.init(place: shop, notice: .fixture(.prdStopped, of: "request")))
     #expect(here.trail.current == Spot(page: .requests, item: "request"))
     #expect(there.trail.current == Spot(page: .decisions))
     #expect(raised == [shop])
@@ -50,8 +50,8 @@ struct NotifierTests {
   func `창이 없을 때 누른 알림은 그 프로젝트의 창이 뜨면 열어요`() async throws {
     let here = try await window(waiting: 1)
     let there = try await window(waiting: 1)
-    var raised = [Project]()
-    notifier.open(.init(project: shop, notice: .fixture(.answered, of: "request")))
+    var raised = [WindowPlace]()
+    notifier.open(.init(place: shop, notice: .fixture(.answered, of: "request")))
     notifier.raise = { raised.append($0) }
     #expect(raised == [shop])
     async let _: Void = notifier.follow(NoticeWatch(there), in: other)
@@ -83,10 +83,10 @@ struct NotifierTests {
     async let _: Void = notifier.follow(behind, in: shop)
     async let _: Void = notifier.follow(NoticeWatch(window(waiting: 1)), in: other)
     await wait(untilCount: 2)
-    #expect(!notifier.isNews(.init(project: shop, notice: .fixture(id: "seen"))))
-    #expect(notifier.isNews(.init(project: other, notice: .fixture(id: "seen"))))
+    #expect(!notifier.isNews(.init(place: shop, notice: .fixture(id: "seen"))))
+    #expect(notifier.isNews(.init(place: other, notice: .fixture(id: "seen"))))
     front.window.go(to: .ideas)
-    #expect(notifier.isNews(.init(project: shop, notice: .fixture(id: "new"))))
-    #expect(!notifier.isNews(.init(project: shop, notice: .fixture(id: "new"))))
+    #expect(notifier.isNews(.init(place: shop, notice: .fixture(id: "new"))))
+    #expect(!notifier.isNews(.init(place: shop, notice: .fixture(id: "new"))))
   }
 }

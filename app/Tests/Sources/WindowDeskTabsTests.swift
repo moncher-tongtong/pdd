@@ -10,7 +10,7 @@ struct WindowDeskTabsTests {
 
   private func window(_ tasks: [Task] = []) async throws -> WindowDesk {
     try fake.answer("getTasks", with: tasks)
-    let window = WindowDesk(server: fake.server)
+    let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     window.desk.selectFirstIfNeeded()
     return window

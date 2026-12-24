@@ -29,7 +29,7 @@ final class TeamDesk {
   @ObservationIgnored private var last: Task<Void, Never>?
 
   init(_ project: ProjectDesk) {
-    client = project.server.client
+    client = project.client
     team = project.team
   }
 
@@ -41,23 +41,22 @@ final class TeamDesk {
     refusals[row] = nil
   }
 
-  func addMember(name: String, email: String) async -> Bool {
+  func addMember(name: String) async -> Bool {
     await add(.newMember) { client, _ in
-      let form = Components.Schemas.MemberFormDto(name: name, email: email, roles: [])
+      let form = Components.Schemas.MemberFormDto(roles: [], name: name)
       return try await client.postMember(body: .json(form)).created.body.json
     }
   }
 
-  func edit(_ member: Member, _ change: @escaping (inout Member) -> Void) async {
+  func edit(_ member: Member, _ change: @escaping (inout [String]) -> Void) async {
     await save(.member(member.id)) { client, team in
-      var next = team?.members.first { $0.id == member.id } ?? member
-      change(&next)
-      let form = Components.Schemas.MemberFormDto(
-        name: next.name,
-        email: next.email,
-        roles: next.roles,
+      var roles = (team?.members.first { $0.id == member.id } ?? member).roles
+      change(&roles)
+      return try await client.putMember(
+        path: .init(id: member.id),
+        body: .json(.init(roles: roles)),
       )
-      return try await client.putMember(path: .init(id: next.id), body: .json(form)).ok.body.json
+      .ok.body.json
     }
   }
 
@@ -67,7 +66,7 @@ final class TeamDesk {
     }
   }
 
-  /// 계정을 만들거나 비밀번호를 다시 정할 코드를 받아요. 서버는 코드를 다시 보여 주지 않아요.
+  /// 프로젝트에 들어오거나 비밀번호를 다시 정할 코드를 받아요. 서버는 코드를 다시 보여 주지 않아요.
   func invite(_ member: Member) async -> Invite? {
     await send(.member(member.id)) { client in
       try await client.postInvite(path: .init(id: member.id)).created.body.json

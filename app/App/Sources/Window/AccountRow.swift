@@ -1,4 +1,4 @@
-import PDDApi
+import PDDServerApi
 import SwiftUI
 
 /// 누구로 쓰고 있는지예요. 아직 계정이 없으면 만들게 해요.

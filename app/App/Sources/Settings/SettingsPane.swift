@@ -23,7 +23,7 @@ struct SettingsPane: View {
         case .notices: NoticeSettings()
 
         case .people: TeamSettings(project: project) {
-            PeopleSettings(team: $0, desk: $1, project: project)
+            PeopleSettings(team: $0, desk: $1, project: project, server: session.server.url)
           }
 
         case .roles: TeamSettings(project: project) { RoleSettings(team: $0, desk: $1) }
@@ -34,7 +34,7 @@ struct SettingsPane: View {
 
         case .nearby:
           if let nearbyHost {
-            NearbySettings(host: nearbyHost, session: session, project: project)
+            NearbySettings(host: nearbyHost, session: session)
           }
         }
       }

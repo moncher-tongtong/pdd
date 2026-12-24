@@ -1,22 +1,22 @@
+import PDDServerApi
 import SwiftUI
 
 struct ProjectRow: View {
-  let project: Project
+  let project: Components.Schemas.ProjectDto
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: project.isFolder ? "folder" : "network")
+      Image(systemName: project.problem == nil ? "folder" : "exclamationmark.triangle")
         .glyphColumn(width: 18)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
-      Text(project.name)
-      Spacer()
-      Text(project.isFolder ? project.place : "서버")
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .truncationMode(.middle)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(project.name).oneLine()
+        if let problem = project.problem {
+          Text(problem).font(.callout).foregroundStyle(.secondary)
+        }
+      }
     }
-    .oneLine()
     .padding(.vertical, 3)
   }
 }

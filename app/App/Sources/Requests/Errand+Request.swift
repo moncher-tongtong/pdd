@@ -3,7 +3,7 @@ import PDDApi
 extension Errand<RequestAction> {
   func chooseDeploy(_ deployNow: Bool, for request: Request, of project: ProjectDesk) async {
     await run(.deploy) {
-      _ = try await project.server.client.putDeploy(
+      _ = try await project.client.putDeploy(
         path: .init(id: request.id),
         body: .json(.init(deployNow: deployNow)),
       ).ok
@@ -13,14 +13,14 @@ extension Errand<RequestAction> {
 
   func join(_ request: Request, of project: ProjectDesk, in window: WindowDesk) async {
     await send(.join, on: request, of: project, in: window) {
-      _ = try await project.server.client.putWorkParticipant(path: .init(id: request.id)).ok
+      _ = try await project.client.putWorkParticipant(path: .init(id: request.id)).ok
       await project.requests.refresh()
     }
   }
 
   func leave(_ request: Request, of project: ProjectDesk, in window: WindowDesk) async {
     await send(.leave, on: request, of: project, in: window) {
-      _ = try await project.server.client.deleteWorkParticipant(path: .init(id: request.id)).ok
+      _ = try await project.client.deleteWorkParticipant(path: .init(id: request.id)).ok
       await project.requests.refresh()
     }
   }
@@ -28,7 +28,7 @@ extension Errand<RequestAction> {
   /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
   func remove(_ request: Request, of project: ProjectDesk, from window: WindowDesk) async {
     await send(.remove, on: request, of: project, in: window) {
-      _ = try await project.server.client.deleteRequest(path: .init(id: request.id)).noContent
+      _ = try await project.client.deleteRequest(path: .init(id: request.id)).noContent
       project.requestDesk.forget(request.id)
       if window.trail.current == Spot(page: .requests, item: request.id) {
         window.go(to: .requests)

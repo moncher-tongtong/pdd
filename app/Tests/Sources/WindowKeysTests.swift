@@ -23,7 +23,7 @@ struct WindowKeysTests {
     }
   }
 
-  private let windowDesk: WindowDesk = .init(server: FakeServer().server)
+  private let windowDesk: WindowDesk = .init(FakeServer())
   private let heard: Heard = .init()
 
   /// 듣는 키를 모두 받는 화면이에요. 어느 뷰가 먼저 창에 붙든 걸리게 창의 단축키 안쪽과 바깥쪽에서 모두 들어요.

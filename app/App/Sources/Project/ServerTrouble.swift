@@ -3,7 +3,6 @@ import SwiftUI
 
 /// 서버를 띄우지 못한 까닭을 보여 주고 다시 띄우게 해요.
 struct ServerTrouble: View {
-  let name: String
   let problem: String
   let retry: () -> Void
 
@@ -25,7 +24,7 @@ struct ServerTrouble: View {
     }
     .frame(maxWidth: 560)
     .padding(32)
-    .navigationTitle(name)
+    .navigationTitle("이 Mac")
   }
 }
 #endif

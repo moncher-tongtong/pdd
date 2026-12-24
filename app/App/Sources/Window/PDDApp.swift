@@ -10,12 +10,14 @@ struct PDDApp: App {
   #else
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   #endif
-  @State private var projects: Projects = .init()
 
   var body: some Scene {
-    WindowGroup(id: Self.projectWindow, for: Project.self) { $project in
-      ProjectWindow(project: $project, delegate: delegate)
-        .environment(projects)
+    WindowGroup(id: Self.projectWindow, for: WindowPlace.self) { $place in
+      ProjectWindow(place: $place)
+        #if os(macOS)
+        .environment(delegate.local)
+        #endif
+        .environment(delegate.servers)
         .environment(delegate.notifier)
         .tint(Theme.accent)
         .touchDefaults()

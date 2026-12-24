@@ -4,7 +4,6 @@ import SwiftUI
 struct NewMemberRow: View {
   let desk: TeamDesk
   @State private var name = ""
-  @State private var email = ""
   @FocusState private var isNaming: Bool
   @Narrow private var isNarrow
 
@@ -17,8 +16,6 @@ struct NewMemberRow: View {
         TextField("이름", text: $name)
           .focused($isNaming)
           .fieldBox()
-          .frame(maxWidth: isNarrow ? .infinity : 150)
-        TextField("이메일 (선택)", text: $email).field(for: .email).fieldBox()
         Button(action: add) {
           BusyLabel(title: "사람 더하기", isBusy: desk.isSaving(.newMember))
         }
@@ -36,8 +33,8 @@ struct NewMemberRow: View {
   private func add() {
     guard !name.isBlank else { return }
     Task {
-      if await desk.addMember(name: name, email: email) {
-        (name, email) = ("", "")
+      if await desk.addMember(name: name) {
+        name = ""
         isNaming = true
       }
     }

@@ -17,15 +17,15 @@ final class PrdDesk {
   /// 고치고 있지 않으면 없어요. 다른 화면에 다녀와도 적던 것이 남아 있어요.
   var editing: PrdEditing?
   @ObservationIgnored private let id: Request.ID
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   @ObservationIgnored private let toaster: Toaster
 
-  init(id: Request.ID, server: Server, toaster: Toaster) {
+  init(id: Request.ID, client: Client, toaster: Toaster) {
     self.id = id
-    self.server = server
+    self.client = client
     self.toaster = toaster
     feed = Feed([.prd, .request, .team]) {
-      try await server.client.getPrd(path: .init(id: id)).ok.body.json
+      try await client.getPrd(path: .init(id: id)).ok.body.json
     }
   }
 
@@ -61,7 +61,7 @@ final class PrdDesk {
   func save() async {
     guard let sent = editing else { return }
     await errand.run(.save) {
-      let saved = try await server.client.putPrd(
+      let saved = try await client.putPrd(
         path: .init(id: id),
         body: .json(sent.draft.form(version: sent.version)),
       ).ok.body.json
@@ -78,7 +78,7 @@ final class PrdDesk {
   func rewrite() async {
     await errand.run(.rewrite) {
       try await feed.replace(
-        with: server.client.postPrd(path: .init(id: id)).created.body.json
+        with: client.postPrd(path: .init(id: id)).created.body.json
       )
     }
   }

@@ -10,7 +10,7 @@ struct AgentSettings: View {
 
   init(project: ProjectDesk) {
     self.project = project
-    let client = project.server.client
+    let client = project.client
     _feed = State(initialValue: Feed([.team]) { try await client.getAgent().ok.body.json })
   }
 
@@ -64,7 +64,7 @@ struct AgentSettings: View {
   private func choose(_ id: Components.Schemas.AgentId) async {
     await errand.run(id) {
       let form = Components.Schemas.AgentFormDto(agent: .init(value1: id))
-      try await feed.replace(with: project.server.client.putAgent(body: .json(form)).ok.body.json)
+      try await feed.replace(with: project.client.putAgent(body: .json(form)).ok.body.json)
     }
   }
 }

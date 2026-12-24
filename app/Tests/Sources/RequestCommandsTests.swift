@@ -8,7 +8,7 @@ struct RequestCommandsTests {
   private let window: WindowDesk
 
   init() {
-    window = WindowDesk(server: fake.server)
+    window = WindowDesk(fake)
   }
 
   /// 이런 일을 할 수 있는 요청을 열어요.

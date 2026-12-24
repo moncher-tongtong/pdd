@@ -4,13 +4,13 @@ import Testing
 
 @MainActor
 struct TeamDeskTests {
-  private typealias MemberForm = Components.Schemas.MemberFormDto
+  private typealias SeatForm = Components.Schemas.SeatFormDto
   private typealias PolicyForm = Components.Schemas.PolicyFormDto
 
   private let fake: FakeServer = .init()
   private let team: Team = .init(
     roles: [.init(label: "기획", id: "planner"), .init(label: "디자인", id: "designer")],
-    members: [.init(name: "도윤", roles: ["planner"], id: "doyun")],
+    members: [.init(roles: ["planner"], name: "도윤", id: "doyun")],
     policies: [.init(
       label: "비즈니스",
       when: "돈이 걸리는 것",
@@ -24,24 +24,24 @@ struct TeamDeskTests {
 
   private func open() async throws -> (ProjectDesk, TeamDesk) {
     try fake.answer("getTeam", with: team)
-    let project = ProjectDesk(server: fake.server, toaster: Toaster())
+    let project = ProjectDesk(fake)
     await project.team.refresh()
     return (project, TeamDesk(project))
   }
 
   @Test
-  func `이름을 저장하는 사이에 역할을 눌러도 둘 다 남아요`() async throws {
+  func `역할을 저장하는 사이에 다른 역할을 눌러도 둘 다 남아요`() async throws {
     let (_, desk) = try await open()
     let member = team.members[0]
-    var renamed = team
-    renamed.members[0].name = "윤도"
-    try fake.answer("putMember", with: renamed)
-    let naming = Task { await desk.edit(member) { $0.name = "윤도" } }
-    let assigning = Task { await desk.edit(member) { $0.roles.append("designer") } }
-    await naming.value
-    await assigning.value
-    let last = try fake.received("putMember", as: MemberForm.self).last
-    #expect(last == MemberForm(name: "윤도", roles: ["planner", "designer"]))
+    var assigned = team
+    assigned.members[0].roles.append("designer")
+    try fake.answer("putMember", with: assigned)
+    let first = Task { await desk.edit(member) { $0.append("designer") } }
+    let second = Task { await desk.edit(member) { $0.append("developer") } }
+    await first.value
+    await second.value
+    let last = try fake.received("putMember", as: SeatForm.self).last
+    #expect(last == SeatForm(roles: ["planner", "designer", "developer"]))
   }
 
   @Test
@@ -93,7 +93,7 @@ struct TeamDeskTests {
       try fake.answer(operation, status: 201, with: team)
     }
     let adds: [(operation: String, add: @MainActor () async -> Bool)] = [
-      ("postMember", { await desk.addMember(name: "하린", email: "") }),
+      ("postMember", { await desk.addMember(name: "하린") }),
       ("postRole", { await desk.addRole("개발") }),
       ("postPolicy", { await desk.add(.init(label: "개발", when: "구조를 바꾸는 것", needs: [])) }),
     ]

@@ -10,7 +10,7 @@ struct DecisionQueueTests {
 
   private func queue() async throws -> DecisionQueue {
     try fake.answer("getTasks", with: [Task.fixture()])
-    let queue = DecisionQueue(server: fake.server)
+    let queue = DecisionQueue(client: fake.client)
     await queue.refresh()
     return queue
   }

@@ -24,7 +24,7 @@ struct SpotStack<Tools: ToolbarContent>: View {
     PageView(spot: spot, session: session, window: window)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaBar(edge: .top, spacing: 0) {
-        ConnectionNotice(status: window.project.live.status)
+        ConnectionNotice(status: session.live.status)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 12)
       }

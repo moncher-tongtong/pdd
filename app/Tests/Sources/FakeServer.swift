@@ -13,18 +13,31 @@ final class FakeServer: ClientTransport {
     case failure(any Error)
   }
 
+  private struct Received {
+    let request: HTTPRequest
+    let baseURL: URL
+    let form: Data
+  }
+
   private struct State {
     var answers: [String: Answer] = [:]
     /// 답을 내놓기 전에 할 일이에요. 받는 사이에 일어나는 일을 흉내 내요.
     var beforeReply: [String: @Sendable () async -> Void] = [:]
-    var received: [String: [Data]] = [:]
+    var received: [String: [Received]] = [:]
     var live: AsyncStream<HTTPBody.ByteChunk>.Continuation?
   }
+
+  /// 테스트에서 여는 프로젝트예요.
+  static let project = "shop"
 
   private let state: Mutex<State> = .init(State())
 
   var server: Server {
     server {}
+  }
+
+  var client: Client {
+    server.client(of: Self.project)
   }
 
   func server(_ onSignedOut: @escaping @Sendable () -> Void) -> Server {
@@ -51,17 +64,30 @@ final class FakeServer: ClientTransport {
 
   func received<Form: Decodable>(_ operation: String, as _: Form.Type) throws -> [Form] {
     try state.withLock { $0.received[operation] ?? [] }
-      .map { try JSONDecoder().decode(Form.self, from: $0) }
+      .map { try JSONDecoder().decode(Form.self, from: $0.form) }
+  }
+
+  /// 마지막 요청에 붙여 보낸 열쇠예요.
+  func authorization(of operation: String) -> String? {
+    state.withLock { $0.received[operation]?.last?.request.headerFields[.authorization] }
+  }
+
+  func address(of operation: String) -> URL? {
+    state.withLock { $0.received[operation]?.last?.baseURL }
   }
 
   func receivedCount(of operation: String) -> Int {
     state.withLock { $0.received[operation]?.count ?? 0 }
   }
 
-  /// 이어 둔 앱에 바뀌었다고 알려요.
-  func tell(_ topic: Topic) {
-    _ = state
-      .withLock { $0.live?.yield(ArraySlice("data: {\"topic\":\"\(topic.rawValue)\"}\n\n".utf8)) }
+  /// 이어 둔 앱에 프로젝트의 것이 바뀌었다고 알려요.
+  func tell(_ topic: Topic, in project: String = FakeServer.project) {
+    tell(#"{"topic":"\#(topic.rawValue)","project":"\#(project)"}"#)
+  }
+
+  /// 이어 둔 앱에 프로젝트의 목록이 바뀌었다고 알려요.
+  func tellDirectory() {
+    tell(#"{"topic":"directory"}"#)
   }
 
   func cutLive() {
@@ -69,14 +95,15 @@ final class FakeServer: ClientTransport {
   }
 
   func send(
-    _: HTTPRequest,
+    _ request: HTTPRequest,
     body: HTTPBody?,
-    baseURL _: URL,
+    baseURL: URL,
     operationID: String,
   ) async throws -> (HTTPResponse, HTTPBody?) {
     let form = try await Data(collecting: body ?? HTTPBody(), upTo: 1 << 20)
+    let received = Received(request: request, baseURL: baseURL, form: form)
     let answer = state.withLock {
-      $0.received[operationID, default: []].append(form)
+      $0.received[operationID, default: []].append(received)
       return $0.answers[operationID]
     }
     if operationID == Operations.GetLive.id {
@@ -97,6 +124,10 @@ final class FakeServer: ClientTransport {
     case nil:
       throw URLError(.resourceUnavailable, userInfo: [NSLocalizedDescriptionKey: operationID])
     }
+  }
+
+  private func tell(_ change: String) {
+    _ = state.withLock { $0.live?.yield(ArraySlice("data: \(change)\n\n".utf8)) }
   }
 
   private func live() -> (HTTPResponse, HTTPBody?) {

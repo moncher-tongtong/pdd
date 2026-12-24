@@ -2,12 +2,12 @@ import SwiftUI
 
 /// 다른 곳에 떠 있는 서버의 주소를 적어요.
 struct AddressForm: View {
-  let open: (Project) -> Void
+  let open: (WindowPlace) -> Void
   @State private var address = ""
   @Environment(\.dynamicTypeSize) private var typeSize
 
-  private var project: Project? {
-    Project(address: address)
+  private var place: WindowPlace? {
+    WindowPlace(address: address)
   }
 
   var body: some View {
@@ -23,13 +23,13 @@ struct AddressForm: View {
         .onSubmit(connect)
       Button("연결", action: connect)
         .mainButton()
-        .disabled(project == nil)
+        .disabled(place == nil)
     }
   }
 
   private func connect() {
-    if let project {
-      open(project)
+    if let place {
+      open(place)
     }
   }
 }

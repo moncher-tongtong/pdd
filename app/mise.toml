@@ -7,13 +7,18 @@ tuist = "4.214.0"
 xcsift = "1.7.5"
 
 [tasks.api]
-description = "서버의 OpenAPI에서 앱의 API 코드를 만들어요. 서버를 빌드한 뒤에 돌려요."
+description = "서버의 OpenAPI에서 앱의 API 코드를 만들어요. 계정과 프로젝트 목록의 것과 프로젝트마다 있는 것을 나눠요. 서버를 빌드한 뒤에 돌려요."
 run = """
 set -e
 mkdir -p ../.build
-node ../node/dist/main.js openapi > ../.build/openapi.json
-swift run --package-path generator --scratch-path ../.build/mac-generator -q swift-openapi-generator generate ../.build/openapi.json \
-  --config Api/openapi-generator-config.yaml --output-directory Api/Generated > /dev/null
+generate() {
+  swift run --package-path generator --scratch-path ../.build/mac-generator -q swift-openapi-generator generate "$1" \
+    --config Api/openapi-generator-config.yaml --output-directory "$2" > /dev/null
+}
+node ../node/dist/main.js openapi > ../.build/openapi-project.json
+generate ../.build/openapi-project.json Api/Generated/Project
+node ../node/dist/main.js openapi --server > ../.build/openapi-server.json
+generate ../.build/openapi-server.json Api/Generated/Server
 """
 
 [tasks.server]

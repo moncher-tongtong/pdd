@@ -8,13 +8,13 @@ final class Composer {
   var draft: Draft = .init()
   let errand: Errand<Composing.Kind> = .init()
 
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   @ObservationIgnored private let ideas: Feed<[Idea]>
   @ObservationIgnored private let requests: Feed<[Request]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(server: Server, ideas: Feed<[Idea]>, requests: Feed<[Request]>, toaster: Toaster) {
-    self.server = server
+  init(client: Client, ideas: Feed<[Idea]>, requests: Feed<[Request]>, toaster: Toaster) {
+    self.client = client
     self.ideas = ideas
     self.requests = requests
     self.toaster = toaster
@@ -38,7 +38,7 @@ final class Composer {
         figma: draft.figma,
         place: place.map { .init(value1: $0) },
       )
-      let idea = try await server.client.postIdea(body: .json(form)).created.body.json
+      let idea = try await client.postIdea(body: .json(form)).created.body.json
       ideas.replace(with: [idea] + (ideas.value ?? []))
       draft = Draft()
       toaster.show("아이디어를 올렸어요", detail: idea.label, at: Spot(page: .ideas, item: idea.id))
@@ -56,7 +56,7 @@ final class Composer {
         figma: draft.figma,
         place: place.map { .init(value1: $0) },
       )
-      let work = try await server.client.postDirectWork(body: .json(form)).created.body.json
+      let work = try await client.postDirectWork(body: .json(form)).created.body.json
       draft = Draft()
       // 바로 열 요청이 목록에 있어야 해서 알림을 기다리지 않아요.
       await requests.refresh()

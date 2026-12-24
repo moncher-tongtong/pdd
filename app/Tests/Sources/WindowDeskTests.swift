@@ -13,7 +13,7 @@ struct WindowDeskTests {
     try fake.answer("getTasks", with: tasks)
     try fake.answer("getIdeas", with: ideas)
     try fake.answer("getStatuses", with: requests)
-    let window = WindowDesk(server: fake.server)
+    let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     await window.project.ideas.refresh()
     await window.project.requests.refresh()

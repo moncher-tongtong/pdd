@@ -13,11 +13,11 @@ struct StepsPane: View {
     self.request = request
     self.window = window
     self.project = project
-    let server = project.server
+    let client = project.client
     let id = request.id
     build = project.requestDesk.build(of: id).build
     _steps = State(initialValue: Feed([.build]) {
-      try await server.client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
+      try await client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
         .map { BuildStep($1, id: $0) }
     })
   }

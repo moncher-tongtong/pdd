@@ -29,16 +29,13 @@ struct MemberRow: View {
       row {
         HStack(spacing: 8) {
           Avatar(name: member.name)
-          VStack(spacing: 0) {
-            SavedField(title: "이름", value: member.name) { name in
-              await desk.edit(member) { $0.name = name }
+          VStack(alignment: .leading, spacing: 0) {
+            Text(member.name).fontWeight(.medium)
+            if let email = member.email {
+              Text(email).foregroundStyle(.secondary)
             }
-            .fontWeight(.medium)
-            SavedField(title: "이메일", value: member.email ?? "", isRequired: false) { email in
-              await desk.edit(member) { $0.email = email }
-            }
-            .foregroundStyle(.secondary)
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
         HStack(spacing: 8) {
           SavingMark(isSaving: desk.isSaving(.member(member.id)))
@@ -89,17 +86,17 @@ struct MemberRow: View {
     ) {
       Button("지우기", role: .destructive) { Task { await desk.remove(member) } }
     } message: {
-      Text("로그인이 바로 풀리고 다시 들어올 수 없어요. 그동안 적은 것은 ‘나간 사람’의 것으로 남고, 혼자 맡던 일은 내가 이어받아요.")
+      Text("이 프로젝트를 바로 볼 수 없게 돼요. 그동안 적은 것은 ‘나간 사람’의 것으로 남고, 혼자 맡던 일은 내가 이어받아요.")
     }
   }
 
   private func toggle(_ role: Role) {
     Task {
-      await desk.edit(member) { member in
-        if let index = member.roles.firstIndex(of: role.id) {
-          member.roles.remove(at: index)
+      await desk.edit(member) { roles in
+        if let index = roles.firstIndex(of: role.id) {
+          roles.remove(at: index)
         } else {
-          member.roles.append(role.id)
+          roles.append(role.id)
         }
       }
     }

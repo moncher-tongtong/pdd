@@ -11,7 +11,7 @@ struct RemoveRequestTests {
   init() throws {
     try fake.answer("getStatuses", with: [Request]())
     try fake.answer("deleteRequest", status: 204, with: "")
-    window = WindowDesk(server: fake.server)
+    window = WindowDesk(fake)
     window.open("a", on: .requests)
   }
 

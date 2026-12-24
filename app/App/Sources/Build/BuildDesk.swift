@@ -15,15 +15,15 @@ final class BuildDesk {
   var isConfirming = false
 
   @ObservationIgnored private let id: Request.ID
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   @ObservationIgnored private let requests: Feed<[Request]>
 
-  init(id: Request.ID, server: Server, requests: Feed<[Request]>) {
+  init(id: Request.ID, client: Client, requests: Feed<[Request]>) {
     self.id = id
-    self.server = server
+    self.client = client
     self.requests = requests
     build = Feed([.build, .prd, .task]) {
-      try await server.client.getBuild(path: .init(id: id)).ok.body.json
+      try await client.getBuild(path: .init(id: id)).ok.body.json
     }
   }
 
@@ -33,20 +33,20 @@ final class BuildDesk {
   }
 
   func start() async {
-    await send(.build) { [server, id] in
-      try await server.client.postBuild(path: .init(id: id)).created.body.json
+    await send(.build) { [client, id] in
+      try await client.postBuild(path: .init(id: id)).created.body.json
     }
   }
 
   func cancel() async {
-    await send(.cancel) { [server, id] in
-      try await server.client.deleteBuild(path: .init(id: id)).ok.body.json
+    await send(.cancel) { [client, id] in
+      try await client.deleteBuild(path: .init(id: id)).ok.body.json
     }
   }
 
   func merge() async {
-    let isAccepted = await send(.merge) { [server, id] in
-      try await server.client.postBuildMerge(path: .init(id: id)).created.body.json
+    let isAccepted = await send(.merge) { [client, id] in
+      try await client.postBuildMerge(path: .init(id: id)).created.body.json
     }
     if isAccepted {
       isConfirming = false

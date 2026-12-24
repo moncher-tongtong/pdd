@@ -1,8 +1,8 @@
 import Foundation
 import Observation
-import PDDApi
+import PDDServerApi
 
-/// 이 서버를 누가 쓰고 있는지예요.
+/// 이 서버를 누가 쓰고 있고 어느 프로젝트에 들어가는지예요. 서버마다 하나라서 창들이 함께 써요.
 @MainActor
 @Observable
 final class Session {
@@ -12,7 +12,9 @@ final class Session {
     case signIn
     case join
     case signOut
+    case introduce
     case changePassword
+    case accept
   }
 
   /// 아직 서버에 묻지 못했으면 없어요.
@@ -20,41 +22,67 @@ final class Session {
     didSet {
       guard let member = visit?.member else { return }
       if let owner, owner != member {
-        window = WindowDesk(server: server)
+        directory = Self.directory(of: server)
       }
       owner = member
     }
   }
 
   private(set) var problem: String?
-  /// 로그인이 풀려도 남아 있어서, 같은 사람이 돌아오면 적던 것부터 이어 써요. 다른 사람이 들어오면 새로 만들어요.
-  private(set) var window: WindowDesk
+  /// 들어간 프로젝트의 목록이에요. 로그인이 풀려도 남아 있다가, 다른 사람이 들어오면 새로 만들어요. 창은 이것이 새것이면 적던 것까지 새로 시작해요.
+  private(set) var directory: Feed<Directory>
   /// 계정을 만들지 않고 둘러보기로 했어요.
   var postponesAccount = false
   let server: Server
+  let live: Live
   let errand: Errand<Deed> = .init()
 
-  /// `window`를 쓰던 사람이에요. 계정이 없이 둘러보고 있으면 없어요.
+  /// `directory`를 보던 사람이에요. 계정이 없이 둘러보고 있으면 없어요.
   @ObservationIgnored private var owner: String?
-  @ObservationIgnored private let signedOut: AsyncStream<Void>
+  @ObservationIgnored private var followers = 0
+  @ObservationIgnored private var following: Task<Void, Never>?
 
   init(server: (_ onSignedOut: @escaping @Sendable () -> Void) -> Server) {
-    let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    signedOut = stream
+    let (signedOut, continuation) = AsyncStream<Void>
+      .makeStream(bufferingPolicy: .bufferingNewest(1))
     self.server = server { continuation.yield() }
-    window = WindowDesk(server: self.server)
+    live = Live(server: self.server)
+    directory = Self.directory(of: self.server)
+    Task { [weak self] in
+      for await _ in signedOut {
+        await self?.refresh()
+      }
+    }
   }
 
-  /// 서버가 답할 때까지 묻고, 로그인이 풀릴 때마다 다시 물어요.
-  func follow() async {
+  /// 서버가 답할 때까지 누가 쓰는지 물어요.
+  func enter() async {
     while visit == nil, !Task.isCancelled {
       await refresh()
       if visit == nil {
         do { try await Task.sleep(for: .seconds(2)) } catch { return }
       }
     }
-    for await _ in signedOut {
-      await refresh()
+  }
+
+  /// 들어와 있는 동안 서버와 이어 두고 프로젝트의 목록을 따라가요. 여러 창에서 불러도 한 번만 이어요.
+  func follow() async {
+    followers += 1
+    if followers == 1 {
+      following = Task { [following] in
+        // 앞서 잇던 것이 끝나면서 새로 이은 것의 상태를 되돌리지 않게 기다려요.
+        await following?.value
+        async let live: Void = live.run()
+        async let directory: Void = followDirectory()
+        _ = await (live, directory)
+      }
+    }
+    // 창이 닫히거나 로그인이 풀려서 취소될 때까지 기다려요.
+    let (cancelled, _) = AsyncStream<Void>.makeStream()
+    for await _ in cancelled {}
+    followers -= 1
+    if followers == 0 {
+      following?.cancel()
     }
   }
 
@@ -78,11 +106,34 @@ final class Session {
     }
   }
 
+  /// 내 이름과 이메일을 바꿔요. 바꿨으면 참이에요.
+  func introduce(name: String, email: String) async -> Bool {
+    await errand.run(.introduce) {
+      let form = Components.Schemas.PersonFormDto(name: name, email: email)
+      visit = try await server.client.putAccount(body: .json(form)).ok.body.json
+    }
+  }
+
   /// 바꿨으면 참이에요.
   func changePassword(from current: String, to next: String) async -> Bool {
     await errand.run(.changePassword) {
       let form = Components.Schemas.PasswordFormDto(current: current, next: next)
       visit = try await server.client.putPassword(body: .json(form)).ok.body.json
+    }
+  }
+
+  /// 초대받은 프로젝트에 들어가요. 들어갔으면 참이에요.
+  func accept(_ code: String) async -> Bool {
+    await errand.run(.accept) {
+      _ = try await server.client.postAcceptance(body: .json(.init(code: code))).noContent
+      await directory.refresh()
+    }
+  }
+
+  private func followDirectory() async {
+    let topic = Components.Schemas.OverviewTopic.directory.rawValue
+    for await _ in live.changes(of: [topic], in: nil) {
+      await directory.refresh()
     }
   }
 
@@ -93,7 +144,14 @@ final class Session {
       }
       problem = nil
     } catch {
-      problem = error.reason
+      if !Task.isCancelled {
+        problem = error.reason
+      }
     }
+  }
+
+  private static func directory(of server: Server) -> Feed<Directory> {
+    // 프로젝트의 주제가 아니라서 `followDirectory`가 따로 들어요.
+    Feed([]) { try await server.client.getDirectory().ok.body.json }
   }
 }

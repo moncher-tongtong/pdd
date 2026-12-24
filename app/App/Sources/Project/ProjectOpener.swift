@@ -1,14 +1,14 @@
 import SwiftUI
 
 extension EnvironmentValues {
-  /// 이 창이 열고 있는 프로젝트를 바꾸는 자리예요.
-  @Entry var openedProject: Binding<Project?> = .constant(nil)
+  /// 이 창이 보는 자리예요. 아직 고르지 않았으면 비어 있어요.
+  @Entry var openedPlace: Binding<WindowPlace?> = .constant(nil)
 }
 
-/// 다른 프로젝트를 열어요. 창을 여럿 띄울 수 있으면 새 창에서, 아니면 보던 창에서 열어요. 프로젝트를 주지 않으면 고르게 해요.
+/// 다른 프로젝트를 열어요. 창을 여럿 띄울 수 있으면 새 창에서, 아니면 보던 창에서 열어요. 자리를 주지 않으면 고르게 해요.
 @MainActor
 struct ProjectOpener: DynamicProperty {
-  @Environment(\.openedProject) private var opened
+  @Environment(\.openedPlace) private var opened
   @Environment(\.openWindow) private var openWindow
   @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
 
@@ -17,11 +17,11 @@ struct ProjectOpener: DynamicProperty {
     !supportsMultipleWindows
   }
 
-  func callAsFunction(_ project: Project?) {
+  func callAsFunction(_ place: WindowPlace?) {
     if replacesWindow {
-      opened.wrappedValue = project
-    } else if let project {
-      openWindow(value: project)
+      opened.wrappedValue = place
+    } else if let place {
+      openWindow(value: place)
     } else {
       openWindow(id: PDDApp.projectWindow)
     }

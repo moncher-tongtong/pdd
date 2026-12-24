@@ -1,11 +1,9 @@
 import Foundation
 import Observation
 import OpenAPIRuntime
-import PDDApi
+import PDDServerApi
 
-typealias Topic = Components.Schemas.Topic
-
-/// 서버가 바뀌었다고 알리는 것을 창마다 한 줄기로 받아서, 그 주제를 보고 있는 쪽에 전해요.
+/// 서버가 바뀌었다고 알리는 것을 한 줄기로 받아서, 그 프로젝트의 그 주제를 보고 있는 쪽에 전해요. 한 서버에 동시에 이을 수 있는 수가 적어서 창마다 잇지 않아요.
 @MainActor
 @Observable
 final class Live {
@@ -16,7 +14,8 @@ final class Live {
   }
 
   private struct Follower {
-    let topics: Set<Topic>
+    let topics: Set<String>
+    let project: String?
     let continuation: AsyncStream<Void>.Continuation
   }
 
@@ -31,7 +30,7 @@ final class Live {
 
   /// 끊기면 1초 뒤에 다시 이어요. 끊긴 동안 바뀐 것을 모르니 다시 이으면 모두에게 알려요.
   func run() async {
-    // 로그인이 풀려 창이 사라졌다가 돌아오면 처음 잇는 것처럼 시작해야, 이어지기 전과 뒤에 두 번 받지 않아요.
+    // 로그인이 풀려 그만 이었다가 돌아오면 처음 잇는 것처럼 시작해야, 이어지기 전과 뒤에 두 번 받지 않아요.
     defer { status = .connecting }
     while !Task.isCancelled {
       do {
@@ -43,11 +42,13 @@ final class Live {
         for try await event in body.asDecodedServerSentEvents() where event.event == nil {
           // 앱이 모르는 주제는 앱이 보여 주지 않는 것이에요.
           let change = try? JSONDecoder().decode(
-            Components.Schemas.ChangeDto.self,
+            Components.Schemas.OverviewChangeDto.self,
             from: Data((event.data ?? "").utf8),
           )
-          if let topic = change?.topic.value1 {
-            tell { $0.contains(topic) }
+          if let change {
+            tell {
+              $0.project == change.project && $0.topics.contains(change.topic.value1.rawValue)
+            }
           }
         }
         throw URLError(.networkConnectionLost)
@@ -62,22 +63,22 @@ final class Live {
     }
   }
 
-  /// 다시 받을 때마다 알려요. 받는 동안 여러 번 바뀌면 한 번으로 묶어요.
-  func changes(of topics: Set<Topic>) -> AsyncStream<Void> {
+  /// 다시 받을 때마다 알려요. 받는 동안 여러 번 바뀌면 한 번으로 묶어요. 어느 프로젝트의 것도 아닌 주제면 `project`가 없어요.
+  func changes(of topics: Set<String>, in project: String?) -> AsyncStream<Void> {
     let id = UUID()
     let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     continuation.onTermination = { _ in
       Task { @MainActor in self.followers[id] = nil }
     }
-    followers[id] = Follower(topics: topics, continuation: continuation)
+    followers[id] = Follower(topics: topics, project: project, continuation: continuation)
     if status != .connecting {
       continuation.yield()
     }
     return stream
   }
 
-  private func tell(_ isFollowing: (Set<Topic>) -> Bool) {
-    for follower in followers.values where isFollowing(follower.topics) {
+  private func tell(_ isFollowing: (Follower) -> Bool) {
+    for follower in followers.values where isFollowing(follower) {
       follower.continuation.yield()
     }
   }

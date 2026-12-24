@@ -23,12 +23,12 @@ final class IdeaDesk {
   let errand: Errand<Deed> = .init()
   private var opinions: [Idea.ID: String] = [:]
 
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   @ObservationIgnored private let ideas: Feed<[Idea]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(server: Server, ideas: Feed<[Idea]>, toaster: Toaster) {
-    self.server = server
+  init(client: Client, ideas: Feed<[Idea]>, toaster: Toaster) {
+    self.client = client
     self.ideas = ideas
     self.toaster = toaster
   }
@@ -114,7 +114,7 @@ final class IdeaDesk {
   /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
   func remove(_ idea: Idea, from window: WindowDesk) async {
     await errand.run(Deed(id: idea.id, action: .remove)) {
-      _ = try await server.client.deleteIdea(path: .init(id: idea.id)).noContent
+      _ = try await client.deleteIdea(path: .init(id: idea.id)).noContent
       if window.trail.current == Spot(page: .ideas, item: idea.id) {
         window.go(to: .ideas)
       }
@@ -127,7 +127,7 @@ final class IdeaDesk {
   @discardableResult
   private func change(_ deed: Deed, _ ask: (Client) async throws -> Idea) async -> Bool {
     await errand.run(deed) {
-      let changed = try await ask(server.client)
+      let changed = try await ask(client)
       ideas.replace(with: (ideas.value ?? []).map { $0.id == changed.id ? changed : $0 })
     }
   }

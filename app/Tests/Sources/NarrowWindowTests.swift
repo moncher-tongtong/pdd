@@ -66,11 +66,13 @@ struct NarrowWindowTests {
   )
 
   private let fake: FakeServer = .init()
+  private let session: Session
   private let window: WindowDesk
 
   init() async throws {
     UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "Always"])
-    window = WindowDesk(server: fake.server)
+    session = Session(server: fake.server)
+    window = WindowDesk(fake, live: session.live)
     try answerLists()
     try answerRequest()
     await window.desk.queue.refresh()
@@ -100,7 +102,7 @@ struct NarrowWindowTests {
     ))
     try fake.answer("getTeam", with: Team(
       roles: [.init(label: "디자인", id: "design")],
-      members: [.init(name: "민지", email: "minji@example.com", roles: ["design"], id: "a")],
+      members: [.init(roles: ["design"], name: "민지", id: "a", email: "minji@example.com")],
       policies: [.init(
         label: "디자인",
         when: "모든 화면에 걸리는 색을 바꾸는 것",
@@ -146,7 +148,7 @@ struct NarrowWindowTests {
     offered: Double,
     after asks: [String] = [],
   ) async throws -> (width: Double, cut: [String]) {
-    let live = Task { await self.window.project.live.run() }
+    let live = Task { await session.live.run() }
     defer { live.cancel() }
     let notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NarrowWindowTests")))
     let controller = NSHostingController(rootView: view.environment(notifier))
@@ -179,7 +181,7 @@ struct NarrowWindowTests {
     scene.open(window)
     let page = PageView(
       spot: window.trail.current,
-      session: Session { _ in fake.server },
+      session: session,
       window: window,
     )
     .environment(\.nearbyHost, OpenHost())
@@ -209,8 +211,9 @@ struct NarrowWindowTests {
 @Observable
 private final class OpenHost: NearbyHost {
   let isOpenNearby = true
-  let isRestarting = false
+  let isUp = true
   let isHiddenNearby = true
+  let workCount = 0
   let nearbyAddresses = ["http://minji-macbook-pro.local:52431", "http://192.168.100.123:52431"]
 
   func open(nearby _: Bool) {}

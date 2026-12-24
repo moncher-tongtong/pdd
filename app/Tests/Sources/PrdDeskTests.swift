@@ -8,7 +8,7 @@ struct PrdDeskTests {
   private let project: ProjectDesk
 
   init() {
-    project = ProjectDesk(server: fake.server, toaster: Toaster())
+    project = ProjectDesk(fake)
   }
 
   private func written(

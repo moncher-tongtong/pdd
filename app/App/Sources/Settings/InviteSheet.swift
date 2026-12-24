@@ -3,6 +3,9 @@ import SwiftUI
 
 /// 방금 만든 초대 코드예요. 서버가 다시 보여 주지 않아서 여기서 옮겨 가야 해요.
 struct InviteSheet: View {
+  /// 같은 서버의 다른 프로젝트에 이미 들어와 있는 사람이 할 일이에요.
+  private static let known = "이미 이 서버에서 로그인했으면 프로젝트 목록의 ‘초대 코드 넣기’에 적어요."
+
   let invite: Invite
   let name: String
   /// 이미 계정이 있어서 비밀번호만 다시 정하는지예요.
@@ -34,9 +37,9 @@ struct InviteSheet: View {
     if isReset {
       "로그인 화면의 ‘초대 코드가 있어요’에서 코드와 새 비밀번호를 적으면 돼요."
     } else if nearbyHost?.isOpenNearby == true {
-      "앱에서 ‘가까이 있는 프로젝트’의 이 프로젝트를 누르거나 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
+      "앱에서 ‘가까이 있는 Mac’의 이 Mac을 누르거나 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요. \(Self.known)"
     } else {
-      "앱에서 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요."
+      "앱에서 ‘서버에 연결’로 주소를 열고, 로그인 화면의 ‘초대 코드가 있어요’에 코드를 적으면 돼요. \(Self.known)"
     }
   }
 
@@ -68,7 +71,7 @@ struct InviteSheet: View {
       .raisedBox(edge: Theme.edge)
       if !isReset, let nearbyHost, !nearbyHost.isOpenNearby {
         Label(
-          "이 프로젝트는 지금 이 Mac에서만 열려요. 설정의 ‘다른 기기’에서 먼저 열어요.",
+          "이 Mac의 프로젝트는 지금 이 Mac에서만 열려요. 설정의 ‘다른 기기’에서 먼저 열어요.",
           systemImage: "exclamationmark.triangle",
         )
         .foregroundStyle(Theme.waiting)

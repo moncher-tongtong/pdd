@@ -13,7 +13,7 @@ struct ChatDeskTests {
     _ messages: [Message] = [],
   ) async throws -> ChatDesk {
     try fake.answer("getChat", with: Chat(state: .init(value1: state), messages: messages))
-    let desk = ChatDesk(requestId: "request", server: fake.server)
+    let desk = ChatDesk(requestId: "request", client: fake.client)
     await desk.feed.refresh()
     return desk
   }
@@ -77,7 +77,7 @@ struct ChatDeskTests {
 
   @Test
   func `적던 말은 다른 요청을 보고 와도 요청마다 남아 있어요`() {
-    let project = ProjectDesk(server: fake.server, toaster: Toaster())
+    let project = ProjectDesk(fake)
     project.chat(of: "a").draft = "첫 요청에 할 말"
     #expect(project.chat(of: "b").draft.isEmpty)
     #expect(project.chat(of: "a").draft == "첫 요청에 할 말")

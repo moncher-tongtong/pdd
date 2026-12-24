@@ -12,8 +12,12 @@ struct LiveTests {
   private func notices(_ topics: [String]) -> Feed<[String]> {
     let fake = fake
     return Feed(Set(topics.compactMap(Topic.init(rawValue:)))) {
-      try await fake.server.client.getTasks().ok.body.json.map(\.id)
+      try await fake.client.getTasks().ok.body.json.map(\.id)
     }
+  }
+
+  private func project(on live: Live) -> ProjectLive {
+    ProjectLive(live: live, project: FakeServer.project)
   }
 
   private func answer(_ ids: [String]) throws {
@@ -27,16 +31,18 @@ struct LiveTests {
   }
 
   @Test
-  func `이어지면 받고, 보고 있는 주제가 바뀌었을 때만 다시 받아요`() async throws {
+  func `이어지면 받고, 보고 있는 프로젝트의 주제가 바뀌었을 때만 다시 받아요`() async throws {
     let live = Live(server: fake.server)
     let feed = notices(["task"])
     try answer(["a"])
     async let _: Void = live.run()
-    async let _: Void = feed.follow(live)
+    async let _: Void = feed.follow(project(on: live))
     await wait(until: feed, holds: ["a"])
     let count = fake.receivedCount(of: "getTasks")
     try answer(["a", "b"])
     fake.tell(.team)
+    fake.tell(.task, in: "other")
+    fake.tellDirectory()
     fake.tell(.task)
     await wait(until: feed, holds: ["a", "b"])
     #expect(fake.receivedCount(of: "getTasks") == count + 1)
@@ -48,7 +54,7 @@ struct LiveTests {
     let feed = notices(["task"])
     try answer(["a"])
     async let _: Void = live.run()
-    async let _: Void = feed.follow(live)
+    async let _: Void = feed.follow(project(on: live))
     await wait(until: feed, holds: ["a"])
     fake.fail("getTasks", with: URLError(.cannotConnectToHost))
     fake.cutLive()
@@ -70,7 +76,7 @@ struct LiveTests {
       try answer(ids)
       let window = Task {
         async let run: Void = live.run()
-        async let follow: Void = feed.follow(live)
+        async let follow: Void = feed.follow(project(on: live))
         _ = await (run, follow)
       }
       while fake.receivedCount(of: "getLive") == count {

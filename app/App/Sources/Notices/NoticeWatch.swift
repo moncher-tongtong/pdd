@@ -4,7 +4,7 @@ import PDDApi
 /// 에이전트가 멈추고 나를 기다리는 일이에요.
 typealias Notice = Components.Schemas.NoticeDto
 
-/// 창 하나가 붙은 서버를 지켜보다가, 창을 연 뒤에 새로 생긴 일만 골라요.
+/// 창 하나가 연 프로젝트를 지켜보다가, 창을 연 뒤에 새로 생긴 일만 골라요.
 @MainActor
 final class NoticeWatch {
   let window: WindowDesk
@@ -16,7 +16,7 @@ final class NoticeWatch {
   private var known: Set<String>?
 
   init(_ window: WindowDesk) {
-    let client = window.project.server.client
+    let client = window.project.client
     self.window = window
     feed = Feed([.task, .chat, .prd]) { try await client.getNotices().ok.body.json }
   }

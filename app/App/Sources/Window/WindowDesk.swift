@@ -26,9 +26,9 @@ final class WindowDesk {
     }
   }
 
-  init(server: Server) {
-    project = ProjectDesk(server: server, toaster: toaster)
-    desk = DecisionDesk(queue: DecisionQueue(server: server), toaster: toaster)
+  init(client: Client, live: ProjectLive) {
+    project = ProjectDesk(client: client, live: live, toaster: toaster)
+    desk = DecisionDesk(queue: DecisionQueue(client: client), toaster: toaster)
   }
 
   var page: Page {
@@ -40,7 +40,7 @@ final class WindowDesk {
     page == .decisions && (arrangement == .sidebar || trail.current.isPushed) ? desk : nil
   }
 
-  /// 창이 떠 있는 동안 서버와 이어 두고, 바뀐 것을 다시 받아요.
+  /// 창이 떠 있는 동안 바뀐 것을 다시 받아요.
   func follow() async {
     async let project: Void = project.follow()
     async let decisions: Void = desk.queue.follow(self.project.live)

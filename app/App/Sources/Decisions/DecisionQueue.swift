@@ -20,13 +20,13 @@ final class DecisionQueue {
   /// 마지막으로 보낸 결정을 서버가 받지 않은 까닭이에요.
   private(set) var refusal: Refusal?
 
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   private let feed: Feed<[Decision]>
 
-  init(server: Server) {
-    self.server = server
+  init(client: Client) {
+    self.client = client
     feed = Feed([.task, .request, .chat, .prd, .team]) {
-      try await server.client.getTasks().ok.body.json.map(Decision.init)
+      try await client.getTasks().ok.body.json.map(Decision.init)
     }
   }
 
@@ -48,7 +48,7 @@ final class DecisionQueue {
     decisions?.first { $0.id == id }
   }
 
-  func follow(_ live: Live) async {
+  func follow(_ live: ProjectLive) async {
     await feed.follow(live)
   }
 
@@ -67,7 +67,7 @@ final class DecisionQueue {
     refusal = nil
     do {
       let decided = try await Decision(
-        server.client.postVote(path: .init(id: id), body: .json(form)).created.body.json
+        client.postVote(path: .init(id: id), body: .json(form)).created.body.json
       )
       feed.replace(with: (decisions ?? []).map { $0.id == id ? decided : $0 })
     } catch {

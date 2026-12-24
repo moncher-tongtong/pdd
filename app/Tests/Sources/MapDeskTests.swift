@@ -15,7 +15,7 @@ struct MapDeskTests {
 
   @Test
   func `접힌 묶음 안의 기능을 고르면 그 기능이 보이는 깊이까지 펼쳐요`() async throws {
-    let desk = MapDesk(server: fake.server)
+    let desk = MapDesk(client: fake.client)
     try await receive(["a", "b", "c"], in: desk)
     desk.open(.line)
     desk.pick(.node("b"))
@@ -25,7 +25,7 @@ struct MapDeskTests {
 
   @Test
   func `맵이 바뀌면 보던 자리를 지키고, 고른 것이 사라졌으면 고르지 않은 것으로 봐요`() async throws {
-    let desk = MapDesk(server: fake.server)
+    let desk = MapDesk(client: fake.client)
     try await receive(["a", "b", "c"], in: desk)
     desk.pick(.node("b"))
     try await receive(["a", "b"], in: desk)
@@ -36,7 +36,7 @@ struct MapDeskTests {
 
   @Test
   func `가리킨 것은 지금 깊이에 있고 고른 것이 없을 때만 짚어요`() async throws {
-    let desk = MapDesk(server: fake.server)
+    let desk = MapDesk(client: fake.client)
     try await receive(["a", "b", "c"], in: desk)
     desk.hovered = .node("b")
     #expect(desk.lit == .node("b"))
@@ -49,7 +49,7 @@ struct MapDeskTests {
 
   @Test
   func `차례로 고르면 처음 노드부터 시작하고 끝에서 멈춰요`() async throws {
-    let desk = MapDesk(server: fake.server)
+    let desk = MapDesk(client: fake.client)
     try await receive(["a", "b"], in: desk)
     desk.step(by: 1)
     #expect(desk.picked == .node("a"))
@@ -62,7 +62,7 @@ struct MapDeskTests {
 
   @Test
   func `아이디어를 붙일 자리는 서버가 붙인 이름 그대로이고, 맵에 없는 것은 자리가 없어요`() async throws {
-    let desk = MapDesk(server: fake.server)
+    let desk = MapDesk(client: fake.client)
     let place = MapPlace(kind: .init(value1: .feature), id: "a", label: "시작 › 환영 › 인사하기")
     try fake.answer("getMap", with: Charted(problems: [], places: [place]))
     await desk.feed.refresh()

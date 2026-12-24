@@ -1,4 +1,4 @@
-import PDDApi
+import PDDServerApi
 import SwiftUI
 
 /// 로그인하거나 계정을 만들어요.
@@ -49,7 +49,7 @@ struct AccountForm: View {
     CenteredForm(width: 340, spacing: 20) {
       VStack(alignment: .leading, spacing: 6) {
         Text(purpose.title).font(.title.weight(.semibold))
-        Text(purpose.guide(to: session.visit?.project ?? "")).foregroundStyle(.secondary)
+        Text(purpose.guide(to: session.visit?.server ?? "")).foregroundStyle(.secondary)
       }
       VStack(spacing: 10) {
         if purpose == .invited {
@@ -91,7 +91,7 @@ struct AccountForm: View {
       }
       .controlSize(.large)
     }
-    .navigationTitle(session.visit?.project ?? "")
+    .navigationTitle(session.visit?.server ?? "")
     .onChange(of: purpose, initial: true) { focused = blank }
   }
 
@@ -162,11 +162,11 @@ extension AccountForm.Purpose {
     }
   }
 
-  fileprivate func guide(to project: String) -> String {
+  fileprivate func guide(to server: String) -> String {
     switch self {
-    case .signIn: "\(project)에서 쓰는 계정으로 로그인해요."
-    case .first: "\(project)의 첫 계정이에요. 팀을 꾸리고 사람을 초대할 수 있어요."
-    case .invited: "\(project)에 초대한 사람에게 받은 코드를 적어요."
+    case .signIn: "\(server)에서 쓰는 계정으로 로그인해요."
+    case .first: "\(server)의 첫 계정이에요. 팀을 꾸리고 사람을 초대할 수 있어요."
+    case .invited: "\(server)에 초대한 사람에게 받은 코드를 적어요."
     }
   }
 }

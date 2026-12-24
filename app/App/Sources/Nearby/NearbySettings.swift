@@ -1,26 +1,25 @@
 import Network
-import PDDApi
+import PDDServerApi
 import SwiftUI
 
-/// 앱이 띄운 서버를 같은 네트워크의 기기에도 열지 정해요. 바꾸면 서버를 다시 띄워요.
+/// 이 Mac의 서버를 같은 네트워크의 기기에도 열지 정해요. 서버가 하나라서 이 Mac의 모든 프로젝트에 적용돼요. 바꾸면 서버를 다시 띄워요.
 struct NearbySettings: View {
   let host: any NearbyHost
   let session: Session
-  let project: ProjectDesk
   /// AI가 하고 있는 일이 멈추는데도 할지 묻고 있는 것이에요.
   @State private var asked: Bool?
+  @State private var workCount = 0
   @State private var addresses: [String] = []
-
-  private var workCount: Int {
-    project.works.value?.count ?? 0
-  }
 
   private var isOn: Binding<Bool> {
     Binding { host.isOpenNearby } set: { isOn in
-      if workCount > 0 {
-        asked = isOn
-      } else {
-        host.open(nearby: isOn)
+      Task {
+        workCount = await host.workCount
+        if workCount > 0 {
+          asked = isOn
+        } else {
+          host.open(nearby: isOn)
+        }
       }
     }
   }
@@ -38,13 +37,13 @@ struct NearbySettings: View {
       SettingsCard {
         SettingsRow(
           title: "같은 네트워크의 기기에서 열기",
-          guide: "iPhone과 iPad, 다른 Mac의 PDD 앱에서 이 프로젝트를 열어요. 로그인한 사람만 쓸 수 있어요.",
+          guide: "iPhone과 iPad, 다른 Mac의 PDD 앱에서 이 Mac의 모든 프로젝트를 열어요. 로그인한 사람이 자기가 들어간 프로젝트만 볼 수 있어요.",
         ) {
-          if host.isRestarting {
-            ProgressView().controlSize(.small).accessibilityLabel("다시 띄우고 있어요")
-          } else {
+          if host.isUp {
             Toggle("같은 네트워크의 기기에서 열기", isOn: isOn).toggleStyle(.switch).labelsHidden()
               .disabled(session.visit?.name == nil && !host.isOpenNearby)
+          } else {
+            ProgressView().controlSize(.small).accessibilityLabel("다시 띄우고 있어요")
           }
         }
         if session.visit?.name == nil {
@@ -52,7 +51,7 @@ struct NearbySettings: View {
             Button("계정 만들기") { session.postponesAccount = false }
           }
         }
-        if host.isOpenNearby, !host.isRestarting {
+        if host.isOpenNearby, host.isUp {
           ForEach(addresses, id: \.self) { address in
             SettingsRow(
               title: address,
@@ -84,7 +83,7 @@ struct NearbySettings: View {
     } message: { _ in
       Text("바꾸려면 서버를 다시 띄워야 해요.")
     }
-    .task(id: host.isRestarting) {
+    .task(id: host.isUp) {
       for await _ in NWPathMonitor() {
         addresses = host.nearbyAddresses
       }

@@ -1,4 +1,3 @@
-import PDDApi
 import SwiftUI
 
 /// 탭 배치에서 시트로 여는 설정이에요. 메뉴 막대도 사이드바도 없어서 보던 프로젝트를 여기서 바꿔요.
@@ -10,7 +9,7 @@ struct SettingsSheet: View {
   var body: some View {
     SpotStack(tab: .settings, session: session, window: window) {
       ToolbarItem(placement: .leading) {
-        ProjectMenu(name: session.visit?.project ?? "").fixedSize()
+        ProjectMenu(session: session).fixedSize()
       }
       ToolbarItem {
         Button("닫기", systemImage: "xmark") { dismiss() }

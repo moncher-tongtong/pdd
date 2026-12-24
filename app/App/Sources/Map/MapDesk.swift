@@ -17,8 +17,7 @@ final class MapDesk {
   private var chosen: MapTarget?
   private var chosenPart: String?
 
-  init(server: Server) {
-    let client = server.client
+  init(client: Client) {
     feed = Feed([.map, .prd]) { try await client.getMap().ok.body.json }
     flags = Feed([.map]) { try await client.getFlags().ok.body.json }
     metrics = Feed([.map]) { try await client.getMetrics().ok.body.json }

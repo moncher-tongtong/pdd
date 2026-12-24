@@ -12,7 +12,7 @@ struct DecisionDeskTests {
 
   private func desk(_ tasks: [Task]) async throws -> DecisionDesk {
     try fake.answer("getTasks", with: tasks)
-    let desk = DecisionDesk(queue: DecisionQueue(server: fake.server), toaster: toaster)
+    let desk = DecisionDesk(queue: DecisionQueue(client: fake.client), toaster: toaster)
     await desk.queue.refresh()
     desk.selectFirstIfNeeded()
     return desk

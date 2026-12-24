@@ -29,24 +29,24 @@ final class RequestDesk {
   @ObservationIgnored private var builds: [Request.ID: BuildDesk] = [:]
   @ObservationIgnored private var errands: [Request.ID: Errand<RequestAction>] = [:]
 
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
   @ObservationIgnored private let requests: Feed<[Request]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(server: Server, requests: Feed<[Request]>, toaster: Toaster) {
-    self.server = server
+  init(client: Client, requests: Feed<[Request]>, toaster: Toaster) {
+    self.client = client
     self.requests = requests
     self.toaster = toaster
   }
 
   func prd(of id: Request.ID) -> PrdDesk {
-    let prd = prds[id] ?? PrdDesk(id: id, server: server, toaster: toaster)
+    let prd = prds[id] ?? PrdDesk(id: id, client: client, toaster: toaster)
     prds[id] = prd
     return prd
   }
 
   func build(of id: Request.ID) -> BuildDesk {
-    let build = builds[id] ?? BuildDesk(id: id, server: server, requests: requests)
+    let build = builds[id] ?? BuildDesk(id: id, client: client, requests: requests)
     builds[id] = build
     return build
   }
@@ -70,7 +70,7 @@ final class RequestDesk {
   }
 
   /// 연 요청의 PRD와 구현을 서버가 바뀔 때마다 다시 받아요.
-  func follow(_ id: Request.ID, on live: Live) async {
+  func follow(_ id: Request.ID, on live: ProjectLive) async {
     async let prd: Void = prd(of: id).feed.follow(live)
     async let build: Void = build(of: id).build.follow(live)
     _ = await (prd, build)

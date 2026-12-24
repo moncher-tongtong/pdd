@@ -1,4 +1,4 @@
-import PDDApi
+import PDDServerApi
 import SwiftUI
 
 /// 탭의 첫 화면 위에 놓는 것이에요. 왼쪽의 얼굴로 설정을 열고, 오른쪽에서 새로 올려요.

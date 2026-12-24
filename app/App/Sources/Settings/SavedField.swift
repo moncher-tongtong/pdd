@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// 고친 뒤 Return을 누르거나 다른 곳을 누르면 저장하는 칸이에요. 저장하지 못하면 앞의 값으로 돌아가요. 잠그면 읽기만 해요.
+/// 고친 뒤 Return을 누르거나 다른 곳을 누르면 저장하는 칸이에요. 비우거나 저장하지 못하면 앞의 값으로 돌아가요. 잠그면 읽기만 해요.
 struct SavedField: View {
   let title: String
   let value: String
   var axis: Axis = .horizontal
-  /// 비우면 저장하지 않고 앞의 값으로 돌아가요.
-  var isRequired = true
   let save: (String) async -> Void
   @State private var draft: String?
   /// 저장하고 있는 글이에요. 저장하는 동안 앞의 값이 비치지 않아요.
@@ -63,7 +61,7 @@ struct SavedField: View {
   private func commit() {
     guard let text = draft else { return }
     draft = nil
-    guard text != value, !(isRequired && text.isBlank) else { return }
+    guard text != value, !text.isBlank else { return }
     sent = text
     Task {
       await save(text)

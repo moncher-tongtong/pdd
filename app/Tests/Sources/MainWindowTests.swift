@@ -6,44 +6,24 @@ import Testing
 
 @MainActor
 struct MainWindowTests {
-  /// 메뉴 막대처럼 앞에 있는 창에서 시킬 수 있는 것을 읽어요.
-  private struct Menu: View {
-    @FocusedValue(WindowDesk.self) private var window
-    @FocusedBinding(\.showsCommands) private var showsCommands
-    let read: (WindowDesk?, Bool?) -> Void
-
-    var body: some View {
-      Color.clear
-        .onChange(of: window == nil, initial: true) { read(window, showsCommands) }
-        .onChange(of: showsCommands, initial: true) { read(window, showsCommands) }
-    }
-  }
-
-  @MainActor
-  private final class Reach {
-    var window: WindowDesk?
-    var showsCommands: Bool?
-  }
-
-  private let reach: Reach = .init()
+  private let reach: WindowReach = .init()
   private let fake: FakeServer = .init()
   private let session: Session
+  private let windowDesk: WindowDesk
 
   init() {
     session = Session(server: fake.server)
+    windowDesk = WindowDesk(fake, live: session.live)
   }
 
   private func open() async throws -> ViewWindow {
     let defaults = try #require(UserDefaults(suiteName: "MainWindowTests"))
     return try await ViewWindow(
       ZStack {
-        MainWindow(session: session, window: session.window)
-        Menu {
-          reach.window = $0
-          reach.showsCommands = $1
-        }
+        MainWindow(session: session, window: windowDesk)
+        WindowReach.Menu(reach: reach)
       }
-      .environment(Projects(defaults: defaults))
+      .task { await session.follow() }
       .environment(Notifier(defaults: defaults))
     )
   }
@@ -51,21 +31,21 @@ struct MainWindowTests {
   @Test
   func `다른 창이 위에 떠서 키를 가져가면 메뉴가 뒤의 화면에 시키지 못해요`() async throws {
     let window = try await open()
-    #expect(reach.window === session.window)
+    #expect(reach.window === windowDesk)
     NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window.window)
     try await window.settle()
     #expect(reach.window == nil)
     #expect(reach.showsCommands == nil)
     NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window.window)
     try await window.settle()
-    #expect(reach.window === session.window)
+    #expect(reach.window === windowDesk)
     #expect(reach.showsCommands == false)
   }
 
   @Test
   func `명령 메뉴가 떠 있으면 메뉴로는 닫기만 할 수 있어요`() async throws {
     let window = try await open()
-    session.window.showsCommands = true
+    windowDesk.showsCommands = true
     try await window.settle()
     #expect(reach.window == nil)
     #expect(reach.showsCommands == true)
@@ -74,22 +54,21 @@ struct MainWindowTests {
   @Test
   func `명령 메뉴의 칸에서 초점이 나가도 뒤의 화면이 한 글자 단축키를 듣지 않아요`() async throws {
     let window = try await open()
-    session.window.showsCommands = true
+    windowDesk.showsCommands = true
     try await window.settle()
     window.window.makeFirstResponder(nil)
     try await window.press("c")
-    #expect(session.window.composing == nil)
-    session.window.showsCommands = false
+    #expect(windowDesk.composing == nil)
+    windowDesk.showsCommands = false
     try await window.settle()
     try await window.press("c")
-    #expect(session.window.composing != nil)
+    #expect(windowDesk.composing != nil)
   }
 
   @Test
   func `아이디어를 고치다 다른 아이디어로 가면 고치는 창이 따라오지 않고, 돌아오면 이어 적어요`() async throws {
     let edit = Components.Schemas.IdeaActionDto(kind: .init(value1: .edit))
     try fake.answer("getIdeas", with: ["a", "b"].map { Idea.fixture(id: $0, actions: [edit]) })
-    let windowDesk = session.window
     await windowDesk.project.ideas.refresh()
     windowDesk.open("a", on: .ideas)
     let window = try await open()
@@ -109,7 +88,6 @@ struct MainWindowTests {
   @Test
   func `올리는 동안에는 만들기 창을 닫지 못해서 올리지 못한 까닭이 보여요`() async throws {
     try fake.refuse("postIdea", because: "이름이 너무 길어요.")
-    let windowDesk = session.window
     windowDesk.project.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
     windowDesk.composing = Composing(kind: .idea)
     let window = try await open()
@@ -128,7 +106,6 @@ struct MainWindowTests {
   @Test
   func `요청을 열거나 볼 것을 바꾸면 한 번만 받아요`() async throws {
     try fake.answer("getStatuses", with: [Request.fixture()])
-    let windowDesk = session.window
     let window = try await open()
     windowDesk.open("a", on: .requests)
     for _ in 1 ... 5 {
@@ -146,9 +123,9 @@ struct MainWindowTests {
   @Test
   func `돌려보내는 까닭을 적다가 ⌘Return을 누르면 적은 까닭을 보내요`() async throws {
     try fake.answer("getTasks", with: [Components.Schemas.TaskDto.fixture()])
-    let desk = session.window.desk
+    let desk = windowDesk.desk
     await desk.queue.refresh()
-    session.window.open("a", on: .decisions)
+    windowDesk.open("a", on: .decisions)
     let window = try await open()
     desk.isGivingBack = true
     try await Task.sleep(for: .seconds(1))
@@ -185,7 +162,6 @@ struct MainWindowTests {
   @Test
   func `합칠지 묻다가 다른 곳으로 가면 돌아와도 다시 묻지 않아요`() async throws {
     try fake.answer("getStatuses", with: [Request.fixture(phase: .built, actions: [.merge])])
-    let windowDesk = session.window
     await windowDesk.project.requests.refresh()
     windowDesk.open("a", on: .requests)
     let window = try await open()

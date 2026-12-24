@@ -21,13 +21,13 @@ final class ChatDesk {
   private var sending: String?
   let feed: Feed<Chat>
   @ObservationIgnored private let requestId: String
-  @ObservationIgnored private let server: Server
+  @ObservationIgnored private let client: Client
 
-  init(requestId: String, server: Server) {
+  init(requestId: String, client: Client) {
     self.requestId = requestId
-    self.server = server
+    self.client = client
     feed = Feed([.chat, .reply, .prd]) {
-      try await server.client.getChat(path: .init(id: requestId)).ok.body.json
+      try await client.getChat(path: .init(id: requestId)).ok.body.json
     }
   }
 
@@ -71,7 +71,7 @@ final class ChatDesk {
     draft = ""
     sending = text
     let isSent = await errand.run(.say) {
-      try await feed.replace(with: server.client.postChatMessage(
+      try await feed.replace(with: client.postChatMessage(
         path: .init(id: requestId),
         body: .json(.init(text: text)),
       ).created.body.json)
@@ -86,7 +86,7 @@ final class ChatDesk {
   func askForReply() async {
     await errand.run(.reply) {
       try await feed.replace(
-        with: server.client.postChatReply(path: .init(id: requestId)).created.body.json
+        with: client.postChatReply(path: .init(id: requestId)).created.body.json
       )
     }
   }
@@ -94,7 +94,7 @@ final class ChatDesk {
   func cancelReply() async {
     await errand.run(.cancel) {
       try await feed.replace(
-        with: server.client.deleteChatReply(path: .init(id: requestId)).ok.body.json
+        with: client.deleteChatReply(path: .init(id: requestId)).ok.body.json
       )
     }
   }

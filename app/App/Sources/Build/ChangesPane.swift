@@ -11,11 +11,11 @@ struct ChangesPane: View {
   init(request: Request, window: WindowDesk, project: ProjectDesk) {
     self.window = window
     self.project = project
-    let server = project.server
+    let client = project.client
     let id = request.id
     build = project.requestDesk.build(of: id).build
     _files = State(initialValue: Feed([.build]) {
-      try await server.client.getBuildChanges(path: .init(id: id)).ok.body.json
+      try await client.getBuildChanges(path: .init(id: id)).ok.body.json
         .map(ChangedFile.init)
     })
   }

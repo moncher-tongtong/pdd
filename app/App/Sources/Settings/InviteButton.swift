@@ -16,7 +16,7 @@ struct InviteButton: View {
         .help("비밀번호를 잊었을 때 다시 정할 코드를 만들어요")
     } else {
       Button(account.invitedUntil == nil ? "초대하기" : "다시 초대하기", action: invite)
-        .help(account.invitedUntil == nil ? "계정을 만들 코드를 만들어요" : "앞서 준 코드는 쓸 수 없게 돼요")
+        .help(account.invitedUntil == nil ? "이 프로젝트에 들어올 코드를 만들어요" : "앞서 준 코드는 쓸 수 없게 돼요")
     }
   }
 }

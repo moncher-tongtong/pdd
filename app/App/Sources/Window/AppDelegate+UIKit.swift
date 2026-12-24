@@ -5,6 +5,7 @@ import UserNotifications
 /// 앱에 하나만 있는 것을 들고, 앱이 켜질 때 할 일을 해요.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
+  let servers: Servers = .init()
   let notifier: Notifier = .init()
 
   /// 앱을 켠 알림을 놓치지 않으려면 다 켜지기 전에 받을 곳을 정해야 해요.

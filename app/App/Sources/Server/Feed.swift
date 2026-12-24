@@ -20,7 +20,7 @@ final class Feed<Value: Equatable & Sendable> {
     self.fetch = fetch
   }
 
-  func follow(_ live: Live) async {
+  func follow(_ live: ProjectLive) async {
     for await _ in live.changes(of: topics) {
       await refresh()
     }

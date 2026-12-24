@@ -8,7 +8,7 @@ struct NoticeWatchTests {
   private let watch: NoticeWatch
 
   init() {
-    window = WindowDesk(server: FakeServer().server)
+    window = WindowDesk(FakeServer())
     watch = NoticeWatch(window)
     window.go(to: .map)
   }

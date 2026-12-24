@@ -13,7 +13,7 @@ struct ComposerTests {
 
   @Test
   func `적던 글이 있으면 붙인 자리까지 이어 쓰고, 없으면 앞서 고른 자리를 버려요`() {
-    let composer = ProjectDesk(server: fake.server, toaster: Toaster()).composer
+    let composer = ProjectDesk(fake).composer
     composer.open(at: place)
     composer.open(at: nil)
     #expect(composer.draft.place == nil)
@@ -26,7 +26,7 @@ struct ComposerTests {
   @Test
   func `올린 아이디어는 목록에 바로 보이고, 올리지 못한 글은 남아요`() async throws {
     let toaster = Toaster()
-    let project = ProjectDesk(server: fake.server, toaster: toaster)
+    let project = ProjectDesk(fake, toaster: toaster)
     let composer = project.composer
     let draft = Draft(label: "기록", body: "나중에 보고 싶어요.", figma: "figma", place: place)
     composer.draft = draft
@@ -44,7 +44,7 @@ struct ComposerTests {
 
   @Test
   func `작업을 시작하면 바로 열 수 있게 목록에 요청이 있어요`() async throws {
-    let project = ProjectDesk(server: fake.server, toaster: Toaster())
+    let project = ProjectDesk(fake)
     project.composer.draft = Draft(label: "인사 버튼 색 고치기", body: "잘 안 보여요.")
     let work = Components.Schemas.DirectWorkDto(
       id: "new",
