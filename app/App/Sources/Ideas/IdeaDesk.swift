@@ -112,11 +112,11 @@ final class IdeaDesk {
   }
 
   /// 지우는 동안 다른 곳으로 갔으면 그대로 두고, 아직 보고 있으면 목록으로 돌아가요.
-  func remove(_ idea: Idea, from workspace: Workspace) async {
+  func remove(_ idea: Idea, from window: WindowDesk) async {
     await errand.run(Deed(id: idea.id, action: .remove)) {
       _ = try await server.client.deleteIdea(path: .init(id: idea.id)).noContent
-      if workspace.trail.current == Spot(page: .ideas, item: idea.id) {
-        workspace.go(to: .ideas)
+      if window.trail.current == Spot(page: .ideas, item: idea.id) {
+        window.go(to: .ideas)
       }
       ideas.replace(with: (ideas.value ?? []).filter { $0.id != idea.id })
       toaster.show("아이디어를 지웠어요", detail: idea.label)

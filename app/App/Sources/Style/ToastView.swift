@@ -3,7 +3,7 @@ import SwiftUI
 /// 5초 뒤에 사라져요. 가리키고 있으면 그대로 있어요.
 struct ToastView: View {
   let toast: Toaster.Toast
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var isHovered = false
   @Narrow private var isNarrow
   @Fitted private var textWidth = 320
@@ -22,8 +22,8 @@ struct ToastView: View {
       .fixedSize(horizontal: !isNarrow, vertical: true)
       if let spot = toast.spot, let item = spot.item {
         Button("보기") {
-          workspace.open(item, on: spot.page)
-          workspace.toaster.dismiss()
+          window.open(item, on: spot.page)
+          window.toaster.dismiss()
         }
         .buttonStyle(.touch(.borderless))
       }
@@ -36,7 +36,7 @@ struct ToastView: View {
     .task(id: isHovered) {
       guard !isHovered else { return }
       do { try await Task.sleep(for: .seconds(5)) } catch { return }
-      workspace.toaster.dismiss()
+      window.toaster.dismiss()
     }
   }
 }

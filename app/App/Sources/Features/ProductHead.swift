@@ -4,11 +4,11 @@ import SwiftUI
 /// 추려 보는 제품이 무엇을 풀고, 그 제품군이 무엇을 이루려는지예요.
 struct ProductHead: View {
   let product: Components.Schemas.ProductViewDto
-  let workspace: Workspace
+  let window: WindowDesk
   @Narrow private var isNarrow
 
   private var line: Components.Schemas.LineDto? {
-    workspace.map.map?.lines.first { $0.id == product.line }
+    window.map.map?.lines.first { $0.id == product.line }
   }
 
   var body: some View {
@@ -27,7 +27,7 @@ struct ProductHead: View {
       }
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)
-      Button("맵에서 보기") { workspace.open("product:\(product.id)", on: .map) }
+      Button("맵에서 보기") { window.open("product:\(product.id)", on: .map) }
         .buttonStyle(.pill(isSelected: false))
         .fixedSize()
     }

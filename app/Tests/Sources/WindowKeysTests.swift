@@ -23,7 +23,7 @@ struct WindowKeysTests {
     }
   }
 
-  private let workspace: Workspace = .init(server: FakeServer().server)
+  private let windowDesk: WindowDesk = .init(server: FakeServer().server)
   private let heard: Heard = .init()
 
   /// 듣는 키를 모두 받는 화면이에요. 어느 뷰가 먼저 창에 붙든 걸리게 창의 단축키 안쪽과 바깥쪽에서 모두 들어요.
@@ -31,7 +31,7 @@ struct WindowKeysTests {
     try await ViewWindow(
       Color.clear
         .onKey(hear)
-        .modifier(WindowKeys(workspace: workspace))
+        .modifier(WindowKeys(window: windowDesk))
         .onKey(hear)
     )
   }
@@ -46,7 +46,7 @@ struct WindowKeysTests {
     let window = try await open()
     try await window.press("g")
     try await window.press("m")
-    #expect(workspace.page == .map)
+    #expect(windowDesk.page == .map)
     try await window.press("m")
     #expect(heard.keys == ["m"])
   }

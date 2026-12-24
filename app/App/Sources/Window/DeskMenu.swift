@@ -2,12 +2,12 @@ import SwiftUI
 
 /// 메뉴 막대의 "결정" 메뉴예요. 앞에 있는 창에 보이는 결정에 시켜요.
 struct DeskMenu: Commands {
-  @FocusedValue(Workspace.self) private var workspace
+  @FocusedValue(WindowDesk.self) private var window
   /// AI에게 할 말을 적고 있으면 있어요.
   @FocusedValue(ChatDesk.self) private var chat
 
   private var desk: DecisionDesk? {
-    workspace?.visibleDesk
+    window?.visibleDesk
   }
 
   /// 돌려보내는 까닭이나 AI에게 할 말을 적고 있는지예요. 그동안의 ⌘↩과 ⌘⌫은 결정이 아니라 적는 글에 하는 일이에요.

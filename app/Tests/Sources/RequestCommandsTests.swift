@@ -5,10 +5,10 @@ import Testing
 @MainActor
 struct RequestCommandsTests {
   private let fake: FakeServer = .init()
-  private let workspace: Workspace
+  private let window: WindowDesk
 
   init() {
-    workspace = Workspace(server: fake.server)
+    window = WindowDesk(server: fake.server)
   }
 
   /// 이런 일을 할 수 있는 요청을 열어요.
@@ -20,16 +20,16 @@ struct RequestCommandsTests {
     try fake.answer("getStatuses", with: [
       Request.fixture(phase: phase, actions: actions, blocked: blocked)
     ])
-    await workspace.requests.refresh()
-    workspace.open("a", on: .requests)
+    await window.requests.refresh()
+    window.open("a", on: .requests)
   }
 
   private var titles: [String] {
-    workspace.requestCommands.filter { $0.section == .now }.map(\.title)
+    window.requestCommands.filter { $0.section == .now }.map(\.title)
   }
 
   private func run(_ title: String) throws {
-    try #require(workspace.requestCommands.first { $0.title == title }).run()
+    try #require(window.requestCommands.first { $0.title == title }).run()
   }
 
   @Test
@@ -41,7 +41,7 @@ struct RequestCommandsTests {
     #expect(titles == ["합치기 취소", "PRD 보기", "구현 과정 보기", "AI와 이야기하기"])
     try run("AI와 이야기하기")
     #expect(titles == ["합치기 취소", "PRD 보기", "구현 과정 보기"])
-    workspace.go(to: .requests)
+    window.go(to: .requests)
     #expect(titles.isEmpty)
   }
 
@@ -49,9 +49,9 @@ struct RequestCommandsTests {
   func `되돌릴 수 없는 일은 명령 메뉴에서 골라도 먼저 물어요`() async throws {
     try await open(.built, [.merge, .remove])
     try run("main에 합치기")
-    #expect(workspace.requestDesk.build(of: "a").isConfirming)
+    #expect(window.requestDesk.build(of: "a").isConfirming)
     try run("PRD 지우기")
-    #expect(workspace.requestDesk.removing == "a")
+    #expect(window.requestDesk.removing == "a")
     #expect(fake.receivedCount(of: "postBuildMerge") == 0)
     #expect(fake.receivedCount(of: "deleteRequest") == 0)
   }
@@ -75,24 +75,24 @@ struct RequestCommandsTests {
       left: [],
       waiting: [],
     ))
-    let desk = workspace.requestDesk.prd(of: "a")
+    let desk = window.requestDesk.prd(of: "a")
     await desk.feed.refresh()
-    workspace.requestDesk.section = .steps
+    window.requestDesk.section = .steps
     try run("PRD 수정하기")
-    #expect(workspace.requestDesk.isEditing("a"))
+    #expect(window.requestDesk.isEditing("a"))
     #expect(!titles.contains("PRD 수정하기"))
     desk.editing?.draft.can = "인사말을 골라요."
-    workspace.requestDesk.section = .steps
+    window.requestDesk.section = .steps
     try run("PRD 수정하기")
-    #expect(workspace.requestDesk.isEditing("a"))
+    #expect(window.requestDesk.isEditing("a"))
     #expect(desk.editing?.draft.can == "인사말을 골라요.")
   }
 
   @Test
   func `속성을 접어 뒀어도 서버가 받지 않은 까닭이 보이게 펼쳐요`() async throws {
     try await open(.drafting, [.join])
-    let desk = workspace.requestDesk
-    let request = try #require(workspace.request("a"))
+    let desk = window.requestDesk
+    let request = try #require(window.request("a"))
     desk.panel.toggle(.properties)
     let work = Components.Schemas.DirectWorkDto(
       id: "a",
@@ -103,10 +103,10 @@ struct RequestCommandsTests {
       participants: ["민지"],
     )
     try fake.answer("putWorkParticipant", with: work)
-    await desk.errand(on: "a").join(request, in: workspace)
+    await desk.errand(on: "a").join(request, in: window)
     #expect(!desk.panel.isOpen)
     try fake.refuse("putWorkParticipant", status: 409, because: "이미 확정했어요.")
-    await desk.errand(on: "a").join(request, in: workspace)
+    await desk.errand(on: "a").join(request, in: window)
     #expect(desk.panel.isShowing(.properties))
     #expect(desk.errand(on: "a").refusal(of: .join) == "이미 확정했어요.")
     #expect(desk.errand(on: "a").refusal(of: .remove) == nil)
@@ -115,11 +115,11 @@ struct RequestCommandsTests {
   @Test
   func `답을 기다리는 동안 다른 요청으로 갔으면 거기 펼친 대화를 바꾸지 않아요`() async throws {
     try await open(.drafting, [.join])
-    let workspace = workspace
-    let request = try #require(workspace.request("a"))
+    let window = window
+    let request = try #require(window.request("a"))
     try fake.refuse("putWorkParticipant", status: 409, because: "이미 확정했어요.")
-    fake.whileAnswering("putWorkParticipant") { await workspace.openChat(of: "b") }
-    await workspace.requestDesk.errand(on: "a").join(request, in: workspace)
-    #expect(workspace.requestDesk.panel.isShowing(.chat))
+    fake.whileAnswering("putWorkParticipant") { await window.openChat(of: "b") }
+    await window.requestDesk.errand(on: "a").join(request, in: window)
+    #expect(window.requestDesk.panel.isShowing(.chat))
   }
 }

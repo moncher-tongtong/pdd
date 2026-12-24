@@ -4,10 +4,10 @@ import SwiftUI
 /// PRD를 함께 확정하는 사람이에요. 확정하기 전까지 참여하거나 그만둬요.
 struct RequestParticipants: View {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
-    let errand = workspace.requestDesk.errand(on: request.id)
+    let errand = window.requestDesk.errand(on: request.id)
     PropertyGroup(title: "참여자 \(request.participants.count)명") {
       ForEach(request.participants, id: \.self) { name in
         PropertyLine(title: "참여자", value: name, showsTitle: false) { Avatar(name: name) }
@@ -15,12 +15,12 @@ struct RequestParticipants: View {
       Group {
         if request.action(.join) != nil {
           PropertyButton(title: "참여하기", symbol: "plus", isBusy: errand.running == .join) {
-            await errand.join(request, in: workspace)
+            await errand.join(request, in: window)
           }
         }
         if request.action(.leave) != nil {
           PropertyButton(title: "참여 그만하기", symbol: "minus", isBusy: errand.running == .leave) {
-            await errand.leave(request, in: workspace)
+            await errand.leave(request, in: window)
           }
         }
       }

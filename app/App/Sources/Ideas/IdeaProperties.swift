@@ -4,14 +4,14 @@ import SwiftUI
 /// 본문을 읽지 않아도 알 수 있어야 하는 것과 컨펌하기예요. 탭 배치에서는 패널이 닫혀 있어서 컨펌하기를 본문에 둬요.
 struct IdeaProperties: View {
   let idea: Idea
-  let workspace: Workspace
+  let window: WindowDesk
   @Environment(\.openURL) private var openURL
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
-        if workspace.arrangement == .sidebar {
-          IdeaConfirmation(idea: idea, workspace: workspace).padding(.horizontal, 8)
+        if window.arrangement == .sidebar {
+          IdeaConfirmation(idea: idea, window: window).padding(.horizontal, 8)
         }
         PropertyGroup(title: "속성") {
           PropertyLine(title: "단계", value: idea.stage.value1.label) {
@@ -27,7 +27,7 @@ struct IdeaProperties: View {
           PropertyDate(title: "올린 때", date: Date(timeIntervalSince1970: idea.createdAt))
           if let place = idea.place?.value1 {
             PropertyLine(title: "붙은 자리", value: place.label) {
-              workspace.open(place.id, on: .map)
+              window.open(place.id, on: .map)
             } icon: {
               Image(systemName: Page.map.symbol).accessibilityHidden(true)
             }
@@ -43,7 +43,7 @@ struct IdeaProperties: View {
             }
           }
         }
-        IdeaParticipants(idea: idea, desk: workspace.ideaDesk)
+        IdeaParticipants(idea: idea, desk: window.ideaDesk)
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 16)

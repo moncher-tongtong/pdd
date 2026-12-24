@@ -1,6 +1,6 @@
 import PDDApi
 
-extension Workspace {
+extension WindowDesk {
   var ideaCommands: [PaletteCommand] {
     let ideas = ideas.value ?? []
     let open = ideas.map { idea in

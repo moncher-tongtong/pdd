@@ -5,7 +5,7 @@ struct SidePanelView<Properties: View>: ViewModifier {
   let requestId: String
   let chatTitle: String
   @Bindable var panel: SidePanel
-  let workspace: Workspace
+  let window: WindowDesk
   @ContentBuilder let properties: Properties
 
   func body(content: Content) -> some View {
@@ -23,10 +23,10 @@ struct SidePanelView<Properties: View>: ViewModifier {
 
           case .chat:
             HStack(spacing: 0) {
-              if workspace.arrangement == .sidebar {
+              if window.arrangement == .sidebar {
                 Theme.hairline.frame(width: 1).ignoresSafeArea()
               }
-              ChatPane(requestId: requestId, workspace: workspace)
+              ChatPane(requestId: requestId, window: window)
             }
             .presentationDetents([.large])
           }
@@ -38,7 +38,7 @@ struct SidePanelView<Properties: View>: ViewModifier {
           Toggle(
             chatTitle,
             systemImage: "bubble.left.and.text.bubble.right",
-            isOn: Binding { panel.isShowing(.chat) } set: { _ in workspace.toggleChat() },
+            isOn: Binding { panel.isShowing(.chat) } set: { _ in window.toggleChat() },
           )
           .help(chatTitle, keys: SidePanel.Kind.chat.keys)
           PropertiesToggle(panel: panel)

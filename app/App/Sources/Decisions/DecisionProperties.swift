@@ -4,7 +4,7 @@ import SwiftUI
 /// 본문을 읽지 않아도 알 수 있어야 하는 것을 모아 둬요.
 struct DecisionProperties: View {
   let decision: Decision
-  let workspace: Workspace
+  let window: WindowDesk
 
   private var product: String? {
     guard let prd = decision.prd, let product = prd.product else { return nil }
@@ -29,7 +29,7 @@ struct DecisionProperties: View {
           }
           if decision.kind == .prd {
             PropertyLine(title: "확정할 PRD", value: "PRD 열기") {
-              workspace.openRequest(of: decision)
+              window.openRequest(of: decision)
             } icon: {
               Image(systemName: Page.requests.symbol).accessibilityHidden(true)
             }
@@ -37,9 +37,9 @@ struct DecisionProperties: View {
           if
             decision.kind == .prd,
             decision.state == .waiting,
-            let request = workspace.request(decision.requestId)
+            let request = window.request(decision.requestId)
           {
-            DeployToggle(request: request, workspace: workspace).id(request.id)
+            DeployToggle(request: request, window: window).id(request.id)
           }
         }
         if !decision.needs.isEmpty {

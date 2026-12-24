@@ -2,13 +2,13 @@ import SwiftUI
 
 /// 적어서 찾는 명령 메뉴예요. 비어 있으면 지금 할 수 있는 일을, 적으면 결정과 아이디어, PRD, 기능까지 찾아요.
 struct CommandPalette: View {
-  let workspace: Workspace
+  let window: WindowDesk
   @State private var text = ""
   @State private var highlighted: PaletteCommand.ID?
   @FocusState private var isFocused: Bool
 
   var body: some View {
-    let groups = workspace.commands(matching: text)
+    let groups = window.commands(matching: text)
     let commands = groups.flatMap(\.items)
     let current = commands.first { $0.id == highlighted } ?? commands.first
     VStack(spacing: 0) {
@@ -21,7 +21,7 @@ struct CommandPalette: View {
         .onKeyPress(.downArrow) { highlight(by: 1, from: current, in: commands) }
         .onKeyPress(.upArrow) { highlight(by: -1, from: current, in: commands) }
         .onKeyPress(.escape) {
-          workspace.showsCommands = false
+          window.showsCommands = false
           return .handled
         }
       Divider().overlay(Theme.hairline)
@@ -45,7 +45,7 @@ struct CommandPalette: View {
       Color.clear
         .contentShape(.rect)
         .frame(width: 10000, height: 10000)
-        .gesture(TapGesture().onEnded { workspace.showsCommands = false })
+        .gesture(TapGesture().onEnded { window.showsCommands = false })
     }
     .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
     .onPlaced { isFocused = true }
@@ -66,7 +66,7 @@ struct CommandPalette: View {
 
   private func run(_ command: PaletteCommand?) {
     guard let command else { return }
-    workspace.showsCommands = false
+    window.showsCommands = false
     command.run()
   }
 }

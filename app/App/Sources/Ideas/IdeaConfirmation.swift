@@ -4,10 +4,10 @@ import SwiftUI
 /// 아이디어를 컨펌해서 PRD로 넘겨요. 컨펌한 뒤에는 PRD로 가요.
 struct IdeaConfirmation: View {
   let idea: Idea
-  let workspace: Workspace
+  let window: WindowDesk
 
   private var desk: IdeaDesk {
-    workspace.ideaDesk
+    window.ideaDesk
   }
 
   var body: some View {
@@ -24,7 +24,7 @@ struct IdeaConfirmation: View {
         Text(confirm.blocked ?? "컨펌하면 AI와 PRD를 쓰기 시작해요.").foregroundStyle(.secondary)
         RefusalLabel(reason: desk.refusal(of: .confirm, on: idea.id))
       } else if let name = idea.confirmedBy {
-        Button { workspace.openChat(of: idea.id) } label: {
+        Button { window.openChat(of: idea.id) } label: {
           Text("PRD 보기").frame(maxWidth: .infinity)
         }
         Text("\(name) 님이 컨펌했어요. 이제 PRD에서 이어 가요.").foregroundStyle(.secondary)

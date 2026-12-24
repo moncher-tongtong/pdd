@@ -67,7 +67,7 @@ final class Notifier: NSObject {
   /// 열린 프로젝트마다 내가 결정할 일을 더한 수예요. 같은 프로젝트를 두 창에서 열어도 한 번만 세요.
   var decisionCount: Int {
     Dictionary(
-      windows.map { ($0.project, $0.watch.workspace.desk.queue.mineCount) },
+      windows.map { ($0.project, $0.watch.window.desk.queue.mineCount) },
       uniquingKeysWith: max,
     )
     .values
@@ -109,12 +109,12 @@ final class Notifier: NSObject {
 
   /// 창이 떠 있는 동안 그 창에서 새로 생긴 일을 알려요.
   func follow(_ watch: NoticeWatch, in project: Project) async {
-    let workspace = watch.workspace
+    let window = watch.window
     windows.append(Window(project: project, watch: watch))
     defer { windows.removeAll { $0.watch === watch } }
     if let clicked, clicked.project == project {
       self.clicked = nil
-      workspace.open(clicked.notice)
+      window.open(clicked.notice)
     }
     await watch.follow { notice in
       let announcement = Announcement(project: project, notice: notice)
@@ -139,7 +139,7 @@ final class Notifier: NSObject {
   /// 알림을 눌렀을 때예요. 프로젝트가 열려 있지 않으면 열릴 때까지 기다렸다가 보여 줘요.
   func open(_ announcement: Announcement) {
     if let window = windows.last(where: { $0.project == announcement.project }) {
-      window.watch.workspace.open(announcement.notice)
+      window.watch.window.open(announcement.notice)
     } else {
       clicked = announcement
     }

@@ -4,12 +4,12 @@ import SwiftUI
 /// PRD를 정말 지울지 물어요. 탭 배치에서 속성 시트가 떠 있으면 본문에서는 물을 수 없어서, 본문과 속성에 모두 붙이고 보이는 쪽에서 물어요.
 struct RemovalDialog: ViewModifier {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
   let isInProperties: Bool
 
   private var isAsking: Binding<Bool> {
-    let desk = workspace.requestDesk
-    let isCovered = workspace.arrangement == .tabs && desk.panel.isShowing(.properties)
+    let desk = window.requestDesk
+    let isCovered = window.arrangement == .tabs && desk.panel.isShowing(.properties)
     return Binding { desk.removing == request.id && isCovered == isInProperties } set: { isAsking in
       if !isAsking {
         desk.removing = nil
@@ -30,7 +30,7 @@ struct RemovalDialog: ViewModifier {
     ) {
       Button("지우기", role: .destructive) {
         Task {
-          await workspace.requestDesk.errand(on: request.id).remove(request, from: workspace)
+          await window.requestDesk.errand(on: request.id).remove(request, from: window)
         }
       }
       Button("취소", role: .cancel) {}

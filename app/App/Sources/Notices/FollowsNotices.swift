@@ -7,8 +7,8 @@ struct FollowsNotices: ViewModifier {
   @Environment(\.project) private var project
   @Environment(\.appearsActive) private var isFront
 
-  init(workspace: Workspace) {
-    _watch = State(initialValue: NoticeWatch(workspace))
+  init(window: WindowDesk) {
+    _watch = State(initialValue: NoticeWatch(window))
   }
 
   func body(content: Content) -> some View {

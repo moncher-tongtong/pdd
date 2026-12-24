@@ -4,16 +4,16 @@ import SwiftUI
 struct PageView: View {
   let spot: Spot
   let session: Session
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
     switch spot.page {
-    case .decisions: DecisionsScreen(workspace: workspace, opened: spot.item)
-    case .ideas: IdeasScreen(workspace: workspace, opened: spot.item)
-    case .requests: RequestsScreen(workspace: workspace, opened: spot.item)
-    case .features: FeaturesScreen(workspace: workspace, productId: spot.item)
-    case .map: MapScreen(workspace: workspace)
-    case .settings: SettingsScreen(session: session, workspace: workspace, opened: spot.item)
+    case .decisions: DecisionsScreen(window: window, opened: spot.item)
+    case .ideas: IdeasScreen(window: window, opened: spot.item)
+    case .requests: RequestsScreen(window: window, opened: spot.item)
+    case .features: FeaturesScreen(window: window, productId: spot.item)
+    case .map: MapScreen(window: window)
+    case .settings: SettingsScreen(session: session, window: window, opened: spot.item)
     }
   }
 }

@@ -4,16 +4,16 @@ import SwiftUI
 /// 에이전트가 만들면서 한 일을 차례로 봐요. 맨 아래를 보고 있으면 새로 한 일을 따라 내려가요.
 struct StepsPane: View {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
   let build: Feed<RequestBuild>
   @State private var steps: Feed<[BuildStep]>
 
-  init(request: Request, workspace: Workspace) {
+  init(request: Request, window: WindowDesk) {
     self.request = request
-    self.workspace = workspace
-    let server = workspace.server
+    self.window = window
+    let server = window.server
     let id = request.id
-    build = workspace.requestDesk.build(of: id).build
+    build = window.requestDesk.build(of: id).build
     _steps = State(initialValue: Feed([.build]) {
       try await server.client.getBuildSteps(path: .init(id: id)).ok.body.json.enumerated()
         .map { BuildStep($1, id: $0) }
@@ -34,12 +34,12 @@ struct StepsPane: View {
             }
           }
         } else {
-          StepsTimeline(request: request, steps: steps, build: build, workspace: workspace)
+          StepsTimeline(request: request, steps: steps, build: build, window: window)
         }
       } else {
         FeedNotice(problem: steps.problem ?? build.problem)
       }
     }
-    .task { await steps.follow(workspace.live) }
+    .task { await steps.follow(window.live) }
   }
 }

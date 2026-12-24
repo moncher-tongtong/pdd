@@ -1,6 +1,6 @@
 import PDDApi
 
-extension Workspace {
+extension WindowDesk {
   var decisionCommands: [PaletteCommand] {
     let open = (desk.queue.decisions ?? []).map { decision in
       PaletteCommand(

@@ -4,41 +4,41 @@ import SwiftUI
 ///
 /// 탭 배치에서는 목록만 보이고, 고른 결정이 그 위로 밀려 들어와요.
 struct DecisionsScreen: View {
-  let workspace: Workspace
+  let window: WindowDesk
   /// 탭 배치에서 목록 위로 연 결정이에요.
   let opened: Decision.ID?
 
   var body: some View {
-    let desk = workspace.desk
-    let isListOnly = workspace.arrangement == .tabs && opened == nil
+    let desk = window.desk
+    let isListOnly = window.arrangement == .tabs && opened == nil
     Group {
       if isListOnly {
-        DecisionList(workspace: workspace)
+        DecisionList(window: window)
           .overlay {
             if desk.shown.isEmpty {
-              NoDecision(workspace: workspace)
+              NoDecision(window: window)
             }
           }
-      } else if let decision = workspace.openedDecision {
-        DecisionColumns(decision: decision, workspace: workspace)
+      } else if let decision = window.openedDecision {
+        DecisionColumns(decision: decision, window: window)
           .modifier(SidePanelView(
             requestId: decision.requestId,
             chatTitle: "AI에게 물어보기",
             panel: desk.panel,
-            workspace: workspace,
+            window: window,
           ) {
-            DecisionProperties(decision: decision, workspace: workspace)
+            DecisionProperties(decision: decision, window: window)
           })
           .toolbar {
             StepButtons(position: desk.position, count: desk.shown.count, move: desk.move)
           }
       } else {
         HStack(spacing: 0) {
-          if workspace.arrangement == .sidebar {
-            DecisionList(workspace: workspace).frame(width: 360)
+          if window.arrangement == .sidebar {
+            DecisionList(window: window).frame(width: 360)
             Theme.hairline.frame(width: 1).ignoresSafeArea()
           }
-          NoDecision(workspace: workspace)
+          NoDecision(window: window)
         }
       }
     }
@@ -50,7 +50,7 @@ struct DecisionsScreen: View {
            .downArrow: desk.move(by: 1)
       case "k",
            .upArrow: desk.move(by: -1)
-      case .return: workspace.openRequest(of: workspace.openedDecision)
+      case .return: window.openRequest(of: window.openedDecision)
       default: return false
       }
       return true

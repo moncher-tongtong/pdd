@@ -4,18 +4,18 @@ import SwiftUI
 /// PRD를 읽지 않아도 알 수 있어야 하는 것과, 그것을 바꾸는 일을 모아 둬요.
 struct RequestProperties: View {
   let request: Request
-  let workspace: Workspace
+  let window: WindowDesk
   @Environment(\.openURL) private var openURL
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        if workspace.arrangement == .sidebar {
+        if window.arrangement == .sidebar {
           BuildActions(
             request: request,
             place: .properties,
-            toaster: workspace.toaster,
-            desk: workspace.requestDesk.build(of: request.id),
+            toaster: window.toaster,
+            desk: window.requestDesk.build(of: request.id),
           )
           .padding(.horizontal, 8)
         }
@@ -37,7 +37,7 @@ struct RequestProperties: View {
             )
             if let place = request.place?.value1 {
               PropertyLine(title: "붙은 자리", value: place.label) {
-                workspace.open(place.id, on: .map)
+                window.open(place.id, on: .map)
               } icon: {
                 Image(systemName: Page.map.symbol).accessibilityHidden(true)
               }
@@ -54,14 +54,14 @@ struct RequestProperties: View {
             }
             if !request.direct {
               PropertyLine(title: "이 PRD가 나온 아이디어", value: "아이디어 보기") {
-                workspace.open(request.id, on: .ideas)
+                window.open(request.id, on: .ideas)
               } icon: {
                 Image(systemName: Page.ideas.symbol).accessibilityHidden(true)
               }
             }
-            DeployToggle(request: request, workspace: workspace)
+            DeployToggle(request: request, window: window)
           }
-          RequestParticipants(request: request, workspace: workspace)
+          RequestParticipants(request: request, window: window)
           PropertyGroup(title: "처음 적은 것") {
             Text(request.idea)
               .foregroundStyle(.secondary)
@@ -69,12 +69,12 @@ struct RequestProperties: View {
               .textSelection(.enabled)
               .padding(.horizontal, 8)
           }
-          RemoveRequest(request: request, desk: workspace.requestDesk)
+          RemoveRequest(request: request, desk: window.requestDesk)
         }
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 16)
     }
-    .modifier(RemovalDialog(request: request, workspace: workspace, isInProperties: true))
+    .modifier(RemovalDialog(request: request, window: window, isInProperties: true))
   }
 }

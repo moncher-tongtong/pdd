@@ -5,10 +5,10 @@ import SwiftUI
 struct MapDetail: View {
   let target: MapTarget
   let map: ProductMap
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
-    let desk = workspace.map
+    let desk = window.map
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         if let part = desk.part {
@@ -22,7 +22,7 @@ struct MapDetail: View {
           }
 
         case .node(let key):
-          NodeDetail(key: key, map: map, workspace: workspace)
+          NodeDetail(key: key, map: map, window: window)
         }
       }
       .textSelection(.enabled)

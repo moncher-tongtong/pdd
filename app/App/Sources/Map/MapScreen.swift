@@ -3,16 +3,16 @@ import SwiftUI
 
 /// 맵과 맵에서 고른 것의 정의예요. J와 K로 노드를 차례로 고르고 Esc로 고른 것을 놓아요.
 struct MapScreen: View {
-  let workspace: Workspace
+  let window: WindowDesk
 
   var body: some View {
-    let desk = workspace.map
+    let desk = window.map
     Group {
       if let map = desk.map {
         Group {
-          switch workspace.arrangement {
-          case .sidebar: MapColumns(map: map, workspace: workspace)
-          case .tabs: MapPage(map: map, workspace: workspace)
+          switch window.arrangement {
+          case .sidebar: MapColumns(map: map, window: window)
+          case .tabs: MapPage(map: map, window: window)
           }
         }
         .onKey { key in
@@ -24,8 +24,8 @@ struct MapScreen: View {
           }
           return true
         }
-        .task { await desk.flags.follow(workspace.live) }
-        .task { await desk.metrics.follow(workspace.live) }
+        .task { await desk.flags.follow(window.live) }
+        .task { await desk.metrics.follow(window.live) }
       } else {
         MapNotice(feed: desk.feed)
       }

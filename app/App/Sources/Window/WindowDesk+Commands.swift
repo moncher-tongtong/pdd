@@ -1,6 +1,6 @@
 import Foundation
 
-extension Workspace {
+extension WindowDesk {
   /// 명령 메뉴에 보여 줄 묶음이에요. 적은 낱말이 모두 들어 있는 것만 남기고, 이름이 잘 맞는 것부터 보여 줘요.
   func commands(matching text: String) -> [ListGroup<PaletteCommand>] {
     let words = text.split(separator: " ")

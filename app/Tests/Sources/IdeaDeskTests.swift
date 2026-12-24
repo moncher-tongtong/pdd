@@ -6,11 +6,11 @@ import Testing
 struct IdeaDeskTests {
   private let fake: FakeServer = .init()
 
-  private func workspace(_ ideas: [Idea]) async throws -> Workspace {
+  private func window(_ ideas: [Idea]) async throws -> WindowDesk {
     try fake.answer("getIdeas", with: ideas)
-    let workspace = Workspace(server: fake.server)
-    await workspace.ideas.refresh()
-    return workspace
+    let window = WindowDesk(server: fake.server)
+    await window.ideas.refresh()
+    return window
   }
 
   private func opinion(_ id: Int, dropped: Bool) -> IdeaDesk.Opinion {
@@ -19,8 +19,8 @@ struct IdeaDeskTests {
 
   @Test
   func `더한 의견은 바로 보이고, 받지 않은 의견은 적던 칸에 남아요`() async throws {
-    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
-    let desk = workspace.ideaDesk
+    let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
+    let desk = window.ideaDesk
     desk.write("달력처럼 보이면 좋겠어요.", on: "a")
     try fake.refuse("postOpinion", status: 409, because: "이미 컨펌했어요.")
     #expect(await !desk.opine(on: "a"))
@@ -32,12 +32,12 @@ struct IdeaDeskTests {
     )
     #expect(await desk.opine(on: "a"))
     #expect(desk.opinion(on: "a").isEmpty)
-    #expect(workspace.ideas.value?.map(\.opinions.count) == [1, 0])
+    #expect(window.ideas.value?.map(\.opinions.count) == [1, 0])
   }
 
   @Test
   func `받지 않은 까닭은 시킨 아이디어의 그 일 옆에만 보여요`() async throws {
-    let desk = try await workspace([.fixture(id: "a"), .fixture(id: "b")]).ideaDesk
+    let desk = try await window([.fixture(id: "a"), .fixture(id: "b")]).ideaDesk
     try fake.refuse("putParticipant", status: 409, because: "이미 컨펌했어요.")
     await desk.join("a")
     #expect(desk.refusal(of: .join, on: "a") == "이미 컨펌했어요.")
@@ -47,7 +47,7 @@ struct IdeaDeskTests {
 
   @Test
   func `넣은 의견은 빼고 뺀 의견은 다시 넣어요`() async throws {
-    let desk = try await workspace([.fixture()]).ideaDesk
+    let desk = try await window([.fixture()]).ideaDesk
     try fake.answer("deleteOpinion", with: Idea.fixture())
     try fake.answer("putOpinion", with: Idea.fixture())
     await desk.toggle(opinion(1, dropped: false), on: "a")
@@ -59,10 +59,10 @@ struct IdeaDeskTests {
 
   @Test
   func `컨펌하면 같은 id의 요청으로 가는 길을 알려요`() async throws {
-    let workspace = try await workspace([.fixture()])
+    let window = try await window([.fixture()])
     try fake.answer("postConfirmation", status: 201, with: Idea.fixture())
-    await workspace.ideaDesk.confirm(.fixture())
-    #expect(workspace.toaster.toast?.spot == Spot(page: .requests, item: "a"))
+    await window.ideaDesk.confirm(.fixture())
+    #expect(window.toaster.toast?.spot == Spot(page: .requests, item: "a"))
   }
 
   @Test
@@ -71,20 +71,20 @@ struct IdeaDeskTests {
       .init(kind: .init(value1: .confirm), blocked: "참여자가 1명 더 있어야 컨펌할 수 있어요."),
       .init(kind: .init(value1: .join)),
     ])
-    let workspace = try await workspace([idea])
-    workspace.go(to: .ideas)
-    #expect(workspace.ideaCommands.map(\.id) == ["idea a"])
-    workspace.open("a", on: .ideas)
-    #expect(workspace.ideaCommands.map(\.id) == ["join", "idea a"])
+    let window = try await window([idea])
+    window.go(to: .ideas)
+    #expect(window.ideaCommands.map(\.id) == ["idea a"])
+    window.open("a", on: .ideas)
+    #expect(window.ideaCommands.map(\.id) == ["join", "idea a"])
   }
 
   @Test
   func `고치던 글은 아이디어마다 남고, 저장해야 사라져요`() async throws {
-    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
-    let desk = workspace.ideaDesk
+    let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
+    let desk = window.ideaDesk
     let draft = Draft(label: "기록", body: "달력으로 보고 싶어요.")
     desk.edits["a"] = draft
-    workspace.open("b", on: .ideas)
+    window.open("b", on: .ideas)
     try fake.refuse("putIdea", status: 409, because: "이미 컨펌했어요.")
     await desk.saveEdit(of: "a")
     #expect(desk.edits == ["a": draft])
@@ -96,15 +96,15 @@ struct IdeaDeskTests {
 
   @Test
   func `지우면 목록으로 돌아가지만, 지우는 동안 다른 곳으로 갔으면 그 자리에 둬요`() async throws {
-    let workspace = try await workspace([.fixture(id: "a"), .fixture(id: "b")])
+    let window = try await window([.fixture(id: "a"), .fixture(id: "b")])
     try fake.answer("deleteIdea", status: 204, with: "")
-    workspace.open("a", on: .ideas)
-    await workspace.ideaDesk.remove(.fixture(id: "a"), from: workspace)
-    #expect(workspace.trail.current == Spot(page: .ideas))
-    workspace.open("b", on: .ideas)
-    fake.whileAnswering("deleteIdea") { await workspace.go(to: .map) }
-    await workspace.ideaDesk.remove(.fixture(id: "b"), from: workspace)
-    #expect(workspace.trail.current == Spot(page: .map))
-    #expect(workspace.ideas.value?.isEmpty == true)
+    window.open("a", on: .ideas)
+    await window.ideaDesk.remove(.fixture(id: "a"), from: window)
+    #expect(window.trail.current == Spot(page: .ideas))
+    window.open("b", on: .ideas)
+    fake.whileAnswering("deleteIdea") { await window.go(to: .map) }
+    await window.ideaDesk.remove(.fixture(id: "b"), from: window)
+    #expect(window.trail.current == Spot(page: .map))
+    #expect(window.ideas.value?.isEmpty == true)
   }
 }
