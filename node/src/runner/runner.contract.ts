@@ -1,0 +1,96 @@
+import type { AgentId } from '../features/agent/entities/agent.entity.js';
+import type { EventMetrics } from '../features/event-metric/interfaces/metric-source.interface.js';
+import type { IdeaSource } from '../features/idea/interfaces/idea-writer.interface.js';
+import type { RemoteFlagState } from '../features/remote-flag/interfaces/flag-source.interface.js';
+import type { BuildStep } from '../features/request-build/entities/request-build.entity.js';
+import type { AppWorkspace } from '../features/request-build/interfaces/app-workspace.interface.js';
+import type { BuildTurn } from '../features/request-build/interfaces/build-agent.interface.js';
+import type { ChatTurn } from '../features/request-chat/interfaces/chat-agent.interface.js';
+import type { PrdSource } from '../features/request-prd/interfaces/prd-writer.interface.js';
+import type { Prd } from '../features/request-prd/entities/request-prd.entity.js';
+
+/** 묻는 것과, 하는 동안 알리는 것과, 답이에요. 모두 JSON으로 보낼 수 있어야 해요. */
+interface Exchange<Ask, Answer, Told = never> {
+  ask: Ask;
+  told: Told;
+  answer: Answer;
+}
+
+type Workspace<Method extends keyof AppWorkspace, Rest = unknown> = Exchange<
+  { request: string } & Rest,
+  Awaited<ReturnType<AppWorkspace[Method]>>
+>;
+
+/**
+ * 서버가 프로젝트를 맡은 Mac에 시킬 수 있는 일의 전부예요.
+ *
+ * 명령, 경로, git 주소를 받는 일은 두지 않아요. 서버를 빼앗겨도 시킬 수 있는 일이 여기에서 늘어나지 않아야 해요.
+ */
+export interface Calls {
+  /** 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 `null`이에요. */
+  'agent.blocked': Exchange<{ agent: AgentId }, string | null>;
+  /** `schema`에 맞는지는 서버가 다시 봐요. */
+  'idea.write': Exchange<{ agent: AgentId; source: IdeaSource; schema: object }, unknown>;
+  'prd.write': Exchange<{ agent: AgentId; source: PrdSource; schema: object }, unknown>;
+  /** 알릴 때마다 지금까지 쓴 것을 처음부터 모두 보내요. */
+  'chat.reply': Exchange<{ agent: AgentId; turn: ChatTurn }, { text: string; session: string }, string>;
+  /** `outcome`이 `schema`에 맞는지는 서버가 다시 봐요. */
+  'build.build': Exchange<
+    { agent: AgentId; turn: BuildTurn; schema: object },
+    { outcome: unknown; session: string },
+    Omit<BuildStep, 'at'>
+  >;
+  'workspace.open': Workspace<'open', { prd: Prd; agent: AgentId }>;
+  'workspace.restore': Workspace<'restore'>;
+  'workspace.commit': Exchange<{ request: string; message: string }, null>;
+  'workspace.check': Workspace<'check'>;
+  'workspace.unseen': Workspace<'unseen', { rules: string[] }>;
+  'workspace.made': Workspace<'made', { rules: string[] }>;
+  'workspace.map': Workspace<'map'>;
+  'workspace.merge': Workspace<'merge', { checked: string }>;
+  /** 원격을 잇지 않았으면 `null`이에요. */
+  'flags.read': Exchange<Record<string, never>, Record<string, RemoteFlagState> | null>;
+  'metrics.read': Exchange<{ keys: string[] }, EventMetrics | null>;
+}
+
+export type CallKind = keyof Calls;
+
+export interface Call<Kind extends CallKind = CallKind> {
+  id: string;
+  project: string;
+  kind: Kind;
+  ask: Calls[Kind]['ask'];
+}
+
+/** Mac이 할 일이 있는지 물으면서 알리는 것이에요. */
+export interface TurnReport {
+  /** 이 Mac이 맡은 프로젝트예요. `copies`는 사본이 남아 있는 요청의 id예요. */
+  projects: { id: string; problem?: string; copies: string[] }[];
+  /** 하고 있거나, 했지만 서버가 답을 받았는지 모르는 일이에요. */
+  holding: string[];
+}
+
+export interface Turn {
+  /** 이미 하고 있는 일이 다시 와도 돼요. */
+  start: Call[];
+  stop: string[];
+  /** 지울 사본이에요. */
+  drop: { project: string; request: string }[];
+}
+
+/** 받았으면 204로, 서버가 모르는 일이면 410으로 답해요. 같은 것이 다시 와도 받아요. */
+export interface CallReport {
+  /** `told`의 첫 번째가 이 일에서 몇 번째로 알리는 것인지예요. 0부터 세요. */
+  from: number;
+  told: unknown[];
+  end?: { answer: unknown } | { problem: string };
+}
+
+/** 일마다 맡은 곳이에요. 빠뜨리면 컴파일되지 않아요. */
+export type Handlers = {
+  [Kind in CallKind]: (
+    ask: Calls[Kind]['ask'],
+    onTold: (told: Calls[Kind]['told']) => void,
+    signal: AbortSignal,
+  ) => Promise<Calls[Kind]['answer']>;
+};

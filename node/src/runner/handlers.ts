@@ -1,0 +1,105 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { claudeAgent } from '../infrastructure/claude/claude.agent.js';
+import { codexAgent } from '../infrastructure/codex/codex.agent.js';
+import { ChosenFlagSource, ChosenMetricSource } from '../infrastructure/remote/chosen-remote.source.js';
+import { GitAppWorkspace } from '../infrastructure/workspace/git-app-workspace.js';
+import { miseEnv } from '../infrastructure/workspace/mise-env.js';
+import type { Env } from '../infrastructure/workspace/mise-env.js';
+import { refreshReadingCopy } from '../infrastructure/workspace/reading-copy.js';
+import { isRequest } from './checks.js';
+import type { Handlers } from './runner.contract.js';
+
+/** 사본마다 마지막으로 맡은 일이에요. 폴더를 다시 이어도 앞의 일이 꺼지기 전에 같은 사본을 만지지 않게 함께 봐요. */
+const last = new Map<string, Promise<void>>();
+
+/** 같은 사본에서 하는 일은 앞의 것을 마친 뒤에 하나씩 해요. */
+function inOrder<Answer>(copy: string, work: () => Promise<Answer>): Promise<Answer> {
+  const done = (last.get(copy) ?? Promise.resolve()).then(work);
+  const settled = done.then(
+    () => {},
+    () => {},
+  );
+  last.set(copy, settled);
+  return done;
+}
+
+/** 이 Mac에 이은 폴더 하나예요. */
+export class LinkedApp {
+  readonly handlers: Handlers;
+  private readonly workspace: GitAppWorkspace;
+  /** 지우고 있거나 지우지 못한 사본이에요. */
+  private readonly dropped = new Set<string>();
+
+  /** `copies`는 이 앱의 사본을 모아 두는 폴더예요. */
+  constructor(
+    readonly folder: string,
+    private readonly copies: string,
+  ) {
+    const workspace = new GitAppWorkspace(folder, copies);
+    this.workspace = workspace;
+    this.handlers = handlersIn(folder, copies, workspace);
+  }
+
+  /** 사본이 남아 있는 요청이에요. 지우지 못한 것까지 알리면 서버가 쉬지 않고 다시 지우라고 해요. */
+  requests(): string[] {
+    if (!existsSync(this.copies)) return [];
+    return readdirSync(this.copies).filter((name) => isRequest(name) && !this.dropped.has(name));
+  }
+
+  async drop(request: string): Promise<void> {
+    this.dropped.add(request);
+    try {
+      await inOrder(join(this.copies, request), () => this.workspace.discard(request));
+      this.dropped.delete(request);
+    } catch (error) {
+      console.error(`사본을 지우지 못했어요: ${join(this.copies, request)}\n${(error as Error).message}`);
+    }
+  }
+}
+
+function handlersIn(folder: string, copies: string, workspace: GitAppWorkspace): Handlers {
+  const reading = join(copies, 'main');
+  const folders = { app: folder, reading, copies };
+  const agents = { claude: claudeAgent(folders), codex: codexAgent(folders) };
+  const env = (): Promise<Env> => miseEnv(folder);
+  const inCopy = <Answer>(request: string, work: () => Promise<Answer>): Promise<Answer> =>
+    inOrder(join(copies, request), work);
+  const refresh = (signal: AbortSignal): Promise<void> =>
+    inOrder(reading, () => refreshReadingCopy(folder, reading, signal));
+  return {
+    'agent.blocked': async ({ agent }) => (await agents[agent].blocked()) ?? null,
+    'idea.write': async ({ agent, source, schema }, _, signal) => {
+      await refresh(signal);
+      return agents[agent].idea.write(source, schema, signal);
+    },
+    'prd.write': async ({ agent, source, schema }, _, signal) => {
+      await refresh(signal);
+      return agents[agent].prd.write(source, schema, signal);
+    },
+    'chat.reply': async ({ agent, turn }, onTold, signal) => {
+      await refresh(signal);
+      return agents[agent].chat.reply(turn, onTold, signal);
+    },
+    'build.build': ({ agent, turn, schema }, onTold, signal) =>
+      inCopy(turn.request, () => agents[agent].build.build(turn, schema, onTold, signal)),
+    'workspace.open': ({ request, prd, agent }, _, signal) =>
+      inCopy(request, () => workspace.open(request, prd, agent, signal)),
+    'workspace.restore': ({ request }, _, signal) =>
+      inCopy(request, () => workspace.restore(request, signal)),
+    'workspace.commit': async ({ request, message }, _, signal) => {
+      await inCopy(request, () => workspace.commit(request, message, signal));
+      return null;
+    },
+    'workspace.check': ({ request }, _, signal) => inCopy(request, () => workspace.check(request, signal)),
+    'workspace.unseen': ({ request, rules }, _, signal) =>
+      inCopy(request, () => workspace.unseen(request, rules, signal)),
+    'workspace.made': ({ request, rules }, _, signal) =>
+      inCopy(request, () => workspace.made(request, rules, signal)),
+    'workspace.map': ({ request }, _, signal) => inCopy(request, () => workspace.map(request, signal)),
+    'workspace.merge': ({ request, checked }, _, signal) =>
+      inCopy(request, () => workspace.merge(request, checked, signal)),
+    'flags.read': async () => (await new ChosenFlagSource(env).read()) ?? null,
+    'metrics.read': async ({ keys }) => (await new ChosenMetricSource(env).read(keys)) ?? null,
+  };
+}

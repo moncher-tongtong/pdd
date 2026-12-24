@@ -1,7 +1,7 @@
 import { ChatAgent } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import { CHAT_ROLE, chatPrompt } from '../agent/chat.prompt.js';
-import { ANSWER_MS } from '../agent/limits.js';
+import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
 import { codexCommand, confined, MISSING, OWN_TOOLS_ONLY, PROFILE, UNFINISHED } from './codex.command.js';
@@ -38,8 +38,7 @@ export class CodexChatAgent extends ChatAgent {
     onText: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ text: string; session: string }> {
-    const ended = AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]);
-    const child = spawnGroup(codexCommand(), ['app-server', ...OWN_TOOLS_ONLY], this.app, ended);
+    const child = spawnGroup(codexCommand(), ['app-server', ...OWN_TOOLS_ONLY], this.app, answering(signal));
     const send = (message: object): void => void child.stdin.write(`${JSON.stringify(message)}\n`);
     const ask = (method: string, params: object): void => send({ id: method, method, params });
     const heard: { session: string; text: string; done: boolean; problem?: string; writing?: string } = {

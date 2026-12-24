@@ -9,7 +9,7 @@ export class ClaudeIdeaWriter extends IdeaWriter {
     super();
   }
 
-  async write(source: IdeaSource, schema: object): Promise<unknown> {
+  async write(source: IdeaSource, schema: object, signal?: AbortSignal): Promise<unknown> {
     const options = [
       '--tools',
       '',
@@ -18,7 +18,7 @@ export class ClaudeIdeaWriter extends IdeaWriter {
       '--json-schema',
       JSON.stringify(schema),
     ];
-    const { structured_output } = await runClaude(this.app, options, ideaPrompt(source));
+    const { structured_output } = await runClaude(this.app, options, ideaPrompt(source), undefined, signal);
     return structured_output;
   }
 }

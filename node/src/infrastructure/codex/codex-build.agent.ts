@@ -11,7 +11,7 @@ import { confined, PROFILE } from './codex.command.js';
 import { runCodex } from './codex.process.js';
 import type { CodexItem } from './codex.process.js';
 
-/** Claude Code처럼 플러그인을 사본에 깔 수 없어서, 서버와 함께 나가는 스킬의 글을 바로 읽게 해요. */
+/** Claude Code처럼 플러그인을 사본에 깔 수 없어서, PDD와 함께 나가는 스킬의 글을 바로 읽게 해요. */
 const SKILLS = join(import.meta.dirname, '..', 'skills');
 
 const WAYS = [

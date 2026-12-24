@@ -3,8 +3,8 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Writable } from 'node:stream';
 
 /**
- * 따로 묶은 것은 서버가 꺼져도 저절로 꺼지지 않아요. 서버가 어떻게 꺼지든 입력이 닫히니, 그때 마지막으로 들은 묶음을 모두
- * 끊어요.
+ * 따로 묶은 것은 띄운 프로그램이 꺼져도 저절로 꺼지지 않아요. 그 프로그램이 어떻게 꺼지든 입력이 닫히니, 그때 마지막으로
+ * 들은 묶음을 모두 끊어요.
  */
 const GUARD = `while read -r now; do living=$now; done
 for pid in $living; do kill -s TERM -- "-$pid"; done`;

@@ -1,5 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import { ANSWER_MS } from '../agent/limits.js';
+import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
 
@@ -41,8 +41,7 @@ export function runClaude(
   onStream: (event: StreamEvent) => void = () => {},
   signal?: AbortSignal,
 ): Promise<ClaudeResult> {
-  const ended = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ANSWER_MS)]);
-  const child = spawnGroup('claude', [...COMMON, ...READ_ONLY, ...options], app, ended);
+  const child = spawnGroup('claude', [...COMMON, ...READ_ONLY, ...options], app, answering(signal));
   return talkTo(child, prompt, (said) => {
     if (said.type === 'stream_event') onStream(said.event);
   });

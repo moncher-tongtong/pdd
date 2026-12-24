@@ -1,0 +1,91 @@
+import { AGENTS } from '../features/agent/constants/agent.constant.js';
+import { shapeErrors } from '../utils/shape.util.js';
+import type { Call, CallKind, Calls } from './runner.contract.js';
+
+type Check = (value: unknown) => boolean;
+
+/** 칸마다 하나씩 있어야 해요. 새 칸을 검사하지 않고 쓰면 컴파일되지 않아요. */
+type Checks<Shape> = { [Field in keyof Shape]-?: Check };
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText: Check = (value) => typeof value === 'string';
+const areTexts: Check = (value) => Array.isArray(value) && value.every(isText);
+const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);
+const like =
+  (shape: RegExp): Check =>
+  (value) =>
+    typeof value === 'string' && shape.test(value);
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || check(value);
+const shaped =
+  <Shape = never>(checks: Checks<NoInfer<Shape>>): Check =>
+  (value) =>
+    isObject(value) && Object.entries<Check>(checks).every(([field, check]) => check(value[field]));
+
+/** 요청의 id예요. 사본의 폴더와 브랜치의 이름이 돼요. */
+export const isRequest = like(/^[0-9a-f]{8}$/);
+/** 사본을 모아 두는 폴더의 이름이 돼요. */
+export const isProject = like(/^[0-9a-f-]{8,36}$/);
+const isCommit = like(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
+const isSession = like(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+/** 이미지 파일의 이름이 돼요. */
+const areRules: Check = (value) =>
+  !shapeErrors({ rules: value }, { ask: { rules: { type: 'ids', low: 0 } } }, 'ask', '$').length;
+
+/**
+ * 서버가 준 것 가운데 명령의 인자나 경로가 되는 것은 모양까지 봐요. 나머지는 에이전트에게 글로 건네거나 파일에 적기만 해요.
+ *
+ * `git diff --output=<파일>`은 파일을 쓰고 `claude --resume`은 빈 값도 받아서, 옵션처럼 생긴 값이 섞이면 시키지 않은 일을 해요.
+ */
+const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
+  'agent.blocked': { agent: isAgent },
+  'idea.write': { agent: isAgent, source: isObject, schema: isObject },
+  'prd.write': { agent: isAgent, source: isObject, schema: isObject },
+  'chat.reply': {
+    agent: isAgent,
+    turn: shaped<Calls['chat.reply']['ask']['turn']>({
+      request: isObject,
+      messages: Array.isArray,
+      session: optional(isSession),
+      prd: optional(isObject),
+      left: areTexts,
+      policies: Array.isArray,
+    }),
+  },
+  'build.build': {
+    agent: isAgent,
+    turn: shaped<Calls['build.build']['ask']['turn']>({
+      request: isRequest,
+      prd: isObject,
+      policies: Array.isArray,
+      rework: optional(
+        shaped<NonNullable<Calls['build.build']['ask']['turn']['rework']>>({
+          session: optional(isSession),
+          problem: isText,
+        }),
+      ),
+    }),
+    schema: isObject,
+  },
+  'workspace.open': { request: isRequest, prd: isObject, agent: isAgent },
+  'workspace.restore': { request: isRequest },
+  'workspace.commit': { request: isRequest, message: isText },
+  'workspace.check': { request: isRequest },
+  'workspace.unseen': { request: isRequest, rules: areRules },
+  'workspace.made': { request: isRequest, rules: areRules },
+  'workspace.map': { request: isRequest },
+  'workspace.merge': { request: isRequest, checked: isCommit },
+  'flags.read': {},
+  'metrics.read': { keys: areTexts },
+};
+
+/** 시킨 일을 하지 않을 까닭이에요. */
+export function refusal({ kind, ask }: Call): string | undefined {
+  if (!Object.hasOwn(CHECKS, kind)) return `이 Mac의 PDD가 모르는 일이에요. PDD를 새로 받아요: ${kind}`;
+  const asked: Record<string, unknown> = isObject(ask) ? ask : {};
+  const wrong = Object.entries<Check>(CHECKS[kind]).find(([field, check]) => !check(asked[field]));
+  return wrong && `서버가 시킨 일의 모양이 약속과 달라서 하지 않았어요: ${kind}의 ${wrong[0]}`;
+}

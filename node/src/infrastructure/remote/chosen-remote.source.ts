@@ -27,7 +27,7 @@ export const metricSourceIn = (env: Env): MetricSource =>
     ? new GoogleAnalyticsSource(auth(env), env.GA4_PROPERTY_ID)
     : new HttpMetricSource(env.PDD_METRICS_URL);
 
-/** 읽을 때마다 환경 변수를 다시 봐서, 원격을 바꿔 적어도 서버를 다시 띄우지 않아요. */
+/** 읽을 때마다 환경 변수를 다시 봐서, 원격을 바꿔 적어도 다시 띄우지 않아요. */
 export class ChosenFlagSource extends FlagSource {
   constructor(private readonly env: () => Promise<Env>) {
     super();

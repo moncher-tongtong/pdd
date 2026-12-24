@@ -11,10 +11,10 @@ import { copiesIn } from '../workspace/workspace.module.js';
     {
       provide: Agents,
       inject: [Place],
-      useFactory: (place: Place): Agents => ({
-        claude: claudeAgent(place.folder, copiesIn(place)),
-        codex: codexAgent(place.folder, copiesIn(place)),
-      }),
+      useFactory: (place: Place): Agents => {
+        const folders = { app: place.folder, reading: place.folder, copies: copiesIn(place) };
+        return { claude: claudeAgent(folders), codex: codexAgent(folders) };
+      },
     },
   ],
   exports: [Agents],
