@@ -16,6 +16,11 @@ enum Page: CaseIterable {
     (.map, "5"),
   ]
 
+  /// 프로젝트마다 따로 있는 화면인지예요.
+  var isInProject: Bool {
+    self != .decisions && self != .settings
+  }
+
   var title: String {
     switch self {
     case .decisions: "결정할 일"

@@ -1,15 +1,15 @@
+import PDDServerApi
 import SwiftUI
 
 /// 새 아이디어나 작업을 적어서 올려요. 닫아도 적던 글이 남아요. 올리는 동안에는 닫지 못해서, 올리지 못한 까닭을 놓치지 않아요.
 struct ComposeSheet: View {
   let composing: Composing
   let window: WindowDesk
-  let project: ProjectDesk
   @Environment(\.dismiss) private var dismiss
   @Narrow private var isNarrow
 
   var body: some View {
-    @Bindable var composer = project.composer
+    @Bindable var composer = window.composer
     let isBusy = composer.errand.running != nil
     SheetForm(width: 750, isDivided: true) {
       HStack(spacing: 6) {
@@ -35,6 +35,9 @@ struct ComposeSheet: View {
       if isNarrow {
         guide
       }
+      if window.workspace.showsProjects {
+        ComposedProject(window: window).disabled(isBusy)
+      }
       DraftFields(draft: $composer.draft, kind: composing.kind).disabled(isBusy)
     } actions: {
       HStack {
@@ -46,7 +49,7 @@ struct ComposeSheet: View {
       }
     }
     .interactiveDismissDisabled(isBusy)
-    .onAppear { composer.open(at: composing.place) }
+    .onAppear { composer.open(in: window.project, at: composing.place) }
   }
 
   private var guide: some View {
@@ -54,16 +57,17 @@ struct ComposeSheet: View {
   }
 
   private func submit() async {
+    let composer = window.composer
     switch composing.kind {
     case .idea:
-      if await project.composer.propose() {
+      if await composer.propose() {
         dismiss()
       }
 
     case .work:
-      if let id = await project.composer.start() {
+      if let id = await composer.start() {
         dismiss()
-        window.openChat(of: id)
+        window.openChat(of: id, in: composer.project.live.project)
       }
     }
   }

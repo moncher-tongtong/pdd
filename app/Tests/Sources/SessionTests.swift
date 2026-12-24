@@ -41,9 +41,8 @@ struct SessionTests {
     await session.enter()
     #expect(session.visit?.state.value1 == .signedIn)
     try answer(.signedOut, to: "getSession")
-    try fake.refuse("getTasks", status: 401, because: "로그인해야 해요.")
-    let queue = DecisionQueue(client: session.server.client(of: FakeServer.project))
-    await queue.refresh()
+    try fake.refuse("getIdeas", status: 401, because: "로그인해야 해요.")
+    await ProjectDesk(FakeServer.project, of: session, toaster: Toaster()).ideas.refresh()
     await wait { session.visit?.state.value1 == .signedOut }
   }
 

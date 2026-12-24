@@ -2,10 +2,6 @@
 
 extension ProjectDesk {
   convenience init(_ fake: FakeServer, toaster: Toaster = Toaster()) {
-    self.init(
-      client: fake.client,
-      live: ProjectLive(live: Live(server: fake.server), project: FakeServer.project),
-      toaster: toaster,
-    )
+    self.init(FakeServer.project, of: Session(server: fake.server), toaster: toaster)
   }
 }

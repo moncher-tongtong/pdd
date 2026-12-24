@@ -9,8 +9,8 @@ struct DecisionQueueTests {
   private let fake: FakeServer = .init()
 
   private func queue() async throws -> DecisionQueue {
-    try fake.answer("getTasks", with: [Task.fixture()])
-    let queue = DecisionQueue(client: fake.client)
+    try fake.answer(tasks: [Task.fixture()])
+    let queue = DecisionQueue(fake.server)
     await queue.refresh()
     return queue
   }
@@ -28,7 +28,7 @@ struct DecisionQueueTests {
   func `결정을 보내기 전에 요청한 목록이 늦게 와도 끝난 결정이 되살아나지 않아요`() async throws {
     let queue = try await queue()
     try fake.answer("postVote", status: 201, with: Task.fixture(state: .approved))
-    fake.whileAnswering("getTasks") { await queue.send(.approve, to: "a") }
+    fake.whileAnswering("getWorkspaceTasks") { await queue.send(.approve, to: "a") }
     await queue.refresh()
     #expect(queue.decisions?.map(\.state) == [.approved])
   }

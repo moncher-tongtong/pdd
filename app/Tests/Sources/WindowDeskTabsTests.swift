@@ -9,7 +9,7 @@ struct WindowDeskTabsTests {
   private let fake: FakeServer = .init()
 
   private func window(_ tasks: [Task] = []) async throws -> WindowDesk {
-    try fake.answer("getTasks", with: tasks)
+    try fake.answer(tasks: tasks)
     let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     window.desk.selectFirstIfNeeded()
@@ -124,7 +124,7 @@ struct WindowDeskTabsTests {
     window.arrange(.tabs)
     window.open("b", on: .decisions)
     for tasks in [[other], [other, Task.fixture(id: "c")]] {
-      try fake.answer("getTasks", with: tasks)
+      try fake.answer(tasks: tasks)
       await window.desk.queue.refresh()
       window.selectFirstDecision()
       window.followOpenDecision()

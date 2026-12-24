@@ -1,3 +1,4 @@
+import PDDServerApi
 import SwiftUI
 
 /// 화면 하나와 그 위로 밀려 들어온 것이에요. 둘 다 `WindowDesk`의 자리에서 나와요.
@@ -7,6 +8,11 @@ struct SpotStack<Tools: ToolbarContent>: View {
   let window: WindowDesk
   /// 맨 아래 화면의 도구 막대에 더 놓는 것이에요.
   @ContentBuilder let tools: Tools
+
+  /// 프로젝트를 오가는 사람에게만 어느 프로젝트인지 알려요.
+  private var projectName: String? {
+    window.workspace.showsProjects ? window.projectName : nil
+  }
 
   var body: some View {
     NavigationStack(
@@ -24,10 +30,22 @@ struct SpotStack<Tools: ToolbarContent>: View {
     PageView(spot: spot, session: session, window: window)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaBar(edge: .top, spacing: 0) {
-        ConnectionNotice(status: session.live.status)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 12)
+        // 기능 탭은 제목 자리에 보기를 고르는 칸이 있어요.
+        SpotBar(projectName: tab == .features ? projectName : nil, status: session.live.status)
       }
+      .modifier(Subtitle(text: spot.page.isInProject && tab != .features ? projectName : nil))
       .background(Theme.surface)
+  }
+}
+
+private struct Subtitle: ViewModifier {
+  let text: String?
+
+  func body(content: Content) -> some View {
+    if let text {
+      content.navigationSubtitle(text)
+    } else {
+      content
+    }
   }
 }

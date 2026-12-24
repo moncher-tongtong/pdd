@@ -32,10 +32,9 @@ struct ProductRows: View {
             RowCount(count: product.featureCount)
           }
         }
-        .buttonStyle(.quietRow(isSelected: window.trail.current == Spot(
-          page: .features,
-          item: product.id,
-        )))
+        .buttonStyle(.quietRow(
+          isSelected: window.trail.current == project.spot(.features, product.id)
+        ))
         .padding(.leading, 16)
       }
     }

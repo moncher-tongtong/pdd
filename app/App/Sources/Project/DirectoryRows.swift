@@ -32,15 +32,18 @@ struct DirectoryRows: View {
           )
         }
         if workspace.open > 0 {
-          row("프로젝트 둘러보기", symbol: "square.grid.2x2") { browsed = workspace }
+          EntryRow(title: "프로젝트 둘러보기", symbol: "square.grid.2x2") { browsed = workspace }
         }
       }
       if directory.workspaces.isEmpty {
         nothing(Self.uninvited)
       }
       if let name = session.visit?.name {
-        row("초대 코드 넣기", symbol: "ticket") { isEnteringCode = true }
-        row("\(name) 계정에서 로그아웃", symbol: "rectangle.portrait.and.arrow.right") {
+        EntryRow(title: "초대 코드 넣기", symbol: "ticket") { isEnteringCode = true }
+        EntryRow(
+          title: "\(name) 계정에서 로그아웃",
+          symbol: "rectangle.portrait.and.arrow.right",
+        ) {
           Task { await session.signOut() }
         }
         RefusalLabel(reason: session.errand.refusal(of: .signOut)).padding(.horizontal, 8)
@@ -56,21 +59,5 @@ struct DirectoryRows: View {
       .foregroundStyle(.secondary)
       .padding(.horizontal, 8)
       .padding(.vertical, 6)
-  }
-
-  private func row(
-    _ title: String,
-    symbol: String,
-    action: @escaping () -> Void,
-  ) -> some View {
-    Button(action: action) {
-      HStack(spacing: 10) {
-        Image(systemName: symbol).glyphColumn(width: 18).accessibilityHidden(true)
-        Text(title)
-      }
-      .foregroundStyle(.secondary)
-      .padding(.vertical, 3)
-    }
-    .buttonStyle(.quietRow(isSelected: false))
   }
 }

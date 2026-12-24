@@ -10,7 +10,7 @@ struct WindowDeskTests {
     requests: [Request] = [],
   ) async throws -> WindowDesk {
     let fake = FakeServer()
-    try fake.answer("getTasks", with: tasks)
+    try fake.answer(tasks: tasks)
     try fake.answer("getIdeas", with: [IdeaGroup.fixture(ideas)])
     try fake.answer("getStatuses", with: [RequestGroup.fixture(requests)])
     let window = WindowDesk(fake)
@@ -22,7 +22,7 @@ struct WindowDeskTests {
   }
 
   private func ids(_ window: WindowDesk, matching text: String) -> [String] {
-    window.commands(matching: text).flatMap(\.items).map(\.id)
+    window.commands(matching: text, workspaces: []).flatMap(\.items).map(\.id)
   }
 
   @Test

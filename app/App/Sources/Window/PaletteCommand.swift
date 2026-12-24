@@ -5,6 +5,8 @@ struct PaletteCommand: Identifiable {
     case now
     case create
     case go
+    case projects
+    case workspaces
     case decisions
     case ideas
     case requests
@@ -42,6 +44,8 @@ extension PaletteCommand.Section {
     case .now: "지금 할 수 있는 일"
     case .create: "만들기"
     case .go: "이동"
+    case .projects: "프로젝트"
+    case .workspaces: "워크스페이스"
     case .decisions: Page.decisions.title
     case .ideas: Page.ideas.title
     case .requests: Page.requests.title
@@ -58,6 +62,8 @@ extension PaletteCommand.Section {
     case .now: 0
     case .create,
          .go,
+         .projects,
+         .workspaces,
          .decisions,
          .ideas,
          .requests,
@@ -73,7 +79,9 @@ extension PaletteCommand.Section {
     switch self {
     case .now,
          .create,
-         .go: true
+         .go,
+         .projects,
+         .workspaces: true
     case .decisions,
          .ideas,
          .requests,

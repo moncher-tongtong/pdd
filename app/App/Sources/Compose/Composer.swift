@@ -1,32 +1,32 @@
 import Observation
 import PDDApi
 
-/// 만들기 창에 적은 글을 들고 있다가 올려요. 아이디어와 작업이 같은 글을 써서, 둘 사이를 바꾸거나 창을 닫아도 남아 있어요.
+/// 만들기 창에 적은 글을 들고 있다가 올려요. 아이디어와 작업이 같은 글을 써서, 둘 사이를 바꾸거나 올릴 프로젝트를 바꾸거나 창을 닫아도 남아 있어요.
 @MainActor
 @Observable
 final class Composer {
   var draft: Draft = .init()
+  /// 글을 올릴 프로젝트예요. 기능 맵의 자리는 그 프로젝트의 것이라서, 바꾸면 비워요.
+  var project: ProjectDesk {
+    didSet {
+      if project !== oldValue {
+        draft.place = nil
+      }
+    }
+  }
+
   let errand: Errand<Composing.Kind> = .init()
 
-  @ObservationIgnored private let client: Client
-  @ObservationIgnored private let ideas: Feed<[IdeaGroup]>
-  @ObservationIgnored private let requests: Feed<[RequestGroup]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(
-    client: Client,
-    ideas: Feed<[IdeaGroup]>,
-    requests: Feed<[RequestGroup]>,
-    toaster: Toaster,
-  ) {
-    self.client = client
-    self.ideas = ideas
-    self.requests = requests
+  init(project: ProjectDesk, toaster: Toaster) {
+    self.project = project
     self.toaster = toaster
   }
 
   /// 새로 고른 자리가 없으면 적던 글에 붙은 자리를 지켜요. 적던 글이 없으면 앞서 고른 자리도 버려요.
-  func open(at place: MapPlace?) {
+  func open(in project: ProjectDesk, at place: MapPlace?) {
+    self.project = project
     if place != nil || draft.isBlank {
       draft.place = place
     }
@@ -43,10 +43,10 @@ final class Composer {
         figma: draft.figma,
         place: place.map { .init(value1: $0) },
       )
-      let idea = try await client.postIdea(body: .json(form)).created.body.json
-      await ideas.refresh()
+      let idea = try await project.client.postIdea(body: .json(form)).created.body.json
+      await project.ideas.refresh()
       draft = Draft()
-      toaster.show("아이디어를 올렸어요", detail: idea.label, at: Spot(page: .ideas, item: idea.id))
+      toaster.show("아이디어를 올렸어요", detail: idea.label, at: project.spot(.ideas, idea.id))
     }
   }
 
@@ -61,10 +61,10 @@ final class Composer {
         figma: draft.figma,
         place: place.map { .init(value1: $0) },
       )
-      let work = try await client.postDirectWork(body: .json(form)).created.body.json
+      let work = try await project.client.postDirectWork(body: .json(form)).created.body.json
       draft = Draft()
       // 바로 열 요청이 목록에 있어야 해서 알림을 기다리지 않아요.
-      await requests.refresh()
+      await project.requests.refresh()
       started = work.id
     }
     return started

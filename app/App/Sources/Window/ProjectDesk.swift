@@ -21,7 +21,6 @@ final class ProjectDesk {
   let map: MapDesk
   let ideaDesk: IdeaDesk
   let requestDesk: RequestDesk
-  let composer: Composer
   let ideas: Feed<[IdeaGroup]>
   let requests: Feed<[RequestGroup]>
   let plans: Feed<[PlacePlan]>
@@ -29,12 +28,15 @@ final class ProjectDesk {
   let team: Feed<Team>
   /// 화면마다 마지막으로 연 것이에요. 목록으로 돌아오면 거기부터 이어 봐요.
   var lastOpened: [Page: String] = [:]
+  /// 마지막으로 보던 자리예요. 다른 프로젝트에 다녀오면 거기부터 이어 봐요.
+  var lastSpot: Spot?
 
   @ObservationIgnored private var chats: [String: ChatDesk] = [:]
 
-  init(client: Client, live: ProjectLive, toaster: Toaster) {
+  init(_ id: String, of session: Session, toaster: Toaster) {
+    let client = session.server.client(of: id)
     self.client = client
-    self.live = live
+    live = ProjectLive(live: session.live, project: id)
     map = MapDesk(client: client)
     ideas = Feed([.idea, .prd, .task, .team]) { try await client.getIdeas().ok.body.json }
     requests = Feed([.request, .prd, .task, .build, .chat, .team]) {
@@ -47,9 +49,18 @@ final class ProjectDesk {
       try await client.getWorks().ok.body.json
     }
     team = Feed([.team]) { try await client.getTeam().ok.body.json }
-    ideaDesk = IdeaDesk(client: client, ideas: ideas, toaster: toaster)
+    ideaDesk = IdeaDesk(client: client, project: id, ideas: ideas, toaster: toaster)
     requestDesk = RequestDesk(client: client, requests: requests, toaster: toaster)
-    composer = Composer(client: client, ideas: ideas, requests: requests, toaster: toaster)
+  }
+
+  /// 이 프로젝트의 자리예요.
+  func spot(_ page: Page, _ item: String) -> Spot {
+    Spot(page: page, project: live.project, item: item)
+  }
+
+  func setPanels(open: Bool) {
+    requestDesk.panel.isOpen = open
+    ideaDesk.panel.isOpen = open
   }
 
   func request(_ id: String) -> Request? {

@@ -1,3 +1,4 @@
+import PDDServerApi
 import SwiftUI
 
 /// 한 자리의 화면이에요. 탭 배치에서는 여러 자리가 함께 떠 있어서 볼 자리를 받아요.
@@ -7,7 +8,24 @@ struct PageView: View {
   let window: WindowDesk
 
   var body: some View {
-    let project = window.project
+    let id = spot.project ?? window.current
+    Group {
+      if
+        spot.page.isInProject,
+        let shown = window.workspace.project(id),
+        let problem = shown.problem
+      {
+        ProjectTrouble(name: shown.name, problem: problem)
+      } else {
+        screen(of: window.project(id))
+      }
+    }
+    // 화면이 들고 있던 것과 지켜보던 것까지 그 프로젝트의 것으로 새로 시작해요.
+    .id(id)
+  }
+
+  @ContentBuilder
+  private func screen(of project: ProjectDesk) -> some View {
     switch spot.page {
     case .decisions: DecisionsScreen(window: window, project: project, opened: spot.item)
     case .ideas: IdeasScreen(window: window, project: project, opened: spot.item)

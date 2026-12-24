@@ -64,6 +64,7 @@ export class DirectoryService {
         {
           id: workspace.id,
           title: this.title(workspace),
+          showsProjects: mine.length > 1 || workspace.name !== undefined,
           projects: mine.map((project) => this.told(project, person)),
           open: known.filter(({ enters }) => enters).length,
           archived,

@@ -44,9 +44,16 @@ final class FakeServer: ClientTransport {
     Server(url: URL(filePath: "/"), transport: self, onSignedOut: onSignedOut)
   }
 
-  func answer(_ operation: String, status: Int = 200, with body: some Encodable) throws {
+  /// `id`를 주면 주소가 그 id로 끝날 때만 이 답을 내놓아요.
+  func answer(
+    _ operation: String,
+    of id: String? = nil,
+    status: Int = 200,
+    with body: some Encodable,
+  ) throws {
     let data = try JSONEncoder().encode(body)
-    state.withLock { $0.answers[operation] = .success(status: status, body: data) }
+    let key = [operation, id].compactMap(\.self).joined(separator: " ")
+    state.withLock { $0.answers[key] = .success(status: status, body: data) }
   }
 
   func refuse(_ operation: String, status: Int = 400, because message: some Encodable) throws {
@@ -76,6 +83,12 @@ final class FakeServer: ClientTransport {
     state.withLock { $0.received[operation]?.last?.baseURL }
   }
 
+  /// 마지막 요청의 주소에서 `?` 뒤에 붙은 것이에요.
+  func query(of operation: String) -> String? {
+    let path = state.withLock { $0.received[operation]?.last?.request.path }
+    return path.flatMap { URLComponents(string: $0)?.query }
+  }
+
   func receivedCount(of operation: String) -> Int {
     state.withLock { $0.received[operation]?.count ?? 0 }
   }
@@ -102,9 +115,10 @@ final class FakeServer: ClientTransport {
   ) async throws -> (HTTPResponse, HTTPBody?) {
     let form = try await Data(collecting: body ?? HTTPBody(), upTo: 1 << 20)
     let received = Received(request: request, baseURL: baseURL, form: form)
+    let id = request.path?.split(separator: "/").last ?? ""
     let answer = state.withLock {
       $0.received[operationID, default: []].append(received)
-      return $0.answers[operationID]
+      return $0.answers["\(operationID) \(id)"] ?? $0.answers[operationID]
     }
     if operationID == Operations.GetLive.id {
       return live()

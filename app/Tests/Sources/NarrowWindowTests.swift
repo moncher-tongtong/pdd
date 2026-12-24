@@ -87,7 +87,7 @@ struct NarrowWindowTests {
   init() async throws {
     UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "Always"])
     session = Session(server: fake.server)
-    window = WindowDesk(fake, live: session.live)
+    window = WindowDesk(fake, session: session)
     try answerLists()
     try answerRequest()
     try answerPeople()
@@ -108,7 +108,7 @@ struct NarrowWindowTests {
       suggestion: "주요 버튼만 바꿔요.",
     ))
     ask.prd = Self.prd.prd.map { .init(value1: $0.value1) }
-    try fake.answer("getTasks", with: [ask])
+    try fake.answer(tasks: [ask])
     try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(
       opinions: [.init(text: "달력처럼 보여 줘요.", id: 0, author: "하린", createdAt: 0, dropped: false)],
       actions: [.confirm, .opine, .leave].map { .init(kind: .init(value1: $0)) },
@@ -219,8 +219,8 @@ struct NarrowWindowTests {
   ) async throws -> (width: Double, cut: [String]) {
     let live = Task { await session.live.run() }
     defer { live.cancel() }
-    let notifier = Notifier(defaults: try #require(UserDefaults(suiteName: "NarrowWindowTests")))
-    let controller = NSHostingController(rootView: view.environment(notifier))
+    let defaults = try #require(UserDefaults(suiteName: "NarrowWindowTests"))
+    let controller = NSHostingController(rootView: view.appEnvironment(defaults))
     let window = NSWindow(contentViewController: controller)
     window.isReleasedWhenClosed = false
     window.setContentSize(CGSize(width: offered, height: 560))
@@ -302,6 +302,23 @@ struct NarrowWindowTests {
       let screen = view.environment(\.nearbyHost, OpenHost())
         .environment(\.horizontalSizeClass, .compact)
         .dynamicTypeSize(typeSize)
+      let width = try await measure(screen, offered: 375).width
+      #expect(width <= 375, "\(name)")
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)), arguments: [DynamicTypeSize.large, .accessibility5])
+  func `iPhone에서 이름이 긴 프로젝트를 오가도 화면이 옆으로 넘치지 않아요`(typeSize: DynamicTypeSize) async throws {
+    try fake.answer("getDirectory", with: Directory.crowded)
+    await session.directory.refresh()
+    let window = WindowDesk(fake, session: session, workspace: .crowded)
+    let screens: [(name: String, view: any View)] = [
+      ("프로젝트와 워크스페이스 고르기", PlacesSheet(session: session, window: window)),
+      ("제목 아래의 이름", SpotBar(projectName: window.projectName, status: session.live.status)),
+      ("만들기", ComposeSheet(composing: Composing(kind: .work), window: window)),
+    ]
+    for (name, view) in screens {
+      let screen = view.environment(\.horizontalSizeClass, .compact).dynamicTypeSize(typeSize)
       let width = try await measure(screen, offered: 375).width
       #expect(width <= 375, "\(name)")
     }

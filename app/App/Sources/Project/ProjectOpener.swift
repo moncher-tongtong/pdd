@@ -17,6 +17,25 @@ struct ProjectOpener: DynamicProperty {
     !supportsMultipleWindows
   }
 
+  /// 이 서버의 프로젝트를 열어요. 창이 보던 워크스페이스의 것이면 그 창에서 바로 가요.
+  func callAsFunction(_ project: String, from window: WindowDesk) {
+    if let server = opened.wrappedValue?.server {
+      self(WindowPlace(server: server, project: project), from: window)
+    }
+  }
+
+  func callAsFunction(_ place: WindowPlace, from window: WindowDesk) {
+    if
+      let project = place.project,
+      place.server == opened.wrappedValue?.server,
+      window.holds(project)
+    {
+      window.choose(project: project)
+    } else {
+      self(place)
+    }
+  }
+
   func callAsFunction(_ place: WindowPlace?) {
     if replacesWindow {
       opened.wrappedValue = place

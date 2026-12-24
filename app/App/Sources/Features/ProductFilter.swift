@@ -13,7 +13,7 @@ struct ProductFilter: View {
         Picker(
           "제품",
           selection: Binding { spot.item } set: {
-            window.go(to: Spot(page: .features, item: $0))
+            window.go(to: Spot(page: .features, project: project.live.project, item: $0))
           },
         ) {
           Text("모든 제품").tag(String?.none)

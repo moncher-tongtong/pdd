@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PDDApi
+import PDDServerApi
 import Testing
 @testable import PDD
 
@@ -18,11 +18,14 @@ struct NotifierTests {
   /// 내가 결정할 일이 이만큼 있는 창이에요.
   private func window(waiting count: Int) async throws -> WindowDesk {
     let fake = FakeServer()
-    let tasks = (0 ..< count).map { Components.Schemas.TaskDto.fixture(id: "\($0)") }
-    try fake.answer("getTasks", with: tasks)
+    try fake.answer(waiting: count)
     let window = WindowDesk(fake)
     await window.desk.queue.refresh()
     return window
+  }
+
+  private func watch(_ window: WindowDesk) -> NoticeWatch {
+    NoticeWatch(window, on: FakeServer().server)
   }
 
   private func wait(untilCount count: Int) async {
@@ -37,8 +40,8 @@ struct NotifierTests {
     let there = try await window(waiting: 1)
     var raised = [WindowPlace]()
     notifier.raise = { raised.append($0) }
-    async let _: Void = notifier.follow(NoticeWatch(here), in: shop)
-    async let _: Void = notifier.follow(NoticeWatch(there), in: other)
+    async let _: Void = notifier.follow(watch(here), in: shop)
+    async let _: Void = notifier.follow(watch(there), in: other)
     await wait(untilCount: 2)
     notifier.open(.init(place: shop, notice: .fixture(.prdStopped, of: "request")))
     #expect(here.trail.current == Spot(page: .requests, item: "request"))
@@ -54,8 +57,8 @@ struct NotifierTests {
     notifier.open(.init(place: shop, notice: .fixture(.answered, of: "request")))
     notifier.raise = { raised.append($0) }
     #expect(raised == [shop])
-    async let _: Void = notifier.follow(NoticeWatch(there), in: other)
-    async let _: Void = notifier.follow(NoticeWatch(here), in: shop)
+    async let _: Void = notifier.follow(watch(there), in: other)
+    async let _: Void = notifier.follow(watch(here), in: shop)
     await wait(untilCount: 2)
     #expect(here.trail.current == Spot(page: .requests, item: "request"))
     #expect(here.project.requestDesk.panel.isShowing(.chat))
@@ -67,21 +70,21 @@ struct NotifierTests {
     let first = try await window(waiting: 2)
     let second = try await window(waiting: 2)
     let third = try await window(waiting: 3)
-    async let _: Void = notifier.follow(NoticeWatch(first), in: shop)
-    async let _: Void = notifier.follow(NoticeWatch(second), in: shop)
-    async let _: Void = notifier.follow(NoticeWatch(third), in: other)
+    async let _: Void = notifier.follow(watch(first), in: shop)
+    async let _: Void = notifier.follow(watch(second), in: shop)
+    async let _: Void = notifier.follow(watch(third), in: other)
     await wait(untilCount: 5)
   }
 
   @Test
   func `같은 프로젝트를 두 창에서 열어도 한 번만 알리고, 앞 창에서 보고 있으면 알리지 않아요`() async throws {
-    let front = NoticeWatch(try await window(waiting: 1))
-    let behind = NoticeWatch(try await window(waiting: 1))
+    let front = watch(try await window(waiting: 1))
+    let behind = watch(try await window(waiting: 1))
     behind.window.go(to: .map)
     front.isFront = true
     async let _: Void = notifier.follow(front, in: shop)
     async let _: Void = notifier.follow(behind, in: shop)
-    async let _: Void = notifier.follow(NoticeWatch(window(waiting: 1)), in: other)
+    async let _: Void = notifier.follow(watch(window(waiting: 1)), in: other)
     await wait(untilCount: 2)
     #expect(!notifier.isNews(.init(place: shop, notice: .fixture(id: "seen"))))
     #expect(notifier.isNews(.init(place: other, notice: .fixture(id: "seen"))))

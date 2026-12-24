@@ -1,4 +1,4 @@
-/// 탭과 밀려 들어온 화면은 따로 들고 있지 않고 지나온 자리에서 나와요. 어디서 자리를 옮기든 탭과 화면이 함께 맞아요.
+/// 탭과 밀려 들어온 화면은 따로 들고 있지 않고 지나온 자리에서 나와요. 어디서 자리를 옮기든 탭과 화면이 함께 맞아요. 어느 탭이든 지금의 프로젝트를 보여 줘요.
 extension WindowDesk {
   /// 고른 탭이에요. 다른 탭으로 가면 그 탭에서 마지막으로 보던 자리를 봐요.
   var tab: WindowTab {
@@ -22,7 +22,7 @@ extension WindowDesk {
   }
 
   /// 찾기나 설정을 열어도 그 아래에 남아 있는 탭이에요.
-  private var lastTab: Page {
+  var lastTab: Page {
     for case .page(let page) in trail.latest.lazy.map({ WindowTab($0.page) })
       where page != .settings
     {
@@ -34,7 +34,7 @@ extension WindowDesk {
   /// 탭의 맨 아래에 깔린 화면이에요.
   func root(of tab: Page) -> Spot {
     let spot = spot(under: tab)
-    return spot.isPushed ? Spot(page: spot.page) : spot
+    return spot.isPushed ? Spot(page: spot.page, project: current) : spot
   }
 
   /// 탭 위로 밀려 들어온 화면이에요.
@@ -50,7 +50,14 @@ extension WindowDesk {
     }
   }
 
+  /// 그 프로젝트의 자리 가운데 이 탭에서 마지막으로 보던 자리예요.
+  func spot(under tab: Page, in project: String) -> Spot {
+    trail.latest.first {
+      WindowTab($0.page) == .page(tab) && ($0.project ?? project) == project
+    } ?? Spot(page: tab, project: project)
+  }
+
   private func spot(under tab: Page) -> Spot {
-    trail.latest.first { WindowTab($0.page) == .page(tab) } ?? Spot(page: tab)
+    spot(under: tab, in: current)
   }
 }

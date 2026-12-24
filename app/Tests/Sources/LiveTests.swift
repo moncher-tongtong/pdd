@@ -12,7 +12,7 @@ struct LiveTests {
   private func notices(_ topics: [String]) -> Feed<[String]> {
     let fake = fake
     return Feed(Set(topics.compactMap(Topic.init(rawValue:)))) {
-      try await fake.client.getTasks().ok.body.json.map(\.id)
+      try await fake.client.getTasks(query: .init(requestId: "request")).ok.body.json.map(\.id)
     }
   }
 

@@ -10,7 +10,8 @@ struct ToastView: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+      Image(systemName: toast.isWarning ? "exclamationmark.triangle" : "checkmark.circle.fill")
+        .foregroundStyle(toast.isWarning ? Theme.returned : Theme.accent)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 1) {
         Text(toast.title).fontWeight(.medium)
@@ -22,7 +23,7 @@ struct ToastView: View {
       .fixedSize(horizontal: !isNarrow, vertical: true)
       if let spot = toast.spot, let item = spot.item {
         Button("보기") {
-          window.open(item, on: spot.page)
+          window.open(item, on: spot.page, in: spot.project)
           window.toaster.dismiss()
         }
         .buttonStyle(.touch(.borderless))

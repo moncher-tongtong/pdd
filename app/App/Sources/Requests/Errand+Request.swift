@@ -30,13 +30,13 @@ extension Errand<RequestAction> {
     await send(.remove, on: request, of: project, in: window) {
       _ = try await project.client.deleteRequest(path: .init(id: request.id)).noContent
       project.requestDesk.forget(request.id)
-      if window.trail.current == Spot(page: .requests, item: request.id) {
+      if window.trail.current == project.spot(.requests, request.id) {
         window.go(to: .requests)
       }
       window.toaster.show(
         "PRD를 지웠어요",
         detail: request.label,
-        at: request.direct ? nil : Spot(page: .ideas, item: request.id),
+        at: request.direct ? nil : project.spot(.ideas, request.id),
       )
       await project.requests.refresh()
     }
@@ -53,7 +53,7 @@ extension Errand<RequestAction> {
     await run(action, work)
     if
       refusal(of: action) != nil,
-      window.trail.current == Spot(page: .requests, item: request.id)
+      window.trail.current == project.spot(.requests, request.id)
     {
       project.requestDesk.panel.show(.properties)
     }

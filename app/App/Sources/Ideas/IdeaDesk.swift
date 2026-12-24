@@ -24,11 +24,13 @@ final class IdeaDesk {
   private var opinions: [Idea.ID: String] = [:]
 
   @ObservationIgnored private let client: Client
+  @ObservationIgnored private let project: String
   @ObservationIgnored private let ideas: Feed<[IdeaGroup]>
   @ObservationIgnored private let toaster: Toaster
 
-  init(client: Client, ideas: Feed<[IdeaGroup]>, toaster: Toaster) {
+  init(client: Client, project: String, ideas: Feed<[IdeaGroup]>, toaster: Toaster) {
     self.client = client
+    self.project = project
     self.ideas = ideas
     self.toaster = toaster
   }
@@ -93,7 +95,11 @@ final class IdeaDesk {
       _ = try await $0.postConfirmation(path: .init(id: idea.id)).created
     }
     if isConfirmed {
-      toaster.show("컨펌했어요", detail: idea.label, at: Spot(page: .requests, item: idea.id))
+      toaster.show(
+        "컨펌했어요",
+        detail: idea.label,
+        at: Spot(page: .requests, project: project, item: idea.id),
+      )
     }
   }
 
@@ -118,7 +124,7 @@ final class IdeaDesk {
     await errand.run(Deed(id: idea.id, action: .remove)) {
       _ = try await client.deleteIdea(path: .init(id: idea.id)).noContent
       await ideas.refresh()
-      if window.trail.current == Spot(page: .ideas, item: idea.id) {
+      if window.trail.current == Spot(page: .ideas, project: project, item: idea.id) {
         window.go(to: .ideas)
       }
       toaster.show("아이디어를 지웠어요", detail: idea.label)

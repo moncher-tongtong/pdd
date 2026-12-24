@@ -1,12 +1,17 @@
-import PDDApi
+import PDDServerApi
 
 extension WindowDesk {
   /// 알린 것을 볼 수 있는 자리를 열어요.
   func open(_ notice: Notice) {
     switch notice.kind.value1 {
-    case .task: open(notice.id, on: .decisions)
+    case .task:
+      if let id = notice.taskId {
+        open(id, on: .decisions)
+      }
+
     case .answered,
          .chatStopped: openChat(of: notice.requestId)
+
     case .prdStopped: openRequest(notice.requestId, showing: .prd)
     }
   }
@@ -17,7 +22,7 @@ extension WindowDesk {
     case .task: page == .decisions
     case .answered,
          .chatStopped: showsChat(of: notice.requestId)
-    case .prdStopped: trail.current == Spot(page: .requests, item: notice.requestId)
+    case .prdStopped: trail.current == project.spot(.requests, notice.requestId)
       && project.requestDesk.section == .prd
     }
   }
@@ -27,7 +32,7 @@ extension WindowDesk {
     if let visibleDesk {
       visibleDesk.current?.requestId == requestId && visibleDesk.panel.isShowing(.chat)
     } else {
-      trail.current == Spot(page: .requests, item: requestId)
+      trail.current == project.spot(.requests, requestId)
         && project.requestDesk.panel.isShowing(.chat)
     }
   }

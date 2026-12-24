@@ -13,7 +13,7 @@ struct MainWindowTests {
 
   init() {
     session = Session(server: fake.server)
-    windowDesk = WindowDesk(fake, live: session.live)
+    windowDesk = WindowDesk(fake, session: session)
   }
 
   private func open() async throws -> ViewWindow {
@@ -24,7 +24,7 @@ struct MainWindowTests {
         WindowReach.Menu(reach: reach)
       }
       .task { await session.follow() }
-      .environment(Notifier(defaults: defaults))
+      .appEnvironment(defaults)
     )
   }
 
@@ -90,16 +90,16 @@ struct MainWindowTests {
   @Test
   func `올리는 동안에는 만들기 창을 닫지 못해서 올리지 못한 까닭이 보여요`() async throws {
     try fake.refuse("postIdea", because: "이름이 너무 길어요.")
-    windowDesk.project.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
+    windowDesk.composer.draft = Draft(label: "기록", body: "나중에 보고 싶어요.")
     windowDesk.composing = Composing(kind: .idea)
     let window = try await open()
     fake.whileAnswering("postIdea") {
       try? await window.settle()
       try? await window.press("\u{1b}")
     }
-    #expect(await !windowDesk.project.composer.propose())
+    #expect(await !windowDesk.composer.propose())
     #expect(windowDesk.composing != nil)
-    #expect(windowDesk.project.composer.errand.refusal == "이름이 너무 길어요.")
+    #expect(windowDesk.composer.errand.refusal == "이름이 너무 길어요.")
     try await window.settle()
     try await window.press("\u{1b}")
     #expect(windowDesk.composing == nil)
@@ -124,7 +124,7 @@ struct MainWindowTests {
 
   @Test
   func `돌려보내는 까닭을 적다가 ⌘Return을 누르면 적은 까닭을 보내요`() async throws {
-    try fake.answer("getTasks", with: [Components.Schemas.TaskDto.fixture()])
+    try fake.answer(tasks: [Components.Schemas.TaskDto.fixture()])
     let desk = windowDesk.desk
     await desk.queue.refresh()
     windowDesk.open("a", on: .decisions)

@@ -1,12 +1,15 @@
 import Foundation
 
 extension WindowDesk {
-  /// 명령 메뉴에 보여 줄 묶음이에요. 적은 낱말이 모두 들어 있는 것만 남기고, 이름이 잘 맞는 것부터 보여 줘요.
-  func commands(matching text: String) -> [ListGroup<PaletteCommand>] {
+  /// 명령 메뉴에 보여 줄 묶음이에요. 적은 낱말이 모두 들어 있는 것만 남기고, 이름이 잘 맞는 것부터 보여 줘요. 다른 워크스페이스는 이 창이 몰라서 받아요.
+  func commands(
+    matching text: String,
+    workspaces: [PaletteCommand],
+  ) -> [ListGroup<PaletteCommand>] {
     let words = text.split(separator: " ")
     let phrase = words.joined(separator: " ")
-    let all = decisionCommands + createCommands + goCommands + ideaCommands + requestCommands +
-      featureCommands
+    let all = decisionCommands + createCommands + goCommands + projectCommands + workspaces +
+      ideaCommands + requestCommands + featureCommands
     let found = all.filter { command in
       words.isEmpty ? command.section.isAlwaysShown : words.allSatisfy(command.mentions)
     }

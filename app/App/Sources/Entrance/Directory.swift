@@ -14,4 +14,11 @@ extension Directory {
   }
 }
 
+extension Components.Schemas.WorkspaceDto {
+  /// 이 워크스페이스에 없는 프로젝트면 없어요.
+  func project(_ id: String) -> Components.Schemas.ProjectDto? {
+    projects.first { $0.id == id }
+  }
+}
+
 extension Components.Schemas.WorkspaceDto: @retroactive Identifiable {}

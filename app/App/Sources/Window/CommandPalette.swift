@@ -3,12 +3,16 @@ import SwiftUI
 /// 적어서 찾는 명령 메뉴예요. 비어 있으면 지금 할 수 있는 일을, 적으면 결정과 아이디어, PRD, 기능까지 찾아요.
 struct CommandPalette: View {
   let window: WindowDesk
+  private let openWorkspace: WorkspaceOpener = .init()
   @State private var text = ""
   @State private var highlighted: PaletteCommand.ID?
   @FocusState private var isFocused: Bool
 
   var body: some View {
-    let groups = window.commands(matching: text)
+    let groups = window.commands(
+      matching: text,
+      workspaces: openWorkspace.commands(from: window),
+    )
     let commands = groups.flatMap(\.items)
     let current = commands.first { $0.id == highlighted } ?? commands.first
     VStack(spacing: 0) {

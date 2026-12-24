@@ -11,8 +11,8 @@ struct DecisionDeskTests {
   private let toaster: Toaster = .init()
 
   private func desk(_ tasks: [Task]) async throws -> DecisionDesk {
-    try fake.answer("getTasks", with: tasks)
-    let desk = DecisionDesk(queue: DecisionQueue(client: fake.client), toaster: toaster)
+    try fake.answer(tasks: tasks)
+    let desk = DecisionDesk(queue: DecisionQueue(fake.server), toaster: toaster)
     await desk.queue.refresh()
     desk.selectFirstIfNeeded()
     return desk
@@ -80,7 +80,7 @@ struct DecisionDeskTests {
   func `새 결정이 위에 올라와도 읽고 있던 결정과 적던 답을 그대로 둬요`() async throws {
     let desk = try await desk([.fixture(id: "a", ask: ask)])
     desk.write("3번", to: "a")
-    try fake.answer("getTasks", with: [Task.fixture(id: "b"), .fixture(id: "a", ask: ask)])
+    try fake.answer(tasks: [Task.fixture(id: "b"), .fixture(id: "a", ask: ask)])
     await desk.queue.refresh()
     desk.selectFirstIfNeeded()
     #expect(desk.current.map(desk.answer) == "3번")

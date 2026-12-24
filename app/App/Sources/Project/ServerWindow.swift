@@ -6,9 +6,8 @@ struct ServerWindow: View {
   @Binding var project: String?
 
   var body: some View {
-    if let project {
-      OpenedProject(id: project, session: session) { self.project = nil }
-        .id(project)
+    if project != nil {
+      OpenedWorkspace(session: session, project: $project)
         // 다른 사람이 들어오면 적던 것과 지켜보던 것까지 새로 시작해요.
         .id(ObjectIdentifier(session.directory))
     } else {

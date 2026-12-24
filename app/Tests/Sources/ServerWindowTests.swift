@@ -20,6 +20,7 @@ struct ServerWindowTests {
   private let session: Session
   private let reach: WindowReach = .init()
   private let opened: Opened = .init()
+  private let cafe: Components.Schemas.ProjectDto = .fixture(id: "cafe", name: "Cafe")
 
   init() throws {
     session = Session(server: fake.server)
@@ -47,7 +48,7 @@ struct ServerWindowTests {
         )
         WindowReach.Menu(reach: reach)
       }
-      .environment(Notifier(defaults: defaults))
+      .appEnvironment(defaults)
     )
     try await window.settle()
     return window
@@ -80,7 +81,7 @@ struct ServerWindowTests {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     let window = try await open("shop")
     let first = try #require(reach.window)
-    first.project.composer.draft.body = "적던 것"
+    first.composer.draft.body = "적던 것"
 
     try fake.answer("getSession", with: visit(of: nil))
     await session.signOut()
@@ -99,28 +100,71 @@ struct ServerWindowTests {
     try await window.settle()
     try await window.settle()
     #expect(reach.window != nil)
-    #expect(reach.window?.project.composer.draft == Draft())
+    #expect(reach.window?.composer.draft == Draft())
     window.window.close()
   }
 
   @Test
-  func `보던 프로젝트에서 빠지거나 폴더가 없어지면 닫고, 돌아오면 이어서 봐요`() async throws {
-    let shop = Directory.fixture([.fixture()])
-    try fake.answer("getDirectory", with: shop)
+  func `창에서 프로젝트를 바꾸면 돌아올 자리가 따라가고, 밖에서 바꾸면 창이 따라가요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture(), cafe]))
+    let window = try await open("shop")
+    let first = try #require(reach.window)
+    first.choose(project: "cafe")
+    try await window.settle()
+    #expect(opened.project == "cafe")
+    #expect(fake.address(of: "getMap")?.lastPathComponent == "cafe")
+    opened.project = "shop"
+    try await window.settle()
+    #expect(reach.window === first)
+    #expect(first.current == "shop")
+    window.window.close()
+  }
+
+  @Test
+  func `다른 워크스페이스의 프로젝트를 열면 그 워크스페이스의 창으로 새로 시작해요`() async throws {
+    try fake.answer("getDirectory", with: Directory(workspaces: [
+      .fixture([.fixture()]),
+      .fixture(id: "b", title: "연구소", [cafe]),
+    ]))
+    let window = try await open("shop")
+    let first = try #require(reach.window)
+    opened.project = "cafe"
+    try await window.settle()
+    #expect(reach.window !== first)
+    #expect(reach.window?.workspace.title == "연구소")
+    window.window.close()
+  }
+
+  @Test
+  func `보던 프로젝트에서 빠지면 남은 프로젝트를 보고, 하나도 남지 않으면 들어갈 곳을 고르게 해요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture(), cafe]))
+    let window = try await open("shop")
+    let first = try #require(reach.window)
+    try fake.answer("getDirectory", with: Directory.fixture([cafe]))
+    fake.tellDirectory()
+    try await window.settle()
+    #expect(reach.window === first)
+    #expect(opened.project == "cafe")
+    try fake.answer("getDirectory", with: Directory.fixture([]))
+    fake.tellDirectory()
+    try await window.settle()
+    #expect(reach.window == nil)
+    #expect(opened.project == nil)
+    window.window.close()
+  }
+
+  @Test
+  func `폴더가 없어진 프로젝트가 있어도 창은 그대로 떠 있어요`() async throws {
+    try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     let window = try await open("shop")
     let first = try #require(reach.window)
     let moved = Components.Schemas.ProjectDto.fixture(problem: "폴더가 없어졌어요.")
-    for directory in [Directory.fixture([]), .fixture([moved])] {
-      try fake.answer("getDirectory", with: directory)
-      fake.tellDirectory()
-      try await window.settle()
-      #expect(session.directory.value == directory)
-      #expect(reach.window == nil)
-      try fake.answer("getDirectory", with: shop)
-      fake.tellDirectory()
-      try await window.settle()
-      #expect(reach.window === first)
-    }
+    try fake.answer("getDirectory", with: Directory.fixture([moved]))
+    fake.tellDirectory()
+    first.go(to: .ideas)
+    try await window.settle()
+    #expect(reach.window === first)
+    #expect(first.workspace.projects == [moved])
     window.window.close()
   }
 

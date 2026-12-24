@@ -1,27 +1,32 @@
-import PDDApi
+import PDDServerApi
 import Testing
 @testable import PDD
 
 @MainActor
 struct NoticeWatchTests {
+  private let fake: FakeServer = .init()
   private let window: WindowDesk
   private let watch: NoticeWatch
 
   init() {
-    window = WindowDesk(FakeServer())
-    watch = NoticeWatch(window)
+    window = WindowDesk(fake)
+    watch = NoticeWatch(window, on: fake.server)
     window.go(to: .map)
   }
 
   @Test
-  func `창을 열 때 이미 있던 일은 알리지 않고, 그 뒤에 생긴 일은 한 번만 알려요`() {
-    let old = Notice.fixture(id: "old")
-    let new = Notice.fixture(id: "new")
-    #expect(watch.pick(from: [old]).isEmpty)
-    #expect(watch.pick(from: [old, new]) == [new])
-    #expect(watch.pick(from: [old, new]).isEmpty)
-    #expect(watch.pick(from: []).isEmpty)
-    #expect(watch.pick(from: [old, new]).isEmpty)
+  func `앞서 받은 뒤에 지금의 프로젝트에 생긴 일만 받아요`() async throws {
+    let here = Notice.fixture(id: "here")
+    try fake.answer("getNotices", with: Components.Schemas.OverviewNoticesDto(
+      cursor: 7.5,
+      notices: [here, .fixture(id: "there", in: "cafe")],
+      waiting: 0,
+      workspaces: [],
+    ))
+    #expect(await watch.receive() == [here])
+    #expect(fake.query(of: "getNotices") == nil)
+    _ = await watch.receive()
+    #expect(fake.query(of: "getNotices") == "after=7.5")
   }
 
   @Test

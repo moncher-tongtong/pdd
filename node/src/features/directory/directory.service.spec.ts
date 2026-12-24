@@ -165,6 +165,7 @@ describe('내가 들어간 곳', () => {
         {
           id: shop.workspace,
           title,
+          showsProjects: true,
           projects: [
             { id: shop.id, name: 'Shop', ...settled },
             { id: cafe.id, name: 'Cafe', ...settled },
@@ -176,6 +177,18 @@ describe('내가 들어간 곳', () => {
       ],
     });
     expect(directory.find('stranger')).toEqual({ workspaces: [] });
+  });
+
+  it('들어간 프로젝트가 둘이거나 워크스페이스의 이름을 정하면 프로젝트를 오가게 해요', () => {
+    old('Shop', OLD, {});
+    const shop = directory.register(folder('Shop'));
+    const shows = (person: string) => directory.find(person).workspaces.map((each) => each.showsProjects);
+    expect(shows(OWNER)).toEqual([false]);
+    directory.register(folder('Cafe'));
+    expect([shows(OWNER), shows('jimin')]).toEqual([[true], [false]]);
+    const workspace = repository.workspaces().find(({ id }) => id === shop.workspace)!;
+    repository.keepWorkspace({ ...workspace, name: '앱 팀' });
+    expect(shows('jimin')).toEqual([true]);
   });
 
   it('폴더가 없어진 프로젝트는 왜 일할 수 없는지 알려요', () => {

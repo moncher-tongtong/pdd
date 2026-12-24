@@ -1,6 +1,7 @@
+import PDDServerApi
 import SwiftUI
 
-/// 탭 배치에서 시트로 여는 설정이에요. 메뉴 막대도 사이드바도 없어서 보던 프로젝트를 여기서 바꿔요.
+/// 탭 배치에서 시트로 여는 설정이에요.
 struct SettingsSheet: View {
   let session: Session
   let window: WindowDesk
@@ -9,7 +10,13 @@ struct SettingsSheet: View {
   var body: some View {
     SpotStack(tab: .settings, session: session, window: window) {
       ToolbarItem(placement: .leading) {
-        ProjectMenu(session: session).fixedSize()
+        // 프로젝트를 고르는 버튼이 없는 사람도 초대 코드를 넣고 다른 서버로 갈 수 있어야 해요.
+        if !window.workspace.showsProjects {
+          Button("다른 곳으로 가기", systemImage: "arrow.left.arrow.right") {
+            window.showsSettingsSheet = false
+            window.placeSheet = .places
+          }
+        }
       }
       ToolbarItem {
         Button("닫기", systemImage: "xmark") { dismiss() }

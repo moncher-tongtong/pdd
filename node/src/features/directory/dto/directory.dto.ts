@@ -56,6 +56,11 @@ export class ArchivedProjectDto
 export class WorkspaceDto implements Pick<WorkspaceResponse, keyof WorkspaceDto> {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
+  @ApiProperty({
+    description:
+      '프로젝트를 오가는 화면을 보일지예요. 프로젝트 하나만 쓰는 사람에게는 워크스페이스를 드러내지 않아요.',
+  })
+  showsProjects!: boolean;
   @ApiProperty({ type: [ProjectDto], description: '내가 들어간 프로젝트예요.' }) projects!: ProjectDto[];
   @ApiProperty({ description: '새로 들어가거나 관리자로 들어갈 수 있는 프로젝트의 수예요.' }) open!: number;
   @ApiProperty({

@@ -28,6 +28,29 @@ struct ViewWindow {
     window.contentView?.layoutSubtreeIfNeeded()
   }
 
+  /// 화면을 읽어 주는 순서대로 모은 이름이에요. SwiftUI는 읽어 주는 앱이 있을 때만 이름을 만들어서, 모으는 동안 있다고 알려요.
+  func spoken() async throws -> [String] {
+    announceReader(true)
+    defer { announceReader(false) }
+    try await settle()
+    return window.contentView.map(labels) ?? []
+  }
+
+  private func announceReader(_ isOn: Bool) {
+    NSApp.perform(
+      NSSelectorFromString("accessibilitySetValue:forAttribute:"),
+      with: isOn as NSNumber,
+      with: "AXEnhancedUserInterface",
+    )
+  }
+
+  /// SwiftUI가 만든 것은 `NSAccessibilityProtocol`이라고 밝히지 않아서 이름으로 물어요.
+  private func labels(in element: NSObject) -> [String] {
+    let label = element.value(forKey: "accessibilityLabel") as? String
+    let children = element.value(forKey: "accessibilityChildren") as? [NSObject]
+    return [label].compactMap(\.self) + (children ?? []).flatMap(labels)
+  }
+
   /// 시트가 떠 있으면 시트가 받아요.
   func press(_ key: String) async throws {
     guard let event = event(key) else { return }

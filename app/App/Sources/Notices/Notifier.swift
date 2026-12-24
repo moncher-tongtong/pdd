@@ -1,5 +1,5 @@
 import Observation
-import PDDApi
+import PDDServerApi
 import UserNotifications
 
 /// 새로 생긴 일을 시스템 알림으로 띄우고, 누르면 그 프로젝트의 창에서 열어요. 앱에 하나만 있어요.
@@ -120,8 +120,8 @@ final class Notifier: NSObject {
       let announcement = Announcement(place: place, notice: notice)
       if isNews(announcement), isOn {
         show(
-          notice.label,
-          body: notice.kind.value1.label,
+          notice.title,
+          body: notice.body,
           id: announcement.id,
           for: announcement,
         )

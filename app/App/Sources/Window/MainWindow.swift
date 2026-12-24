@@ -1,3 +1,4 @@
+import PDDServerApi
 import SwiftUI
 
 /// 창의 크기에 맞는 배치로 화면을 보여 줘요. 배치가 바뀌어도 보던 자리는 `WindowDesk`에 남아요.
@@ -24,7 +25,7 @@ struct MainWindow: View {
       }
     }
     .modifier(WindowKeys(window: window))
-    .modifier(FollowsNotices(window: window))
+    .modifier(FollowsNotices(window: window, server: session.server))
     .disabled(showsPalette)
     .overlay(alignment: .top) {
       if showsPalette {
@@ -35,13 +36,12 @@ struct MainWindow: View {
     .toast(of: window, at: arrangement == .tabs ? .top : .bottomTrailing)
     .animation(.snappy(duration: 0.12), value: window.showsCommands)
     .animation(.snappy(duration: 0.2), value: window.toaster.toast?.id)
-    .sheet(item: $window.composing) {
-      ComposeSheet(composing: $0, window: window, project: window.project)
-    }
+    .sheet(item: $window.composing) { ComposeSheet(composing: $0, window: window) }
+    .modifier(PlaceSheets(session: session, window: window))
     .onTakingKeys { takesKeys = $0 }
     .focusedSceneValue(takesKeys && !window.showsCommands ? window : nil)
     .focusedSceneValue(\.showsCommands, takesKeys ? $window.showsCommands : nil)
-    .task { await window.follow() }
+    .task(id: [window.workspace.id, window.current]) { await window.follow() }
     .onChange(of: arrangement, initial: true) { window.arrange(arrangement) }
     .onChange(of: window.desk.shown.first?.id) { window.selectFirstDecision() }
     .onChange(of: window.desk.queue.decisions) { window.followOpenDecision() }

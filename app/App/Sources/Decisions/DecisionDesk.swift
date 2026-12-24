@@ -143,7 +143,7 @@ final class DecisionDesk {
     toaster.show(
       ballot.done,
       detail: decision.label,
-      at: Spot(page: .decisions, item: decision.id),
+      at: Spot(page: .decisions, project: queue.project, item: decision.id),
     )
     guard let place, position == nil, selection == decision.id else { return }
     let next = shown.isEmpty ? nil : shown[min(place, shown.count - 1)].id

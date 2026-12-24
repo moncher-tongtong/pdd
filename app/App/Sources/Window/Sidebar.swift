@@ -1,7 +1,7 @@
-import PDDApi
+import PDDServerApi
 import SwiftUI
 
-/// 볼 화면을 골라요. 내용보다 눈에 띄지 않게 흐리게 둬요.
+/// 볼 화면을 골라요. 내용보다 눈에 띄지 않게 흐리게 둬요. 프로젝트를 여럿 오가면 프로젝트마다 묶어요.
 struct Sidebar: View {
   let session: Session
   let window: WindowDesk
@@ -10,19 +10,21 @@ struct Sidebar: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 1) {
-        SidebarHeading(title: "만드는 일")
-        PageRow(page: .decisions, window: window, count: window.desk.queue.mineCount)
-        PageRow(page: .ideas, window: window)
-        PageRow(page: .requests, window: window)
-        SidebarHeading(title: "제품")
-        PageRow(
-          page: .features,
+        let decisions = PageRow(
+          page: .decisions,
           window: window,
-          count: project.map.map?.featureCount ?? 0,
+          count: window.desk.queue.mineCount,
         )
-        PageRow(page: .map, window: window)
-        ForEach(project.map.map?.lines ?? []) { line in
-          ProductRows(line: line, window: window, project: project)
+        if window.workspace.showsProjects {
+          decisions
+          ProjectRows(window: window)
+        } else {
+          SidebarHeading(title: "만드는 일")
+          decisions
+          PageRow(page: .ideas, window: window)
+          PageRow(page: .requests, window: window)
+          SidebarHeading(title: "제품")
+          ProductPages(window: window, project: project)
         }
         WorkRows(window: window, project: project)
       }
@@ -33,7 +35,7 @@ struct Sidebar: View {
     .safeAreaBar(edge: .top) {
       VStack(spacing: 6) {
         HStack(spacing: 4) {
-          ProjectMenu(session: session)
+          WorkspaceMenu(session: session, window: window)
           Button("아이디어 올리기", systemImage: "square.and.pencil") {
             window.composing = Composing(kind: .idea)
           }
