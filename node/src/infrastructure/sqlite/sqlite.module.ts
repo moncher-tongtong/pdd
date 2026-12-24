@@ -6,6 +6,7 @@ import { DirectoryRepository } from '../../features/directory/interfaces/directo
 import { TaskRepository } from '../../features/task/interfaces/task-repository.interface.js';
 import { IdeaRepository } from '../../features/idea/interfaces/idea-repository.interface.js';
 import { FeatureRequestRepository } from '../../features/feature-request/interfaces/feature-request-repository.interface.js';
+import { MuteRepository } from '../../features/notice/interfaces/mute-repository.interface.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import { RequestPrdRepository } from '../../features/request-prd/interfaces/request-prd-repository.interface.js';
 import { RequestBuildRepository } from '../../features/request-build/interfaces/request-build-repository.interface.js';
@@ -19,6 +20,7 @@ import { SqliteAgentRepository } from './sqlite-agent.repository.js';
 import { SqliteTaskRepository } from './sqlite-task.repository.js';
 import { SqliteIdeaRepository } from './sqlite-idea.repository.js';
 import { SqliteFeatureRequestRepository } from './sqlite-feature-request.repository.js';
+import { SqliteMuteRepository } from './sqlite-mute.repository.js';
 import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from './sqlite-request-prd.repository.js';
 import { SqliteRequestBuildRepository } from './sqlite-request-build.repository.js';
@@ -83,11 +85,17 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
       inject: [ProjectDatabase],
       useFactory: (database: ProjectDatabase) => new SqliteTaskRepository(database),
     },
+    {
+      provide: MuteRepository,
+      inject: [ProjectDatabase],
+      useFactory: (database: ProjectDatabase) => new SqliteMuteRepository(database),
+    },
   ],
   exports: [
     StoredChanges,
     AgentRepository,
     TaskRepository,
+    MuteRepository,
     IdeaRepository,
     FeatureRequestRepository,
     RequestChatRepository,

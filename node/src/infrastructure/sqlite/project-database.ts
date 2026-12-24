@@ -102,6 +102,10 @@ export const PROJECT_TABLES = `
     author TEXT NOT NULL,
     agent TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS mute (
+    member TEXT PRIMARY KEY,
+    removed_at REAL
+  ) STRICT;
 `;
 
 /** 요청 하나에 딸린 것을 찾을 때 표를 다 읽지 않게 해요. */

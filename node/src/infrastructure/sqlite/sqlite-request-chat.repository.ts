@@ -31,6 +31,14 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
       }));
   }
 
+  answeredAt(requestId: string): number | undefined {
+    const [last] = this.database.all(
+      'SELECT author, created_at FROM chat_message WHERE request_id = ? ORDER BY id DESC LIMIT 1',
+      requestId,
+    );
+    return last?.author === 'agent' ? (last.created_at as number) : undefined;
+  }
+
   session(requestId: string, agent: AgentId): string | undefined {
     const [row] = this.database.all(
       'SELECT session FROM chat_session WHERE request_id = ? AND agent = ?',

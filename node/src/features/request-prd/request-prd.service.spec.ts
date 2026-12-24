@@ -241,12 +241,16 @@ describe('요청의 PRD', () => {
     prds.rewrite(id);
     writer.calls[0].fail('로그인해요');
     await vi.waitFor(() => expect(prds.find(id)).toMatchObject({ state: 'stopped', problem: '로그인해요' }));
-    expect(started().find(id)).toMatchObject({
+    expect(prds.stoppedAt(id)).toBeCloseTo(Date.now() / 1000, -1);
+    const restarted = started();
+    expect(restarted.find(id)).toMatchObject({
       state: 'stopped',
       problem: '이야기를 PRD에 다 옮겨 적지 못했어요.',
     });
+    expect(restarted.stoppedAt(id)).toBeUndefined();
     await written(SETTLED);
     expect(prds.find(id).state).toBe('settled');
+    expect(prds.stoppedAt(id)).toBeUndefined();
   });
 
   it('적는 동안 서버가 꺼지면 멈춘 것으로 두고, 다시 적으면 풀려요', async () => {

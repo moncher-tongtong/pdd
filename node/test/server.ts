@@ -50,6 +50,7 @@ export async function served({
     register,
     close: async () => {
       server.close();
+      server.closeAllConnections();
       await app.close();
       rmSync(root, { recursive: true });
     },

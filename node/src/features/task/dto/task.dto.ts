@@ -34,6 +34,15 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
   @ApiProperty({ enum: TASK_STATES, enumName: 'TaskState' }) state!: TaskState;
   @ApiProperty({ type: [VoteDto] }) votes!: VoteDto[];
   @ApiProperty({ type: [NeedProgressDto], description: '끝났으면 비어 있어요.' }) needs!: NeedProgressDto[];
+  @ApiPropertyOptional({ description: '기다리는 동안 결정해야 할 역할이나 사람을 이은 말이에요.' })
+  waited?: string;
+  @ApiPropertyOptional({ description: '기다리는 동안 필요한 결정 가운데 모인 몫이에요. 0부터 1까지예요.' })
+  progress?: number;
+  @ApiPropertyOptional({
+    description:
+      '기다리는 동안 답 칸에 미리 적어 둘 답이에요. 마지막에 나온 답이나, 아직 없으면 AI가 권한 답이에요.',
+  })
+  proposed?: string;
   @ApiProperty({ description: '내가 결정할 차례인지예요.' }) mine!: boolean;
   @ApiPropertyOptional({ description: '지금 내가 결정할 수 없는 까닭이에요.' }) blocked?: string;
   @ApiPropertyOptional({ description: '기다리는 동안 보고 결정할 PRD예요.' }) prd?: PrdDto;

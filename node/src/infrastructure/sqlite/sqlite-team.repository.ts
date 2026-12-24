@@ -43,6 +43,18 @@ export class SqliteTeamRepository extends TeamRepository {
     return { ...rules, members: members.map((seat) => this.member(seat)) };
   }
 
+  joinedAt(project: string, member: string): number {
+    const [row] = this.database.all(
+      `SELECT MIN(created_at) AS joined_at FROM team WHERE project_id = ? AND id > (
+         SELECT COALESCE(MAX(id), 0) FROM team WHERE project_id = ? AND NOT EXISTS (
+           SELECT 1 FROM json_each(body, '$.members') WHERE value ->> 'id' = ?))`,
+      project,
+      project,
+      member,
+    );
+    return row.joined_at as number;
+  }
+
   private member(seat: Seat): Member {
     const [{ name, email }] = this.database.all('SELECT name, email FROM person WHERE id = ?', seat.id);
     return { ...seat, name: name as string, email: (email as string | null) ?? undefined };

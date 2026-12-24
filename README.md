@@ -378,7 +378,7 @@ node/src/
 ├── features/                          마이크로 피처. 피처마다 <이름>.module.ts, .service.ts와 HTTP로 받는 .controller.ts
 │   ├── directory/                     /api/directory, /api/projects  누가 어느 프로젝트에 들어가는지 정하고, 앱 저장소를 맡아요
 │   ├── membership/                    /api/workspaces/:id  워크스페이스에 누가 있고 어떤 프로젝트가 있는지 보여 주고, 사람을 들이고 내보내요
-│   ├── overview/                      GET /api/live, /api/server/works  여러 프로젝트의 것을 RunningProjects 포트로 물어 모아요
+│   ├── overview/                      GET /api/workspaces/:id/tasks와 /works, /api/notices, /api/live, /api/server/works  여러 프로젝트의 것을 RunningProjects 포트로 물어 모아요
 │   ├── product-definition/            PUT /api/definition  사람이 적은 제품 정의를 받아 둬요
 │   ├── code-structure/                PUT /api/structure   스캐너가 보낸 구조를 검사해 받아 둬요
 │   ├── product-map/                   GET /api/map  둘을 합쳐 맵을 계산해요
@@ -396,7 +396,7 @@ node/src/
 │   ├── request-status/                /api/requests/statuses  흩어진 상태를 모아 요청이 어디까지 왔고 무엇을 할 수 있는지 정하고, 목록에 보일 대로 묶어요
 │   ├── place-plan/                    GET /api/plans  맵의 자리마다 어떤 아이디어와 바로 시작한 작업이 붙었는지 모아요
 │   ├── live/                          GET /api/live       무엇이 바뀌었는지 열린 화면에 바로 알려요
-│   ├── notice/                        GET /api/notices  에이전트가 멈추고 사람을 기다리는 일 가운데 알릴 것을 정해요
+│   ├── notice/                        /api/mute  에이전트가 멈추고 사람을 기다리는 일 가운데 누구에게 무엇을 알릴지 정하고, 알림을 끄게 해요
 │   ├── request-build/                 /api/requests/:id/build  확정한 PRD를 AppWorkspace와 BuildAgent 포트로 만들고, 규칙마다 통과한 테스트가 있는지 봐요
 │   ├── request-deploy/                /api/requests/:id/deploy  만든 것을 어떻게 배포할지 PRD를 확정하기 전에 골라요
 │   └── event-metric/                  GET /api/metrics     코드의 이벤트를 MetricSource 포트로 원격에 물어요
@@ -432,6 +432,8 @@ node/src/
 | `POST /api/invites/accept` | 로그인한 사람이 초대 코드로 다른 프로젝트에 들어가요 |
 | `GET /api/directory` | 내가 들어간 워크스페이스와 프로젝트를 내놓아요 |
 | `GET`, `PUT /api/workspaces/:id` | 워크스페이스의 사람과 볼 수 있는 프로젝트를 내놓고 이름을 바꿔요. `/people`로 사람을 더하고 내보내고 관리자로 올려요 |
+| `GET /api/workspaces/:id/tasks`, `GET /api/workspaces/:id/works` | 워크스페이스에서 내가 들어간 프로젝트들의 결정과 지금 돌고 있는 일을 모아 내놓아요 |
+| `GET /api/notices` | 지난번에 물은 뒤로 나를 기다리게 된 일과, 내가 결정할 차례인 것의 수를 내놓아요 |
 | `GET /api/live` | 내가 들어간 모든 프로젝트에서 바뀐 것의 주제를 바로 알려요 |
 | `POST /api/projects` | 이 컴퓨터의 앱 저장소를 맡아요. 서버를 띄운 사람만 불러요 |
 | `PUT /api/projects/:id`, `POST /api/projects/:id/join` | 프로젝트의 이름과 누가 볼 수 있는지를 바꾸고, 열린 프로젝트에 들어가요 |
@@ -472,9 +474,10 @@ node/src/
 | `GET /api/team/people` | 사람마다 계정과 손님인지를, 관리자에게는 바로 더할 수 있는 사람까지 내놓아요 |
 | `GET /api/team` | 사람과 역할, 결정 표를 내놓아요. `/roles`, `/members`, `/policies`, `/idea-quorum`으로 바꿔요 |
 | `GET`, `PUT /api/agent` | 고른 에이전트와 고를 수 있는 에이전트를 내놓고, 다른 에이전트로 바꿔요 |
-| `GET /api/tasks` | 기다리는 결정과 끝난 결정을 내놓아요 |
+| `GET /api/tasks?requestId=` | 요청 하나에서 사람이 정해야 다음으로 가는 결정을 내놓아요 |
+| `GET /api/tasks/:id` | 결정 하나를 내놓아요. 내용이 바뀌어 거둔 것이면 새로 올라온 것을 내놓아요 |
 | `POST /api/tasks/:id/votes` | 받아들이거나 고칠 것을 적어 돌려보내요 |
-| `GET /api/notices` | 지금 나를 기다리는 일을 내놓아요. 앱이 새로 생긴 것만 알림으로 띄워요 |
+| `GET`, `PUT /api/mute` | 내가 이 프로젝트의 알림을 껐는지 내놓고, 끄거나 켜요 |
 
 - 컨트롤러는 HTTP로 받아 서비스에 넘기고 돌려받은 것을 내놓기만 해요.
 - 서비스는 바깥에 맡길 일을 `interfaces`의 포트로 불러요. 어느 구현을 끼울지는 `infrastructure`의 모듈이 정해요.

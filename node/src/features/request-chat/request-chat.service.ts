@@ -23,8 +23,10 @@ export class RequestChatService {
   /** 쓰고 있는 답이 바뀔 때마다 알려요. */
   readonly written = new Subject<void>();
 
-  /** 요청마다 쓰고 있는 답이나 답을 마치지 못한 까닭이에요. 마친 답은 저장소에 있어요. */
-  private readonly replies = new WatchedMap<string, Reply | { problem: string }>(() => this.changes.next());
+  /** 요청마다 쓰고 있는 답이나 마치지 못한 답이에요. 마친 답은 저장소에 있어요. */
+  private readonly replies = new WatchedMap<string, Reply | { problem: string; stoppedAt: number }>(() =>
+    this.changes.next(),
+  );
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -56,6 +58,12 @@ export class RequestChatService {
       messages,
       writingPrdSince,
     };
+  }
+
+  /** 답을 마치지 못하고 멈춘 때예요. 서버를 다시 띄우면 언제 멈췄는지 몰라요. */
+  stoppedAt(requestId: string): number | undefined {
+    const reply = this.replies.get(requestId);
+    return reply && 'stoppedAt' in reply ? reply.stoppedAt : undefined;
   }
 
   /** 사람의 말을 적고 답을 받기 시작해요. */
@@ -135,6 +143,6 @@ export class RequestChatService {
   /** 이어 가던 자리가 지워졌거나 쓰다 만 답이 남아 있을 수 있어서, 다음에는 처음부터 들려줘요. */
   private stop(requestId: string, problem: string): void {
     this.requestChatRepository.dropSession(requestId);
-    this.replies.set(requestId, { problem });
+    this.replies.set(requestId, { problem, stoppedAt: Date.now() / 1000 });
   }
 }

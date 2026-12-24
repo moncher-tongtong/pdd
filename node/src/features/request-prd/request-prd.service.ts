@@ -31,9 +31,10 @@ export class RequestPrdService {
   readonly changes = new Subject<void>();
 
   /** 요청마다 마지막으로 시작한 옮겨 적기예요. 마치면 지우고, 마치지 못하면 까닭을 남겨요. */
-  private readonly writings = new WatchedMap<string, { startedAt: number; problem?: string }>(() =>
-    this.changes.next(),
-  );
+  private readonly writings = new WatchedMap<
+    string,
+    { startedAt: number; problem?: string; stoppedAt?: number }
+  >(() => this.changes.next());
 
   constructor(
     private readonly featureRequestService: FeatureRequestService,
@@ -68,6 +69,11 @@ export class RequestPrdService {
   /** 마지막으로 적은 그대로예요. 화면에 보여 주려고 붙인 것이 없어서 에이전트에게 줘요. */
   latest(requestId: string): Prd | undefined {
     return this.requestPrdRepository.latest(requestId)?.prd;
+  }
+
+  /** 옮겨 적기를 마치지 못하고 멈춘 때예요. 서버를 다시 띄우면 언제 멈췄는지 몰라요. */
+  stoppedAt(requestId: string): number | undefined {
+    return this.writings.get(requestId)?.stoppedAt;
   }
 
   /** 사람이 화면을 보고 확인하기로 한 규칙의 id예요. 만든 규칙은 맵에도 같은 id로 적혀요. */
@@ -144,7 +150,11 @@ export class RequestPrdService {
       this.keep(id, handed(prd, this.requestPrdRepository.latest(id)?.prd.asks ?? [], source.policies));
     } catch (error) {
       if (this.writings.get(id) === writing)
-        this.writings.set(id, { ...writing, problem: (error as Error).message });
+        this.writings.set(id, {
+          ...writing,
+          problem: (error as Error).message,
+          stoppedAt: Date.now() / 1000,
+        });
     }
   }
 

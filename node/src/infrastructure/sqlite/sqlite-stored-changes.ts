@@ -20,6 +20,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build: 'build',
   build_step: 'build',
   agent_choice: 'team',
+  mute: 'mute',
   person: 'team',
   session: undefined,
   invite: 'team',

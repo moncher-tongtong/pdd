@@ -51,6 +51,11 @@ export class TeamService {
     return this.team().members.find((member) => member.id === id);
   }
 
+  /** 내가 이 프로젝트에 들어온 때예요. */
+  joinedAt(): number {
+    return this.teamRepository.joinedAt(this.place.id, actor());
+  }
+
   /** 사람마다 계정과 자리를 함께 내놓아요. 더할 수 있는 사람은 관리자이면서 워크스페이스에 있는 사람에게만 보여 줘요. */
   people(): TeamPeopleResponse {
     const { me, locked, members } = this.find();

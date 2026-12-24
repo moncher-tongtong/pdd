@@ -19,6 +19,8 @@ const started = (): TeamService => teamIn(new SharedDatabase(join(root, 'pdd.db'
 const seatOf = ({ roles, manages }: Member): Pick<Member, 'roles' | 'manages'> => ({ roles, manages });
 
 describe('팀', () => {
+  afterEach(() => void vi.useRealTimers());
+
   it('처음에는 서버를 띄운 사람이 모두 결정해요', () => {
     const { me, members, roles, policies } = started().find();
     expect(members).toMatchObject([{ id: me, roles: [roles[0].id] }]);
@@ -40,6 +42,21 @@ describe('팀', () => {
     const policy = { label: '값', when: '돈을 받는 것', needs };
     expect(team.editPolicy('business', policy).policies[0]).toEqual({ id: 'business', ...policy });
     expect(started().find()).toEqual(team.find());
+  });
+
+  it('팀을 바꿔도 들어온 때는 그대로이고, 나갔다가 다시 들어오면 그때로 바뀌어요', () => {
+    vi.useFakeTimers({ now: 1000 });
+    const team = started();
+    vi.setSystemTime(2000);
+    const minji = team.addMember({ name: '민지', roles: [], manages: false }).team.members[1];
+    vi.setSystemTime(3000);
+    team.addRole({ label: '개발' });
+    const joined = (): number => acting.run({ member: minji.id }, () => team.joinedAt());
+    expect([team.joinedAt(), joined()]).toEqual([1, 2]);
+    team.removeMember(minji.id);
+    vi.setSystemTime(4000);
+    team.editMember(minji.id, seatOf(minji));
+    expect(joined()).toBe(4);
   });
 
   it('아이디어를 컨펌할 참여자 수는 1명에서 시작하고, 팀의 사람 수보다 많게 하지 않아요', () => {

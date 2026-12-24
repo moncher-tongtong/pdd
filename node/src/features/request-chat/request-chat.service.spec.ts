@@ -148,7 +148,10 @@ describe('요청을 두고 나누는 대화', () => {
     chat.say(id, { text: '친구요' });
     agent.write('그럼');
     agent.fail('로그인해요');
+    expect(chat.stoppedAt(id)).toBeUndefined();
     await vi.waitFor(() => expect(chat.find(id)).toMatchObject({ state: 'stopped', problem: '로그인해요' }));
+    expect(chat.stoppedAt(id)).toBeCloseTo(Date.now() / 1000, -1);
+    expect(started().chat.stoppedAt(id)).toBeUndefined();
     expect(chat.find(id).messages).toHaveLength(2);
 
     expect(chat.ask(id)).toMatchObject({ state: 'replying' });

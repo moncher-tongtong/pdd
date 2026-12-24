@@ -5,4 +5,6 @@ export abstract class TeamRepository {
   /** 누가 바꿨는지와 함께 쌓아요. 앞의 것은 지우지 않아요. 처음 보는 사람이면 이 서버의 사람으로도 더해요. */
   abstract add(project: string, team: Team, author: string): void;
   abstract latest(project: string): Team;
+  /** 지금 팀에 있는 사람이 들어온 때예요. 나갔다가 다시 들어왔으면 다시 들어온 때예요. */
+  abstract joinedAt(project: string, member: string): number;
 }

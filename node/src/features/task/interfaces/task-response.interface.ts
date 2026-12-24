@@ -8,6 +8,12 @@ export interface TaskResponse extends Task {
   topic: string;
   /** 기다리는 동안 누가 몇 명 더 필요한지예요. 끝났으면 비어 있어요. */
   needs: NeedProgress[];
+  /** 기다리는 동안 결정해야 할 역할이나 사람을 이은 말이에요. */
+  waited?: string;
+  /** 기다리는 동안 필요한 결정 가운데 모인 몫이에요. 0부터 1까지예요. */
+  progress?: number;
+  /** 기다리는 동안 답 칸에 미리 적어 둘 답이에요. 마지막에 나온 답이나, 아직 없으면 에이전트가 권한 답이에요. */
+  proposed?: string;
   /** 내가 결정할 차례인지예요. */
   mine: boolean;
   /** 지금 내가 결정할 수 없는 까닭이에요. */

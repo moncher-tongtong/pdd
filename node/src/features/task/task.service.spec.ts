@@ -1,11 +1,17 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { MemoryProductDefinitionRepository } from '../../infrastructure/memory/memory-product-definition.repository.js';
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteTaskRepository } from '../../infrastructure/sqlite/sqlite-task.repository.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
@@ -17,7 +23,7 @@ import type { BuildAsk, Prd, PrdAsk } from '../request-prd/entities/request-prd.
 import { RequestDeployService } from '../request-deploy/request-deploy.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
 import type { TeamService } from '../team/team.service.js';
-import { TaskService } from './task.service.js';
+import { byTurn, TaskService, turnedAt } from './task.service.js';
 import type { TaskResponse } from './interfaces/task-response.interface.js';
 
 const PRD: Prd = {
@@ -94,8 +100,9 @@ async function answered(): Promise<void> {
   await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
   await new Promise((resolve) => setImmediate(resolve));
 }
-const states = (): string[] => tasks.list().map(({ state }) => state);
-const first = (): TaskResponse => tasks.list()[0];
+const listed = (): TaskResponse[] => tasks.list().toSorted(byTurn);
+const states = (): string[] => listed().map(({ state }) => state);
+const first = (): TaskResponse => listed()[0];
 
 /** 컨펌할 때 정해져서 저장소에 바로 적어요. */
 function joined(...members: string[]): void {
@@ -209,6 +216,20 @@ describe('PRD 확정', () => {
     expect(tasks.decide(first().id, { approve: true }).state).toBe('approved');
   });
 
+  it('이어받을 관리자도 없으면 관리자를 기다려요', () => {
+    joined('gone');
+    const teams = new SqliteTeamRepository(new SharedDatabase(join(root, 'shared.db')));
+    const { members, ...rules } = teams.latest('shop');
+    teams.add('shop', { ...rules, members: [{ ...members[0], manages: false }] }, 'owner');
+    expect(first()).toMatchObject({
+      needs: [{ label: '관리자', count: 1, done: 0 }],
+      waited: '관리자',
+      progress: 0,
+      mine: false,
+      blocked: '관리자만 결정할 수 있어요.',
+    });
+  });
+
   it('돌려보내면 고칠 것을 에이전트에게 말하고, 고친 PRD로 다시 올라와요', async () => {
     const { id: before } = first();
     expect(() => tasks.decide(before, { approve: false, note: ' ' })).toThrow(BadRequestException);
@@ -218,7 +239,7 @@ describe('PRD 확정', () => {
     next = () => FASTER;
     await answered();
     expect(states()).toEqual(['waiting', 'returned']);
-    expect(tasks.list().map(({ prd, doing }) => [prd, doing])).toEqual([
+    expect(listed().map(({ prd, doing }) => [prd, doing])).toEqual([
       [FASTER, undefined],
       [undefined, undefined],
     ]);
@@ -232,10 +253,38 @@ describe('PRD 확정', () => {
     expect(first()).toMatchObject({ state: 'waiting', votes: [{ approve: true }] });
     next = () => FASTER;
     await talked('여러 명에게 보내기는 빼요');
-    expect(tasks.list()).toMatchObject([{ state: 'waiting', votes: [] }]);
+    expect(listed()).toMatchObject([{ state: 'waiting', votes: [] }]);
     next = () => ({ ...PRD, open: ['언제요?'] });
     await talked('다시 생각해요');
-    expect(tasks.list()).toEqual([]);
+    expect(listed()).toEqual([]);
+  });
+
+  it('거둔 결정을 물으면 끝났더라도 새로 올라온 것을 내놓고, 아직 없으면 까닭과 함께 거둔 것을 내놓아요', async () => {
+    const { id: before } = first();
+    next = () => ({ ...PRD, open: ['언제요?'] });
+    await talked('다시 생각해요');
+    expect(tasks.find(before)).toMatchObject({
+      id: before,
+      state: 'withdrawn',
+      blocked: 'PRD가 바뀌고 있어요. 다 정하면 다시 올라와요.',
+    });
+    next = () => FASTER;
+    await talked('내일이요');
+    expect(first().id).not.toBe(before);
+    expect(tasks.find(before)).toEqual(first());
+    expect(tasks.find(before).prd).toEqual(FASTER);
+    const { id: renewed } = tasks.decide(first().id, { approve: true });
+    expect(tasks.find(before)).toMatchObject({ id: renewed, state: 'approved', blocked: undefined });
+    expect(() => tasks.find('none')).toThrow(NotFoundException);
+  });
+
+  it('요청을 물으면 내 확정을 기다리는 것만 내놓아요', () => {
+    minji();
+    expect(tasks.waitingIn(id)).toEqual([first()]);
+    tasks.decide(first().id, { approve: true });
+    expect(tasks.waitingIn(id)).toEqual([]);
+    expect(() => tasks.waitingIn('none')).toThrow(NotFoundException);
+    expect(() => tasks.waitingIn(undefined)).toThrow(BadRequestException);
   });
 
   it('확정한 뒤에 이야기를 더 나눠도 PRD가 그대로면 다시 묻지 않아요', async () => {
@@ -288,7 +337,7 @@ describe('역할에게 넘긴 물음', () => {
 
   it('PRD 확정을 거두고 물음을 올려요. 이야기를 더 나눠도 한 번만 올려요', async () => {
     await talked('또 있나요?');
-    expect(tasks.list()).toMatchObject([
+    expect(listed()).toMatchObject([
       {
         kind: 'ask',
         topic: '비즈니스 결정',
@@ -309,7 +358,7 @@ describe('역할에게 넘긴 물음', () => {
     });
     expect(chat.find(id).messages.at(-1)?.text).toBe('비즈니스 결정이 끝났어요.\n\n돈을 받나요?\n→ 무료요');
     await answered();
-    expect(tasks.list()).toMatchObject([
+    expect(listed()).toMatchObject([
       { kind: 'prd', prd: { asks: [{ ...ASK, answer: '무료요' }] } },
       { kind: 'ask', state: 'approved' },
     ]);
@@ -329,6 +378,7 @@ describe('역할에게 넘긴 물음', () => {
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: dev, count: 1 }] });
     const blocked = '개발 역할을 맡은 사람만 결정할 수 있어요.';
     expect(first()).toMatchObject({ mine: false, blocked });
+    expect(tasks.waitingIn(id)).toEqual([first()]);
     expect(() => tasks.decide(first().id, { approve: true, note: '무료요' })).toThrow(
       new ForbiddenException(blocked),
     );
@@ -336,14 +386,25 @@ describe('역할에게 넘긴 물음', () => {
     expect(first()).toMatchObject({ mine: true, needs: [{ label: me() }, { label: '민지' }] });
   });
 
-  it('함께 정하는 물음은 같은 답에 모여야 끝나요', () => {
+  it('답이 이미 다 모였으면 한 번 더 눌러 끝낼 수 있는 역할을 기다려요', () => {
+    const dev = team.addRole({ label: '개발' }).roles[1].id;
+    const member = minji([dev]);
+    team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: dev, count: 1 }] });
+    votes(member, '무료요');
+    expect(first()).toMatchObject({ mine: false, waited: '개발', progress: 1 });
+  });
+
+  it('함께 정하는 물음은 같은 답에 모여야 끝나고, 다른 답이 나오면 그때 다시 내 차례가 돼요', () => {
     const { roles } = team.find();
     const member = minji([roles[0].id]);
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: roles[0].id, count: 2 }] });
+    expect(first()).toMatchObject({ waited: '기획', progress: 0, proposed: ASK.suggestion });
+    expect(turnedAt(first(), 'owner')).toBe(first().createdAt);
     tasks.decide(first().id, { approve: true, note: '무료요' });
     expect(first()).toMatchObject({ state: 'waiting', mine: false, needs: [{ done: 1 }] });
     votes(member, '유료요');
-    expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }] });
+    expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }], progress: 0.5, proposed: '유료요' });
+    expect(turnedAt(first(), 'owner')).toBe(9e9);
     expect(tasks.decide(first().id, { approve: true, note: '유료요' }).state).toBe('approved');
   });
 });
@@ -380,7 +441,7 @@ describe('구현하다 막힌 물음', () => {
   it('기다리는 사이에 PRD가 바뀌었으면 확정까지 받아야 이어서 만들어요', async () => {
     next = () => FASTER;
     await talked('여러 명에게 보내기는 빼요');
-    const [asked, prd] = tasks.list();
+    const [asked, prd] = listed();
     expect([asked.kind, prd.kind]).toEqual(['ask', 'prd']);
     tasks.decide(asked.id, { approve: true, note: '안내를 보여 줘요' });
     expect(settled).toEqual([]);
