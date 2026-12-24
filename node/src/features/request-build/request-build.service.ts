@@ -202,10 +202,8 @@ export class RequestBuildService implements OnModuleInit, OnModuleDestroy {
       : undefined;
   }
 
-  async discard(requestId: string): Promise<void> {
-    const kept = this.kept(requestId);
-    if (kept) throw new ConflictException(kept);
-    await this.appWorkspace.discard(requestId);
+  discard(requestId: string): Promise<void> {
+    return this.appWorkspace.discard(requestId);
   }
 
   onModuleDestroy(): void {

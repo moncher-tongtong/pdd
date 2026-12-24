@@ -70,10 +70,13 @@ export class RequestIntakeService {
     const { author } = this.featureRequestService.find(id);
     const blocked = notAuthor(author, this.teamService.find(), 'PRD를 지울');
     if (blocked) throw new ForbiddenException(blocked);
-    await this.requestBuildService.discard(id);
+    const kept = this.requestBuildService.kept(id);
+    if (kept) throw new ConflictException(kept);
     this.requestChatService.forget(id);
     this.featureRequestService.remove(id);
     this.ideaRepository.unconfirm(id);
+    // 사본을 지우는 사이에 다른 사람이 이어서 만들지 못하게, 요청을 먼저 지워요.
+    await this.requestBuildService.discard(id);
   }
 
   private unsettled(id: string): FeatureRequest {

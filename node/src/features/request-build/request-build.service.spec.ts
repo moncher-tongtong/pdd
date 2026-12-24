@@ -85,8 +85,6 @@ let clashes: string[][];
 let chosen: AgentId;
 /** 지금 보고 있는 사람이에요. */
 let member: string;
-/** 사본을 지운 요청이에요. */
-let discarded: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-build-'));
@@ -103,7 +101,6 @@ beforeEach(() => {
   restores = [];
   clashes = [];
   chosen = 'claude';
-  discarded = [];
   mapped = [];
   for (const id of ['a', 'b']) {
     const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
@@ -152,7 +149,7 @@ function started(): RequestBuildService {
         { path: `${base}..${head}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
         { path: 'Hello.swift', kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
       ],
-      discard: async (id) => void discarded.push(id),
+      discard: async () => {},
       branch: (id) => `request/${id}`,
     },
     choosing(() => ({ id: chosen, build: building(chosen) })),
@@ -197,17 +194,15 @@ describe('확정한 PRD 만들기', () => {
   it('만들거나 기다리는 동안과 한 번이라도 합친 뒤에는 만들던 것을 지우지 못해요', async () => {
     builds.start('a');
     builds.start('b');
-    for (const id of ['a', 'b']) await expect(builds.discard(id)).rejects.toThrow('취소한 뒤에 지워요.');
-    expect(builds.find('a').kept).toContain('취소한 뒤에 지워요.');
+    for (const id of ['a', 'b']) expect(builds.find(id).kept).toContain('취소한 뒤에 지워요.');
     builds.cancel('b');
-    await builds.discard('b');
+    expect(builds.find('b').kept).toBeUndefined();
     await asked(1);
     turns[0].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
     prds.add('a', SEEN);
     expect(state()).toBe('ready');
-    await expect(builds.discard('a')).rejects.toThrow('이미 main에 합친');
-    expect(discarded).toEqual(['b']);
+    expect(builds.find('a').kept).toContain('이미 main에 합친');
   });
 
   it('참여자가 아니면 만들거나 취소하거나 합치지 못해요', async () => {

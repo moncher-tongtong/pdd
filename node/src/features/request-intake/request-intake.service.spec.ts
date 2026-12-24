@@ -31,6 +31,8 @@ let asked: string[];
 let forgotten: string[];
 /** 만들던 것을 지울 수 없는 까닭이에요. */
 let kept: string | undefined;
+/** 사본을 지울 때 아직 목록에 남아 있던 요청이에요. */
+let left: string[];
 let stage: 'drafting' | 'settled';
 
 beforeEach(() => {
@@ -39,11 +41,10 @@ beforeEach(() => {
   requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   ideas = new SqliteIdeaRepository(database);
   chats = new SqliteRequestChatRepository(database);
-  [asked, forgotten, kept, stage] = [[], [], undefined, 'drafting'];
+  [asked, forgotten, kept, left, stage] = [[], [], undefined, [], 'drafting'];
   const builds = {
-    discard: async () => {
-      if (kept) throw new ConflictException(kept);
-    },
+    kept: () => kept,
+    discard: async () => void left.push(...requests.list().map(({ id }) => id)),
   } as unknown as RequestBuildService;
   const chat = {
     ask: (id: string) => void asked.push(id),
@@ -106,11 +107,12 @@ describe('바로 시작하는 작업', () => {
 });
 
 describe('PRD 지우기', () => {
-  it('바로 시작한 작업은 나눈 대화까지 사라져요', async () => {
+  it('바로 시작한 작업은 나눈 대화까지 사라지고, 사본을 지우는 동안에도 이어서 만들 수 없게 목록에 없어요', async () => {
     const { id } = intake.start(WORK);
     chats.add(id, { author: 'person', text: '네' });
     await intake.remove(id);
     expect(forgotten).toEqual([id]);
+    expect(left).toEqual([]);
     expect(requests.list()).toEqual([]);
     expect(chats.messages(id)).toEqual([]);
     await expect(intake.remove(id)).rejects.toThrow(NotFoundException);
