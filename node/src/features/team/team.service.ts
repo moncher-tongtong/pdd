@@ -34,6 +34,7 @@ export class TeamService {
       ...team,
       me,
       locked: me === OWNER ? undefined : onlyFor(OWNER, team, '팀을 바꿀'),
+      short: shortagesIn(team).map(({ told }) => told),
     };
   }
 
@@ -95,9 +96,13 @@ export class TeamService {
     return this.save((team) => ({ ...team, members: replaced(team.members, member) }));
   }
 
+  /** 결정할 사람이 모자라게 되어도 빼요. 남은 사람이 `short`를 보고 채워요. */
   removeMember(id: string): TeamResponse {
+    this.assertOwner();
     if (id === OWNER) throw new ConflictException('서버를 띄운 사람은 뺄 수 없어요.');
-    return this.save((team) => ({ ...team, members: without(team.members, id) }));
+    const team = this.team();
+    this.keep({ ...team, members: without(team.members, id) }, this.find().me);
+    return this.find();
   }
 
   addPolicy(form: unknown): TeamResponse {
@@ -121,7 +126,11 @@ export class TeamService {
 
   private save(change: (team: Team) => Team): TeamResponse {
     this.assertOwner();
-    this.keep(change(this.team()), this.find().me);
+    const team = this.team();
+    const next = change(team);
+    const shorter = shorterThan(team, next);
+    if (shorter) throw new ConflictException(shorter);
+    this.keep(next, this.find().me);
     return this.find();
   }
 
@@ -183,8 +192,8 @@ function twice(values: string[]): string | undefined {
   return values.find((value, index) => values.indexOf(value) !== index);
 }
 
-/** 이대로 두면 결정이 끝나지 않거나 누구인지 헷갈리는 곳을 알려요. */
-function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | undefined {
+/** 누구인지 헷갈리거나 서로 맞지 않는 곳을 알려요. */
+function conflictIn({ roles, members, policies }: Team): string | undefined {
   const role = twice(roles.map(({ label }) => label));
   if (role) return `이름이 같은 역할이 있어요: ${role}`;
   const policy = twice(policies.map(({ label }) => label));
@@ -193,21 +202,44 @@ function conflictIn({ roles, members, policies, ideaQuorum }: Team): string | un
   if (email) return `이메일이 같은 사람이 있어요: ${email}`;
   const known = (id: string): boolean => roles.some((item) => item.id === id);
   if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
-  if (members.length < ideaQuorum) {
-    return `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`;
-  }
   for (const { label, needs } of policies) {
     if (!needs.length) return `${label} 결정을 맡을 역할이 하나는 있어야 해요.`;
     if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
     if (twice(needs.map((need) => need.role))) return '같은 역할을 두 번 적었어요.';
-    for (const need of needs) {
-      const count = members.filter((member) => member.roles.includes(need.role)).length;
-      if (count >= need.count) continue;
-      const short = roles.find((item) => item.id === need.role)!;
-      return `${short.label} 역할은 ${need.count}명이 결정해야 하는데 맡은 사람이 ${count}명이에요.`;
-    }
   }
   return undefined;
+}
+
+interface Shortage {
+  /** 모자란 역할의 id예요. 컨펌할 참여자가 모자라면 없어요. */
+  role?: string;
+  missing: number;
+  told: string;
+}
+
+function shortagesIn({ roles, members, policies, ideaQuorum }: Team): Shortage[] {
+  const needs = policies.flatMap((policy) => policy.needs);
+  return [
+    {
+      missing: ideaQuorum - members.length,
+      told: `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`,
+    },
+    ...roles.map(({ id, label }) => {
+      const need = Math.max(0, ...needs.filter(({ role }) => role === id).map(({ count }) => count));
+      const count = members.filter((member) => member.roles.includes(id)).length;
+      return {
+        role: id,
+        missing: need - count,
+        told: `${label} 역할은 ${need}명이 결정해야 하는데 맡은 사람이 ${count}명이에요.`,
+      };
+    }),
+  ].filter(({ missing }) => missing > 0);
+}
+
+/** 바꾸고 나면 결정할 사람이 더 모자라게 되는 곳이에요. 이미 모자라던 곳은 조금씩 채울 수 있게 막지 않아요. */
+function shorterThan(before: Team, after: Team): string | undefined {
+  const missing = new Map(shortagesIn(before).map((shortage) => [shortage.role, shortage.missing]));
+  return shortagesIn(after).find((shortage) => shortage.missing > (missing.get(shortage.role) ?? 0))?.told;
 }
 
 export const nameOf = (id: string, { members }: Team): string =>

@@ -49,6 +49,11 @@ export class TeamDto implements Pick<TeamResponse, keyof TeamDto> {
   ideaQuorum!: number;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
   @ApiPropertyOptional({ description: '내가 팀을 바꿀 수 없는 까닭이에요.' }) locked?: string;
+  @ApiProperty({
+    type: [String],
+    description: '사람이 빠져서 끝낼 수 없게 된 결정이에요. 사람을 더하거나 규칙을 바꿔야 해요.',
+  })
+  short!: string[];
 }
 
 /** 클래스에 빠뜨린 칸이 있으면 여기서 컴파일이 막아요. */

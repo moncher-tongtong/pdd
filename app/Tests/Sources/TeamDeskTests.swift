@@ -19,6 +19,7 @@ struct TeamDeskTests {
     )],
     ideaQuorum: 2,
     me: "owner",
+    short: [],
   )
 
   private func open() async throws -> (Workspace, TeamDesk) {

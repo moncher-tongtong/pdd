@@ -109,6 +109,7 @@ struct NarrowWindowTests {
       )],
       ideaQuorum: 2,
       me: "a",
+      short: ["컨펌하려면 참여자 2명이 모여야 하는데 사람이 1명이에요."],
     ))
   }
 

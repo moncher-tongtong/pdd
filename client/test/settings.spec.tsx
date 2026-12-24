@@ -17,6 +17,7 @@ const TEAM: Team = {
     { id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [{ role: 'planner', count: 1 }] },
   ],
   ideaQuorum: 1,
+  short: [],
 };
 
 /** 서버 대신 팀을 내놓고, 바꾸면 `answer`로 답해요. */

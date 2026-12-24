@@ -18,6 +18,7 @@ struct TeamSettings<Rows: View>: View {
       if let locked = team.locked {
         Label(locked, systemImage: "lock").foregroundStyle(.secondary)
       }
+      ForEach(team.short, id: \.self) { RefusalLabel(reason: $0) }
       rows(team, desk).disabled(team.locked != nil)
     } else {
       FeedNotice(problem: workspace.team.problem).frame(minHeight: 240)

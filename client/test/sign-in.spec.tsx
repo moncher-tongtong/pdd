@@ -34,6 +34,7 @@ function serve(): void {
         members: [],
         policies: [],
         ideaQuorum: 1,
+        short: [],
       },
       'api/flags': { flags: [], stale: [], notes: [] },
       'api/metrics': { events: [], notes: [] },
