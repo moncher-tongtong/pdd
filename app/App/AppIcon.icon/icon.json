@@ -1,11 +1,11 @@
 {
-  "fill" : { "automatic-gradient" : "srgb:0.04314,0.40784,0.79608,1.00000" },
+  "fill" : { "solid" : "srgb:0.00000,0.00000,0.00000,1.00000" },
   "groups" : [
     {
-      "layers" : [ { "image-name" : "map.svg", "name" : "map" } ],
+      "layers" : [ { "image-name" : "n.svg", "name" : "n" } ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
-      "translucency" : { "enabled" : true, "value" : 0.4 }
+      "translucency" : { "enabled" : false, "value" : 0.4 }
     }
   ],
-  "supported-platforms" : { "squares" : [ "macOS" ] }
+  "supported-platforms" : { "squares" : "shared" }
 }

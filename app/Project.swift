@@ -64,8 +64,10 @@ let project: Project = .init(
         // 개발하는 컴퓨터에 띄운 서버는 http로 불러요.
         "NSAppTransportSecurity": ["NSAllowsLocalNetworking": true],
         "PDDServerURL": "$(PDD_SERVER_URL)",
+        // 하위 항목이 있어서 `INFOPLIST_KEY_…`로 적을 수 없어요. 맥은 읽지 않아요.
+        "UILaunchScreen": ["UIColorName": "LaunchBackground"],
       ]),
-      resources: ["App/AppIcon.icon"],
+      resources: ["App/AppIcon.icon", "App/Assets.xcassets"],
       buildableFolders: ["App/Sources"],
       dependencies: [.target(name: "PDDApi"), .target(name: "PDDServerApi")],
       settings: .settings(base: [
@@ -86,7 +88,6 @@ let project: Project = .init(
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]": "YES",
         // iPad에 붙인 트랙패드로 맵을 벌릴 수 있어요.
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphone*]": "YES",
-        "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations[sdk=iphone*]": """
           UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown \
           UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

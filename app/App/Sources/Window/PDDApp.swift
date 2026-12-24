@@ -7,6 +7,7 @@ struct PDDApp: App {
   #else
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   #endif
+  @State private var isOpening = true
 
   var body: some Scene {
     WindowGroup(for: WindowPlace.self) { $place in
@@ -16,6 +17,7 @@ struct PDDApp: App {
         .environment(delegate.notifier)
         .tint(Theme.accent)
         .touchDefaults()
+        .modifier(OpensWithSplash(isOpening: $isOpening))
         .modifier(FollowsAppearance())
     }
     .defaultSize(width: 1240, height: 780)
