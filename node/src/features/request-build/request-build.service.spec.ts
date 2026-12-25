@@ -299,7 +299,7 @@ describe('확정한 PRD 만들기', () => {
   it('만들거나 기다리는 동안과 한 번이라도 합친 뒤에는 만들던 것을 지우지 못해요', async () => {
     builds.start('a');
     builds.start('b');
-    for (const id of ['a', 'b']) expect(builds.find(id).kept).toContain('취소한 뒤에 지워요.');
+    for (const id of ['a', 'b']) expect(builds.find(id).kept).toContain('취소한 뒤에 지워 주세요.');
     builds.cancel('b');
     expect(builds.find('b').kept).toBeUndefined();
     await asked(1);
@@ -343,7 +343,7 @@ describe('확정한 PRD 만들기', () => {
     builds.start('b');
     await asked(1);
     acting.run({ member: 'minji' }, () => {
-      expect(builds.find('b').locked).toBe('참여자만 만들고 합칠 수 있어요.');
+      expect(builds.find('b').locked).toBe('참여자만 구현을 시작하고 합칠 수 있어요.');
       for (const act of [
         () => builds.start('a'),
         () => builds.cancel('b'),
@@ -385,10 +385,12 @@ describe('확정한 PRD 만들기', () => {
     await asked(1);
     turns[0].finish({ ...MADE, counted: [] });
     await asked(2);
-    expect(turns[1].turn.rework?.problem).toBe('셀 행동을 남기는 이벤트가 없어요: 친구에게 보내기');
+    expect(turns[1].turn.rework?.problem).toBe('측정할 행동을 기록하는 이벤트가 없어요: 친구에게 보내기');
     turns[1].finish(MADE);
     await asked(3);
-    expect(turns[2].turn.rework?.problem).toBe('이벤트(photo_sent)를 남기는 코드가 없어요: 친구에게 보내기');
+    expect(turns[2].turn.rework?.problem).toBe(
+      '이벤트(photo_sent)를 기록하는 코드가 없어요: 친구에게 보내기',
+    );
     turns[2].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
   });
@@ -411,7 +413,7 @@ describe('확정한 PRD 만들기', () => {
     turns[2].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('stopped'));
     expect(builds.find('a').problem).toBe(
-      '맵의 규칙(one-friend)에 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
+      '기능 맵의 규칙(one-friend)에 확인하는 테스트가 없어요: 한 번에 한 명에게 보내요.',
     );
     expect(builds.steps('a').filter(({ kind }) => kind === 'failed')).toHaveLength(3);
     const { problem } = builds.find('a');
@@ -445,7 +447,9 @@ describe('확정한 PRD 만들기', () => {
     await asked(1);
     turns[0].finish(MADE);
     await asked(2);
-    expect(turns[1].turn.rework?.problem).toBe('맵에 규칙(one-friend)이 없어요: 한 번에 한 명에게 보내요.');
+    expect(turns[1].turn.rework?.problem).toBe(
+      '기능 맵에 규칙(one-friend)이 없어요: 한 번에 한 명에게 보내요.',
+    );
     turns[1].finish(MADE);
     await asked(3);
     expect(turns[2].turn.rework?.problem).toContain('규칙(one-friend)의 문장이 PRD와 달라요');
@@ -455,7 +459,7 @@ describe('확정한 PRD 만들기', () => {
     await asked(4);
     turns[3].finish({ ...MADE, ask: { question: '', why: '', suggestion: '' } });
     await asked(5);
-    expect(turns[4].turn.rework?.problem).toContain('답이 규격에 맞지 않아요.\n$.ask.question');
+    expect(turns[4].turn.rework?.problem).toContain('AI가 보낸 답의 형식이 맞지 않아요.\n$.ask.question');
   });
 
   it('고칠 수 없는 파일을 고치면 되돌리고, 검사를 통과할 것이라도 다시 고치게 해요', async () => {
@@ -467,7 +471,7 @@ describe('확정한 PRD 만들기', () => {
     expect(turns[1].turn.rework).toEqual({
       session: 's',
       problem:
-        '고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.\nmise.toml\nproduct/prd/b.json',
+        'AI가 고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 구현해요.\nmise.toml\nproduct/prd/b.json',
     });
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
@@ -515,16 +519,16 @@ describe('확정한 PRD 만들기', () => {
     builds.start('a');
     await asked(3);
     expect(builds.steps('a').map(({ kind, text }) => `${kind} ${text}`)).toEqual([
-      'stage 앱 저장소의 사본을 준비해요.',
-      'stage PRD를 보고 만들게 해요.',
+      'stage 앱 저장소의 작업용 복사본을 준비하고 있어요.',
+      'stage AI가 PRD를 보고 구현하고 있어요.',
       'edit Hello.swift',
-      'stage 앱의 검사를 다시 돌려요.',
+      'stage 앱을 검사하고 있어요.',
       'failed 빌드가 깨졌어요',
-      'stage 걸린 것을 고치게 해요.',
-      'failed 막혀서 결정할 일에 물었어요: 돈을 받나요?',
-      'stage 앱 저장소의 사본을 준비해요.',
+      'stage AI가 코드를 고치고 있어요.',
+      'failed AI가 구현하다 막혀서 결정할 일에 질문을 남겼어요: 돈을 받나요?',
+      'stage 앱 저장소의 작업용 복사본을 준비하고 있어요.',
       'failed 빌드가 깨졌어요',
-      'stage 걸린 것을 고치게 해요.',
+      'stage AI가 코드를 고치고 있어요.',
     ]);
     expect(builds.steps('a')[2].detail).toBe('+ 새 줄');
     expect(builds.steps('b')).toEqual([]);
@@ -537,7 +541,7 @@ describe('확정한 PRD 만들기', () => {
     await asked(1);
     turns[0].finish(MADE);
     await asked(2);
-    expect(turns[1].turn.rework?.problem).toBe('규칙(near-photo)이 보이는 화면의 이미지가 없어요.');
+    expect(turns[1].turn.rework?.problem).toBe('규칙(near-photo)이 보이는 스크린샷이 없어요.');
   });
 
   it('화면으로 확인할 규칙이 있으면 사람이 보고 합치라고 할 때까지 기다려요', async () => {
@@ -549,7 +553,7 @@ describe('확정한 PRD 만들기', () => {
     await vi.waitFor(() => expect(state()).toBe('built'));
     expect(builds.find('a')).toEqual({
       state: 'built',
-      held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
+      held: '사람이 화면에서 확인할 규칙이 남아 있어요. 구현 결과를 확인하고 합쳐 주세요.',
       branch: 'request/a',
       pull: 'https://github.com/t/app/pull/1',
       head: 'a',
@@ -597,7 +601,7 @@ describe('확정한 PRD 만들기', () => {
     turns[0].finish(MADE);
     await asked(2);
     expect(turns[1].turn.rework?.problem).toBe(
-      '`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.\nREADME.md',
+      '`main`과 충돌한 파일이에요. 양쪽이 하려던 변경을 모두 살려서 해결해요.\nREADME.md',
     );
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(state()).toBe('merged'));
@@ -625,7 +629,7 @@ describe('확정한 PRD 만들기', () => {
     await vi.waitFor(() =>
       expect(builds.find('a')).toMatchObject({
         state: 'asking',
-        problem: '결정할 일에서 답을 기다려요: 돈을 받나요?',
+        problem: '결정할 일에서 이 질문에 답하면 구현을 계속해요: 돈을 받나요?',
       }),
     );
     settled.next('a');
@@ -674,7 +678,7 @@ describe('확정한 PRD 만들기', () => {
     const canceling = {
       state: 'canceling',
       cancelable: false,
-      doing: { text: '하던 일을 취소하고 있어요.' },
+      doing: { text: '하던 작업을 취소하고 있어요.' },
     };
     expect(builds.cancel('a')).toMatchObject(canceling);
     turns[0].step({ kind: 'say', text: '꺼지기 전에 한 말' });
@@ -684,7 +688,7 @@ describe('확정한 PRD 만들기', () => {
     expect(turns[1].turn.request).toBe('b');
     expect(builds.find('a')).toMatchObject({
       state: 'stopped',
-      problem: '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.',
+      problem: '구현을 취소했어요. 구현을 계속하면 멈춘 곳부터 시작해요.',
     });
     expect(builds.start('a').state).toBe('queued');
     expect(builds.cancel('a').state).toBe('stopped');
@@ -713,7 +717,7 @@ describe('확정한 PRD 만들기', () => {
     merges = [() => null];
     isCheckStuck = true;
     builds.merge('a', { head: 'a' });
-    await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toContain('검사를 다시 돌려요'));
+    await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toContain('앱을 검사하고 있어요'));
     builds.onModuleDestroy();
     isCheckStuck = false;
     merges = [() => null];
@@ -725,7 +729,7 @@ describe('확정한 PRD 만들기', () => {
 
   it('확정하지 않은 PRD는 만들지 않고, 바꿔서 다시 확정한 PRD는 새로 만들어요', async () => {
     stage = 'deciding';
-    expect(() => builds.start('a')).toThrow('모두 확정해야');
+    expect(() => builds.start('a')).toThrow('모두 PRD를 확정해야');
     stage = 'settled';
     builds.start('a');
     await asked(1);
@@ -862,7 +866,10 @@ describe('이은 Mac', () => {
     await asked(1);
     builds.start('b');
     const doing = (): (string | undefined)[] => ['a', 'b'].map((id) => builds.find(id).doing?.text);
-    expect(doing()).toEqual(['PRD를 보고 만들게 해요.', '앞의 요청을 마치기를 기다려요.']);
+    expect(doing()).toEqual([
+      'AI가 PRD를 보고 구현하고 있어요.',
+      '앞 순서의 구현이 끝나기를 기다리고 있어요.',
+    ]);
     away = 'Mac의 Nod를 켜요';
     expect(doing()).toEqual([away, away]);
   });
@@ -911,7 +918,7 @@ describe('이은 Mac', () => {
     await vi.waitFor(() => expect(state('c')).toBe('merged'));
 
     link(PROJECT, 'new');
-    const problem = '다른 Mac으로 옮겨서 다시 만들어야 해요.';
+    const problem = '구현하는 Mac이 바뀌어서 처음부터 다시 구현해야 해요.';
     for (const id of ['a', 'b']) {
       expect(builds.find(id)).toMatchObject({ state: 'stopped', problem });
       expect(waiting.get(id)).toEqual({ kind: 'build', reason: problem });
@@ -960,7 +967,7 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
     isCheckStuck = true;
     merges = [() => null];
     for (const id of ['a', 'b']) builds.merge(id, { head: id });
-    await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toBe('앱의 검사를 다시 돌려요.'));
+    await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toBe('앱을 검사하고 있어요.'));
     expect([state('a'), state('b')]).toEqual(['merging', 'merging']);
 
     isCheckStuck = false;
@@ -1051,7 +1058,7 @@ describe('시킨 사람의 Mac', () => {
     expect(askers).toEqual(['minji', MANAGER]);
     expect(turns[1].turn.rework).toBeUndefined();
     expect(builds.steps('d').map(({ text }) => text)).toContain(
-      '다른 Mac으로 옮겨서 처음부터 다시 만들어요.',
+      '구현하는 Mac이 바뀌어서 처음부터 다시 구현하고 있어요.',
     );
   });
 });
@@ -1146,7 +1153,7 @@ describe('쉬고 있는 구현의 결정', () => {
     await asked(4);
     turns[3].finish(MADE);
     await vi.waitFor(() => expect(decisions()).toEqual(['built', 'merge']));
-    expect(waiting.get('a')?.reason).toContain('만든 것을 보고 합쳐요.');
+    expect(waiting.get('a')?.reason).toContain('구현 결과를 확인하고 합쳐 주세요.');
     merges = [
       () => {
         throw new Error('앱 폴더의 변경과 겹쳐요');
@@ -1181,7 +1188,7 @@ describe('쉬고 있는 구현의 결정', () => {
     prds.add('a', PRD);
     settled.next('a');
     expect(decisions()).toEqual(['ready', 'build']);
-    expect(waiting.get('a')?.reason).toBe('확정했지만 아직 만들지 않았어요.');
+    expect(waiting.get('a')?.reason).toBe('확정했지만 아직 구현을 시작하지 않았어요.');
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(state('b')).toBe('merged'));
     expect(turns).toHaveLength(2);
@@ -1193,7 +1200,7 @@ describe('쉬고 있는 구현의 결정', () => {
     decide('a', { note: '버튼을 더 크게 해 주세요' });
     await asked(2);
     expect(turns[1].turn.rework).toEqual({
-      problem: '사람이 고쳐 달라고 적었어요.\n버튼을 더 크게 해 주세요',
+      problem: '사람이 수정을 요청했어요.\n버튼을 더 크게 해 주세요',
     });
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(decisions()).toEqual(['built', 'merge']));
@@ -1211,7 +1218,7 @@ describe('쉬고 있는 구현의 결정', () => {
     decide('a', { note: '버튼을 더 크게 해 주세요' });
     builds.cancel('a');
     expect(decisions()).toEqual(['stopped', 'build']);
-    expect(waiting.get('a')?.reason).toContain('고칠 것을 적어 돌려보냈어요.');
+    expect(waiting.get('a')?.reason).toContain('수정을 요청했어요.');
     expect(builds.changes('a')).toMatchObject({ files: [{ path: 'Server/main..a' }, {}] });
     decide('a', { note: '색도 바꿔 주세요' });
     builds.onModuleDestroy();
@@ -1220,7 +1227,7 @@ describe('쉬고 있는 구현의 결정', () => {
     await asked(3);
     turns[2].finish(MADE);
     await asked(4);
-    expect(left(4)).toBe('사람이 고쳐 달라고 적었어요.\n버튼을 더 크게 해 주세요\n\n색도 바꿔 주세요');
+    expect(left(4)).toBe('사람이 수정을 요청했어요.\n버튼을 더 크게 해 주세요\n\n색도 바꿔 주세요');
     turns[3].finish({ counted: [], ask: ASK });
     await vi.waitFor(() => expect(decisions()).toEqual(['asking', undefined]));
     answered('a', ASK, '무료요');
@@ -1231,14 +1238,14 @@ describe('쉬고 있는 구현의 결정', () => {
 
   it('돌려보내며 적은 것은 main과 부딪히거나 검사에 걸려도 묻히지 않고, 고친 것을 본 뒤에는 넘기지 않아요', async () => {
     const left = (count: number): string | undefined => turns[count - 1].turn.rework?.problem;
-    const wanted = '사람이 고쳐 달라고 적었어요.\n버튼을 더 크게 해 주세요';
+    const wanted = '사람이 수정을 요청했어요.\n버튼을 더 크게 해 주세요';
     await built();
     clashes = [['Share.swift']];
     checks = [{ problem: '빌드가 깨졌어요' }];
     decide('a', { note: '버튼을 더 크게 해 주세요' });
     await asked(2);
     expect(left(2)).toBe(
-      `${wanted}\n\n\`main\`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.\nShare.swift`,
+      `${wanted}\n\n\`main\`과 충돌한 파일이에요. 양쪽이 하려던 변경을 모두 살려서 해결해요.\nShare.swift`,
     );
     turns[1].finish(MADE);
     await asked(3);
@@ -1252,7 +1259,7 @@ describe('쉬고 있는 구현의 결정', () => {
     await vi.waitFor(() => expect(decisions()).toEqual(['built', 'merge']));
     decide('a', { note: '색도 바꿔 주세요' });
     await asked(5);
-    expect(left(5)).toBe('사람이 고쳐 달라고 적었어요.\n색도 바꿔 주세요');
+    expect(left(5)).toBe('사람이 수정을 요청했어요.\n색도 바꿔 주세요');
   });
 
   it('돌려보낸 것은 화면으로 확인할 규칙이 없어도 사람이 다시 본 뒤에 합쳐요', async () => {
@@ -1269,7 +1276,7 @@ describe('쉬고 있는 구현의 결정', () => {
     await asked(2);
     turns[1].finish(MADE);
     await vi.waitFor(() => expect(decisions()).toEqual(['built', 'merge']));
-    expect(waiting.get('a')?.reason).toBe('돌려보내면서 적은 것을 고쳤어요. 만든 것을 보고 합쳐요.');
+    expect(waiting.get('a')?.reason).toBe('요청한 수정을 마쳤어요. 구현 결과를 확인하고 합쳐 주세요.');
     decide('a', {});
     await vi.waitFor(() => expect(state()).toBe('merged'));
   });
@@ -1293,7 +1300,9 @@ describe('쉬고 있는 구현의 결정', () => {
 
   it('보는 사이에 다시 만들었으면 앞의 것을 보고 누른 합치기를 받지 않아요', async () => {
     await built();
-    expect(() => builds.merge('a', { head: '앞에서 만든 것' })).toThrow('보는 사이에 다시 만들었어요.');
+    expect(() => builds.merge('a', { head: '앞에서 만든 것' })).toThrow(
+      '확인하는 사이에 AI가 다시 구현했어요.',
+    );
     expect(decisions()).toEqual(['built', 'merge']);
   });
 
@@ -1346,7 +1355,7 @@ describe('앱의 서버 구성', () => {
     expect(waiting.get('a')).toEqual({ kind: 'hosting', hosting: { plan: PLAN, before: undefined } });
     expect(builds.find('a')).toMatchObject({
       state: 'asking',
-      problem: '결정할 일에서 서버 구성을 확정하기를 기다려요.',
+      problem: '결정할 일에서 서버 구성을 확정해야 main에 합칠 수 있어요.',
     });
     expect(() => builds.merge('a', { head: 'a' })).toThrow(ConflictException);
     decide('a', {});
@@ -1380,8 +1389,8 @@ describe('앱의 서버 구성', () => {
     decide('a', { note: '한 대로 시작해요' });
     await asked(2);
     const { problem } = turns[1].turn.rework!;
-    expect(problem).toContain('돌려보내면서 적었어요.\n한 대로 시작해요');
-    expect(problem).toContain('부딪힌 파일');
+    expect(problem).toContain('수정을 요청했어요.\n한 대로 시작해요');
+    expect(problem).toContain('충돌한 파일');
     write(PLAN);
     await proposed(2);
     expect(waiting.get('a')).toMatchObject({ hosting: { plan: PLAN } });
@@ -1396,7 +1405,7 @@ describe('앱의 서버 구성', () => {
     await proposed(1);
     decide('a', {});
     expect(state()).toBe('built');
-    expect(waiting.get('a')).toMatchObject({ kind: 'merge', reason: expect.stringContaining('화면으로') });
+    expect(waiting.get('a')).toMatchObject({ kind: 'merge', reason: expect.stringContaining('화면에서') });
     decide('a', {});
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(turns).toHaveLength(1);

@@ -22,7 +22,7 @@ struct FeatureDetail: View {
     RuleList(rules: feature.rules)
     BondEnds(incoming: feature.incoming, outgoing: feature.outgoing, desk: desk)
     SignalList(
-      title: "원격 플래그",
+      title: "플래그",
       signals: feature.usedFlags,
       notes: desk.flags.value?.notes ?? desk.flags.problem.map { [$0] },
     ) { flag in

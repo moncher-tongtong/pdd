@@ -7,7 +7,7 @@ struct OrganizationNameSettings: View {
   let desk: OrganizationDesk
 
   var body: some View {
-    Text("조직은 워크스페이스를 모두 묶어 부르는 이름이에요. 손님에게도 보여요.")
+    Text("조직은 워크스페이스를 모두 묶어 부르는 이름이에요. 게스트에게도 보여요.")
       .foregroundStyle(.secondary)
     SettingsCard {
       SavedNameRow(

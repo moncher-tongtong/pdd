@@ -22,7 +22,7 @@ struct PrdSaveBar: View {
             if let refusal = desk.errand.refusal {
               RefusalLabel(reason: refusal)
             } else {
-              Text("고치는 사이에 PRD가 바뀌었어요.")
+              Text("수정하는 사이에 PRD가 바뀌었어요.")
             }
           }
           .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
@@ -35,8 +35,8 @@ struct PrdSaveBar: View {
       row {
         Text(
           desk.isFilled
-            ? "내용을 바꾸면 앞서 한 확정을 다시 받아요."
-            : "규칙과 화면, 정한 것의 빈칸을 채우거나 줄을 빼요."
+            ? "내용을 바꾸면 이미 받은 확정이 취소돼서 다시 확정해야 해요."
+            : "규칙, 화면, 그 밖에 정한 것 중에 빈칸이 있어요. 빈칸을 채우거나 그 줄을 지워 주세요."
         )
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -55,14 +55,14 @@ struct PrdSaveBar: View {
     }
     .floatingBar()
     .confirmationDialog(
-      "고치던 것을 버릴까요?",
+      "수정하던 내용을 버릴까요?",
       isPresented: $asksToDiscard,
       titleVisibility: .visible,
     ) {
       Button("버리기", role: .destructive, action: desk.discard)
-      Button("계속 고치기", role: .cancel) {}
+      Button("계속 수정하기", role: .cancel) {}
     } message: {
-      Text("적던 내용은 되살릴 수 없어요.")
+      Text("버린 내용은 되돌릴 수 없어요.")
     }
   }
 

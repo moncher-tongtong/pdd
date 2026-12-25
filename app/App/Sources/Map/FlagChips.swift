@@ -9,7 +9,7 @@ struct FlagChips: View {
       Label(flag, systemImage: "switch.2")
         .font(.callout.monospaced())
         .foregroundStyle(.secondary)
-        .help("플래그로 끌 수 있어요")
+        .help("플래그로 켜고 끌 수 있어요")
     }
   }
 }

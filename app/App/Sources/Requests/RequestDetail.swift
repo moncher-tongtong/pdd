@@ -60,7 +60,7 @@ struct RequestDetail: View {
     }
     .modifier(SidePanelView(
       requestId: request.id,
-      chatTitle: "AI와 이야기하기",
+      chatTitle: "AI와 대화하기",
       panel: desk.panel,
       window: window,
       project: project,

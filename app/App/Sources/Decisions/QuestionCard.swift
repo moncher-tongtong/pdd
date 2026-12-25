@@ -7,7 +7,7 @@ struct QuestionCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Label("AI의 물음", systemImage: "sparkle")
+      Label("AI의 질문", systemImage: "sparkle")
         .font(.callout)
         .foregroundStyle(Theme.waiting)
       Text(question).font(.title3).fontWeight(.medium)

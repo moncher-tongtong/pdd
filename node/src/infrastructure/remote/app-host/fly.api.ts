@@ -21,9 +21,9 @@ export class FlyApi {
   async checkOrg(org: string): Promise<void> {
     const response = await this.send(`/apps?${new URLSearchParams({ org_slug: org }).toString()}`);
     if (response.status === 401)
-      throw new Error('Fly.io가 토큰을 받지 않았어요. 토큰을 모두 복사했는지 봐요.');
+      throw new Error('Fly.io 토큰이 맞지 않아요. 토큰을 모두 복사했는지 확인해 주세요.');
     if (response.status === 403 || response.status === 404)
-      throw new Error(`이 토큰으로는 조직을 볼 수 없어요: ${org}`);
+      throw new Error(`이 토큰으로는 Fly.io 조직을 볼 수 없어요: ${org}`);
     await accepted(response);
   }
 
@@ -74,7 +74,9 @@ export class FlyApi {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
-      throw new Error('Fly.io에 닿지 못했어요. 이은 Mac의 인터넷 연결을 봐요.', { cause: error });
+      throw new Error('Fly.io에 연결하지 못했어요. 연결한 Mac이 인터넷에 접속돼 있는지 확인해 주세요.', {
+        cause: error,
+      });
     }
   }
 }
@@ -85,5 +87,6 @@ async function postgresIn(response: Response): Promise<Postgres> {
 }
 
 async function accepted(response: Response): Promise<void> {
-  if (!response.ok) throw new Error(`Fly.io가 받지 않았어요(${response.status}). ${await response.text()}`);
+  if (!response.ok)
+    throw new Error(`Fly.io가 요청을 거부했어요(${response.status}). ${await response.text()}`);
 }

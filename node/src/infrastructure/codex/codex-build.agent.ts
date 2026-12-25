@@ -18,7 +18,7 @@ const WAYS = [
   '파일은 셸로 쓰지 않고 `apply_patch`로 고쳐요. 무엇을 고쳤는지 사람이 보고 있어요.',
   '하면서 하는 말은 한국어 해요체로 짧게 적어요.',
   `스킬은 \`${SKILLS}/<이름>/SKILL.md\`에 있어요. \`pdd-swift:<이름>\`을 쓰라고 하면 그 파일을 읽고 따라요.`,
-  '`mise`와 `git add`, 네트워크는 막혀 있어요. 스킬이 돌리라고 해도 건너뛰어요. 마치면 PDD가 `mise run generate`와 `mise run check`를 돌리고 걸린 것을 알려 줘요.',
+  '`mise`와 `git add`, 네트워크는 막혀 있어요. 스킬이 돌리라고 해도 건너뛰어요. 마치면 Nod가 `mise run generate`와 `mise run check`를 돌리고 통과하지 못한 것을 알려 줘요.',
 ];
 
 const COMMON_GIT = ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'];

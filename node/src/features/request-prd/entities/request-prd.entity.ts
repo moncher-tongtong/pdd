@@ -16,9 +16,9 @@ export interface Prd {
   screens: PrdScreen[];
   /** 이번에 하지 않는 것이에요. */
   excluded: string[];
-  /** 가설이 맞는지 보려고 셀 행동이에요. */
+  /** 가설이 맞는지 보려고 측정할 행동이에요. */
   events: string[];
-  /** 셀 행동이 없으면 그 까닭이에요. */
+  /** 측정할 행동이 없으면 그 까닭이에요. */
   uncounted?: string;
   /** 다른 칸에 적을 수 없는 결정이에요. */
   decided: PrdDecision[];

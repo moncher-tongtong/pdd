@@ -60,7 +60,7 @@ final class BuildDesk {
       guard
         let source = CGImageSourceCreateWithData(data as CFData, nil),
         let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-      else { return .missing("찍은 화면을 열지 못했어요.") }
+      else { return .missing("스크린샷을 열지 못했어요.") }
       return .taken(image)
     } catch {
       return .missing(error.reason)

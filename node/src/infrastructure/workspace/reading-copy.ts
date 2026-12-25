@@ -44,7 +44,9 @@ export async function openRelease(
 ): Promise<void> {
   const main = await latestMain(app, signal);
   if (!(await run(['git', 'merge-base', '--is-ancestor', commit, main], app, signal)).ok)
-    throw new Error('이은 Mac의 앱 폴더에 있는 `main`에 배포할 커밋이 없어요. 앱 폴더를 최신으로 맞춰요.');
+    throw new Error(
+      '연결한 Mac의 앱 폴더에 있는 `main`에 배포할 커밋이 없어요. 앱 폴더의 `main`을 최신으로 업데이트해 주세요.',
+    );
   await checkOut(app, copy, commit, signal);
   bringLocalSettings(app, copy);
   await must(['mise', 'trust'], copy, signal);

@@ -14,8 +14,8 @@ extension Components.Schemas.ServerPlanDto {
         before: "공유 CPU 1개, 메모리 512MB, 1대",
       ),
       .init(label: "데이터베이스", value: "Postgres Developer"),
-      .init(label: "저장할 데이터", value: "1GB"),
-      .init(label: "내보낼 데이터", value: "한 달에 5GB", before: "한 달에 1GB"),
+      .init(label: "저장 용량", value: "1GB"),
+      .init(label: "데이터 전송량", value: "한 달에 5GB", before: "한 달에 1GB"),
     ],
   )
 }

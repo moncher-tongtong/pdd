@@ -163,14 +163,14 @@ struct MainWindowTests {
 
   @Test
   func `보고 합칠 결정을 열면 확인할 규칙을 찍은 화면과 함께 보여 주고, 받아들이면 합치게 해요`() async throws {
-    let held = "화면으로 확인할 규칙이 남아 있어요."
+    let held = "사람이 화면에서 확인할 규칙이 남아 있어요."
     try fake.answer(tasks: [.fixture(
       kind: .merge,
       reason: held,
       toSee: [.init(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")],
     )])
     try fake.answer("getBuild", with: RequestBuild(state: .init(value1: .built), cancelable: false))
-    try fake.refuse("getBuildShot", status: 404, because: "찍은 이미지가 없어요.")
+    try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 스크린샷이 없어요.")
     let desk = windowDesk.desk
     await desk.queue.list.refresh()
     windowDesk.open(.init("a"))
@@ -180,7 +180,7 @@ struct MainWindowTests {
     }
     let written = try await window.written()
     #expect(written.contains(held))
-    #expect(written.contains("찍은 이미지가 없어요."))
+    #expect(written.contains("이 규칙이 보이는 스크린샷이 없어요."))
     let spoken = try await window.spoken()
     #expect(spoken.contains("사진이 날짜 가까이에 보여요."))
     #expect(spoken.contains { $0.contains("main에 합치기") })
@@ -189,7 +189,7 @@ struct MainWindowTests {
     await desk.approve()
     let sent = try fake.received("postVote", as: Components.Schemas.VoteFormDto.self)
     #expect(sent == [.init(approve: true)])
-    #expect(windowDesk.toaster.toast?.title == "합치라고 했어요")
+    #expect(windowDesk.toaster.toast?.title == "main에 합치기로 했어요")
   }
 
   @Test

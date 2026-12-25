@@ -11,7 +11,7 @@ struct ChatComposer: View {
     VStack(alignment: .leading, spacing: 8) {
       RefusalLabel(reason: desk.errand.refusal).font(.callout)
       HStack(alignment: .bottom, spacing: 8) {
-        TextField("할 말", text: $desk.draft, prompt: Text("답이나 하고 싶은 말을 적어요"), axis: .vertical)
+        TextField("할 말", text: $desk.draft, prompt: Text("답이나 하고 싶은 말을 적어 주세요"), axis: .vertical)
           .textFieldStyle(.plain)
           .lineLimit(1 ... 10)
           .lineSpacing(3)
@@ -24,7 +24,7 @@ struct ChatComposer: View {
           }
           .padding(.vertical, 5)
         if desk.isReplying {
-          Button("답 받기 취소", systemImage: "stop.fill") { Task { await desk.cancelReply() } }
+          Button("답변 멈추기", systemImage: "stop.fill") { Task { await desk.cancelReply() } }
             .disabled(desk.errand.running != nil)
         } else {
           Button("보내기", systemImage: "arrow.up") { Task { await desk.say() } }

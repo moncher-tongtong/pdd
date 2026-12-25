@@ -57,7 +57,7 @@ describe('서버', () => {
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map.features.map((feature: { id: string }) => feature.id)).toEqual(['shoot', 'style']);
     expect(body.problems).toEqual([
-      'features (style): 구성요소를 모두 끄는 원격 플래그가 없어서 거둘 수 없어요 (camera.dial, styles, store)',
+      'features (style): 구성요소를 모두 끄는 플래그가 없어서 이 기능을 끌 수 없어요 (camera.dial, styles, store)',
     ]);
   });
 
@@ -103,7 +103,7 @@ describe('서버', () => {
     };
     await send('structure', structure).expect(204);
     const { body: off } = await ask('get', '/api/flags').expect(200);
-    expect(off.notes).toEqual([expect.stringContaining('이은 Mac에 Nod가 켜져 있어야 해요.')]);
+    expect(off.notes).toEqual([expect.stringContaining('연결한 Mac의 Nod가 꺼져 있거나 로그아웃돼 있어요.')]);
     const mac = macIn(on, await listening(on), {
       script: { 'flags.read': () => null, 'metrics.read': () => null },
     });
@@ -115,10 +115,10 @@ describe('서버', () => {
     expect(flags).toEqual({
       flags: [{ key: 'hello', state: 'unknown' }],
       stale: [],
-      notes: ['플래그를 읽을 원격을 잇지 않았어요'],
+      notes: ['플래그를 읽을 서비스를 연결하지 않았어요'],
     });
     const { body: metrics } = await ask('get', '/api/metrics').expect(200);
-    expect(metrics).toEqual({ events: [], notes: ['지표를 읽을 원격을 잇지 않았어요'] });
+    expect(metrics).toEqual({ events: [], notes: ['지표를 읽을 서비스를 연결하지 않았어요'] });
   });
 
   it('잇는 원격은 바꿔 끼울 수 있어요', async () => {

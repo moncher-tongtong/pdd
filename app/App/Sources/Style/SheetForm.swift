@@ -47,6 +47,8 @@ struct SheetForm<Content: View, Actions: View>: View {
         actions
       }
       .padding(padding)
+      // 글이 두 줄로 접히면 창이 높이를 정하지 못하고 되풀이하다가 앱이 죽어요.
+      .fixedSize(horizontal: false, vertical: true)
       .formSheet(width: width)
     }
   }

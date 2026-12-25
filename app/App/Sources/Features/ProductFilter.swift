@@ -9,7 +9,7 @@ struct ProductFilter: View {
   var body: some View {
     let spot = window.root(of: .features)
     if spot.page == .features {
-      Menu("제품 추리기", systemImage: "line.3.horizontal.decrease") {
+      Menu("제품 필터", systemImage: "line.3.horizontal.decrease") {
         Picker(
           "제품",
           selection: Binding { spot.item } set: {

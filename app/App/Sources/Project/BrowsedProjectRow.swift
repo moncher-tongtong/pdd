@@ -25,8 +25,8 @@ struct BrowsedProjectRow: View {
             Image(systemName: "lock")
               .font(.callout)
               .foregroundStyle(.secondary)
-              .accessibilityLabel("초대한 사람만 봐요")
-              .help("초대한 사람만 봐요")
+              .accessibilityLabel("초대받은 사람만 볼 수 있어요")
+              .help("초대받은 사람만 볼 수 있어요")
           }
         }
         Text("\(managers) · \(project.people, format: .number)명")

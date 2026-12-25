@@ -106,7 +106,7 @@ describe('Codex와 나누는 대화', () => {
     const lines = recorded('chat').split('\n');
     const ignored = JSON.stringify({ id: 'thread/start', result: { thread: { id: 'thread-1' } } });
     codex.say([...lines.slice(0, 2), ignored, ''].join('\n'));
-    await expect(reply()).rejects.toThrow('앱 폴더만 읽게 할 수 없는 Codex예요.');
+    await expect(reply()).rejects.toThrow('AI가 앱 폴더만 읽게 제한할 수 없어요.');
     expect(sent().map(({ method }) => method)).not.toContain('turn/start');
   });
 

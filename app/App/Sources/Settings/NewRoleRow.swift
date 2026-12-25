@@ -19,7 +19,7 @@ struct NewRoleRow: View {
           .fieldBox()
           .onSubmit(add)
         Button(action: add) {
-          BusyLabel(title: "역할 더하기", isBusy: desk.errands.isRunning(.newRole))
+          BusyLabel(title: "역할 추가하기", isBusy: desk.errands.isRunning(.newRole))
         }
         .disabled(label.isBlank)
       }

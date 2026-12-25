@@ -7,7 +7,7 @@ extension Error {
   var reason: String {
     switch cause {
     case let failure as URLError: failure.told
-    case is DecodingError: "앱과 서버의 버전이 맞지 않아요."
+    case is DecodingError: "Nod 앱과 서버의 버전이 맞지 않아요. Nod를 최신 버전으로 업데이트해 주세요."
     default: cause.localizedDescription
     }
   }
@@ -32,9 +32,9 @@ extension URLError {
     switch code {
     case .cannotConnectToHost: "서버가 꺼져 있어요."
     case .cannotFindHost,
-         .dnsLookupFailed: "서버를 찾지 못했어요. 네트워크에 연결되어 있는지 확인해요."
+         .dnsLookupFailed: "서버를 찾지 못했어요. 네트워크에 연결되어 있는지 확인해 주세요."
     case .notConnectedToInternet: "네트워크에 연결되어 있지 않아요."
-    case .timedOut: "서버가 답하지 않아요."
+    case .timedOut: "서버가 응답하지 않아요."
     default: "서버에 연결하지 못했어요."
     }
   }

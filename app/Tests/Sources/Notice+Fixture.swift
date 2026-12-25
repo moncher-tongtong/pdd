@@ -17,7 +17,7 @@ extension Notice {
       requestId: request,
       taskId: kind == .task ? id : nil,
       title: "인사말 바꾸기",
-      body: "결정할 일이 올라왔어요.",
+      body: "결정할 일이 생겼어요.",
       at: 0,
     )
   }

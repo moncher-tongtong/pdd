@@ -35,10 +35,10 @@ function Feature({
   /** 누른 때의 물음을 그대로 들고 있어서, 묻는 사이에 다른 운영자가 먼저 바꿔도 끄려던 것이 켜는 것으로 바뀌지 않아요. */
   const [question, setQuestion] = useState<Question>();
   const kept = overrides.length
-    ? `따로 정한 조직 ${overrides.length}곳은 바뀌지 않아요.`
-    : '따로 정한 조직이 없어서 모든 조직에서 바뀌어요.';
+    ? `따로 설정한 조직 ${overrides.length}곳은 바뀌지 않아요.`
+    : '따로 설정한 조직이 없어서 모든 조직에서 바뀌어요.';
   const everyone: Question = {
-    title: `${label} 기능을 모두에게 ${isOn ? '끌까요' : '켤까요'}?`,
+    title: `${label} 기능을 전체 조직에서 ${isOn ? '끌까요' : '켤까요'}?`,
     effect: `${isOn ? '다시 켤 때까지 고객이 쓸 수 없어요.' : '고객이 다시 쓸 수 있어요.'} ${kept}`,
     action: isOn ? '끄기' : '켜기',
     send: (reason) => putSwitch(id, { isOn: !isOn, reason }),
@@ -52,9 +52,12 @@ function Feature({
       <div>
         <ul>
           <li>
-            <span className="name">모두</span>
+            <span className="name">전체 조직</span>
             <State isOn={isOn} />
-            <button aria-label={`${label} 모두에게 ${everyone.action}`} onClick={() => setQuestion(everyone)}>
+            <button
+              aria-label={`${label} 전체 조직에서 ${everyone.action}`}
+              onClick={() => setQuestion(everyone)}
+            >
               {everyone.action}
             </button>
           </li>
@@ -68,39 +71,39 @@ function Feature({
                 </span>
                 <State isOn={isOnThere} />
                 <button
-                  aria-label={`${name} ${label} 모두와 같게`}
+                  aria-label={`${name} ${label} 전체 설정 따르기`}
                   onClick={() =>
                     setQuestion({
-                      title: `${name} 조직의 ${label} 기능을 모두와 같게 할까요?`,
-                      effect: `모두에게 정한 것을 따라가요. 지금은 모두에게 ${isOn ? '켜져' : '꺼져'} 있어요.`,
-                      action: '모두와 같게',
+                      title: `${name} 조직의 ${label} 기능이 전체 설정을 따르게 할까요?`,
+                      effect: `전체 설정을 바꾸면 이 조직도 함께 바뀌어요. 지금은 전체 설정이 ${isOn ? '켜져' : '꺼져'} 있어요.`,
+                      action: '전체 설정 따르기',
                       send: (reason) => putOrganizationSwitch(id, organization.id, { isOn: null, reason }),
                     })
                   }
                 >
-                  모두와 같게
+                  전체 설정 따르기
                 </button>
               </li>
             );
           })}
         </ul>
         <button
-          aria-label={`${label} 한 조직에만 다르게`}
+          aria-label={`${label} 한 조직만 따로 설정하기`}
           onClick={() =>
             setQuestion({
-              title: `${label} 기능을 한 조직에만 다르게 정할까요?`,
-              effect: '모두에게 정한 것을 나중에 바꿔도 이 조직은 그대로예요.',
-              action: '정하기',
+              title: `${label} 기능을 한 조직만 따로 설정할까요?`,
+              effect: '전체 설정을 나중에 바꿔도 이 조직은 그대로예요.',
+              action: '설정하기',
               fields: <OrganizationFields />,
               send: async (reason, fields) => {
                 const organization = fields.get('organization');
-                if (typeof organization !== 'string') throw new Error('어느 조직인지 골라요.');
+                if (typeof organization !== 'string') throw new Error('조직을 골라 주세요.');
                 await putOrganizationSwitch(id, organization, { isOn: fields.get('isOn') === 'on', reason });
               },
             })
           }
         >
-          한 조직에만 다르게
+          한 조직만 따로 설정하기
         </button>
       </div>
       {question && <ChangeDialog {...question} onClose={() => setQuestion(undefined)} />}
@@ -125,10 +128,10 @@ function OrganizationFields() {
     <>
       <fieldset>
         <legend>조직</legend>
-        <Search label="조직 찾기" typed={typed} onType={setTyped} />
+        <Search label="조직 검색" typed={typed} onType={setTyped} />
         {error && <p role="alert">{error.message}</p>}
         <div className="picks">
-          {listed?.length === 0 && <p>찾은 것이 없어요.</p>}
+          {listed?.length === 0 && <p>검색 결과가 없어요.</p>}
           {listed?.map(({ id, name, managers }) => (
             <label key={id}>
               <input type="radio" name="organization" value={id} onChange={() => setPicked(id)} />

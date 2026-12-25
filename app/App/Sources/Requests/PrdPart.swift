@@ -20,11 +20,11 @@ enum PrdPart {
     case .rules: "규칙"
     case .screens: "화면"
     case .excluded: "이번에 하지 않는 것"
-    case .events: "셀 행동"
-    case .uncounted: "셀 것이 없는 까닭"
-    case .decided: "정한 것"
-    case .answered: "결정할 일에서 정한 것"
-    case .left: "더 정할 것"
+    case .events: "측정할 행동"
+    case .uncounted: "측정하지 않는 이유"
+    case .decided: "그 밖에 정한 것"
+    case .answered: "결정할 일에서 답한 것"
+    case .left: "아직 정하지 않은 것"
     }
   }
 

@@ -47,8 +47,8 @@ export class AdminService {
   async deleteOrganization(id: string, form: unknown, operator: Operator): Promise<void> {
     const { name, reason } = shaped<{ name: string; reason: string }>(form, 'organizationDeletion');
     const { name: label, suspended } = this.changeable(id);
-    if (!suspended) throw new ConflictException('멈춘 조직만 지울 수 있어요.');
-    if (name !== label) throw new BadRequestException('적은 이름이 조직의 이름과 달라요.');
+    if (!suspended) throw new ConflictException('이용이 정지된 조직만 지울 수 있어요.');
+    if (name !== label) throw new BadRequestException('입력한 이름이 조직의 이름과 달라요.');
     this.deleting.add(id);
     try {
       for (const project of this.adminRepository.projectsIn(id)) await this.projectData.erase(project);
@@ -74,12 +74,12 @@ export class AdminService {
   deletePerson(id: string, form: unknown, operator: Operator): void {
     const { login, reason } = shaped<{ login: string; reason: string }>(form, 'personDeletion');
     const { login: label, suspended, organizations } = this.person(id);
-    if (!suspended) throw new ConflictException('멈춘 사람만 지울 수 있어요.');
-    if (login !== label) throw new BadRequestException('적은 이름이 GitHub에서 쓰는 이름과 달라요.');
+    if (!suspended) throw new ConflictException('이용이 정지된 계정만 지울 수 있어요.');
+    if (login !== label) throw new BadRequestException('입력한 아이디가 이 사람의 GitHub 아이디와 달라요.');
     if (organizations.length) {
       const names = organizations.map(({ name }) => name).join(', ');
       throw new ConflictException(
-        `아직 조직에 있는 사람이에요. 그 조직의 관리자가 내보내거나, 혼자 관리하던 조직이면 조직부터 지워요: ${names}`,
+        `아직 조직에 있는 사람이에요. 조직의 관리자에게 내보내 달라고 하거나 혼자 관리하던 조직이면 조직부터 지워 주세요: ${names}`,
       );
     }
     this.adminRepository.deletePerson({ operator, target: id, label, reason });
@@ -92,7 +92,7 @@ export class AdminService {
   setSwitch(id: string, form: unknown, operator: Operator): AdminSwitch {
     const { isOn, reason } = shaped<{ isOn: boolean; reason: string }>(form, 'switch');
     const known = switchId(id);
-    const label = `${SWITCHES[known].label} · 모두 · ${stateOf(isOn)}`;
+    const label = `${SWITCHES[known].label} · 전체 조직 · ${stateOf(isOn)}`;
     this.adminRepository.setSwitch({ operator, target: known, label, reason }, known, isOn);
     return this.switchOf(known);
   }
@@ -101,7 +101,7 @@ export class AdminService {
     const { isOn, reason } = shaped<{ isOn: boolean | null; reason: string }>(form, 'organizationSwitch');
     const known = switchId(id);
     const { name } = this.organization(organization);
-    const set = isOn === null ? '모두와 같게' : stateOf(isOn);
+    const set = isOn === null ? '전체 설정 따르기' : stateOf(isOn);
     const label = `${SWITCHES[known].label} · ${name} · ${set}`;
     this.adminRepository.setOrganizationSwitch(
       { operator, target: organization, label, reason },
@@ -127,13 +127,13 @@ export class AdminService {
 
   private organization(id: string): AdminOrganization {
     const organization = this.adminRepository.organization(id);
-    if (!organization) throw new NotFoundException('없는 조직이에요.');
+    if (!organization) throw new NotFoundException('조직을 찾을 수 없어요.');
     return organization;
   }
 
   private person(id: string): AdminPerson {
     const person = this.adminRepository.person(id);
-    if (!person) throw new NotFoundException('없는 사람이에요.');
+    if (!person) throw new NotFoundException('계정을 찾을 수 없어요.');
     return person;
   }
 }
@@ -146,7 +146,7 @@ interface SuspensionForm {
 const stateOf = (isOn: boolean): string => (isOn ? '켬' : '끔');
 
 function switchId(id: string): SwitchId {
-  if (!Object.hasOwn(SWITCHES, id)) throw new NotFoundException('없는 기능이에요.');
+  if (!Object.hasOwn(SWITCHES, id)) throw new NotFoundException('기능을 찾을 수 없어요.');
   return id as SwitchId;
 }
 

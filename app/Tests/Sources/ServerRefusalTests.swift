@@ -35,7 +35,7 @@ struct ServerRefusalTests {
     ]
     for (response, body) in answers {
       let refusal = await refusal(to: response, with: body)
-      #expect(refusal?.reason == "서버가 잠시 답하지 못해요. 조금 뒤에 다시 해 주세요.")
+      #expect(refusal?.reason == "서버가 잠시 응답하지 못하고 있어요. 잠시 뒤에 다시 시도해 주세요.")
       #expect(refusal?.isMissing == false)
     }
   }

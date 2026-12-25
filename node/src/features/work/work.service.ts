@@ -11,7 +11,9 @@ import type { Work } from './entities/work.entity.js';
 export function assertIdle(works: Work[], then: string, named: boolean): void {
   if (!works.length) return;
   const told = works.map(({ label, doing }) => (named ? `${label}(${doing})` : doing));
-  throw new ConflictException(`하고 있는 일을 마치거나 취소한 뒤에 ${then} ${[...new Set(told)].join(', ')}`);
+  throw new ConflictException(
+    `진행 중인 작업을 마치거나 취소한 뒤에 ${then} 진행 중인 작업: ${[...new Set(told)].join(', ')}`,
+  );
 }
 
 @Injectable()

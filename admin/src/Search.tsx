@@ -12,7 +12,7 @@ export function Search({
     <input
       type="search"
       aria-label={label}
-      placeholder="찾기"
+      placeholder="검색"
       value={typed}
       onChange={(event) => onType(event.target.value)}
     />

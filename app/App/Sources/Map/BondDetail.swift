@@ -18,7 +18,7 @@ struct BondDetail: View {
       .fontWeight(.semibold)
     }
     RuleList(rules: bond.rules)
-    DetailSection(title: "코드의 근거") {
+    DetailSection(title: "이 연결이 있는 코드") {
       ForEach(bond.basis, id: \.id) { Text("\($0.from) → \($0.to)") }
     }
   }

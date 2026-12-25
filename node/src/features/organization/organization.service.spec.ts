@@ -113,7 +113,7 @@ describe('조직', () => {
         { id: lab, title: '연구소', rank: 'manager', projects: ['Cafe (보관)'] },
       ],
       manages: true,
-      kept: '지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.',
+      kept: '조직을 관리할 수 있는 사람이 한 명뿐이라 바꿀 수 없어요. 다른 관리자가 로그인한 뒤에 바꿔 주세요.',
     });
     expect(person).toMatchObject({
       id: minji,
@@ -212,8 +212,10 @@ describe('조직', () => {
     organizations.appoint(id, 'cfo', minji);
     organizations.dismiss(id, 'cfo', MANAGER);
     expect(() => organizations.remove(id, minji)).toThrow(refused);
-    expect(() => membership.remove(shop.workspace, minji)).toThrow('조직 설정에서 먼저 다른 사람에게');
-    expect(() => organizations.appoint(id, 'coo', minji)).toThrow('없는 역할이에요.');
+    expect(() => membership.remove(shop.workspace, minji)).toThrow(
+      '조직의 ‘모든 사람’에서 먼저 다른 사람에게',
+    );
+    expect(() => organizations.appoint(id, 'coo', minji)).toThrow('역할을 찾을 수 없어요.');
     expect(() => organizations.appoint(id, 'cfo', 'none')).toThrow('이미 내보냈어요.');
     organizations.appoint(id, 'cfo', MANAGER);
     expect(organizations.remove(id, minji).people).toHaveLength(1);
@@ -227,7 +229,7 @@ describe('조직', () => {
       if (workspace === lab) directory.seat(repository.workspace(lab)!, harin, true);
       else membership.regrade(workspace, harin, { manages: true });
     }
-    expect(() => as(harin, () => membership.invite(shop.workspace, empty))).toThrow('모든 곳의 관리자만');
+    expect(() => as(harin, () => membership.invite(shop.workspace, empty))).toThrow('모두 관리하는 사람만');
     const { code } = organizations.invite(id, empty);
     accountRepository.keep({ id: 'jimin', name: '지민', login: 'jimin' }, 7);
     accounts.accept({ code }, 'jimin');
@@ -238,7 +240,7 @@ describe('조직', () => {
   it('조직의 마지막 관리자는 그만둘 수 없어요', () => {
     const minji = planner();
     open(MANAGER);
-    const refused = '지금 들어올 수 있는 관리자가 하나뿐이에요.';
+    const refused = '조직을 관리할 수 있는 사람이 한 명뿐이라';
     const leaving = [
       () => organizations.regrade(id, MANAGER, { manages: false }),
       () => organizations.remove(id, MANAGER),
@@ -258,7 +260,7 @@ describe('조직', () => {
       organizations.regrade(id, MANAGER, { manages: true });
     });
     expect(leaving[1]().people.map((person) => person.id)).toEqual([minji]);
-    expect(() => organizations.find(id)).toThrow('없는 조직이에요.');
+    expect(() => organizations.find(id)).toThrow('조직을 찾을 수 없어요.');
     expect(directory.find(MANAGER)).toEqual({ organizations: [] });
   });
 
@@ -268,7 +270,7 @@ describe('조직', () => {
     open(minji);
     organizations.regrade(id, minji, { manages: true });
     admin.suspendPerson(act(minji));
-    const refused = '지금 들어올 수 있는 관리자가 하나뿐이에요.';
+    const refused = '조직을 관리할 수 있는 사람이 한 명뿐이라';
     expect(() => organizations.regrade(id, MANAGER, { manages: false })).toThrow(refused);
     expect(() => organizations.remove(id, MANAGER)).toThrow(refused);
     expect(organizations.remove(id, minji).people.map((person) => person.id)).toEqual([MANAGER]);

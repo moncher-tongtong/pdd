@@ -56,7 +56,7 @@ export function sentence({ status, body }: Answered): string {
   } catch {
     // 앞에 둔 프록시는 JSON이 아닌 것으로 답하기도 해요.
   }
-  return `서버가 받지 않았어요. ${status} ${body}`.trim();
+  return `서버가 요청을 거부했어요. ${status} ${body}`.trim();
 }
 
 /** `fetch`는 왜 실패했는지를 `cause`에 담아요. */

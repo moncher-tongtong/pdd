@@ -28,7 +28,7 @@ import type {
 } from './interfaces/account-response.interface.js';
 
 /** 까닭은 운영자끼리만 봐요. */
-const SUSPENDED = '이용이 멈춘 계정이에요. 서비스 운영자에게 문의해요.';
+const SUSPENDED = '이용이 정지된 계정이에요. 서비스 운영자에게 문의해 주세요.';
 
 const now = (): number => Date.now() / 1000;
 /** 열쇠와 코드는 원문을 남기지 않고 이것만 둬요. */
@@ -89,7 +89,7 @@ export class AccountService {
     const { code, verifier } = shaped<{ code: string; verifier: string }>(form, 'signIn');
     const signIn = this.accountRepository.takeSignIn(hashOf(code));
     if (!signIn || signIn.expiresAt < now() || signIn.challenge !== challengeOf(verifier))
-      throw new ForbiddenException('로그인을 마치지 못했어요. 처음부터 다시 로그인해요.');
+      throw new ForbiddenException('로그인을 마치지 못했어요. 처음부터 다시 로그인해 주세요.');
     const { person } = signIn;
     const token = secret();
     this.accountRepository.addSession({ hash: hashOf(token), person, expiresAt: now() + SESSION_SECONDS });
@@ -105,7 +105,7 @@ export class AccountService {
     const { code } = shaped<{ code: string }>(form, 'code');
     const invite = this.accountRepository.invite(hashOf(code));
     if (!invite || !this.isAcceptable(invite))
-      throw new ForbiddenException('쓸 수 없는 초대 코드예요. 새로 받아요.');
+      throw new ForbiddenException('쓸 수 없는 초대 코드예요. 새 초대 코드를 받아 주세요.');
     const projects = this.directoryRepository.projectsOf(invite.person);
     const project = projects.find(({ archivedAt }) => !archivedAt) ?? projects.at(0);
     this.directoryRepository.handOver(invite.person, person);
@@ -156,7 +156,7 @@ export class AccountService {
 
   /** 코드를 쓴 사람은 그 자리의 주인이 들어간 곳에 모두 들어가요. 그래서 그 모든 곳의 관리자만 만들어 줘요. */
   private uninvitable(person: string, inviter: string): string | undefined {
-    if (this.isOpened(person)) return '이미 들어온 사람이에요.';
+    if (this.isOpened(person)) return '이미 로그인한 사람이라 초대 코드가 필요 없어요.';
     const isManaged = ({ members }: { members: { id: string; manages: boolean }[] }): boolean =>
       members.some(({ id, manages }) => id === inviter && manages);
     const isEverywhereManaged =
@@ -173,7 +173,7 @@ export class AccountService {
         );
     return isEverywhereManaged
       ? undefined
-      : '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.';
+      : '이 사람이 있는 워크스페이스와 프로젝트를 모두 관리하는 사람만 초대 코드를 만들 수 있어요. 이 사람이 조직의 관리자나 CEO, CTO, CFO면 조직의 관리자여야 해요.';
   }
 
   private isOpened(person: string): boolean {

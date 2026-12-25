@@ -78,7 +78,7 @@ describe('프로젝트를 만들기', () => {
     invite(created('Shop'));
     const jimin = { ...RUNNER, person: 'jimin' };
     for (const workspace of [apps.id, 'none'])
-      expect(() => directory.create(workspace, '새 앱', jimin)).toThrow('없는 워크스페이스예요.');
+      expect(() => directory.create(workspace, '새 앱', jimin)).toThrow('워크스페이스를 찾을 수 없어요.');
   });
 
   it('만들다가 실패하면 하나도 남기지 않아요', () => {
@@ -128,10 +128,10 @@ describe('프로젝트에 이은 Mac', () => {
     expect(directory.linkable(shop.id, MANAGER).id).toBe(shop.id);
     expect(directory.one(shop.id, MANAGER).linkable).toBe(true);
     for (const person of ['jimin', 'harin']) {
-      expect(() => directory.linkable(shop.id, person)).toThrow('프로젝트의 관리자만 Mac을 잇거나');
+      expect(() => directory.linkable(shop.id, person)).toThrow('프로젝트의 관리자만 Mac을 연결하거나');
       expect(directory.one(shop.id, person).linkable).toBe(false);
     }
-    expect(() => directory.linkable(shop.id, 'stranger')).toThrow('없는 프로젝트예요.');
+    expect(() => directory.linkable(shop.id, 'stranger')).toThrow('프로젝트를 찾을 수 없어요.');
   });
 });
 
@@ -206,7 +206,7 @@ describe('내가 들어간 곳', () => {
       ['harin', 'maker'],
       ['harin', 'none'],
     ])
-      expect(() => directory.managedOrganization(id, person)).toThrow('없는 조직이에요.');
+      expect(() => directory.managedOrganization(id, person)).toThrow('조직을 찾을 수 없어요.');
     expect(() => directory.managedOrganization('studio', 'jimin')).toThrow('조직의 관리자만');
   });
 
@@ -300,7 +300,7 @@ describe('이용이 멈춘 조직', () => {
     repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
     expect(directory.find('jimin').only).toBeUndefined();
     admin.suspendOrganization(act('studio'));
-    const problem = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
+    const problem = '이용이 정지된 조직이에요. 서비스 운영자에게 문의해 주세요.';
     expect(directory.find('jimin')).toMatchObject({
       organizations: [{ workspaces: [{ projects: [{ id: shop.id }] }] }, { title: '작업실', problem }],
       only: shop.id,
@@ -318,7 +318,7 @@ describe('이용이 멈춘 조직', () => {
       [403, 403],
       [404, 404],
     ]);
-    expect(() => directory.managedOrganization('maker', 'harin')).toThrow('없는 조직이에요.');
+    expect(() => directory.managedOrganization('maker', 'harin')).toThrow('조직을 찾을 수 없어요.');
     expect(() => created('Cafe')).toThrow(problem);
   });
 });
@@ -348,7 +348,7 @@ describe('열린 프로젝트', () => {
     expect(() => directory.join(cafe.id, minji.id)).toThrow('이미 들어가 있는 프로젝트예요.');
     expect(() => directory.edit(cafe.id, { name: 'x', private: true }, minji.id)).toThrow('관리자만');
     for (const id of [shop.id, 'none'])
-      expect(() => directory.join(id, minji.id)).toThrow('없는 프로젝트예요.');
+      expect(() => directory.join(id, minji.id)).toThrow('프로젝트를 찾을 수 없어요.');
   });
 
   it('관리자가 모두 나간 프로젝트에는 워크스페이스의 관리자가 관리자로 들어가요', () => {
@@ -369,7 +369,7 @@ describe('열린 프로젝트', () => {
   });
 });
 
-/** 같은 조직에서 `people`이 구성원인, 아무 프로젝트도 없는 워크스페이스예요. */
+/** 같은 조직에서 `people`이 구성원인, 아무 프로젝트도 워크스페이스를 찾을 수 없어요. */
 function another(id: string, name: string, ...people: string[]): string {
   const members = [MANAGER, ...people].map((person) => ({ id: person, manages: person === MANAGER }));
   repository.addWorkspace({ id, organization: apps.organization, name, members });
@@ -411,7 +411,7 @@ describe('보관한 프로젝트', () => {
     expect(directory.refusal(shop.id, undefined)).toEqual(directory.refusal('none', undefined));
 
     expect(() => directory.restore(shop.id, 'jimin')).toThrow('관리자만');
-    expect(() => directory.restore(shop.id, 'stranger')).toThrow('없는 프로젝트예요.');
+    expect(() => directory.restore(shop.id, 'stranger')).toThrow('프로젝트를 찾을 수 없어요.');
     expect(directory.restore(shop.id, 'harin')).toMatchObject({ id: shop.id, archivable: true });
     expect(people.map((person) => directory.find(person))).toEqual(before);
     expect(teams.latest(shop.id)).toEqual(team);
@@ -425,7 +425,9 @@ describe('다른 워크스페이스로 옮긴 프로젝트', () => {
     const members = [{ id: MANAGER, manages: true }];
     repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
     expect(workspacesOf(MANAGER)[0].projects).toMatchObject([{ destinations: [] }]);
-    expect(() => directory.move(shop.id, { workspace: 'design' }, MANAGER)).toThrow('두 곳을 모두 관리하는');
+    expect(() => directory.move(shop.id, { workspace: 'design' }, MANAGER)).toThrow(
+      '옮길 워크스페이스를 모두 관리하는',
+    );
   });
 
   it('두 곳을 모두 관리하는 사람만 옮기고, 옮긴 곳에 없는 사람은 손님으로 그대로 봐요', () => {
@@ -442,7 +444,7 @@ describe('다른 워크스페이스로 옮긴 프로젝트', () => {
     const destinations = [{ id: lab, title: '연구소' }];
     expect(workspacesOf(MANAGER)[0].projects).toMatchObject([{ destinations }, { destinations }]);
     expect(workspacesOf('jimin')[0].projects).toMatchObject([{ destinations: [] }]);
-    const refused = '두 곳을 모두 관리하는 사람만 다른 워크스페이스로 옮길 수 있어요.';
+    const refused = '지금 워크스페이스와 옮길 워크스페이스를 모두 관리하는 사람만 프로젝트를 옮길 수 있어요.';
     for (const workspace of [lab, 'none'])
       expect(() => directory.move(shop.id, { workspace }, 'jimin')).toThrow(refused);
     expect(() => directory.move(shop.id, { workspace: apps.id }, MANAGER)).toThrow(refused);

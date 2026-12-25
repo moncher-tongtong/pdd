@@ -132,7 +132,7 @@ export class OverviewService {
     }
     return {
       answers,
-      problem: missed.length ? `읽지 못한 프로젝트가 있어요: ${missed.join(', ')}` : undefined,
+      problem: missed.length ? `불러오지 못해서 빠진 프로젝트가 있어요: ${missed.join(', ')}` : undefined,
     };
   }
 }

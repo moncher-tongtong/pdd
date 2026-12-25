@@ -211,7 +211,9 @@ describe('App Store 배포', () => {
     press('a');
     await settle();
     expect(store.uploads).toEqual([]);
-    expect(find().queueNote).toBe('App Store Connect에서 직접 낸 2.4 버전의 심사가 끝나면 바로 제출해요.');
+    expect(find().queueNote).toBe(
+      'App Store Connect에서 직접 제출한 2.4 버전의 심사가 끝나면 바로 제출해요.',
+    );
     store.review('2.4', 'READY_FOR_DISTRIBUTION');
     await watch(1);
     expect(store.uploads).toMatchObject([{ version: '2.5' }]);
@@ -245,7 +247,7 @@ describe('App Store 배포', () => {
       { requestId: 'a', label: '기능 a', carried: true },
       { requestId: 'b', label: '기능 b', carried: false },
     ]);
-    expect(() => press('a')).toThrow('이미 배포를 눌렀거나 함께 나간 기능이에요.');
+    expect(() => press('a')).toThrow('이미 배포를 눌렀거나 다른 기능과 함께 배포된 기능이에요.');
     expect(service.requests().get('c')).toMatchObject({ offered: true });
   });
 
@@ -303,7 +305,7 @@ describe('App Store 배포', () => {
     press('a');
     await settle();
     await watch(3);
-    expect(current().text).toBe('Apple이 올린 빌드를 처리하기를 기다려요.');
+    expect(current().text).toBe('업로드한 빌드를 Apple이 처리하고 있어요.');
     await watch(120);
     expect(current()).toMatchObject({
       stuck: true,
@@ -340,7 +342,7 @@ describe('App Store 배포', () => {
     expect(service.deploying()).toMatchObject({ requestId: 'a' });
     end();
     await settle();
-    expect(current().text).toBe('Apple이 올린 빌드를 처리하기를 기다려요.');
+    expect(current().text).toBe('업로드한 빌드를 Apple이 처리하고 있어요.');
     expect(service.deploying()).toBeUndefined();
   });
 
@@ -426,9 +428,9 @@ describe('App Store 배포', () => {
   it('앱을 고르기 전에는 까닭을 알려요', () => {
     expect(find().blocked).toBeUndefined();
     database.run('DELETE FROM release_setting');
-    expect(find().blocked).toContain('App Store Connect를 이어야');
+    expect(find().blocked).toContain('App Store Connect를 연결하고');
     land('a');
-    expect(() => press('a')).toThrow('App Store Connect를 이어야 배포할 수 있어요.');
+    expect(() => press('a')).toThrow('App Store Connect를 연결하고 앱을 골라야 배포할 수 있어요.');
   });
 
   it('열쇠의 내용은 어디에도 적지 않아요', async () => {
@@ -475,9 +477,11 @@ describe('App Store 배포', () => {
   });
 
   it('잘못 옮긴 ID는 Mac에 보내지 않고 어디가 틀렸는지 알려요', async () => {
-    await expect(service.connect({ ...KEY, issuer: KEY.key })).rejects.toThrow('Issuer ID는 UUID예요.');
+    await expect(service.connect({ ...KEY, issuer: KEY.key })).rejects.toThrow(
+      'Issuer ID의 형식이 맞지 않아요.',
+    );
     await expect(service.connect({ ...KEY, key: 'AuthKey_ABC' })).rejects.toThrow(
-      '열쇠 ID는 대문자와 숫자예요.',
+      '키 ID의 형식이 맞지 않아요.',
     );
   });
 
@@ -487,7 +491,7 @@ describe('App Store 배포', () => {
     await settle();
     vi.spyOn(store, 'apps').mockResolvedValue([...APPS, { id: '2', name: 'Cafe' }]);
     await expect(service.change({ app: '2', notes: '새로워요.', exempt: true })).rejects.toThrow(
-      '하고 있는 배포가 끝난 뒤에 앱을 바꿔요.',
+      '진행 중인 배포가 끝난 뒤에 앱을 바꿔 주세요.',
     );
   });
 
@@ -528,7 +532,7 @@ describe('App Store 배포', () => {
       press('b');
       await settle();
       expect(host.servings).toHaveLength(1);
-      expect(service.requests().get('b')?.text).toContain('앱의 서버 구성이 틀려서');
+      expect(service.requests().get('b')?.text).toContain('앱의 서버 구성에 오류가 있어서');
     });
 
     it('서버를 띄우는 동안에도 돌고 있는 일로 봐요', async () => {
@@ -592,7 +596,7 @@ describe('App Store 배포', () => {
       expect(host.servings).toHaveLength(1);
       expect(find().server).toMatchObject({
         stuck: true,
-        text: expect.stringContaining('GET /hello: 예전 앱이 부르는 요청이 없어졌어요') as string,
+        text: expect.stringContaining('GET /hello: 예전 버전의 앱이 쓰는 API가 없어졌어요') as string,
       });
       host.apis.set(commit(3), apiOf('/hello', '/bye'));
       land('fix', true);
@@ -654,10 +658,10 @@ describe('App Store 배포', () => {
       database.run('DELETE FROM release_setting');
       land('app');
       land('b', true);
-      expect(() => press('b')).toThrow('Fly.io를 이어야 배포할 수 있어요.');
+      expect(() => press('b')).toThrow('Fly.io를 연결해야 배포할 수 있어요.');
       await hold();
       expect(find().blocked).toBeUndefined();
-      expect(() => press('app')).toThrow('App Store Connect를 이어야 배포할 수 있어요.');
+      expect(() => press('app')).toThrow('App Store Connect를 연결하고 앱을 골라야 배포할 수 있어요.');
       press('b');
       await settle();
       expect(host.servings).toHaveLength(1);
@@ -720,7 +724,9 @@ describe('App Store 배포', () => {
     });
 
     it('토큰은 어디에도 적지 않고, 서버를 띄운 뒤에는 다른 조직으로 옮기지 못해요', async () => {
-      await expect(service.connectHost({ org: 'https://fly.io', token: TOKEN })).rejects.toThrow('짧은 이름');
+      await expect(service.connectHost({ org: 'https://fly.io', token: TOKEN })).rejects.toThrow(
+        'Fly.io 조직 이름의 형식이 맞지 않아요.',
+      );
       await hold();
       expect(JSON.stringify(database.all('SELECT * FROM release_setting'))).not.toContain(TOKEN);
       land('b', true);

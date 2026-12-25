@@ -109,7 +109,7 @@ export class AuditDto implements Pick<Audit, keyof AuditDto> {
   target!: string;
   @ApiProperty({
     description:
-      '그때의 조직 이름이나 GitHub에서 쓰던 이름이에요. 기능이면 `AI 구현 · 모두 · 끔`처럼 누구에게 어떻게 바꿨는지까지예요. 지운 사람의 것은 비어 있어요.',
+      '그때의 조직 이름이나 GitHub에서 쓰던 이름이에요. 기능이면 `AI 구현 · 전체 조직 · 끔`처럼 누구에게 어떻게 바꿨는지까지예요. 지운 사람의 것은 비어 있어요.',
   })
   label!: string;
   @ApiProperty() reason!: string;

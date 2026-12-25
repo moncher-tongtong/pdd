@@ -39,6 +39,6 @@ export const seatOf = ({ person, id }: Pick<Runner, 'person' | 'id'>): string =>
 /** 시킨 Mac에서 답이 오지 않아요. Nod가 다시 떠서 하던 일을 놓쳤거나, 그 Mac이 프로젝트를 더 맡지 않아요. */
 export class LostCall extends Error {
   constructor() {
-    super('Mac에서 하던 일이 끊겨서 멈췄어요. 다시 시켜요.');
+    super('Mac에서 하던 작업이 중간에 끊겼어요. 다시 시도해 주세요.');
   }
 }

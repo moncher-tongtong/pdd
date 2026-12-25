@@ -62,7 +62,7 @@ final class RunnerFoldersTests {
   func `고른 폴더에서 앱의 저장소를 찾고, 앱의 폴더가 아니면 러너의 말을 그대로 보여 줘요`() async throws {
     let program = try FakeProgram(#"""
       [ "$2" = "/tmp/Shop's/" ] && echo '{"folder":"/tmp/Shop","name":"Shop"}' \
-        || echo '{"problem":"PDD로 만드는 앱의 폴더가 아니에요."}'
+        || echo '{"problem":"Nod로 만드는 앱의 폴더가 아니에요."}'
       """#)
     let runner = runner(program.words)
     #expect(try await runner.look(at: URL(filePath: "/tmp/Shop's/", directoryHint: .isDirectory))
@@ -70,7 +70,7 @@ final class RunnerFoldersTests {
     let refusal = await #expect(throws: ServerRefusal.self) {
       try await runner.look(at: URL(filePath: "/tmp"))
     }
-    #expect(refusal?.errorDescription == "PDD로 만드는 앱의 폴더가 아니에요.")
+    #expect(refusal?.errorDescription == "Nod로 만드는 앱의 폴더가 아니에요.")
     try program.remove()
   }
 

@@ -23,9 +23,9 @@ struct LinkSheet: View {
 
   private var askers: String {
     if isMine {
-      "내가 시킨 대화, 요약, PRD 쓰기, 구현만 해요."
+      "내가 요청한 대화, 요약, PRD 쓰기, 구현만 해요."
     } else {
-      "앱의 저장소가 GitHub에 있으면 내가 시킨 대화, 요약, PRD 쓰기, 구현만 하고, 없으면 프로젝트에 있는 사람이 시킨 것을 모두 해요."
+      "앱의 저장소가 GitHub에 있으면 내가 요청한 대화, 요약, PRD 쓰기, 구현만 하고, 없으면 프로젝트에 있는 사람이 요청한 것을 모두 해요."
     }
   }
 
@@ -39,7 +39,7 @@ struct LinkSheet: View {
   var body: some View {
     SheetForm(width: 460, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("이 Mac에 이을까요?").font(.title2.weight(.semibold))
+        Text("이 Mac을 연결할까요?").font(.title2.weight(.semibold))
         Text(app.folder.shortPath)
           .foregroundStyle(.secondary)
           .lineLimit(1)
@@ -47,21 +47,21 @@ struct LinkSheet: View {
       }
       destination
       VStack(alignment: .leading, spacing: 12) {
-        fact("person.badge.key", "내 Claude나 Codex 로그인으로 일해요", """
-          \(askers) 내가 시작한 구현은 다른 참여자가 이어 가도 이 Mac에서 해요.
+        fact("person.badge.key", "내 Claude나 Codex 계정으로 AI가 작업해요", """
+          \(askers) 내가 시작한 구현은 다른 참여자가 ‘구현 계속하기’를 눌러도 이 Mac에서 해요.
           """)
-        fact("hammer", "AI가 쓴 코드를 샌드박스 없이 돌려요", """
-          앱의 저장소가 GitHub에 있으면 이 Mac의 GitHub 계정으로 브랜치를 올리고 PR을 만들어 합쳐요. 없으면 이 Mac의 main에만 합쳐요.
+        fact("hammer", "AI가 쓴 코드를 보호 장치(샌드박스) 없이 이 Mac에서 실행해요", """
+          앱의 저장소가 GitHub에 있으면 이 Mac의 GitHub 계정으로 브랜치를 푸시하고 PR을 만들어 합쳐요. 없으면 이 Mac의 main에만 합쳐요.
           """)
         if !isMine {
-          fact("paperplane", "배포를 설정하면 앱과 서버도 내보내요", """
-            손님이라도 요청의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 내고 서버를 띄울 수 있어요. App Store Connect와 Fly.io의 열쇠도 이 Mac에 둬요.
+          fact("paperplane", "배포를 설정하면 앱과 서버도 이 Mac에서 배포해요", """
+            게스트라도 PRD의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 제출하고 서버를 배포할 수 있어요. App Store Connect 키와 Fly.io 토큰도 이 Mac에 저장해요.
             """)
         }
-        fact("arrow.up.circle", "이런 것을 Nod 서버로 보내요", """
-          코드의 구조, 제품 정의, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 화면을 찍은 이미지, 플래그와 지표, App Store Connect의 앱과 심사 상태, 앱 서버의 주소와 구성, API, 실패한 검사와 배포의 출력, 앱 서버의 로그예요.
+        fact("arrow.up.circle", "이런 정보를 Nod 서버로 보내요", """
+          코드의 구조, 제품 정의, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 앱 화면의 스크린샷, 플래그와 지표, App Store Connect의 앱과 심사 상태, 앱 서버의 주소와 구성, API, 실패한 검사와 배포의 로그, 앱 서버의 로그예요.
           """)
-        fact("power", "이 Mac에서 Nod를 켜 둔 동안만 일해요")
+        fact("power", "이 Mac에서 Nod를 켜 둔 동안만 AI가 작업해요")
       }
       RefusalLabel(reason: errand.refusal)
     } actions: {
@@ -70,7 +70,7 @@ struct LinkSheet: View {
         Button("취소", role: .cancel) { dismiss() }
           .keyboardShortcut(.cancelAction)
           .disabled(isBusy)
-        Button { Task { await link() } } label: { BusyLabel(title: "동의하고 잇기", isBusy: isBusy) }
+        Button { Task { await link() } } label: { BusyLabel(title: "동의하고 연결하기", isBusy: isBusy) }
           .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(name.isBlank || isBusy)
@@ -96,9 +96,9 @@ struct LinkSheet: View {
       Text("프로젝트: \(project.name)")
       if !runner.leads(project) {
         fact("arrow.left.arrow.right", project.mac.map {
-          "지금은 다른 Mac에 이어져 있어요: \($0.value1.name)"
-        } ?? "다른 Mac에서 일하던 프로젝트라면", """
-          먼저 그 Mac에서 main을 푸시해요. PR에 올리지 않은 구현은 이 Mac에서 다시 만들어요.
+          "지금은 다른 Mac에 연결돼 있어요: \($0.value1.name)"
+        } ?? "다른 Mac에서 작업하던 프로젝트라면", """
+          먼저 그 Mac에서 main을 푸시해 주세요. PR로 올리지 않은 구현은 이 Mac에서 처음부터 다시 시작해야 해요.
           """)
       }
 

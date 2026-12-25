@@ -19,7 +19,7 @@ struct RemovalDialog: ViewModifier {
   }
 
   private var warning: String {
-    let gone = "PRD와 AI와 나눈 이야기, 만들던 코드가 사라지고 되살릴 수 없어요."
+    let gone = "PRD, AI와 나눈 대화, 구현하던 코드가 모두 지워지고 되돌릴 수 없어요."
     return request.direct ? gone : "\(gone) 아이디어와 의견은 남아서 다듬은 뒤 다시 컨펌할 수 있어요."
   }
 

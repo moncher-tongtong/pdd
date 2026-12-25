@@ -29,8 +29,8 @@ function service(read: FlagSource['read']): RemoteFlagService {
   );
 }
 
-describe('원격 플래그', () => {
-  it('코드의 플래그마다 원격 값을 붙이고 원격에만 있는 플래그를 따로 알려요', async () => {
+describe('플래그', () => {
+  it('코드의 플래그마다 원격 값을 붙이고 플래그 서비스에만 있는 플래그를 따로 알려요', async () => {
     expect(await service(async () => ({ hello: 'on', checkout: 'partial', legacy: 'off' })).read()).toEqual({
       flags: [
         { key: 'hello', state: 'on' },
@@ -45,7 +45,7 @@ describe('원격 플래그', () => {
   it('원격을 잇지 않았으면 상태를 모른다고 하고 까닭을 적어요', async () => {
     const read = await service(async () => undefined).read();
     expect(read.flags.map((flag) => flag.state)).toEqual(['unknown', 'unknown', 'unknown']);
-    expect(read.notes).toEqual(['플래그를 읽을 원격을 잇지 않았어요']);
+    expect(read.notes).toEqual(['플래그를 읽을 서비스를 연결하지 않았어요']);
   });
 
   it('원격이 모르는 값을 주면 그 플래그만 모른다고 하고 까닭을 적어요', async () => {
@@ -55,6 +55,6 @@ describe('원격 플래그', () => {
       dial: 'on',
     })).read();
     expect(read.flags.map((flag) => flag.state)).toEqual(['unknown', 'off', 'on']);
-    expect(read.notes).toEqual(['원격이 모르는 플래그 값을 줬어요 (hello: maybe)']);
+    expect(read.notes).toEqual(['플래그 서비스에서 알 수 없는 플래그 값을 받았어요 (hello: maybe)']);
   });
 });

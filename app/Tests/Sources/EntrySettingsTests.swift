@@ -54,7 +54,7 @@ struct EntrySettingsTests {
     for _ in 0 ..< 5 {
       try await window.press("j")
     }
-    #expect(try await window.spoken().contains("사람 더하기…"))
+    #expect(try await window.spoken().contains("사람 추가하기…"))
     window.window.close()
   }
 }

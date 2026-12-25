@@ -31,7 +31,7 @@ private struct FolderImporter: ViewModifier {
         }
       }
       .alert(
-        "이 폴더를 이을 수 없어요",
+        "이 폴더를 연결할 수 없어요",
         isPresented: Binding { errand.refusal != nil } set: { _ in errand.dismissRefusal() },
       ) {
         Button("확인") {}
@@ -49,7 +49,7 @@ private struct FolderImporter: ViewModifier {
 
       case (.existing(let project), let linked?) where linked.id != project.id,
            (.mine(let project), let linked?) where linked.id != project.id:
-        throw ServerRefusal(errorDescription: "이미 다른 프로젝트에 이은 폴더예요: \(linked.name)")
+        throw ServerRefusal(errorDescription: "이미 다른 프로젝트에 연결한 폴더예요: \(linked.name)")
 
       default:
         ask(app)

@@ -26,7 +26,7 @@ struct ChangesPane: View {
           ContentUnavailableView {
             Text("아직 바뀐 파일이 없어요")
           } description: {
-            Text("만든 것이 검사를 통과하면 여기에서 볼 수 있어요.")
+            Text("구현한 코드가 검사를 통과하면 여기에서 볼 수 있어요.")
           } actions: {
             Button("구현 과정 보기") { project.requestDesk.section = .steps }
           }

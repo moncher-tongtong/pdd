@@ -36,7 +36,7 @@ describe('Codex가 적는 PRD', () => {
     await write();
     for (const option of ['--ignore-user-config', '-s read-only', '--ephemeral', '--disable shell_tool'])
       expect(codex.received('args')).toContain(option);
-    for (const told of ['PRD로 옮겨 적어요', '두 시간마다요'])
+    for (const told of ['정한 것을 PRD에 반영해요', '두 시간마다요'])
       expect(codex.received('stdin')).toContain(told);
     expect(JSON.parse(codex.received('schema'))).toMatchObject({
       required: Object.keys(PRD_SPECS.prd),

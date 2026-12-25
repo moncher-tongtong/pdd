@@ -73,9 +73,10 @@ export class RequestChatService implements OnModuleDestroy {
   /** 사람의 말을 적고 답을 받기 시작해요. */
   say(requestId: string, form: unknown): RequestChatResponse {
     const text = (form as { text?: unknown } | undefined)?.text;
-    if (typeof text !== 'string' || !text.trim()) throw new BadRequestException('할 말을 적어야 해요.');
+    if (typeof text !== 'string' || !text.trim()) throw new BadRequestException('메시지를 입력해 주세요.');
     const request = this.featureRequestService.find(requestId);
-    if (this.find(requestId).state === 'replying') throw new ConflictException('답을 다 쓴 뒤에 보내요.');
+    if (this.find(requestId).state === 'replying')
+      throw new ConflictException('AI가 답변을 마친 뒤에 보내 주세요.');
     const { me } = this.teamService.find();
     this.requestChatRepository.add(requestId, { author: 'person', member: me, text: text.trim() });
     acting.exit(() => void this.reply(request, me));
@@ -86,7 +87,8 @@ export class RequestChatService implements OnModuleDestroy {
   ask(requestId: string): RequestChatResponse {
     const request = this.featureRequestService.find(requestId);
     const { state } = this.find(requestId);
-    if (state === 'replying' || state === 'ready') throw new ConflictException('새로 답할 말이 없어요.');
+    if (state === 'replying' || state === 'ready')
+      throw new ConflictException('AI가 이미 답변했거나 답변하고 있어요.');
     const { me } = this.teamService.find();
     acting.exit(() => void this.reply(request, me));
     return this.find(requestId);
@@ -95,9 +97,9 @@ export class RequestChatService implements OnModuleDestroy {
   /** 쓰던 답을 버려요. 사람이 한 말은 남아서 다시 답을 받거나 말을 더할 수 있어요. */
   cancel(requestId: string): RequestChatResponse {
     const reply = this.replies.get(requestId);
-    if (!reply || !('abort' in reply)) throw new ConflictException('지금은 쓰고 있는 답이 없어요.');
+    if (!reply || !('abort' in reply)) throw new ConflictException('지금은 AI가 답변하고 있지 않아요.');
     reply.abort.abort();
-    this.stop(requestId, '답 받기를 취소했어요.');
+    this.stop(requestId, 'AI의 답변을 멈췄어요.');
     return this.find(requestId);
   }
 

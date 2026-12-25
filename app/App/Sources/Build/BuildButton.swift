@@ -15,31 +15,33 @@ struct BuildButton: View {
       }
       .buttonStyle(.touch(.prominent))
       .keyboardShortcut("b")
-      .help("AI가 PRD대로 만들어요", keys: "⌘B")
+      .help("AI가 PRD대로 구현해요", keys: "⌘B")
 
     case .merge:
       Button("main에 합치기") { desk.isConfirming = true }
         .buttonStyle(.touch(.prominent))
         .keyboardShortcut("m", modifiers: [.shift, .command])
-        .help("만든 것을 앱의 main에 합쳐요", keys: "⇧⌘M")
+        .help("구현한 코드를 앱의 main에 합쳐요", keys: "⇧⌘M")
 
     case .cancel:
       Button { Task { await desk.cancel() } } label: {
         BusyLabel(title: request.cancelTitle, isBusy: desk.errand.running == .cancel)
       }
       .keyboardShortcut(".")
-      .help("하던 것은 남아서 이어서 할 수 있어요", keys: "⌘.")
+      .help("지금까지 구현한 코드는 남아서 나중에 계속할 수 있어요", keys: "⌘.")
 
     case .release:
       Button { Task { await desk.press() } } label: {
         BusyLabel(title: "배포", isBusy: desk.errand.running == .release)
       }
       .buttonStyle(.touch(.prominent))
-      .help("App Store 심사에 내요. 심사 중인 버전이 있으면 끝난 뒤에 모아서 내요")
+      .help(
+        "App Store 심사에 제출해요. 이미 심사 중인 버전이 있으면 그 심사가 끝난 뒤에 다른 기능과 모아서 제출해요. 서버만 바뀌었으면 심사 없이 바로 배포해요"
+      )
 
     case .withdraw:
       Button { Task { await desk.withdraw() } } label: {
-        BusyLabel(title: "배포에서 빼기", isBusy: desk.errand.running == .withdraw)
+        BusyLabel(title: "배포 대기 취소", isBusy: desk.errand.running == .withdraw)
       }
 
     default:

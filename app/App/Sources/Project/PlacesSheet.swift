@@ -81,7 +81,7 @@ struct PlacesSheet: View {
   private var others: some View {
     VStack(alignment: .leading, spacing: 2) {
       EntryRow(title: "조직 만들기…", symbol: "building.2") { window.placeSheet = .newOrganization }
-      EntryRow(title: "초대 코드 넣기…", symbol: "ticket") { window.placeSheet = .inviteCode }
+      EntryRow(title: "초대 코드 입력…", symbol: "ticket") { window.placeSheet = .inviteCode }
       EntryRow(title: "설정", symbol: Page.settings.symbol) { window.go(to: .settings) }
     }
   }

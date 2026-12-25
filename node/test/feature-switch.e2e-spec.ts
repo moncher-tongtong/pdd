@@ -299,9 +299,9 @@ describe('운영자가 끄고 켜는 기능', () => {
     const { body } = await operate('get', '/api/audit').expect(200);
     const row = { operator: 'operator', action: 'switch.set', reason: REASON };
     expect(body).toMatchObject([
-      { ...row, target: organization, label: 'AI 구현 · 민지네 · 모두와 같게' },
+      { ...row, target: organization, label: 'AI 구현 · 민지네 · 전체 설정 따르기' },
       { ...row, target: organization, label: 'AI 구현 · 민지네 · 켬' },
-      { ...row, target: 'build', label: 'AI 구현 · 모두 · 끔' },
+      { ...row, target: 'build', label: 'AI 구현 · 전체 조직 · 끔' },
     ]);
   });
 

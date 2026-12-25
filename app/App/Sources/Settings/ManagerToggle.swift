@@ -26,9 +26,9 @@ struct ManagerToggle: View {
     .buttonStyle(.pill(isSelected: isOn))
     .disabled(isKept)
     .confirmationDialog(question, isPresented: $isSteppingDown, titleVisibility: .visible) {
-      Button("내려오기", role: .destructive, action: toggle)
+      Button("관리자 그만두기", role: .destructive, action: toggle)
     } message: {
-      Text("\(losses) 여기서 스스로 되돌리지는 못해요.")
+      Text("\(losses) 그만두면 여기서 내가 직접 되돌릴 수 없어요.")
     }
   }
 }

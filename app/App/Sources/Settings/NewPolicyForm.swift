@@ -20,13 +20,13 @@ struct NewPolicyForm: View {
 
   var body: some View {
     SheetForm(width: 440, padding: 24) {
-      Text("결정 더하기").font(.title2.weight(.semibold))
+      Text("결정 추가하기").font(.title2.weight(.semibold))
       VStack(alignment: .leading, spacing: 10) {
         TextField("결정 이름", text: $label, prompt: Text("결정 이름. 예: 디자인")).fieldBox()
         TextField(
-          "언제 넘기나요",
+          "언제 물어보나요",
           text: $when,
-          prompt: Text("언제 넘기나요. 예: 모든 화면에 걸리는 색이나 글꼴을 바꾸는 것"),
+          prompt: Text("언제 물어보나요. 예: 모든 화면에 쓰는 색이나 글꼴을 바꿀 때"),
           axis: .vertical,
         )
         .lineLimit(2 ... 6)
@@ -50,7 +50,7 @@ struct NewPolicyForm: View {
         Button("취소", role: .cancel) { dismiss() }
           .keyboardShortcut(.cancelAction)
           .disabled(isSaving)
-        Button(action: add) { BusyLabel(title: "더하기", isBusy: isSaving) }
+        Button(action: add) { BusyLabel(title: "추가하기", isBusy: isSaving) }
           .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(!canAdd)

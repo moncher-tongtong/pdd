@@ -37,7 +37,7 @@ struct DeployToggle: View {
       .controlSize(.mini)
       .disabled(blocked != nil || errand.running != nil)
       Group {
-        Text(blocked ?? "확인을 통과하면 승인을 기다리지 않고 배포해요. 바꾸면 앞서 한 확정을 다시 받아요.")
+        Text(blocked ?? "main에 합치면 ‘배포’를 누르지 않아도 자동으로 배포해요. 이 설정을 바꾸면 이미 받은 확정이 취소돼서 다시 확정해야 해요.")
           .foregroundStyle(.secondary)
         RefusalLabel(reason: errand.refusal)
       }

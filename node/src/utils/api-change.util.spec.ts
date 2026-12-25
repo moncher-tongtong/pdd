@@ -23,7 +23,7 @@ const reading = (was: Schema, now: Schema): string[] =>
 describe('이미 나간 앱에서 깨지는 곳', () => {
   it('요청을 없애면 알리고 더하는 것은 괜찮아요', () => {
     const empty = { components: { schemas: {} }, paths: {} };
-    expect(brokenCalls(server({}), empty)).toEqual(['POST /notes: 예전 앱이 부르는 요청이 없어졌어요']);
+    expect(brokenCalls(server({}), empty)).toEqual(['POST /notes: 예전 버전의 앱이 쓰는 API가 없어졌어요']);
     expect(brokenCalls(empty, server({}))).toEqual([]);
   });
 
@@ -32,10 +32,10 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     expect(sending(was, object({ text: TEXT }, { color: TEXT }))).toEqual([]);
     expect(sending(was, object({}))).toEqual([]);
     expect(sending(was, object({ text: TEXT, color: TEXT }))).toEqual([
-      'POST /notes 본문.color: 예전 앱은 이 칸을 보내지 않아요. 없어도 되게 해요',
+      'POST /notes 본문.color: 예전 버전의 앱은 이 필드를 보내지 않아요. 없어도 되게 해 주세요',
     ]);
     expect(sending(was, object({ text: COUNT }))).toEqual([
-      'POST /notes 본문.text: 예전 앱이 보내는 글자 값을 받지 않아요',
+      'POST /notes 본문.text: 예전 버전의 앱이 보내는 문자열 값을 새 서버가 거부해요',
     ]);
     expect(brokenCalls(server({}), server({ requestBody: json(was) }))).toHaveLength(1);
   });
@@ -55,18 +55,18 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     expect(brokenCalls(live(object({ id: TEXT })), live(object({ id: TEXT, color: TEXT })))).toEqual([]);
     expect(brokenCalls(live(object({ id: TEXT })), live(object({})))).toHaveLength(1);
     expect(brokenCalls(once, live(object({ id: TEXT })))).toEqual([
-      'POST /notes 응답: 예전 앱은 한 번 답하는 것과 이어서 보내는 것을 바꿔 읽지 못해요',
+      'POST /notes 응답: 일반 응답과 스트리밍 응답을 서로 바꾸면 예전 버전의 앱이 읽지 못해요',
     ]);
   });
 
   it('받는 것에는 칸을 더할 수 있지만, 있던 칸을 빼거나 비울 수 없어요', () => {
     const was = object({ id: TEXT });
     expect(reading(was, object({ id: TEXT, color: TEXT }))).toEqual([]);
-    const missing = ['POST /notes 응답.id: 예전 앱은 이 칸이 있어야 읽어요. 그대로 둬요'];
+    const missing = ['POST /notes 응답.id: 예전 버전의 앱은 이 필드가 있어야 읽어요. 그대로 남겨 주세요'];
     expect(reading(was, object({}))).toEqual(missing);
     expect(reading(was, object({}, { id: TEXT }))).toEqual(missing);
     expect(reading(was, object({ id: { type: ['string', 'null'] } }))).toEqual([
-      'POST /notes 응답.id: 예전 앱이 읽지 못하는 null 값이 올 수 있어요',
+      'POST /notes 응답.id: 예전 버전의 앱이 읽지 못하는 null 값이 올 수 있어요',
     ]);
     expect(reading(object({}, { id: TEXT }), object({}))).toEqual([]);
     expect(brokenCalls(server({ responses: { 200: json(was) } }), server({}))).toHaveLength(1);
@@ -78,9 +78,11 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     expect(sending(two, three)).toEqual([]);
     expect(reading(three, two)).toEqual([]);
     expect(reading(two, three)).toEqual([
-      "POST /notes 응답: 예전 앱이 읽지 못하는 'urgent' 값이 올 수 있어요",
+      "POST /notes 응답: 예전 버전의 앱이 읽지 못하는 'urgent' 값이 올 수 있어요",
     ]);
-    expect(sending(three, two)).toEqual(["POST /notes 본문: 예전 앱이 보내는 'urgent' 값을 받지 않아요"]);
+    expect(sending(three, two)).toEqual([
+      "POST /notes 본문: 예전 버전의 앱이 보내는 'urgent' 값을 새 서버가 거부해요",
+    ]);
     expect(sending(TEXT, two)).toHaveLength(1);
   });
 
@@ -90,7 +92,7 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     expect(reading(COUNT, { type: 'number' })).toHaveLength(1);
     expect(reading(TEXT, time)).toEqual([]);
     expect(reading({ type: 'array', items: time }, { type: 'array', items: TEXT })).toEqual([
-      'POST /notes 응답[]: 예전 앱이 읽지 못하는 글자 값이 올 수 있어요',
+      'POST /notes 응답[]: 예전 버전의 앱이 읽지 못하는 문자열 값이 올 수 있어요',
     ]);
   });
 
@@ -102,7 +104,7 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
       server({ responses: { 200: json({ type: 'array', items: ref('Note') }) } }, note(extra));
     expect(brokenCalls(listing({ id: TEXT }), listing({ id: TEXT, color: TEXT }))).toEqual([]);
     expect(brokenCalls(listing({ id: TEXT }), listing({}))).toEqual([
-      'POST /notes 응답[].id: 예전 앱은 이 칸이 있어야 읽어요. 그대로 둬요',
+      'POST /notes 응답[].id: 예전 버전의 앱은 이 필드가 있어야 읽어요. 그대로 남겨 주세요',
     ]);
   });
 
@@ -112,7 +114,7 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     const nullable = answering({ allOf: [ref('Author'), { type: ['object', 'null'] }] });
     expect(brokenCalls(nullable, answering(ref('Author')))).toEqual([]);
     expect(brokenCalls(answering(ref('Author')), nullable)).toEqual([
-      'POST /notes 응답: 예전 앱이 읽지 못하는 null 값이 올 수 있어요',
+      'POST /notes 응답: 예전 버전의 앱이 읽지 못하는 null 값이 올 수 있어요',
     ]);
     const extended = answering({ allOf: [ref('Author'), object({ name: TEXT })] });
     expect(brokenCalls(answering(ref('Author')), extended)).toEqual([]);

@@ -77,7 +77,7 @@ final class PrdDesk {
       } else {
         editing = nil
       }
-      toaster.show("PRD를 고쳤어요")
+      toaster.show("PRD를 수정했어요")
     }
   }
 

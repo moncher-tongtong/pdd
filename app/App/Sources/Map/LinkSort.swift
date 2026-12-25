@@ -12,7 +12,7 @@ enum LinkSort: Hashable {
     switch self {
     case .flow: "흐름"
     case .navigate: "이동"
-    case .trigger: "호출"
+    case .trigger: "실행"
     case .data: "데이터"
     }
   }

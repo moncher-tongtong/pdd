@@ -38,14 +38,14 @@ type Shape = Omit<Schema, 'type'> & { type?: string; name?: string };
 type Side = 'sent' | 'read';
 
 const MISSING: Record<Side, string> = {
-  sent: '예전 앱은 이 칸을 보내지 않아요. 없어도 되게 해요',
-  read: '예전 앱은 이 칸이 있어야 읽어요. 그대로 둬요',
+  sent: '예전 버전의 앱은 이 필드를 보내지 않아요. 없어도 되게 해 주세요',
+  read: '예전 버전의 앱은 이 필드가 있어야 읽어요. 그대로 남겨 주세요',
 };
 
 const strange = (side: Side, shape: Shape): string =>
   ({
-    sent: `예전 앱이 보내는 ${labelOf(shape)} 값을 받지 않아요`,
-    read: `예전 앱이 읽지 못하는 ${labelOf(shape)} 값이 올 수 있어요`,
+    sent: `예전 버전의 앱이 보내는 ${labelOf(shape)} 값을 새 서버가 거부해요`,
+    read: `예전 버전의 앱이 읽지 못하는 ${labelOf(shape)} 값이 올 수 있어요`,
   })[side];
 
 /** 이미 나간 앱이 `before`대로 부르면 `after`인 서버에서 깨지는 곳이에요. 길이처럼 모양이 아닌 조건은 보지 않아요. */
@@ -55,7 +55,7 @@ export function brokenCalls(before: OpenApi, after: OpenApi): string[] {
     Object.entries(operations).flatMap(([method, was]) => {
       const at = `${method.toUpperCase()} ${path}`;
       const now = after.paths[path]?.[method];
-      return now ? comparison.operation(at, was, now) : [`${at}: 예전 앱이 부르는 요청이 없어졌어요`];
+      return now ? comparison.operation(at, was, now) : [`${at}: 예전 버전의 앱이 쓰는 API가 없어졌어요`];
     }),
   );
   return [...new Set(problems)];
@@ -84,7 +84,10 @@ class Comparison {
     );
     const [read, answered] = [wasAnswer, nowAnswer].map(jsonOf);
     if (read && isLive(wasAnswer) !== isLive(nowAnswer))
-      return [...problems, `${at} 응답: 예전 앱은 한 번 답하는 것과 이어서 보내는 것을 바꿔 읽지 못해요`];
+      return [
+        ...problems,
+        `${at} 응답: 일반 응답과 스트리밍 응답을 서로 바꾸면 예전 버전의 앱이 읽지 못해요`,
+      ];
     if (read) problems.push(...this.fits('read', `${at} 응답`, answered ?? { type: 'null' }, read));
     return problems;
   }
@@ -167,10 +170,10 @@ const jsonOf = ({ content }: Message = {}): Schema | undefined =>
 const isLive = (message?: Message): boolean => 'text/event-stream' in (message?.content ?? {});
 
 const LABELS: Record<string, string> = {
-  string: '글자',
+  string: '문자열',
   integer: '정수',
   number: '숫자',
-  boolean: '참과 거짓',
+  boolean: 'true나 false',
   array: '배열',
   object: '객체',
   null: 'null',
@@ -178,5 +181,5 @@ const LABELS: Record<string, string> = {
 
 const labelOf = ({ type, format, enum: values }: Shape): string => {
   if (values) return values.map((value) => `'${value}'`).join(', ');
-  return format === 'date-time' ? '시각' : (LABELS[type!] ?? type ?? '아무');
+  return format === 'date-time' ? '날짜와 시각' : (LABELS[type!] ?? type ?? '타입이 정해지지 않은');
 };

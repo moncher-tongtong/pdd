@@ -12,7 +12,7 @@ struct IdeaTools: ToolbarContent {
       if let edit = idea.action(.edit), let remove = idea.action(.remove) {
         Menu("더 보기", systemImage: "ellipsis") {
           Button { desk.edits[idea.id] = Draft(idea) } label: {
-            Text("수정…")
+            Text("수정하기…")
             if let blocked = edit.blocked {
               Text(blocked)
             }

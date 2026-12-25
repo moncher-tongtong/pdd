@@ -19,7 +19,7 @@ struct Sidebar: View {
           decisions
           ProjectRows(window: window)
         } else {
-          SidebarHeading(title: "만드는 일")
+          SidebarHeading(title: "업무")
           decisions
           PageRow(page: .ideas, window: window)
           PageRow(page: .requests, window: window)
@@ -49,7 +49,7 @@ struct Sidebar: View {
           HStack(spacing: 8) {
             Group {
               Image(systemName: "magnifyingglass").glyphColumn().accessibilityHidden(true)
-              Text("찾기")
+              Text("검색")
             }
             .foregroundStyle(.secondary)
             Spacer()

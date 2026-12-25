@@ -91,7 +91,7 @@ describe('바로 시작하는 작업', () => {
     stage = 'settled';
     expect(() => intake.join('b')).toThrow(ConflictException);
     requests.open({ ...open, id: 'c' });
-    expect(() => intake.join('c')).toThrow('컨펌할 때의 참여자가');
+    expect(() => intake.join('c')).toThrow('컨펌할 때 참여자가');
   });
 
   it('무엇을 할지 적지 않았거나 Figma가 아닌 주소면 시작하지 않아요', () => {

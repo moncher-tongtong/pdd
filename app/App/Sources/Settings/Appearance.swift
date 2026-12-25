@@ -14,9 +14,9 @@ enum Appearance: String, CaseIterable {
 
   var label: String {
     switch self {
-    case .system: "시스템 설정 따르기"
-    case .light: "밝게"
-    case .dark: "어둡게"
+    case .system: "시스템 설정과 같게"
+    case .light: "라이트"
+    case .dark: "다크"
     }
   }
 

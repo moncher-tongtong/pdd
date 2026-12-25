@@ -28,7 +28,7 @@ struct AgentSettings: View {
           }
         }
         .disabled(agent.locked != nil)
-        Text("고르면 다음에 시작하는 일부터 맡아요. 하고 있던 일은 하던 에이전트가 마쳐요.")
+        Text("고르면 다음에 시작하는 작업부터 사용해요. 진행 중인 작업은 하던 에이전트가 마쳐요.")
           .font(.callout)
           .foregroundStyle(.secondary)
         RefusalLabel(reason: errand.refusal)
@@ -51,13 +51,13 @@ struct AgentSettings: View {
     isChosen: Bool,
   ) -> some View {
     if isChosen {
-      Label("맡고 있어요", systemImage: "checkmark").foregroundStyle(Theme.accent)
+      Label("사용 중", systemImage: "checkmark").foregroundStyle(Theme.accent)
     } else {
       Button { Task { await choose(candidate.id.value1) } } label: {
-        BusyLabel(title: "맡기기", isBusy: errand.running == candidate.id.value1)
+        BusyLabel(title: "사용하기", isBusy: errand.running == candidate.id.value1)
       }
       .disabled(candidate.blocked != nil)
-      .accessibilityLabel("\(candidate.name)에게 맡기기")
+      .accessibilityLabel("\(candidate.name) 사용하기")
     }
   }
 

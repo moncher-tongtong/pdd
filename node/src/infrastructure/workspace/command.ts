@@ -31,7 +31,7 @@ export async function run([command, ...args]: string[], cwd: string, signal: Abo
     child.once('close', resolve);
   });
   signal.throwIfAborted();
-  if (limit.aborted) throw new Error(`\`${command} ${args.join(' ')}\`이 1시간이 넘게 걸려서 끊었어요.`);
+  if (limit.aborted) throw new Error(`\`${command} ${args.join(' ')}\` 실행이 1시간을 넘어서 중단했어요.`);
   return {
     ok: code === 0,
     stdout: Buffer.concat(stdout).toString(),

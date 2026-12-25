@@ -2,7 +2,7 @@ export function SignedOut() {
   return (
     <main className="entrance">
       <h1>Nod 운영</h1>
-      <p>운영자로 등록된 GitHub 계정으로 로그인해요.</p>
+      <p>운영자로 등록된 GitHub 계정으로 로그인해 주세요.</p>
       <a className="button primary" href="/sign-in/github">
         GitHub으로 로그인
       </a>

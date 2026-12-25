@@ -68,17 +68,18 @@ done`;
 /** 프로젝트에 깐 플러그인은 깐 폴더에서만 불려서 사본에도 깔아요. */
 const CLAUDE_PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope', 'project'];
 
-const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 만들 수 있어요. \`${MAIN}\`에 커밋한 뒤 이어서 만들어요.`;
+const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 구현할 수 있어요. \`${MAIN}\`에 커밋한 뒤 다시 시도해 주세요.`;
 
-const UNPUSHED = `앱 폴더의 \`${MAIN}\`에 GitHub에 없는 커밋이 있어요. \`${MAIN}\`을 푸시한 뒤 이어서 만들어요.`;
+const UNPUSHED = `앱 폴더의 \`${MAIN}\`에 GitHub에 없는 커밋이 있어요. \`${MAIN}\`을 푸시한 뒤 다시 시도해 주세요.`;
 
 const OLD_APP =
-  '앱의 뼈대가 예전 것이라 만들 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 이어서 만들어요.';
+  '앱의 템플릿이 예전 버전이라 구현할 수 없어요. PDD 저장소의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 시도해 주세요.';
 
-const OVERLAPPED = '앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.';
+const OVERLAPPED =
+  '앱 폴더에 있는 커밋하지 않은 변경과 겹쳐서 합치지 못했어요. 변경을 커밋하거나 되돌린 뒤 다시 합쳐 주세요.';
 
 const ELSEWHERE =
-  '만든 것이 지금 이은 앱 폴더에 없어서 합치지 못했어요. 만들 때 이었던 폴더를 다시 잇거나, 돌려보내서 다시 만들게 해요.';
+  '구현한 코드가 지금 연결한 앱 폴더에 없어서 합치지 못했어요. 구현할 때 연결했던 폴더를 다시 연결하거나 수정을 요청해서 다시 구현하게 해 주세요.';
 
 /** 요청마다 앱 저장소의 git 워크트리를 하나씩 둬요. */
 export class GitAppWorkspace extends AppWorkspace {
@@ -117,7 +118,7 @@ export class GitAppWorkspace extends AppWorkspace {
     // 만들던 것은 깨져 있거나 `main`과 충돌한 채일 수 있어요. 그래도 열어야 에이전트가 이어서 고쳐요.
     await (resumed ? run : must)(['mise', 'run', 'generate'], copy, signal);
     if (resumed && !clashed.length)
-      await this.commit(requestId, `지금의 PRD와 ${MAIN} 브랜치에 맞춤`, signal);
+      await this.commit(requestId, `지금 PRD와 최신 ${MAIN} 브랜치 반영`, signal);
     await must(['git', 'add', '--all'], copy, signal);
     // 올리면 git이 부딪힌 것을 푼 것으로 쳐요. 에이전트가 풀다 멈춰도 다시 알 수 있게 부딪힌 상태로 되돌려요.
     if (clashed.length) await must(['git', 'update-index', '--unresolve', '--', ...clashed], copy, signal);
@@ -154,7 +155,7 @@ export class GitAppWorkspace extends AppWorkspace {
     bringLocalSettings(this.app, copy);
     for (const task of ['generate', 'check']) {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
-      if (!ok) return { problem: `앱의 검사(\`mise run ${task}\`)에 걸렸어요.\n${tail}` };
+      if (!ok) return { problem: `앱의 검사(\`mise run ${task}\`)를 통과하지 못했어요.\n${tail}` };
     }
     return this.mapIn(copy, 'HEAD', signal);
   }
@@ -216,7 +217,7 @@ export class GitAppWorkspace extends AppWorkspace {
       if (!(await this.isMerged(head, never))) {
         if (!(await this.holds(head, main, never))) return null;
         throw new Error(
-          `GitHub에서 PR을 합치지 못했어요. PR에서 까닭을 보고 다시 합쳐요.\n${ok ? '' : tail}`,
+          `GitHub에서 PR을 합치지 못했어요. PR에서 이유를 확인하고 다시 합쳐 주세요.\n${ok ? '' : tail}`,
         );
       }
       // 이미 GitHub에 합쳐서, 앱 폴더를 맞추지 못해도 합친 것이에요.
@@ -285,7 +286,7 @@ export class GitAppWorkspace extends AppWorkspace {
     if (!isWhole(copy)) return;
     const its = await repositoryOf(copy, signal);
     if (its && its !== (await repositoryOf(this.app, signal)))
-      await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
+      await this.commit(requestId, '구현하다 멈춘 코드를 남겨 둠', signal);
   }
 
   /**
@@ -449,7 +450,7 @@ export class GitAppWorkspace extends AppWorkspace {
     const copy = this.copy(requestId);
     const solving = (await this.merging(copy, signal)) && (await this.clashed(copy, signal)).length > 0;
     if (!solving) {
-      await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
+      await this.commit(requestId, '구현하다 멈춘 코드를 남겨 둠', signal);
       const theirs = await theirBranch(this.app, branchOf(requestId), signal);
       for (const from of [theirs, main]) {
         if (!from) continue;
@@ -460,7 +461,7 @@ export class GitAppWorkspace extends AppWorkspace {
         );
         if (ok) continue;
         if (!(await this.merging(copy, signal)))
-          throw new Error(`사본에 \`${from}\`을 합치지 못했어요.\n${tail}`);
+          throw new Error(`작업용 복사본에 \`${from}\`을 합치지 못했어요.\n${tail}`);
         // 하나씩만 풀 수 있어요. 남은 것은 합치기 전에 다시 열어서 합쳐요.
         break;
       }

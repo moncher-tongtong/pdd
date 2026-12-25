@@ -68,7 +68,7 @@ describe('계정', () => {
     expect(signIn(jimin).id).not.toBe(id);
   });
 
-  it('GitHub에 이름을 적지 않은 사람은 GitHub에서 쓰는 이름으로 불러요', () => {
+  it('GitHub에 이름을 적지 않은 사람은 GitHub 아이디으로 불러요', () => {
     const { id } = signIn({ id: 3, login: 'harin' });
     expect(accounts.session(id)).toEqual({ me: { id, name: 'harin', login: 'harin' } });
   });
@@ -136,7 +136,7 @@ describe('계정', () => {
     directory.keepWorkspace({ ...apps, members: [{ id: MANAGER, manages: true }, ...members] });
     expect(accounts.find(id, harin).blocked).toBeUndefined();
     directory.keepOrganization({ id: 'maker', name: '메이커', managers: [MANAGER, id], chiefs: [] });
-    expect(() => accounts.invite(id, harin)).toThrow('이 사람이 들어간 모든 곳의 관리자만');
+    expect(() => accounts.invite(id, harin)).toThrow('모두 관리하는 사람만');
     expect(accounts.find(id, MANAGER).blocked).toBeUndefined();
   });
 
@@ -171,7 +171,7 @@ describe('계정', () => {
     accounts.accept({ code: seat('지민').code }, id);
     const late = team.addMember({ name: '하린', roles: [], manages: false }).id;
     const { expiresAt } = accounts.invite(late, MANAGER);
-    const blocked = '이미 들어온 사람이에요.';
+    const blocked = '이미 로그인한 사람이라 초대 코드가 필요 없어요.';
     expect(team.people().people).toMatchObject([
       { id: MANAGER, opened: false },
       { id, opened: true, blocked },
@@ -241,7 +241,7 @@ describe('계정', () => {
 
     admin.suspendPerson(act(id));
     expect(accounts.welcome(jimin, challengeOf('verifier'))).toEqual({
-      problem: '이용이 멈춘 계정이에요. 서비스 운영자에게 문의해요.',
+      problem: '이용이 정지된 계정이에요. 서비스 운영자에게 문의해 주세요.',
     });
   });
 });

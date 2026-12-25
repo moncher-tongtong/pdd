@@ -16,17 +16,17 @@ struct EditRows<Value: Equatable, Fields: View>: View {
       ForEach($rows) { $row in
         HStack(alignment: .top, spacing: 8) {
           fields($row.value).focused($focused, equals: row.id)
-          Button("\(title) 빼기", systemImage: "minus.circle") {
+          Button("\(title) 지우기", systemImage: "minus.circle") {
             rows.removeAll { $0.id == row.id }
           }
           .labelStyle(.iconOnly)
           .buttonStyle(.touch(.borderless))
-          .help("\(title) 빼기")
+          .help("\(title) 지우기")
           .padding(.top, drop)
         }
         .onSubmit { add(after: row.id) }
       }
-      Button("\(title) 더하기", systemImage: "plus") { add(after: rows.last?.id) }
+      Button("\(title) 추가하기", systemImage: "plus") { add(after: rows.last?.id) }
         .buttonStyle(.touch(.borderless))
     }
     .submitScope()

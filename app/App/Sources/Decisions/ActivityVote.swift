@@ -12,7 +12,7 @@ struct ActivityVote: View {
         Avatar(name: vote.name)
         ThreadHead(
           name: vote.name,
-          deed: vote.approve ? kind.approved : "돌려보냈어요",
+          deed: vote.approve ? kind.approved : kind.gaveBack,
           at: vote.createdAt,
         )
       }

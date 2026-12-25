@@ -41,7 +41,7 @@ struct ProjectBrowser: View {
         }
         if !archived.isEmpty {
           VStack(alignment: .leading, spacing: 8) {
-            Text("보관했어요").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("보관한 프로젝트").font(.headline).accessibilityAddTraits(.isHeader)
             SheetCard(count: archived.count) {
               ForEach(archived, id: \.id) { project in
                 ArchivedProjectRow(project: project, desk: desk) {

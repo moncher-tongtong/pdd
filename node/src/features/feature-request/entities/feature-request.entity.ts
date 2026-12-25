@@ -5,7 +5,7 @@ export interface FeatureRequest {
   /** 아이디어에서 나왔으면 그 id와 같아요. */
   id: string;
   label: string;
-  /** 처음 적은 말이에요. 아이디어에서 나왔으면 컨펌한 정리와 올린 사람이 남긴 의견도 있어요. */
+  /** 처음 적은 말이에요. 아이디어에서 나왔으면 컨펌한 요약과 올린 사람이 남긴 의견도 있어요. */
   idea: string;
   /** 아이디어 없이 바로 시작했는지예요. */
   direct: boolean;

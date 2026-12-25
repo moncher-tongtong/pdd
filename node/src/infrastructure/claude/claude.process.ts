@@ -2,7 +2,7 @@ import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
 
-export const MISSING = 'Claude Code를 켜지 못했어요. claude 명령이 깔려 있는지 봐요.';
+export const MISSING = 'Claude Code를 실행하지 못했어요. claude 명령이 설치돼 있는지 확인해 주세요.';
 
 export type StreamEvent = { type: string; delta?: { type: string; text?: string } };
 

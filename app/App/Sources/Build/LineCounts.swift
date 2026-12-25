@@ -8,10 +8,10 @@ struct LineCounts: View {
   var body: some View {
     HStack(spacing: 6) {
       if added > 0 {
-        Text("+\(added)").foregroundStyle(Theme.passed).accessibilityLabel("더한 줄 \(added)개")
+        Text("+\(added)").foregroundStyle(Theme.passed).accessibilityLabel("추가된 줄 \(added)개")
       }
       if removed > 0 {
-        Text("−\(removed)").foregroundStyle(Theme.returned).accessibilityLabel("뺀 줄 \(removed)개")
+        Text("−\(removed)").foregroundStyle(Theme.returned).accessibilityLabel("지워진 줄 \(removed)개")
       }
     }
     .font(.callout)

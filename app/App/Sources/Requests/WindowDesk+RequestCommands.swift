@@ -23,7 +23,7 @@ extension WindowDesk {
     let prd = desk.prd(of: request.id)
     let errand = desk.errand(on: request.id)
     return buildCommands(on: request) + [
-      command(request, .rewrite, "PRD 다시 정리하기", "arrow.clockwise") {
+      command(request, .rewrite, "PRD 다시 쓰기", "arrow.clockwise") {
         desk.section = .prd
         Task { await prd.rewrite() }
       },
@@ -59,7 +59,7 @@ extension WindowDesk {
       command(request, .release, "배포", Page.release.symbol) {
         Task { await build.press() }
       },
-      command(request, .withdraw, "배포에서 빼기", "tray.and.arrow.up") {
+      command(request, .withdraw, "배포 대기 취소", "tray.and.arrow.up") {
         Task { await build.withdraw() }
       },
     ].compactMap(\.self)
@@ -100,7 +100,7 @@ extension WindowDesk {
     let chat = PaletteCommand(
       id: "chat",
       section: .now,
-      title: "AI와 이야기하기",
+      title: "AI와 대화하기",
       glyph: .symbol("bubble.left.and.text.bubble.right"),
       shortcut: SidePanel.Kind.chat.keys,
       run: toggleChat,

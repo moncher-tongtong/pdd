@@ -73,8 +73,8 @@ describe('요청의 상태', () => {
         note?.tone,
       ]),
     ).toEqual([
-      ['보고 합칠 것', 'built', '합치기 전', 'waiting'],
-      ['구현', 'asking', '답 기다림', 'waiting'],
+      ['확인하고 합칠 것', 'built', '합치기 전', 'waiting'],
+      ['구현', 'asking', '결정 필요', 'waiting'],
       ['확정 대기', 'deciding', '확정 대기', 'waiting'],
       ['PRD 작성 중', 'drafting', 'PRD 작성 중', 'waiting'],
       ['합침', 'merged', '합침', undefined],
@@ -100,7 +100,7 @@ describe('요청의 상태', () => {
     });
     const shown = grouped({ build: canceling(false), merge: canceling(true) });
     expect(shown.map(({ label, requests: [{ id, phase }] }) => [label, id, phase])).toEqual([
-      ['보고 합칠 것', 'merge', 'canceling'],
+      ['확인하고 합칠 것', 'merge', 'canceling'],
       ['구현', 'build', 'canceling'],
     ]);
   });
@@ -117,7 +117,7 @@ describe('요청의 상태', () => {
     }).map(({ id, note }) => [id, note]);
     expect(Object.fromEntries(notes)).toEqual({
       reply: { tone: 'busy', text: 'AI가 답하고 있어요.', since: 3 },
-      prd: { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: 4 },
+      prd: { tone: 'busy', text: 'AI가 대화를 PRD에 반영하고 있어요.', since: 4 },
       stopped: { tone: 'stuck', text: problem },
       building: { tone: 'busy', text: '검사해요', since: 5 },
       unwritten: { tone: 'stuck', text: problem },
@@ -132,7 +132,7 @@ describe('요청의 상태', () => {
       lost: { chat: { state: 'new' } },
     });
     expect(failed.note).toEqual({ tone: 'stuck', text: problem });
-    expect(lost.note).toEqual({ tone: 'stuck', text: '답을 받다가 멈췄어요.' });
+    expect(lost.note).toEqual({ tone: 'stuck', text: 'AI의 답변이 중간에 끊겼어요.' });
   });
 
   it.each([
@@ -170,7 +170,7 @@ describe('요청의 상태', () => {
     expect(kinds(theirs)).toEqual(['join', 'deploy', 'remove']);
     expect(theirs.actions.at(-1)!.blocked).toBe('민지 님만 PRD를 지울 수 있어요.');
 
-    const locked = '참여자만 만들고 합칠 수 있어요.';
+    const locked = '참여자만 구현을 시작하고 합칠 수 있어요.';
     const [making] = told({
       a: { request, stage: 'settled', build: { state: 'building', cancelable: true, locked } },
     });

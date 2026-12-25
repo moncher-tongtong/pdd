@@ -41,7 +41,8 @@ struct NarrowWindowTests {
       $0.openRequest("a", showing: .prd)
     },
     Scene("구현 과정", asks: ["getBuild", "getBuildSteps"]) { $0.openRequest("a", showing: .steps) },
-    Scene("변경", asks: ["getBuild", "getBuildChanges"]) { $0.openRequest("a", showing: .changes) },
+    Scene("바뀐 코드", asks: ["getBuild", "getBuildChanges"]) { $0.openRequest("a", showing: .changes)
+    },
     Scene("배포") {
       $0.project.release.replace(with: release)
       $0.go(to: .release)
@@ -72,24 +73,24 @@ struct NarrowWindowTests {
   private nonisolated static let release: Release = .init(
     current: .init(value1: .init(
       name: "1.3.0 버전",
-      text: "스토어에 적은 정보가 반려됐어요. App Store Connect에서 고친 뒤 다시 제출해요.",
+      text: "스토어에 입력한 정보가 반려됐어요. App Store Connect에서 수정한 뒤 다시 제출해 주세요.",
       stuck: true,
       since: 0,
       features: [.init(requestId: "a", label: "인사말의 글자 크기를 세 가지 가운데 고르기", carried: true)],
-      locked: "함께 나가는 기능의 참여자와 관리자만 다시 제출할 수 있어요.",
+      locked: "이 배포에 들어 있는 기능의 참여자와 관리자만 다시 배포할 수 있어요.",
     )),
     queue: [.init(
       requestId: "b",
       label: "인사말의 글자 크기를 세 가지 가운데 고르기",
       at: 0,
-      locked: "참여자만 뺄 수 있어요.",
+      locked: "참여자만 배포 대기를 취소할 수 있어요.",
     )],
-    queueNote: "멈춘 1.3.0 버전을 다시 제출할 때 함께 내요.",
+    queueNote: "배포하지 못한 1.3.0 버전을 다시 제출할 때 함께 제출해요.",
     past: [.init(name: "1.2.0 버전", at: 0, features: [])],
     store: .init(value1: .init(
       at: 0,
       text: "1.3.0 정보 반려됨",
-      problem: "App Store Connect에 닿지 못했어요.",
+      problem: "App Store Connect에 연결하지 못했어요.",
     )),
   )
 
@@ -168,7 +169,7 @@ struct NarrowWindowTests {
       id: "merge",
       kind: .merge,
       requestId: "a",
-      reason: "화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.",
+      reason: "사람이 화면에서 확인할 규칙이 남아 있어요. 구현 결과를 확인하고 합쳐 주세요.",
       toSee: [.init(id: "largest", text: "가장 큰 크기에서도 글자가 잘리지 않아요.")],
     )
     let stopped = Components.Schemas.TaskDto.fixture(
@@ -177,7 +178,7 @@ struct NarrowWindowTests {
       requestId: "a",
       reason: "앱의 검사에 걸렸어요.\nTests/Sources/GreetingPickerTests.swift:12:5: error: Expectation failed",
     )
-    try fake.answer(tasks: [ask, held, stopped], problem: "읽지 못한 프로젝트가 있어요: 동네 카페의 주문 앱")
+    try fake.answer(tasks: [ask, held, stopped], problem: "불러오지 못해서 빠진 프로젝트가 있어요: 동네 카페의 주문 앱")
     try fake.answer("getIdeas", with: [IdeaGroup.fixture([.fixture(
       opinions: [.init(text: "달력처럼 보여 줘요.", id: 0, author: "하린", createdAt: 0, dropped: false)],
       actions: [.confirm, .opine, .leave].map { .init(kind: .init(value1: $0)) },
@@ -203,7 +204,7 @@ struct NarrowWindowTests {
       )],
       ideaQuorum: 2,
       me: "a",
-      short: ["컨펌하려면 참여자 2명이 모여야 하는데 사람이 1명이에요."],
+      short: ["컨펌하려면 참여자 2명이 모여야 하는데 이 프로젝트에 있는 사람은 1명이에요."],
     ))
   }
 
@@ -229,7 +230,7 @@ struct NarrowWindowTests {
           manages: true,
           opened: true,
           guest: false,
-          kept: "하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.",
+          kept: "관리자가 한 명뿐이에요. 다른 관리자를 먼저 지정해 주세요.",
         ),
         .init(
           id: "b",
@@ -247,7 +248,7 @@ struct NarrowWindowTests {
           roles: [],
           manages: false,
           opened: false,
-          blocked: "이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.",
+          blocked: "이 사람이 있는 워크스페이스와 프로젝트를 모두 관리하는 사람만 초대 코드를 만들 수 있어요. 이 사람이 조직의 관리자나 CEO, CTO, CFO면 조직의 관리자여야 해요.",
           guest: false,
         ),
       ],
@@ -274,7 +275,7 @@ struct NarrowWindowTests {
       branch: "request/a",
       pull: "https://github.com/team/shop/pull/1",
     ))
-    try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 화면을 찍은 이미지가 없어요.")
+    try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 스크린샷이 없어요.")
     try fake.answer("getBuildSteps", with: [Components.Schemas.BuildStepDto(
       at: 0,
       kind: .init(value1: .edit),
@@ -370,8 +371,8 @@ struct NarrowWindowTests {
     let organization = try #require(Directory.organized.organizations.first)
     let place = WindowPlace(workspace: "b")
     let screens: [(name: String, view: any View)] = [
-      ("사람 더하기", NewMemberForm(roles: roles, desk: team)),
-      ("구성원 더하기", NewPersonForm(desk: workspace)),
+      ("사람 추가하기", NewMemberForm(roles: roles, desk: team)),
+      ("구성원 추가하기", NewPersonForm(desk: workspace)),
       ("초대 코드", InviteSheet(invitation: invitation)),
       ("둘러보기", ProjectBrowser(workspace: organized, session: session) { _ in }),
       ("로그인", SignInForm(session: session)),
@@ -424,8 +425,8 @@ struct NarrowWindowTests {
       break
     }
     let screens: [(name: String, view: any View)] = [
-      ("새 프로젝트로 잇기", LinkSheet(app: Self.app, target: .new(workspace)) { _ in }),
-      ("다른 Mac에서 옮겨 잇기", LinkSheet(app: Self.app, target: .existing(away)) { _ in }),
+      ("새 프로젝트로 연결하기", LinkSheet(app: Self.app, target: .new(workspace)) { _ in }),
+      ("다른 Mac에서 옮겨 연결하기", LinkSheet(app: Self.app, target: .existing(away)) { _ in }),
       ("Mac이 꺼졌다고 알리기", MacNotice(project: away, window: window)),
       ("이 Mac의 설정", settings(.mac)),
     ]

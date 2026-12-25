@@ -44,9 +44,9 @@ struct PlacesSheetTests {
   func `멈춘 조직은 워크스페이스 대신 까닭이 나와요`() async throws {
     let rows = try await rows(in: Directory(organizations: [
       .fixture(workspaces: [.fixture([.fixture()])]),
-      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 멈춘 조직이에요."),
+      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 정지된 조직이에요."),
     ]))
-    let shown = ["조직 · 메이커", "조직 · 길드", "이용이 멈춘 조직이에요."]
-    #expect(rows.filter(shown.contains) == ["조직 · 길드", "이용이 멈춘 조직이에요."])
+    let shown = ["조직 · 메이커", "조직 · 길드", "이용이 정지된 조직이에요."]
+    #expect(rows.filter(shown.contains) == ["조직 · 길드", "이용이 정지된 조직이에요."])
   }
 }

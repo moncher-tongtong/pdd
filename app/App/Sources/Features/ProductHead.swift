@@ -22,7 +22,7 @@ struct ProductHead: View {
       }
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)
-      Button("맵에서 보기") { window.open(MapPlaceKind.product.key(of: product.id), on: .map) }
+      Button("기능 맵에서 보기") { window.open(MapPlaceKind.product.key(of: product.id), on: .map) }
         .buttonStyle(.pill(isSelected: false))
         .fixedSize()
     }

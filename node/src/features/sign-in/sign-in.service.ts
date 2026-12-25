@@ -48,14 +48,16 @@ export class SignInService {
   ): Promise<{ user: GitHubUser; carry: string } | { problem: string }> {
     const [begun, verifier, carry] = cookie?.split('.') ?? [];
     if (!begun || begun !== state)
-      return { problem: '여기서 시작한 로그인이 아니에요. 앱에서 다시 로그인해요.' };
+      return {
+        problem: '로그인을 시작한 브라우저가 아니거나 시간이 너무 지났어요. 앱에서 다시 로그인해 주세요.',
+      };
     if (error === 'access_denied') return { problem: 'GitHub 로그인을 취소했어요.' };
     try {
       if (!code) throw new Error(`GitHub이 코드를 주지 않았어요: ${error}`);
       return { user: await this.gitHub.userFor({ code, verifier, callback: callbackOf(origin) }), carry };
     } catch (failure) {
       this.logger.error(failure);
-      return { problem: 'GitHub에서 누구인지 확인하지 못했어요. 잠시 뒤에 다시 로그인해요.' };
+      return { problem: 'GitHub 계정을 확인하지 못했어요. 잠시 뒤에 다시 로그인해 주세요.' };
     }
   }
 }

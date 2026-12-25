@@ -23,5 +23,5 @@ export async function http<Data>(url: string, init?: RequestInit): Promise<Data>
 
 /** 서버가 꺼져 있으면 앞에 선 프록시가 JSON이 아닌 것으로 답하기도 해요. */
 function unreached(): never {
-  throw new Error('서버에 닿지 못했어요. 잠시 뒤에 다시 해요.');
+  throw new Error('서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.');
 }

@@ -31,8 +31,8 @@ struct StoreKeyForm: View {
   var body: some View {
     SheetForm(width: 460, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("App Store Connect 잇기").font(.title2.weight(.semibold))
-        Text("‘사용자 및 액세스’의 ‘통합’에서 관리 권한으로 팀 키를 만들고 .p8 파일을 받아요.")
+        Text("App Store Connect 연결하기").font(.title2.weight(.semibold))
+        Text("‘사용자 및 액세스’의 ‘통합’에서 관리 권한으로 팀 키를 만들고 .p8 파일을 받아 주세요.")
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
         if let page = URL(string: "https://appstoreconnect.apple.com/access/integrations/api") {
@@ -53,9 +53,9 @@ struct StoreKeyForm: View {
       .autocorrectionDisabled()
       .disabled(isBusy)
       VStack(alignment: .leading, spacing: 6) {
-        Text("이으면 손님이라도 요청의 참여자는 관리자의 승인 없이 앱을 App Store 심사에 낼 수 있어요.")
+        Text("연결하면 게스트라도 PRD의 참여자는 관리자의 승인 없이 앱을 App Store 심사에 제출할 수 있어요.")
         Text(
-          "열쇠 파일은 이 프로젝트에 이은 Mac에 둬요. 다른 사람의 Mac일 수도 있어요. 연결을 끊거나 Mac을 바꿔도 남아 있으니, 그때는 App Store Connect에서 키를 취소해요."
+          "키 파일은 이 프로젝트에 연결한 Mac에 저장해요. 다른 사람의 Mac일 수도 있어요. 연결을 끊거나 Mac을 바꿔도 남아 있으니 그때는 App Store Connect에서 키를 취소해 주세요."
         )
       }
       .font(.callout)
@@ -69,7 +69,7 @@ struct StoreKeyForm: View {
           .keyboardShortcut(.cancelAction)
           .disabled(isBusy)
         Button { Task { await connect() } } label: { BusyLabel(
-          title: "잇기",
+          title: "연결하기",
           isBusy: errand.running == .connect,
         ) }
         .buttonStyle(.prominent)

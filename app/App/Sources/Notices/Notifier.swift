@@ -93,7 +93,7 @@ final class Notifier: NSObject {
       .requestAuthorization(options: [.alert, .sound, .badge])
     permission = isAllowed == true ? .allowed : .blocked
     if isOn {
-      show("알림을 켰어요", body: "AI가 답하거나 결정할 일이 올라오면 이렇게 알려요.", id: Self.key)
+      show("알림을 켰어요", body: "AI가 답하거나 결정할 일이 생기면 이렇게 알려요.", id: Self.key)
     }
   }
 

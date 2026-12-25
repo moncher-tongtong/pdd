@@ -10,8 +10,8 @@ struct PeopleSettings: View {
 
   var body: some View {
     SettingsHead(
-      guide: "역할을 누르면 맡거나 내려놓아요. 한 사람이 여러 역할을 맡을 수 있어요. CEO, CTO, CFO는 조직의 ‘모든 사람’에서 정해요. 이름은 본인이 ‘내 계정’에서 바꿔요.",
-      verb: "사람 더하기…",
+      guide: "역할을 눌러 맡기거나 해제해요. 한 사람이 여러 역할을 맡을 수 있어요. CEO, CTO, CFO는 조직의 ‘모든 사람’에서 정해요. 이름은 본인이 ‘내 계정’에서 바꿔요.",
+      verb: "사람 추가하기…",
     ) { desk.sheet = .adding }
       .disabled(team.locked != nil)
       .task { await desk.people.follow(project.live) }

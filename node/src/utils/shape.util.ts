@@ -81,7 +81,9 @@ function valueErrors(value: unknown, field: Field, specs: Specs, path: string): 
     });
   };
   const idProblem = (item: unknown): string | null =>
-    typeof item === 'string' && ID_RE.test(item) ? null : '소문자, 숫자, -로 쓰고 element id만 점으로 이어요';
+    typeof item === 'string' && ID_RE.test(item)
+      ? null
+      : '영어 소문자, 숫자, -만 쓸 수 있고 마침표(.)는 element id에만 써요';
   const textProblem = (item: unknown): string | null =>
     isText(item) ? null : '비어 있지 않은 문자열이어야 해요';
 
@@ -104,7 +106,7 @@ function valueErrors(value: unknown, field: Field, specs: Specs, path: string): 
       return typeof value === 'boolean' ? [] : [`${path}: true나 false여야 해요`];
     case 'tests':
       return listOf((item) =>
-        typeof item === 'string' && TEST_RE.test(item) ? null : "'Suite/테스트 이름' 꼴이어야 해요",
+        typeof item === 'string' && TEST_RE.test(item) ? null : "'Suite/테스트 이름' 형식이어야 해요",
       );
     case 'choice':
       return field.choices!.includes(value as string)

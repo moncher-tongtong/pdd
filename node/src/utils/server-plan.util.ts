@@ -110,7 +110,7 @@ function limitErrors({ size, memoryMb, machines, database, storageGb }: ServerPl
   if (memoryMb < least || memoryMb > most || memoryMb % step)
     errors.push(`$.memoryMb: ${size}에서는 ${least}부터 ${most}까지 ${step}씩 늘려요`);
   if (isDeveloper && machines > DEVELOPER.machines)
-    errors.push(`$.machines: developer에는 서버를 ${DEVELOPER.machines}대까지만 이을 수 있어요`);
+    errors.push(`$.machines: developer에는 서버를 ${DEVELOPER.machines}대까지만 연결할 수 있어요`);
   if (isDeveloper && storageGb > DEVELOPER.storageGb)
     errors.push(`$.storageGb: developer는 ${DEVELOPER.storageGb}GB까지만 저장해요`);
   return errors;
@@ -184,8 +184,8 @@ const ROWS: { label: string; value: (plan: ServerPlan) => string }[] = [
       `${SIZES[size].label}, 메모리 ${grouped(memoryMb)}MB, ${machines}대`,
   },
   { label: '데이터베이스', value: ({ database }) => `Postgres ${DATABASES[database].label}` },
-  { label: '저장할 데이터', value: ({ storageGb }) => `${grouped(storageGb)}GB` },
-  { label: '내보낼 데이터', value: ({ trafficGb }) => `한 달에 ${grouped(trafficGb)}GB` },
+  { label: '저장 용량', value: ({ storageGb }) => `${grouped(storageGb)}GB` },
+  { label: '데이터 전송량', value: ({ trafficGb }) => `한 달에 ${grouped(trafficGb)}GB` },
 ];
 
 /** 비용은 에이전트의 말을 옮기지 않고 요금표로 계산해요. */
@@ -204,10 +204,10 @@ const sizes = Object.entries(SIZES).map(([name, { least, most }]) => `\`${name}\
 const databases = Object.entries(DATABASES).map(([name, { price }]) => `\`${name}\`($${price})`);
 
 /** 앱의 서버를 고친 에이전트가 구성을 어떻게 정하고 적을지예요. */
-export const SERVER_PLAN_GUIDE = `\`Server/hosting.json\`에 이 앱의 서버를 띄울 구성을 적어요. 맡은 사람이 비용과 함께 보고 확정하면 배포가 그대로 띄워요. 구성은 스스로 정하고 \`ask\`로 묻지 않아요.
-  - 칸은 \`${Object.keys(SPECS.plan).join('`, `')}\`예요. 수는 모두 1 이상의 정수예요.
+export const SERVER_PLAN_GUIDE = `\`Server/hosting.json\`에 이 앱의 서버를 배포할 구성을 적어요. 담당 역할이 비용과 함께 보고 확정하면 그 구성 그대로 배포돼요. 구성은 스스로 정하고 \`ask\`로 묻지 않아요.
+  - 항목은 \`${Object.keys(SPECS.plan).join('`, `')}\`예요. 수는 모두 1 이상의 정수예요.
   - \`size\`와 거기에 맞는 \`memoryMb\`: ${sizes.join(', ')}
   - \`database\`와 한 달 요금: ${databases.join(', ')}. \`developer\`는 서버 ${DEVELOPER.machines}대와 ${DEVELOPER.storageGb}GB까지이고 하루 한 번 한 백업을 1일만 둬요. \`basic\`부터 원하는 시점으로 되돌릴 수 있어요. 한번 올리면 \`developer\`로 내리지 못해요.
-  - \`storageGb\`에는 쌓일 데이터, \`trafficGb\`에는 서버가 한 달에 내보낼 데이터를 어림해 적어요.
+  - \`storageGb\`에는 쌓일 데이터, \`trafficGb\`에는 서버가 한 달에 전송할 데이터를 어림해 적어요.
   - PRD를 보고 하루 사용자를 어림한 뒤, 그것을 감당하는 가장 작은 구성을 골라요. 이미 적혀 있으면 이번 기능 때문에 모자랄 때만 바꿔요.
   - \`why\`에는 사용자를 어떻게 어림했고 왜 이 크기면 되는지, 언제 키워야 하는지를 서너 문장으로 적어요.`;

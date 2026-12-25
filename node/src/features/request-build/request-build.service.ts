@@ -35,15 +35,15 @@ import type {
 
 const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
-const MOVED = '다른 Mac으로 옮겨서 다시 만들어야 해요.';
+const MOVED = '구현하는 Mac이 바뀌어서 처음부터 다시 구현해야 해요.';
 
 /** 사람이 취소해서 멈춘 것이에요. 서버가 꺼져서 멈춘 것과 갈라요. */
 const CANCELED = new Error('사람이 취소했어요.');
 
 type Doing = Pick<BuildStep, 'kind' | 'text'>;
 
-const WAITING: Doing = { kind: 'stage', text: '앞의 요청을 마치기를 기다려요.' };
-const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있어요.' };
+const WAITING: Doing = { kind: 'stage', text: '앞 순서의 구현이 끝나기를 기다리고 있어요.' };
+const CANCELING: Doing = { kind: 'stage', text: '하던 작업을 취소하고 있어요.' };
 
 interface Running extends Build {
   /** 처음 시킬 때 골라요. 그 뒤에 다시 고르더라도 시작한 에이전트가 마쳐요. */
@@ -111,7 +111,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     try {
       proceed();
     } catch (error) {
-      this.logger.error(`만들던 것을 이어 가지 못했어요: ${this.place.id}`, (error as Error).stack);
+      this.logger.error(`구현을 계속하지 못했어요: ${this.place.id}`, (error as Error).stack);
     }
   }
 
@@ -120,7 +120,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const team = this.teamService.find();
     return {
       ...this.now(requestId),
-      locked: heldBy(participants, team).includes(team.me) ? undefined : '참여자만 만들고 합칠 수 있어요.',
+      locked: heldBy(participants, team).includes(team.me)
+        ? undefined
+        : '참여자만 구현을 시작하고 합칠 수 있어요.',
       kept: this.kept(requestId),
     };
   }
@@ -178,25 +180,28 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     this.featureRequestService.find(requestId);
     const image = this.requestBuildRepository.shot(requestId, rule);
     if (!image)
-      throw new NotFoundException('이 규칙이 보이는 화면을 찍은 이미지가 없어요. 브랜치를 띄워서 봐요.');
+      throw new NotFoundException(
+        '이 규칙이 보이는 스크린샷이 없어요. 브랜치를 받아 앱을 직접 실행해서 확인해 주세요.',
+      );
     return image;
   }
 
   /** 확정한 PRD를 만들기 시작하거나, 멈춘 것을 이어서 만들어요. */
   start(requestId: string): RequestBuildResponse {
     const { state } = this.unlocked(requestId);
-    if (state === 'none') throw new ConflictException('참여자가 PRD를 모두 확정해야 만들 수 있어요.');
+    if (state === 'none')
+      throw new ConflictException('참여자가 모두 PRD를 확정해야 구현을 시작할 수 있어요.');
     if (state !== 'ready' && state !== 'stopped')
-      throw new ConflictException('이미 만들었거나 만들고 있어요.');
+      throw new ConflictException('이미 구현했거나 구현하고 있어요.');
     return this.resume(requestId);
   }
 
   /** 화면으로 확인할 규칙까지 사람이 본 것을 `main`에 합쳐요. */
   merge(requestId: string, form: unknown): RequestBuildResponse {
     const { state, head } = this.unlocked(requestId);
-    if (state !== 'built') throw new ConflictException('만든 것만 합칠 수 있어요.');
+    if (state !== 'built') throw new ConflictException('구현이 끝난 것만 합칠 수 있어요.');
     if ((form as Partial<MergeForm> | undefined)?.head !== head)
-      throw new ConflictException('보는 사이에 다시 만들었어요. 새로 만든 것을 보고 합쳐요.');
+      throw new ConflictException('확인하는 사이에 AI가 다시 구현했어요. 새 결과를 확인하고 합쳐 주세요.');
     return this.resume(requestId);
   }
 
@@ -228,7 +233,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   /** 만들던 것을 지울 수 없는 까닭이에요. */
   kept(requestId: string): string | undefined {
     if (this.running.has(requestId) || this.waiting(requestId))
-      return '만들고 있어서 지울 수 없어요. 취소한 뒤에 지워요.';
+      return '구현하고 있어서 지울 수 없어요. 취소한 뒤에 지워 주세요.';
     return this.requestBuildRepository.merged(requestId)
       ? '이미 main에 합친 기능이라 지울 수 없어요.'
       : undefined;
@@ -296,14 +301,15 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private rest(requestId: string): Omit<RequestBuildResponse, 'cancelable'> {
     if (this.taskService.prdStage(requestId) !== 'settled') return { state: 'none' };
     const ask = this.asked(requestId);
-    if (ask) return { state: 'asking', problem: `결정할 일에서 답을 기다려요: ${ask.question}` };
+    if (ask)
+      return { state: 'asking', problem: `결정할 일에서 이 질문에 답하면 구현을 계속해요: ${ask.question}` };
     const build = this.requestBuildRepository.latest(requestId);
     const { version, prd } = this.requestPrdRepository.latest(requestId)!;
     if (build?.prdVersion !== version) return { state: 'ready' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged', pull: build.pull };
     if (this.isUnconfirmed(requestId, build.hosting))
-      return { state: 'asking', problem: '결정할 일에서 서버 구성을 확정하기를 기다려요.' };
+      return { state: 'asking', problem: '결정할 일에서 서버 구성을 확정해야 main에 합칠 수 있어요.' };
     return {
       state: 'built',
       held: build.held,
@@ -342,9 +348,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
 
   private unstarted(requestId: string): string {
     const { author } = this.featureRequestService.find(requestId);
-    if (!this.isUnjoined(author)) return '확정했지만 아직 만들지 않았어요.';
+    if (!this.isUnjoined(author)) return '확정했지만 아직 구현을 시작하지 않았어요.';
     const name = nameOf(author, this.teamService.team());
-    return `${name} 님의 Mac이 이 프로젝트에 이어져 있지 않아서 만들지 않았어요. 자기 Mac을 이은 참여자가 이어 가면 그 사람의 Mac에서 만들어요.`;
+    return `${name} 님의 Mac이 이 프로젝트에 연결돼 있지 않아서 구현을 시작하지 않았어요. 자기 Mac을 연결한 참여자가 구현을 시작하면 그 사람의 Mac에서 구현해요.`;
   }
 
   private waiting(requestId: string): Pick<Build, 'id' | 'merges' | 'person'> | undefined {
@@ -359,9 +365,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const wanted = isHosting ? last?.wanted : joined(kind === 'build' ? last?.wanted : undefined, note);
     // 고친 구성은 맡은 역할이 다시 확정해서, 참여자가 따로 보고 합치지 않게 `wanted`에 넣지 않아요.
     const unfixed = isHosting
-      ? joined(`서버 구성(\`${SERVER_PLAN_FILE}\`)을 돌려보내면서 적었어요.\n${note}`, last?.unfixed)
+      ? joined(`사람이 서버 구성(\`${SERVER_PLAN_FILE}\`)의 수정을 요청했어요.\n${note}`, last?.unfixed)
       : last?.unfixed;
-    const problem = '고칠 것을 적어 돌려보냈어요. 이어서 만들면 그것부터 고쳐요.';
+    const problem = '수정을 요청했어요. 구현을 계속하면 AI가 그 내용부터 고쳐요.';
     const { person, seat } = last ?? {};
     this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed, wanted, person, seat });
   }
@@ -433,8 +439,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
           running,
           'stage',
           build.pull
-            ? '다른 Mac이 GitHub에 올려 둔 것을 이어받아요.'
-            : '다른 Mac으로 옮겨서 처음부터 다시 만들어요.',
+            ? '다른 Mac에서 GitHub에 푸시한 코드를 넘겨받고 있어요.'
+            : '구현하는 Mac이 바뀌어서 처음부터 다시 구현하고 있어요.',
         );
       void this.work(running);
     });
@@ -464,7 +470,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       if (merged) this.landed.next(requestId);
     } catch (error) {
       if (error instanceof LostCall && !abort.signal.aborted) {
-        this.note(running, 'stage', 'Mac에서 하던 일이 끊겨서 이어 해요.');
+        this.note(running, 'stage', 'Mac에서 하던 작업이 끊겨서 멈춘 곳부터 계속하고 있어요.');
         this.running.delete(requestId);
         this.proceed();
         return;
@@ -489,7 +495,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const { requestId, abort } = running;
     const agent = (running.agent ??= this.agentService.chosen(running.person));
     const { label, createdAt } = this.featureRequestService.find(requestId);
-    this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
+    this.note(running, 'stage', '앱 저장소의 작업용 복사본을 준비하고 있어요.');
     const clashed = await running.copy.open(
       {
         request: requestId,
@@ -505,7 +511,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     if (seat) this.requestBuildRepository.sit(running.id, seat);
     // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
     this.assertSettled(running);
-    const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
+    const clash = refused('`main`과 충돌한 파일이에요. 양쪽이 하려던 변경을 모두 살려서 해결해요.', clashed);
     if (clash) this.leave(running, joined(clash, running.unfixed));
     if (made && !running.unfixed) {
       this.leave(running, await this.check(running));
@@ -517,7 +523,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     for (let left = MAX_REWORKS; ; left--) {
       running.state = 'building';
       const rework = problem ? { session, problem } : undefined;
-      this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
+      this.note(running, 'stage', rework ? 'AI가 코드를 고치고 있어요.' : 'AI가 PRD를 보고 구현하고 있어요.');
       const answer = await agent.build.build(
         {
           request: requestId,
@@ -532,18 +538,18 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       );
       session = answer.session;
       const restored = await running.copy.restore(requestId, abort.signal);
-      await running.copy.commit(requestId, `${label} 만듦`, abort.signal);
+      await running.copy.commit(requestId, `${label} 구현`, abort.signal);
       this.assertSettled(running);
       const said = tidied(answer.outcome) as BuildOutcome;
       const errors = shapeErrors(said, BUILD_SPECS, 'outcome', '$');
       if (!errors.length && said.ask) {
         this.taskService.askFromBuild(requestId, said.ask);
-        throw new Error(`막혀서 결정할 일에 물었어요: ${said.ask.question}`);
+        throw new Error(`AI가 구현하다 막혀서 결정할 일에 질문을 남겼어요: ${said.ask.question}`);
       }
       // 고친 것을 되돌렸으면 나머지도 거기에 기대고 있을 수 있어서, 검사하지 않고 다시 고치게 해요.
       const refusal =
-        refused('고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 만들어요.', restored) ||
-        refused('답이 규격에 맞지 않아요.', errors);
+        refused('AI가 고칠 수 없는 파일이라 되돌렸어요. 이 파일은 그대로 두고 구현해요.', restored) ||
+        refused('AI가 보낸 답의 형식이 맞지 않아요.', errors);
       problem =
         refusal ||
         (await this.check(running, async ({ definition, structure, hosting }) => [
@@ -563,7 +569,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private assertSettled({ requestId, prdVersion }: Running): void {
     const { version } = this.requestPrdRepository.latest(requestId)!;
     if (version !== prdVersion || this.taskService.prdStage(requestId) !== 'settled')
-      throw new Error('만드는 사이에 PRD가 바뀌어서 멈췄어요. 확정하면 바뀐 PRD로 이어서 만들어요.');
+      throw new Error('구현하는 사이에 PRD가 바뀌어서 멈췄어요. 확정하면 바뀐 PRD로 구현을 계속해요.');
   }
 
   /** 앱의 검사를 돌리고 걸린 까닭을 돌려줘요. 통과하면 `more`로 더 볼 것을 봐요. */
@@ -572,7 +578,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     more: (copy: MappedCopy) => Promise<string[]> = async () => [],
   ): Promise<string> {
     running.state = 'checking';
-    this.note(running, 'stage', '앱의 검사를 다시 돌려요.');
+    this.note(running, 'stage', '앱을 검사하고 있어요.');
     const result = await running.copy.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : (await more(result)).join('\n');
     if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');
@@ -583,7 +589,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private async unseen({ requestId, abort, copy }: Running, prd: Prd): Promise<string[]> {
     const rules = screenRules(prd).map(({ id }) => id);
     const unseen = await copy.unseen(requestId, rules, abort.signal);
-    return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
+    return unseen.map((rule) => `규칙(${rule})이 보이는 스크린샷이 없어요.`);
   }
 
   /** 앱의 서버를 고쳤는데 그것을 띄울 구성을 적지 않았거나 틀리게 적은 것이에요. */
@@ -619,9 +625,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   ): Promise<Pick<Build, 'held' | 'hosting'> & { head?: string }> {
     const { requestId, abort } = running;
     const unseen = running.wanted
-      ? '돌려보내면서 적은 것을 고쳤어요.'
-      : screenRules(prd).length && '화면으로 확인할 규칙이 남아 있어요.';
-    const held = !running.merges && unseen ? `${unseen} 만든 것을 보고 합쳐요.` : undefined;
+      ? '요청한 수정을 마쳤어요.'
+      : screenRules(prd).length && '사람이 화면에서 확인할 규칙이 남아 있어요.';
+    const held = !running.merges && unseen ? `${unseen} 구현 결과를 확인하고 합쳐 주세요.` : undefined;
     let plan: ServerPlan | undefined;
     running.merging = true;
     for (;;) {
@@ -634,7 +640,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       const pull = await running.copy.propose(requestId, checked, pullText(label, prd), abort.signal);
       if (pull) this.requestBuildRepository.propose(running.id, pull);
       if (held || this.isUnconfirmed(requestId, plan)) return { held, hosting: plan };
-      this.note(running, 'stage', '`main`에 합쳐요.');
+      this.note(running, 'stage', '`main`에 합치고 있어요.');
       const head = await running.copy.merge(requestId, checked, abort.signal);
       if (head) {
         this.productDefinitionService.receive(definition);
@@ -642,7 +648,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
         return { head, hosting: plan };
       }
-      this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
+      this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사하고 있어요.');
       await this.build(running, prd, true);
     }
   }
@@ -676,10 +682,10 @@ const isPushed = ({ range, pull }: Build): boolean => range !== undefined && pul
 const joined = (...texts: (string | undefined)[]): string => texts.filter(Boolean).join('\n\n');
 
 const reworked = ({ unfixed, wanted }: Running): string =>
-  joined(wanted && `사람이 고쳐 달라고 적었어요.\n${wanted}`, unfixed);
+  joined(wanted && `사람이 수정을 요청했어요.\n${wanted}`, unfixed);
 
 const canceled = ({ merging }: Running): string =>
-  merging ? '합치기를 취소했어요.' : '구현을 취소했어요. 이어서 만들면 하던 데서 이어 가요.';
+  merging ? '합치기를 취소했어요.' : '구현을 취소했어요. 구현을 계속하면 멈춘 곳부터 시작해요.';
 
 /** 합치다 멈췄으면 만든 것은 그대로 있어서 다시 합칠 수 있어요. */
 const stopped = ({ merging }: Running, why: string): Pick<Build, 'problem' | 'held' | 'merged'> =>
@@ -693,22 +699,22 @@ const refused = (why: string, wrong: string[]): string => (wrong.length ? [why, 
 const uncovered = ({ rules }: Prd, definition: ProductDefinition, { results }: CodeStructure): string[] =>
   rules.flatMap(({ id, text, check }) => {
     const rule = definition.rules?.find((found) => found.id === id);
-    if (!rule) return [`맵에 규칙(${id})이 없어요: ${text}`];
-    if (rule.text !== text) return [`맵에 적은 규칙(${id})의 문장이 PRD와 달라요: ${text}`];
+    if (!rule) return [`기능 맵에 규칙(${id})이 없어요: ${text}`];
+    if (rule.text !== text) return [`기능 맵에 적은 규칙(${id})의 문장이 PRD와 달라요: ${text}`];
     if (check !== 'test') return [];
-    if (!rule.tests?.length) return [`맵의 규칙(${id})에 확인하는 테스트가 없어요: ${text}`];
+    if (!rule.tests?.length) return [`기능 맵의 규칙(${id})에 확인하는 테스트가 없어요: ${text}`];
     return rule.tests
       .filter((test) => results?.outcomes[test] !== 'passed')
       .map((test) => `규칙(${id})의 테스트가 통과한 기록이 없어요: ${test}`);
   });
 
-/** 셀 행동마다 앱 코드가 정말 부르는 이벤트가 있는지 봐요. */
+/** 측정할 행동마다 앱 코드가 정말 부르는 이벤트가 있는지 봐요. */
 function unsent({ events }: Prd, counted: BuildOutcome['counted'], structure: CodeStructure): string[] {
   return events.flatMap((event) => {
     const keys = counted.filter((count) => count.event === event).map(({ key }) => key);
-    if (!keys.length) return [`셀 행동을 남기는 이벤트가 없어요: ${event}`];
+    if (!keys.length) return [`측정할 행동을 기록하는 이벤트가 없어요: ${event}`];
     return keys
       .filter((key) => !structure.events?.some((signal) => signal.key === key && signal.uses.length))
-      .map((key) => `이벤트(${key})를 남기는 코드가 없어요: ${event}`);
+      .map((key) => `이벤트(${key})를 기록하는 코드가 없어요: ${event}`);
   });
 }

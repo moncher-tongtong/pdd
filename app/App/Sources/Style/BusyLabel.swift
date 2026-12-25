@@ -13,6 +13,6 @@ struct BusyLabel: View {
           ProgressView().controlSize(.small)
         }
       }
-      .accessibilityValue(isBusy ? "하고 있어요" : "")
+      .accessibilityValue(isBusy ? "진행 중" : "")
   }
 }

@@ -23,7 +23,7 @@ struct IdeasScreen: View {
       ContentUnavailableView {
         Text("아이디어를 찾을 수 없어요")
       } description: {
-        Text("지워졌거나 아직 받아 오지 못했어요.")
+        Text("지워졌거나 아직 불러오지 못했어요.")
       }
       .navigationTitle(Page.ideas.title)
     } else if !ideas.isEmpty {
@@ -46,7 +46,7 @@ struct IdeasScreen: View {
       ContentUnavailableView {
         Text("아직 올라온 아이디어가 없어요")
       } description: {
-        Text("떠오르는 만큼만 적으면 AI가 짧게 정리하고, 여기서 의견을 모아요.")
+        Text("떠오르는 만큼만 적으면 AI가 짧게 요약하고 여기서 의견을 모아요.")
       } actions: {
         Button("아이디어 올리기") { window.composing = Composing(kind: .idea) }
       }

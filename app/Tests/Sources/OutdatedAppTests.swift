@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct OutdatedAppTests {
-  private static let reason = "앱이 오래됐어요. 새로 받아 주세요."
+  private static let reason = "Nod 버전이 오래됐어요. 최신 버전으로 업데이트해 주세요."
   private let fake: FakeServer = .init()
 
   @Test

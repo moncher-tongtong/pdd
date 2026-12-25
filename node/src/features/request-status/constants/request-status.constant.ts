@@ -14,7 +14,7 @@ export const PHASE_LABELS: Record<(typeof PHASES)[number], string> = {
   queued: '구현 대기',
   building: '구현 중',
   checking: '검사 중',
-  asking: '답 기다림',
+  asking: '결정 필요',
   canceling: '취소하는 중',
   stopped: '구현 멈춤',
   built: '합치기 전',
@@ -34,7 +34,7 @@ export const PHASE_LABELS: Record<(typeof PHASES)[number], string> = {
 export const GROUPS = ['review', 'making', 'deciding', 'drafting', 'merged'] as const;
 
 export const GROUP_LABELS: Record<(typeof GROUPS)[number], string> = {
-  review: '보고 합칠 것',
+  review: '확인하고 합칠 것',
   making: '구현',
   deciding: '확정 대기',
   drafting: 'PRD 작성 중',

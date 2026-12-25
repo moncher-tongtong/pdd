@@ -7,7 +7,7 @@ import { secret } from '../src/features/sign-in/sign-in.service.js';
 import { begun, chosen, returned, served, signedIn } from './server.js';
 import type { Served } from './server.js';
 
-const FAILED = '로그인을 마치지 못했어요. 처음부터 다시 로그인해요.';
+const FAILED = '로그인을 마치지 못했어요. 처음부터 다시 로그인해 주세요.';
 
 describe('GitHub으로 로그인하기', () => {
   let on: Served;
@@ -67,7 +67,7 @@ describe('GitHub으로 로그인하기', () => {
       const back = await returned(on, cookie, url);
       expect(back.searchParams.get('code')).toBeNull();
       expect(back.searchParams.get('problem')).toBe(
-        '여기서 시작한 로그인이 아니에요. 앱에서 다시 로그인해요.',
+        '로그인을 시작한 브라우저가 아니거나 시간이 너무 지났어요. 앱에서 다시 로그인해 주세요.',
       );
     }
     expect(on.gitHub.tokens.size).toBe(0);
@@ -94,7 +94,7 @@ describe('GitHub으로 로그인하기', () => {
     const told = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
     const { cookie, asked } = await begun(on, secret());
     const callback = await chosen(asked, 'minji');
-    const problem = 'GitHub에서 누구인지 확인하지 못했어요. 잠시 뒤에 다시 로그인해요.';
+    const problem = 'GitHub 계정을 확인하지 못했어요. 잠시 뒤에 다시 로그인해 주세요.';
     const wrong = new URL(callback);
     wrong.searchParams.set('code', 'wrong');
     expect((await returned(on, cookie, wrong)).searchParams.get('problem')).toBe(problem);
@@ -102,7 +102,7 @@ describe('GitHub으로 로그인하기', () => {
     on.gitHub.server.closeAllConnections();
     expect((await returned(on, cookie, callback)).searchParams.get('problem')).toBe(problem);
     expect(told.mock.calls.map(([error]) => (error as Error).message)).toEqual([
-      'GitHub이 코드를 받지 않았어요: bad_verification_code',
+      'GitHub이 로그인 코드를 거부했어요: bad_verification_code',
       'fetch failed',
     ]);
     told.mockRestore();

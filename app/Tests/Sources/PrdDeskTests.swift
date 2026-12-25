@@ -47,7 +47,7 @@ struct PrdDeskTests {
   func `저장하면 양식을 닫고 서버가 돌려준 PRD를 보여 줘요`() async throws {
     let desk = try await editing(written(version: 1))
     desk.editing?.draft.can = "인사말을 골라요."
-    let saved = written(version: 2, left: ["셀 행동"])
+    let saved = written(version: 2, left: ["측정할 행동"])
     try fake.answer("putPrd", with: saved)
     await desk.save()
     #expect(desk.editing == nil)
@@ -58,9 +58,9 @@ struct PrdDeskTests {
   func `서버가 받지 않으면 까닭을 보여 주고 적던 것은 남겨요`() async throws {
     let desk = try await editing(written(version: 1))
     desk.editing?.draft.can = "인사말을 골라요."
-    try fake.refuse("putPrd", status: 409, because: "고치는 사이에 PRD가 바뀌었어요.")
+    try fake.refuse("putPrd", status: 409, because: "수정하는 사이에 PRD가 바뀌었어요.")
     await desk.save()
-    #expect(desk.errand.refusal == "고치는 사이에 PRD가 바뀌었어요.")
+    #expect(desk.errand.refusal == "수정하는 사이에 PRD가 바뀌었어요.")
     #expect(desk.editing?.draft.can == "인사말을 골라요.")
   }
 
@@ -90,7 +90,7 @@ struct PrdDeskTests {
   @Test
   func `PRD는 그대로이고 더 정할 것만 바뀌면 PRD가 바뀌었다고 하지 않아요`() async throws {
     let desk = try await editing(written(version: 1))
-    try fake.answer("getPrd", with: written(version: 1, left: ["셀 행동"]))
+    try fake.answer("getPrd", with: written(version: 1, left: ["측정할 행동"]))
     await desk.feed.refresh()
     #expect(desk.newer == nil)
   }

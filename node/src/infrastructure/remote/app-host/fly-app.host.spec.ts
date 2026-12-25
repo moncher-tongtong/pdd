@@ -150,7 +150,7 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
   it('조직에 쓸 수 있는 토큰만 나만 읽을 수 있게 둬요', async () => {
     const file = join(home, 'keys/fly-token');
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    await expect(host.connect({ org: 'shop', token: 'fm2' })).rejects.toThrow('토큰을 받지 않았어요');
+    await expect(host.connect({ org: 'shop', token: 'fm2' })).rejects.toThrow('토큰이 맞지 않아요');
     await expect(host.connect({ org: 'other', token: TOKEN })).rejects.toThrow('조직을 볼 수 없어요: other');
     expect(readFileSync(file, 'utf8')).toBe(TOKEN);
   });
@@ -197,7 +197,7 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
   it('Postgres를 만들지 못하면 서버를 올리지 않고, 다시 배포하면 만들던 것을 써요', async () => {
     fly.states = ['failed'];
     const at = git('rev-parse', 'HEAD');
-    await expect(serve(at)).rejects.toThrow('Postgres를 만들지 못했어요');
+    await expect(serve(at)).rejects.toThrow('Postgres를 만들다 실패했어요');
     expect(fly.images).toEqual([]);
     fly.states = ['ready'];
     await serve(at);
@@ -230,7 +230,7 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
 
   it('데이터를 파일에 저장하는 예전 서버는 올리지 않아요', async () => {
     const at = commit('Server/package.json', '{"dependencies":{"hono":"5.0.4"}}');
-    await expect(serve(at)).rejects.toThrow('SQLite 파일에 저장해서 배포하면 사라져요');
+    await expect(serve(at)).rejects.toThrow('SQLite 파일에 저장해서 배포하면 데이터가 사라져요');
     expect(fly.apps).toEqual([]);
   });
 
@@ -239,7 +239,7 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     await serve(good);
     const broken = commit('Server/Broken.ts');
     await expect(serve(broken)).rejects.toThrow(
-      /검사에 걸렸어요\nSyntaxError: 서버의 로그\n앞의 서버로 되돌렸어요\.$/,
+      /검사에 걸렸어요\nSyntaxError: 서버의 로그\n이전 버전의 서버로 되돌렸어요\.$/,
     );
     expect(fly.images).toEqual([good, broken, good]);
   });
@@ -257,7 +257,7 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
 
   it('올렸어도 답하지 않으면 배포하지 않은 것으로 봐요', async () => {
     fly.status = 502;
-    await expect(serve(git('rev-parse', 'HEAD'))).rejects.toThrow('서버를 올렸지만 답하지 않아요.');
+    await expect(serve(git('rev-parse', 'HEAD'))).rejects.toThrow('서버를 배포했지만 응답하지 않아요.');
     expect(existsSync(join(app, '.git/refs/nod/server-api'))).toBe(false);
   });
 

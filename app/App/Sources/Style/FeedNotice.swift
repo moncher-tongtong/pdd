@@ -9,7 +9,7 @@ struct FeedNotice: View {
     Group {
       if let problem {
         ContentUnavailableView(
-          "연결 안 됨",
+          "불러오지 못했어요",
           systemImage: "wifi.exclamationmark",
           description: Text(problem),
         )

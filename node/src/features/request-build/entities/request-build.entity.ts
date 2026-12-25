@@ -85,7 +85,7 @@ export interface BuildStep {
 
 /** 에이전트가 일을 마치고 내놓는 것이에요. */
 export interface BuildOutcome {
-  /** PRD의 셀 행동마다 그것을 남기는 이벤트예요. 키는 원격에서 쓰는 이름이에요. */
+  /** PRD의 측정할 행동마다 그것을 남기는 이벤트예요. 키는 원격에서 쓰는 이름이에요. */
   counted: { event: string; key: string }[];
   /** 사람이 정해야만 이어 갈 수 있는 물음이에요. */
   ask?: BuildAsk;

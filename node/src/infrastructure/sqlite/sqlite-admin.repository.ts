@@ -16,7 +16,7 @@ type Row = ReturnType<SharedDatabase['all']>[number];
 const now = (): number => Date.now() / 1000;
 
 /** 지운 사람이 한 일을 볼 때 이름 대신 나와요. */
-const LEFT = '탈퇴한 사람';
+const LEFT = '나간 사람';
 
 /** 사람을 지울 때 함께 지우는 것이에요. 모두 주인을 `person`에 적어요. */
 const OWNED = ['session', 'sign_in', 'mute', 'member_runner', 'runner'];

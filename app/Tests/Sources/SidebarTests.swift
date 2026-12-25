@@ -26,8 +26,8 @@ struct SidebarTests {
     #expect(rows == [
       "Shop",
       "아이디어 올리기",
-      "찾기",
-      "만드는 일",
+      "검색",
+      "업무",
       "결정할 일, 2",
       "아이디어",
       "PRD",
@@ -35,7 +35,7 @@ struct SidebarTests {
       "제품",
       "기능",
       "기능 맵",
-      "지금 하는 일",
+      "진행 중인 작업",
       "인사말 바꾸기, 구현하고 있어요",
       "민지",
     ])
@@ -51,7 +51,7 @@ struct SidebarTests {
     #expect(rows == [
       workspace.title,
       "아이디어 올리기",
-      "찾기",
+      "검색",
       "결정할 일, 2",
       "프로젝트",
       "Shop",
@@ -62,7 +62,7 @@ struct SidebarTests {
       "기능 맵",
       "Cafe",
       "프로젝트 둘러보기",
-      "지금 하는 일",
+      "진행 중인 작업",
       "인사말 바꾸기, Shop, 구현하고 있어요",
       "민지",
     ])
@@ -82,8 +82,8 @@ struct SidebarTests {
     let rows = try await rows(in: .fixture(projects))
     #expect(rows.filter { $0.hasPrefix("앱 ") } == [
       "앱 0",
-      "앱 1, 이은 Mac이 없어요",
-      "앱 2, 작업실 Mac · 꺼져 있어요",
+      "앱 1, 연결한 Mac이 없어요",
+      "앱 2, 작업실 Mac · Nod가 꺼져 있어요",
       "앱 3, 작업실 Mac · 폴더가 없어졌어요.",
     ])
   }

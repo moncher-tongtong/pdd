@@ -43,7 +43,7 @@ struct DecideBar: View {
           ? AnyLayout(HStackLayout(spacing: 16))
           : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
         layout {
-          TextField("정할 답", text: answer, prompt: Text("정할 답을 적어요"), axis: .vertical)
+          TextField("답", text: answer, prompt: Text("답을 적어 주세요"), axis: .vertical)
             .textFieldStyle(.plain)
             .lineLimit(1 ... (isLow || typeSize.isAccessibilitySize ? 2 : 6))
             .lineSpacing(3)
@@ -79,7 +79,7 @@ struct DecideBar: View {
 
   private var giveBack: some View {
     Button { desk.isGivingBack = true } label: {
-      KeyLabel(title: "돌려보내기", keys: "⌘⌫", isBusy: isGivingBack)
+      KeyLabel(title: decision.kind.givingBack, keys: "⌘⌫", isBusy: isGivingBack)
     }
     .buttonStyle(.touch(.plain))
     .disabled(!desk.canDecide)

@@ -89,7 +89,7 @@ struct DecisionDeskTests {
       vote: .fixture(id: "a", state: .returned, ask: ask),
       leaving: [.fixture(id: "b")],
     )
-    desk.reasons[.init("a")] = "먼저 이야기해요"
+    desk.reasons[.init("a")] = "먼저 대화해서 정해요"
     await desk.giveBack()
     #expect(desk.current?.id == .init("a"))
     #expect(desk.panel.isShowing(.chat))
@@ -163,7 +163,7 @@ struct DecisionDeskTests {
   func `읽던 결정이 지워지면 맨 위의 결정을 봐요`() async throws {
     let desk = try await desk([.fixture(id: "a"), .fixture(id: "b")])
     desk.select(.init("gone"))
-    try fake.refuse("getTask", status: 404, because: "없는 결정이에요.")
+    try fake.refuse("getTask", status: 404, because: "결정을 찾을 수 없어요.")
     try await open(on: desk)
     #expect(desk.selection == .init("a"))
   }

@@ -215,7 +215,7 @@ describe('앱 저장소의 사본', () => {
     put('README 한글.md', 'made');
     put('Gone.swift', 'made');
     git('rm', '--quiet', 'Gone.swift');
-    git('commit', '--quiet', '-m', '지움');
+    git('commit', '--quiet', '-m', '지워짐');
     commit('README 한글.md', 'mine');
     const clashed = ['Gone.swift', 'README 한글.md'];
     expect((await open()).sort()).toEqual(clashed);
@@ -415,7 +415,7 @@ describe('앱 저장소의 사본', () => {
     });
     put('Failing.swift', '');
     expect(await workspace.check('a', signal)).toEqual({
-      problem: '앱의 검사(`mise run check`)에 걸렸어요.\n테스트가 실패했어요',
+      problem: '앱의 검사(`mise run check`)를 통과하지 못했어요.\n테스트가 실패했어요',
     });
   });
 
@@ -424,7 +424,7 @@ describe('앱 저장소의 사본', () => {
     put('Broken.swift', '');
     expect(await open()).toEqual([]);
     expect(await workspace.check('a', signal)).toEqual({
-      problem: '앱의 검사(`mise run generate`)에 걸렸어요.\n빌드가 깨졌어요',
+      problem: '앱의 검사(`mise run generate`)를 통과하지 못했어요.\n빌드가 깨졌어요',
     });
   });
 
@@ -439,7 +439,7 @@ describe('앱 저장소의 사본', () => {
   });
 
   describe('앱 폴더를 다시 고르면', () => {
-    const ELSEWHERE = '만든 것이 지금 이은 앱 폴더에 없어서';
+    const ELSEWHERE = '구현한 코드가 지금 연결한 앱 폴더에 없어서';
     const choose = (folder: string): void => {
       app = join(home, folder);
       workspace = new GitAppWorkspace(app, join(home, 'builds'));
@@ -583,7 +583,7 @@ describe('앱 저장소의 사본', () => {
 
     it('커밋하지 않은 변경과 겹치면 그 변경을 지키고 까닭을 말해요', async () => {
       writeFileSync(join(app, 'Feature.swift'), '적던 것');
-      await expect(merge()).rejects.toThrow('앱 폴더의 변경과 겹쳐서');
+      await expect(merge()).rejects.toThrow('커밋하지 않은 변경과 겹쳐서');
       expect(readFileSync(join(app, 'Feature.swift'), 'utf8')).toBe('적던 것');
     });
 

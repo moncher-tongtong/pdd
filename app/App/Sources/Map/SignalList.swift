@@ -36,7 +36,7 @@ struct SignalList<Reading: View>: View {
         if let notes {
           ForEach(notes, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
         } else {
-          BusyNote(text: "원격의 값을 읽고 있어요").font(.callout)
+          BusyNote(text: "값을 불러오고 있어요").font(.callout)
         }
       }
     }

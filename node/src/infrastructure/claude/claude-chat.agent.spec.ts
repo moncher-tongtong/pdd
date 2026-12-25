@@ -89,15 +89,16 @@ describe('Claude와 나누는 대화', () => {
     };
     for (const session of [undefined, 'first']) {
       await new ClaudeChatAgent(root).reply(
-        { ...TURN, session, prd, left: ['왜 만드는지'] },
+        { ...TURN, session, prd, left: ['구현하면 무엇이 달라질지'] },
         () => {},
         SIGNAL,
       );
-      for (const told of ['친구에게 보내요.', '- 왜 만드는지']) expect(received('stdin')).toContain(told);
+      for (const told of ['친구에게 보내요.', '- 구현하면 무엇이 달라질지'])
+        expect(received('stdin')).toContain(told);
     }
   });
 
-  it('역할에게 넘기는 결정을 처음에도 이어 갈 때도 알려 줘요', async () => {
+  it('담당 역할이 정하는 결정을 처음에도 이어 갈 때도 알려 줘요', async () => {
     install([result]);
     for (const session of [undefined, 'first']) {
       await new ClaudeChatAgent(root).reply({ ...TURN, session }, () => {}, SIGNAL);
@@ -131,6 +132,6 @@ describe('Claude와 나누는 대화', () => {
     install([], 'unknown option');
     await expect(reply()).rejects.toThrow('unknown option');
     vi.stubEnv('PATH', '/nowhere');
-    await expect(reply()).rejects.toThrow('Claude Code를 켜지 못했어요');
+    await expect(reply()).rejects.toThrow('Claude Code를 실행하지 못했어요');
   });
 });

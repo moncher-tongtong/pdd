@@ -33,14 +33,14 @@ extension Organization {
           projects: ["Shop", "동네 카페의 주문 앱 (보관)"],
         )
       ],
-      kept: "지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.",
+      kept: "조직을 관리할 수 있는 사람이 한 명뿐이라 바꿀 수 없어요. 다른 관리자가 로그인한 뒤에 바꿔 주세요.",
     ),
     .init(
       id: "c",
       name: "지민",
       login: "jimin-with-a-long-github-login-name",
       opened: true,
-      blocked: "이미 들어온 사람이에요.",
+      blocked: "이미 로그인한 사람이라 초대 코드가 필요 없어요.",
       suspended: true,
       manages: false,
       roles: ["cfo"],

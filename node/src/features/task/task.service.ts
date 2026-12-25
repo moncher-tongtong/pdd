@@ -80,7 +80,7 @@ export class TaskService {
 
   /** 요청 하나에서 사람이 정해야 다음으로 가는 결정이에요. 남의 확정만 기다리는 PRD는 넣지 않아요. */
   waitingIn(requestId: unknown): TaskResponse[] {
-    if (typeof requestId !== 'string') throw new BadRequestException('어느 요청의 결정인지 적어야 해요.');
+    if (typeof requestId !== 'string') throw new BadRequestException('어느 PRD의 결정인지 적어야 해요.');
     this.featureRequestService.find(requestId);
     return this.taskRepository
       .of(requestId)
@@ -180,7 +180,9 @@ export class TaskService {
       return;
     }
     const topic = topicOf({ kind, ask }, team);
-    const told = approve ? `${topic} 결과가 나왔어요.` : `${topic} 없이 여기서 정해요.`;
+    const told = approve
+      ? `${topic}의 답이 나왔어요.`
+      : `${topic}에 답하지 않고 이 대화에서 정하기로 했어요.`;
     const isDrafting = this.prdStage(requestId) === 'drafting';
     this.requestPrdService.settle(requestId, ask.id, approve ? note : undefined);
     if (ask.fromBuild && approve) {
@@ -231,7 +233,7 @@ export class TaskService {
 
   private existing(id: string): Task {
     const task = this.taskRepository.findAll().find((item) => item.id === id);
-    if (!task) throw new NotFoundException('없는 결정이에요.');
+    if (!task) throw new NotFoundException('결정을 찾을 수 없어요.');
     return task;
   }
 
@@ -245,7 +247,9 @@ export class TaskService {
     if (task.state !== 'waiting') {
       const doing = this.isMoving(task) ? this.doing(task) : undefined;
       const blocked =
-        task.state === 'withdrawn' ? 'PRD가 바뀌고 있어요. 다 정하면 다시 올라와요.' : undefined;
+        task.state === 'withdrawn'
+          ? 'PRD가 바뀌어서 이 결정은 취소됐어요. PRD를 마저 정하면 결정할 일에 다시 추가돼요.'
+          : undefined;
       return { ...rest, label, topic, votes, serverPlan, needs: [], mine: false, blocked, doing };
     }
     const me = team.members.find((member) => member.id === team.me)!;
@@ -307,7 +311,7 @@ export class TaskService {
 
   private doing({ requestId }: Task): string | undefined {
     const { replyingSince, writingPrdSince } = this.requestChatService.find(requestId);
-    return replyingSince || writingPrdSince ? 'AI가 이야기를 PRD에 반영하고 있어요.' : undefined;
+    return replyingSince || writingPrdSince ? 'AI가 대화를 PRD에 반영하고 있어요.' : undefined;
   }
 
   /** 아이디어는 컨펌할 때 이미 모여서, 바로 시작한 작업만 봐요. */
@@ -329,10 +333,10 @@ export class TaskService {
     if (isWaitingOthers(task, seats, me)) return '내 결정은 마쳤어요. 다른 사람을 기다리고 있어요.';
     // 답을 다시 받으면 PRD도 다시 적어서, 둘 다 멈췄으면 답부터 받게 해요.
     if (!task.ask && this.requestChatService.find(task.requestId).state === 'stopped') {
-      return '마지막 이야기에 AI가 답하지 못했어요. 대화에서 답을 다시 받으면 결정할 수 있어요.';
+      return 'AI가 마지막 메시지에 답하지 못했어요. 대화에서 답변을 다시 받으면 결정할 수 있어요.';
     }
     if (!task.ask && this.requestPrdService.find(task.requestId).state === 'stopped') {
-      return '마지막 이야기를 PRD에 옮겨 적지 못했어요. PRD에서 다시 정리하면 결정할 수 있어요.';
+      return '마지막 대화를 PRD에 반영하지 못했어요. PRD에서 ‘다시 쓰기’를 눌러 반영하면 결정할 수 있어요.';
     }
     const doing = this.doing(task);
     return doing && `${doing} 마치면 결정할 수 있어요.`;
@@ -360,19 +364,17 @@ const isAboutBuild = (kind: TaskKind): kind is BuildTaskKind =>
 
 function shaped(form: unknown, { kind }: Task): { approve: boolean; note?: string } {
   const { approve, note } = (form ?? {}) as { approve?: unknown; note?: unknown };
-  if (typeof approve !== 'boolean') throw new BadRequestException('받아들일지 돌려보낼지 정해야 해요.');
+  if (typeof approve !== 'boolean') throw new BadRequestException('승인할지 수정을 요청할지 정해야 해요.');
   if (approve && kind !== 'ask') return { approve };
   if (typeof note !== 'string' || !note.trim()) {
-    throw new BadRequestException(
-      approve ? '무엇으로 정했는지 적어야 해요.' : '돌려보내는 까닭을 적어야 해요.',
-    );
+    throw new BadRequestException(approve ? '답을 적어 주세요.' : '이유를 적어 주세요.');
   }
   return { approve, note: note.trim() };
 }
 
 const TOPICS: Record<Exclude<TaskKind, 'ask'>, string> = {
   prd: 'PRD 확정',
-  merge: '보고 합치기',
+  merge: '확인하고 합치기',
   build: '멈춘 구현',
   hosting: '서버 구성 확정',
 };
@@ -380,7 +382,7 @@ const TOPICS: Record<Exclude<TaskKind, 'ask'>, string> = {
 function topicOf({ kind, ask }: Pick<Task, 'kind' | 'ask'>, { policies }: Team): string {
   if (kind !== 'ask') return TOPICS[kind];
   const policy = policies.find(({ id }) => id === ask?.topic);
-  return `${policy?.label ?? (ask?.fromBuild ? '구현 중' : '넘긴')} 결정`;
+  return `${policy?.label ?? (ask?.fromBuild ? '구현 중' : '담당자')} 결정`;
 }
 
 const closedAt = ({ votes }: Task): number => votes.at(-1)?.createdAt ?? 0;

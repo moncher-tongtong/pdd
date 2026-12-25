@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 내 차례, 기다리는 중, 끝남 가운데 하나를 골라요.
+/// 내 차례, 다른 사람 차례, 끝남 가운데 하나를 골라요.
 struct TabPicker: View {
   let desk: DecisionDesk
   @Narrow private var isNarrow

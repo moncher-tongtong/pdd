@@ -11,7 +11,7 @@ struct BuildDeskTests {
   private func building() -> RequestBuild {
     RequestBuild(
       state: .init(value1: .building),
-      doing: .init(value1: .init(kind: .init(value1: .stage), text: "PRD를 보고 만들게 해요.")),
+      doing: .init(value1: .init(kind: .init(value1: .stage), text: "AI가 PRD를 보고 구현하고 있어요.")),
       cancelable: true,
     )
   }
@@ -44,11 +44,11 @@ struct BuildDeskTests {
       head: "seen",
     ))
     await desk.build.refresh()
-    try fake.refuse("postBuildMerge", status: 409, because: "만든 것만 합칠 수 있어요.")
+    try fake.refuse("postBuildMerge", status: 409, because: "구현이 끝난 것만 합칠 수 있어요.")
     desk.isConfirming = true
     await desk.merge()
     #expect(desk.isConfirming)
-    #expect(desk.errand.refusal == "만든 것만 합칠 수 있어요.")
+    #expect(desk.errand.refusal == "구현이 끝난 것만 합칠 수 있어요.")
 
     try fake.answer("postBuildMerge", status: 201, with: building())
     await desk.merge()
@@ -62,9 +62,9 @@ struct BuildDeskTests {
   func `화면으로 확인할 규칙마다 찍은 화면을 받고, 받지 못하면 까닭을 남겨요`() async throws {
     let desk = ProjectDesk(fake).requestDesk.build(of: "a")
     let rules = [Components.Schemas.ScreenRuleDto(id: "near-photo", text: "사진이 날짜 가까이에 보여요.")]
-    try fake.refuse("getBuildShot", status: 404, because: "이미지가 없어요.")
+    try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 스크린샷이 없어요.")
     await desk.loadShots(of: rules)
-    guard case .missing("이미지가 없어요.") = desk.shots["near-photo"] else {
+    guard case .missing("이 규칙이 보이는 스크린샷이 없어요.") = desk.shots["near-photo"] else {
       Issue.record("까닭이 남지 않았어요.")
       return
     }

@@ -46,9 +46,9 @@ import type { Served } from './server.js';
 const MARK = '고객만 아는 말';
 /** 운영자가 적은 까닭이에요. */
 const REASON = '약관을 어겼어요';
-const SUSPENDED = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
+const SUSPENDED = '이용이 정지된 조직이에요. 서비스 운영자에게 문의해 주세요.';
 const SEATED =
-  '아직 조직에 있는 사람이에요. 그 조직의 관리자가 내보내거나, 혼자 관리하던 조직이면 조직부터 지워요: 민지네';
+  '아직 조직에 있는 사람이에요. 조직의 관리자에게 내보내 달라고 하거나 혼자 관리하던 조직이면 조직부터 지워 주세요: 민지네';
 
 let on: Served;
 let admin: INestApplication;
@@ -314,7 +314,7 @@ describe('운영자', () => {
     const again = await begun(on, verifier);
     const refused = await returned(on, again.cookie, await chosen(again.asked, 'harin'));
     expect([...refused.searchParams]).toEqual([
-      ['problem', '이용이 멈춘 계정이에요. 서비스 운영자에게 문의해요.'],
+      ['problem', '이용이 정지된 계정이에요. 서비스 운영자에게 문의해 주세요.'],
     ]);
 
     await suspend(`/api/people/${id}`, false);
@@ -508,7 +508,7 @@ describe('운영자', () => {
     await operate('post', `${target}/deletion`, deletion).expect(204);
 
     expect([isAnywhere('하린'), isAnywhere('harin')]).toEqual([false, false]);
-    expect(await names()).toEqual(['탈퇴한 사람', '탈퇴한 사람']);
+    expect(await names()).toEqual(['나간 사람', '나간 사람']);
     await operate('post', `${target}/deletion`, deletion).expect(404);
     const { body: people } = await operate('get', '/api/people').expect(200);
     expect(people).toMatchObject([{ login: 'minji' }]);

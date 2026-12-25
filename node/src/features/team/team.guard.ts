@@ -8,7 +8,7 @@ const headersOf = (context: ExecutionContext): Request['headers'] =>
 
 /** 웹사이트가 브라우저를 시켜 부르는 것을 막아요. 앱은 Origin을 보내지 않아요. */
 function assertNoWebsite({ origin }: Request['headers']): void {
-  if (origin !== undefined) throw new ForbiddenException('웹사이트에서는 부를 수 없어요.');
+  if (origin !== undefined) throw new ForbiddenException('웹사이트에서는 접속할 수 없어요.');
 }
 
 @Injectable()

@@ -83,13 +83,13 @@ export const MANAGER = 'manager';
 /** 관리자가 올린 아이디어에서 나온 요청이에요. */
 export const FROM_IDEA = { author: MANAGER, participants: [MANAGER], direct: false };
 
-/** 어느 프로젝트에도 이은 Mac이 없어요. */
+/** 어느 프로젝트에도 연결한 Mac이 없어요. */
 export const NO_MAC = {
   changes: NEVER,
   linked: () => undefined,
   away: () => undefined,
   call: async () => {
-    throw new Error('이은 Mac이 없어요.');
+    throw new Error('연결한 Mac이 없어요.');
   },
 } satisfies Mac;
 

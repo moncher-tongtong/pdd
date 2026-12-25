@@ -8,7 +8,7 @@ struct WithinTests {
     let failure = await #expect(throws: URLError.self) {
       try await within(.milliseconds(50)) { try await Task.sleep(for: .seconds(30)) }
     }
-    #expect(failure?.reason == "서버가 답하지 않아요.")
+    #expect(failure?.reason == "서버가 응답하지 않아요.")
   }
 
   @Test

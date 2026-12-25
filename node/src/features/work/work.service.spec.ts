@@ -24,7 +24,7 @@ function working(
     .map(({ kind, startedAt }) => [kind, startedAt]);
 }
 
-describe('지금 하는 일', () => {
+describe('진행 중인 작업', () => {
   it('사람을 기다리거나 끝난 일은 넣지 않아요', () => {
     for (const state of ['none', 'ready', 'built', 'merged', 'stopped']) {
       expect(working({}, { state }, { ideas: [{ id: 'b', label: '저장' }] })).toEqual([]);

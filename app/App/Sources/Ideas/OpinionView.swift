@@ -16,19 +16,19 @@ struct OpinionView: View {
       HStack(spacing: 8) {
         ThreadHead(
           name: opinion.author,
-          deed: opinion.dropped ? "뺀 의견" : "",
+          deed: opinion.dropped ? "제외한 의견" : "",
           at: opinion.createdAt,
         )
         Spacer()
         if idea.allows(.choose) {
           Button { Task { await desk.toggle(opinion, on: idea.id) } } label: {
-            BusyLabel(title: opinion.dropped ? "다시 넣기" : "빼기", isBusy: isBusy)
+            BusyLabel(title: opinion.dropped ? "다시 포함하기" : "제외하기", isBusy: isBusy)
           }
           .buttonStyle(.touch(.plain))
           .font(.callout)
           .foregroundStyle(.secondary)
           .disabled(desk.errand.running != nil)
-          .help(opinion.dropped ? "PRD를 쓸 때 전달해요" : "빼면 PRD를 쓸 때 전달하지 않아요")
+          .help(opinion.dropped ? "다시 포함하면 PRD를 쓸 때 AI에게 전달해요" : "제외하면 PRD를 쓸 때 AI에게 전달하지 않아요")
         }
       }
       Text(opinion.text).lineSpacing(4).foregroundStyle(opinion.dropped ? .secondary : .primary)

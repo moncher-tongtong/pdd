@@ -176,7 +176,9 @@ final class Runner {
       guard !Task.isCancelled, problem == nil else { return }
       misses = lived < settled ? misses + 1 : 0
       if misses == 3 {
-        problem = log.isEmpty ? "까닭을 남기지 않고 세 번 이어서 꺼졌어요." : log.joined(separator: "\n")
+        problem = log.isEmpty
+          ? "AI 작업을 실행하는 프로그램이 이유를 남기지 않고 세 번 연속으로 종료됐어요."
+          : log.joined(separator: "\n")
         return
       }
       try? await Task.sleep(for: .milliseconds(500 * misses))
@@ -191,7 +193,7 @@ final class Runner {
     guard let ended = launch(output, errors) else { return .zero }
     let waiting = Task {
       try await Task.sleep(for: patience)
-      log.append("셸 설정이 끝나지 않아서 일을 시작하지 못했어요.")
+      log.append("셸 설정 파일(.zshrc 등)이 끝까지 실행되지 않아서 AI가 작업을 시작하지 못했어요.")
       // 대화형 셸은 SIGTERM을 듣지 않아요.
       killProcess()
     }
@@ -264,7 +266,7 @@ final class Runner {
     if news.signedOut == true {
       admission = nil
       if hasRenewed {
-        giveUp(because: "이 Mac에서 다른 Nod가 일을 맡았어요. 그 Nod를 끄고 다시 켜요.")
+        giveUp(because: "이 Mac에 켜져 있는 다른 Nod가 AI 작업을 넘겨받았어요. 그 Nod를 종료하고 ‘다시 시도’를 눌러 주세요.")
       } else {
         hasRenewed = true
         tell()

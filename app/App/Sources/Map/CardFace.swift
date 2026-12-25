@@ -15,8 +15,8 @@ struct CardFace: View {
         Spacer(minLength: 0)
         if card._switch {
           Image(systemName: "switch.2")
-            .accessibilityLabel("플래그로 끌 수 있어요")
-            .help("플래그로 끌 수 있어요")
+            .accessibilityLabel("플래그로 켜고 끌 수 있어요")
+            .help("플래그로 켜고 끌 수 있어요")
         }
         if let state = card.state?.value1 {
           RuleGlyph(state: state, font: .cardState)

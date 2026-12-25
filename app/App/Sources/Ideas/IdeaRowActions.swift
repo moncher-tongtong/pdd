@@ -25,7 +25,7 @@ struct IdeaRowActions: View {
       }
     }
     if idea.allows(.edit) {
-      Button("고치기…", systemImage: "pencil") {
+      Button("수정하기…", systemImage: "pencil") {
         window.open(idea.id, on: .ideas)
         desk.edits[idea.id] = desk.edits[idea.id] ?? Draft(idea)
       }

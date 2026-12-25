@@ -11,7 +11,7 @@ struct IdeaRow: View {
       Text(idea.label)
     } note: {
       if let since = idea.summarizingSince {
-        BusyNote(text: "AI가 정리하고 있어요", since: since)
+        BusyNote(text: "AI가 요약하고 있어요", since: since)
       } else if let problem = idea.problem {
         Text(problem.firstLine.inlineMarkdown).foregroundStyle(Theme.returned)
       } else {

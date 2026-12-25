@@ -246,7 +246,7 @@ describe('PRD 확정', () => {
     const { id: before } = first();
     expect(() => tasks.decide(before, { approve: false, note: ' ' })).toThrow(BadRequestException);
     expect(tasks.decide(before, { approve: false, note: '한 명만요' }).state).toBe('returned');
-    expect(first()).toMatchObject({ state: 'returned', doing: 'AI가 이야기를 PRD에 반영하고 있어요.' });
+    expect(first()).toMatchObject({ state: 'returned', doing: 'AI가 대화를 PRD에 반영하고 있어요.' });
     expect(chat.find(id).messages.at(-1)).toMatchObject({ author: 'person', text: '한 명만요' });
     next = () => FASTER;
     await answered();
@@ -278,7 +278,7 @@ describe('PRD 확정', () => {
     expect(tasks.find(before)).toMatchObject({
       id: before,
       state: 'withdrawn',
-      blocked: 'PRD가 바뀌고 있어요. 다 정하면 다시 올라와요.',
+      blocked: 'PRD가 바뀌어서 이 결정은 취소됐어요. PRD를 마저 정하면 결정할 일에 다시 추가돼요.',
     });
     next = () => FASTER;
     await talked('내일이요');
@@ -326,9 +326,9 @@ describe('PRD 확정', () => {
     let fail!: (reason: Error) => void;
     next = () => new Promise((_, reject) => (fail = reject));
     await talked('여러 명에게 보내기는 빼요');
-    expect(first().blocked).toBe('AI가 이야기를 PRD에 반영하고 있어요. 마치면 결정할 수 있어요.');
+    expect(first().blocked).toBe('AI가 대화를 PRD에 반영하고 있어요. 마치면 결정할 수 있어요.');
     fail(new Error('로그인해요'));
-    await vi.waitFor(() => expect(first().blocked).toContain('옮겨 적지 못했어요'));
+    await vi.waitFor(() => expect(first().blocked).toContain('반영하지 못했어요'));
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
   });
 
@@ -336,7 +336,7 @@ describe('PRD 확정', () => {
     chat.say(id, { text: '잠깐요' });
     expect(first()).toMatchObject({
       mine: true,
-      blocked: expect.stringContaining('AI가 이야기를 PRD에 반영하고 있어요'),
+      blocked: expect.stringContaining('AI가 대화를 PRD에 반영하고 있어요'),
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
     await answered();
@@ -349,7 +349,7 @@ describe('PRD 확정', () => {
       tasks.decide(first().id, { approve: true });
       chat.say(id, { text: '이건 만들지 말아 주세요' });
     });
-    const blocked = '마지막 이야기에 AI가 답하지 못했어요. 대화에서 답을 다시 받으면 결정할 수 있어요.';
+    const blocked = 'AI가 마지막 메시지에 답하지 못했어요. 대화에서 답변을 다시 받으면 결정할 수 있어요.';
     const refused = (): void => {
       expect(first()).toMatchObject({ mine: true, blocked });
       expect(() => tasks.decide(first().id, { approve: true })).toThrow(new ConflictException(blocked));
@@ -368,10 +368,10 @@ describe('PRD 확정', () => {
   it('PRD와 답이 모두 멈췄으면 답부터 다시 받게 하고, 답을 받으면 둘 다 풀려요', async () => {
     next = () => Promise.reject(new Error('로그인해요'));
     await talked('여러 명에게 보내기는 빼요');
-    await vi.waitFor(() => expect(first().blocked).toContain('PRD에서 다시 정리하면'));
+    await vi.waitFor(() => expect(first().blocked).toContain('‘다시 쓰기’를 눌러 반영하면'));
     chat.say(id, { text: '아니에요' });
     stop();
-    await vi.waitFor(() => expect(first().blocked).toContain('대화에서 답을 다시 받으면'));
+    await vi.waitFor(() => expect(first().blocked).toContain('대화에서 답변을 다시 받으면'));
     next = () => PRD;
     chat.ask(id);
     await answered();
@@ -401,13 +401,13 @@ describe('역할에게 넘긴 물음', () => {
 
   it('답하면 PRD에 붙이고 에이전트에게 말한 뒤, PRD 확정을 올려요', async () => {
     const { id: asked } = first();
-    expect(() => tasks.decide(asked, { approve: true })).toThrow('무엇으로 정했는지 적어야 해요.');
+    expect(() => tasks.decide(asked, { approve: true })).toThrow('답을 적어 주세요.');
     expect(tasks.decide(asked, { approve: true, note: '무료요' })).toMatchObject({
       state: 'approved',
-      doing: 'AI가 이야기를 PRD에 반영하고 있어요.',
+      doing: 'AI가 대화를 PRD에 반영하고 있어요.',
     });
     expect(chat.find(id).messages.at(-1)?.text).toBe(
-      '비즈니스 결정 결과가 나왔어요.\n\n돈을 받나요?\n→ 무료요',
+      '비즈니스 결정의 답이 나왔어요.\n\n돈을 받나요?\n→ 무료요',
     );
     await answered();
     expect(listed()).toMatchObject([
@@ -419,7 +419,9 @@ describe('역할에게 넘긴 물음', () => {
   it('역할이 정할 일이 아니면 까닭을 적어 대화로 돌려보내요', async () => {
     next = () => ({ ...PRD, open: [ASK.question] });
     tasks.decide(first().id, { approve: false, note: '작은 일이에요' });
-    expect(chat.find(id).messages.at(-1)?.text).toContain('비즈니스 결정 없이 여기서 정해요.');
+    expect(chat.find(id).messages.at(-1)?.text).toContain(
+      '비즈니스 결정에 답하지 않고 이 대화에서 정하기로 했어요.',
+    );
     await answered();
     expect(states()).toEqual(['returned']);
   });
@@ -516,7 +518,9 @@ describe('구현하다 막힌 물음', () => {
 
   it('돌려보내면 대화에서 정하고, 바뀐 PRD의 확정을 다시 받아요', async () => {
     tasks.decide(first().id, { approve: false, note: '더 이야기해요' });
-    expect(chat.find(id).messages.at(-1)?.text).toContain('구현 중 결정 없이 여기서 정해요.');
+    expect(chat.find(id).messages.at(-1)?.text).toContain(
+      '구현 중 결정에 답하지 않고 이 대화에서 정하기로 했어요.',
+    );
     expect(tasks.prdStage(id)).toBe('drafting');
     next = () => FASTER;
     await answered();
@@ -526,7 +530,7 @@ describe('구현하다 막힌 물음', () => {
 });
 
 describe('쉬고 있는 구현의 결정', () => {
-  const HELD = '화면으로 확인할 규칙이 남아 있어요.';
+  const HELD = '사람이 화면에서 확인할 규칙이 남아 있어요.';
   let resumed: BuildDecision[];
 
   beforeEach(() => {
@@ -541,7 +545,7 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(tasks.askToResume(id, { kind: 'merge', reason: HELD }).id).toBe(asked);
     expect(first()).toMatchObject({
       kind: 'merge',
-      topic: '보고 합치기',
+      topic: '확인하고 합치기',
       reason: HELD,
       needs: [{ label: '참여자', count: 1, done: 0 }],
       waited: '참여자',
@@ -561,7 +565,7 @@ describe('쉬고 있는 구현의 결정', () => {
     const { id: asked } = tasks.askToResume(id, { kind: 'merge', reason: HELD });
     const { id: moved } = tasks.askToResume(id, {
       kind: 'build',
-      reason: '다른 Mac으로 옮겨서 다시 만들어야 해요.',
+      reason: '구현하는 Mac이 바뀌어서 처음부터 다시 구현해야 해요.',
     });
     const { id: broken } = tasks.askToResume(id, { kind: 'build', reason: '빌드가 깨졌어요' });
     expect([asked, moved].map((old) => tasks.find(old).id)).toEqual([broken, broken]);

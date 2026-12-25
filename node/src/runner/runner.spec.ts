@@ -275,9 +275,9 @@ describe('러너', () => {
     expect(look(app)).toEqual({ folder: app, name: 'Shop' });
     expect(look(join(home, 'mine'))).toEqual({ folder: app, name: 'Shop' });
     expect(look(home)).toEqual({
-      problem: `PDD로 만드는 앱의 폴더가 아니에요. product/map.json이 없어요: ${home}`,
+      problem: `Nod로 만드는 앱의 폴더가 아니에요. product/map.json이 없어요: ${home}`,
     });
-    expect(look(join(home, '없음'))).toEqual({ problem: `없는 폴더예요: ${join(home, '없음')}` });
+    expect(look(join(home, '없음'))).toEqual({ problem: `폴더를 찾을 수 없어요: ${join(home, '없음')}` });
   });
 
   it('요청 하나를 사본에서 만들어 앱의 main에 합쳐요', async () => {
@@ -321,7 +321,7 @@ describe('러너', () => {
     install('codex', '#!/bin/sh\nexit 0\n');
     order();
     expect(await server.answered('agent.blocked', { agent: 'claude' })).toContain(
-      'claude를 켜고 로그인해요.',
+      'claude를 실행해 로그인해 주세요.',
     );
     expect(await server.answered('agent.blocked', { agent: 'codex' })).toBe(null);
   });
@@ -386,7 +386,7 @@ describe('러너', () => {
     order();
     for (const id of ids) {
       const { problem } = (await server.end(id)) as { problem: string };
-      expect(problem).toMatch(/^이 Mac의 Nod가 모르는 일이에요|^서버가 시킨 일의 모양이 약속과 달라서/);
+      expect(problem).toMatch(/^연결한 Mac의 Nod가 오래돼서|^서버가 요청한 작업의 형식이 맞지 않아서/);
     }
     await pidOf('codemap');
     // 스캐너를 띄우고 앱의 저장소를 알아본 것 말고는 아무 명령도 부르지 않았어요.
@@ -398,7 +398,7 @@ describe('러너', () => {
   it('내 목록에 없는 프로젝트의 일은 하지 않아요', async () => {
     order();
     const other = server.give('workspace.check', { request: REQUEST }, 'bbbbbbbb');
-    expect(await server.end(other)).toEqual({ problem: '이 Mac에 이은 프로젝트가 아니에요.' });
+    expect(await server.end(other)).toEqual({ problem: '이 Mac에 연결한 프로젝트가 아니에요.' });
     await server.answered('flags.read', {});
     order({ folders: {} });
     await vi.waitFor(() => expect(server.turns.at(-1)!.projects).toEqual([]), PATIENCE);
@@ -408,7 +408,7 @@ describe('러너', () => {
   it('폴더의 이름이 될 수 없는 프로젝트는 잇지 않아요', async () => {
     order({ folders: { '../../outside': app, [PROJECT]: app } });
     const outside = server.give('flags.read', {}, '../../outside');
-    expect(await server.end(outside)).toEqual({ problem: '이 Mac에 이은 프로젝트가 아니에요.' });
+    expect(await server.end(outside)).toEqual({ problem: '이 Mac에 연결한 프로젝트가 아니에요.' });
     expect(server.turns.at(-1)!.projects.map(({ id }) => id)).toEqual([PROJECT]);
   });
 
@@ -502,7 +502,7 @@ describe('러너', () => {
     const pid = await pidOf(command);
     expect(news).toEqual([{ working: 1 }]);
     server.stop.push(id);
-    expect(await server.end(id)).toEqual({ problem: '서버가 멈추라고 해서 멈췄어요.' });
+    expect(await server.end(id)).toEqual({ problem: '서버에서 작업이 취소돼서 멈췄어요.' });
     expect(() => process.kill(pid, 0)).toThrow('ESRCH');
     await vi.waitFor(() => expect(news).toEqual([{ working: 1 }, { working: 0 }]), PATIENCE);
   });
@@ -559,7 +559,7 @@ describe('러너', () => {
         ? { status: 413, message: '너무 커요' }
         : undefined;
     const id = server.give('workspace.made', { request: REQUEST });
-    expect(await server.end(id)).toEqual({ problem: '한 일의 결과가 너무 커서 서버가 받지 못했어요.' });
+    expect(await server.end(id)).toEqual({ problem: '작업 결과가 너무 커서 서버로 보내지 못했어요.' });
   });
 
   it('스캐너가 보낸 것을 열쇠와 함께 서버에 넘기고, 주소에 열쇠가 없으면 받지 않아요', async () => {
@@ -588,7 +588,10 @@ describe('러너', () => {
       path.startsWith('/runner/projects/') ? { status: 413, message: '앱이 너무 커요.' } : undefined;
     order();
     const problem = (): string | undefined => server.turns.at(-1)?.projects[0].problem;
-    await vi.waitFor(() => expect(problem()).toBe('맵을 서버에 보내지 못했어요. 앱이 너무 커요.'), PATIENCE);
+    await vi.waitFor(
+      () => expect(problem()).toBe('기능 맵을 서버에 보내지 못했어요. 앱이 너무 커요.'),
+      PATIENCE,
+    );
     server.refusal = undefined;
     const to = readFileSync(join(home, 'to'), 'utf8').trim();
     await fetch(`${to}/api/structure`, { method: 'PUT', body: '{}' });
@@ -599,9 +602,15 @@ describe('러너', () => {
     install('codemap', '#!/bin/sh\necho "코드를 읽지 못했어요" >&2\nexit 1\n');
     order();
     const problem = (): string | undefined => server.turns.at(-1)?.projects[0]?.problem;
-    await vi.waitFor(() => expect(problem()).toBe('스캐너가 멈췄어요. 코드를 읽지 못했어요'), PATIENCE);
+    await vi.waitFor(
+      () =>
+        expect(problem()).toBe(
+          '앱 코드 분석이 멈춰서 기능 맵을 업데이트하지 못하고 있어요. 코드를 읽지 못했어요',
+        ),
+      PATIENCE,
+    );
     renameSync(app, `${app}-옮김`);
-    const missing = '폴더가 없어졌어요. 옮겼으면 프로젝트의 설정에서 폴더를 다시 골라요.';
+    const missing = '폴더가 없어졌어요. 옮겼으면 프로젝트의 설정에서 폴더를 다시 골라 주세요.';
     expect(await server.end(server.give('workspace.check', { request: REQUEST }))).toEqual({
       problem: missing,
     });

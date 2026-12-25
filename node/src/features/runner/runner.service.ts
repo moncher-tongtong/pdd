@@ -62,7 +62,7 @@ export class RunnerService {
     // 같은 Mac에 다시 이으면 앱의 폴더를 바꾸는 거예요. 지금 그 폴더에서 일하지 않으면 멈출 일이 없어요.
     if (!isOther && this.runnerHub.away(project)) this.directoryService.link(project, mac);
     else
-      await this.whenIdle(project, person, isOther ? 'Mac을 바꿔요.' : '폴더를 바꿔요.', () => {
+      await this.whenIdle(project, person, isOther ? 'Mac을 바꿔 주세요.' : '폴더를 바꿔 주세요.', () => {
         this.directoryService.link(project, mac);
         this.runnerRepository.leave(project, person);
         // 앞의 주인은 프로젝트의 Mac이 아니게 돼도, 자기가 시킨 일은 계속 자기 Mac에서 해요.
@@ -75,7 +75,9 @@ export class RunnerService {
 
   async unlink(project: string, person: string): Promise<void> {
     this.directoryService.linkable(project, person);
-    await this.whenIdle(project, person, 'Mac을 바꿔요.', () => this.directoryService.unlink(project));
+    await this.whenIdle(project, person, 'Mac 연결을 끊어 주세요.', () =>
+      this.directoryService.unlink(project),
+    );
     this.runnerHub.relinked(project);
   }
 
@@ -108,7 +110,8 @@ export class RunnerService {
   }
 
   report(runner: Runner, id: string, report: CallReport): void {
-    if (!this.runnerHub.report(runner, id, report)) throw new GoneException('이 Mac에 시킨 일이 아니에요.');
+    if (!this.runnerHub.report(runner, id, report))
+      throw new GoneException('이 Mac에 요청한 작업이 아니에요.');
   }
 
   async receiveDefinition(runner: Runner, project: string, definition: unknown): Promise<void> {
@@ -122,7 +125,8 @@ export class RunnerService {
       this.isLatest(runner, project, app) ? app.get(CodeStructureService).receive(structure) : [],
     );
     // Mac의 화면에 한 줄로 보여서, 스캐너를 고칠 실마리가 될 첫 번째만 알려요.
-    if (errors.length) throw new BadRequestException(`스캐너가 약속과 다른 모양을 보냈어요. ${errors[0]}`);
+    if (errors.length)
+      throw new BadRequestException(`앱 코드를 분석한 결과의 형식이 맞지 않아요. ${errors[0]}`);
   }
 
   /**
@@ -142,7 +146,7 @@ export class RunnerService {
         return drops.map((drop) => ({ project, ...drop }));
       });
     } catch (error) {
-      this.logger.error(`Mac이 맡은 프로젝트를 띄우지 못했어요: ${project}`, (error as Error).stack);
+      this.logger.error(`Mac에 연결한 프로젝트를 열지 못했어요: ${project}`, (error as Error).stack);
       return [];
     }
   }
@@ -162,7 +166,7 @@ export class RunnerService {
     question: (app: INestApplicationContext) => Answer,
   ): Promise<Answer> {
     if (!this.runnerRepository.projectsOf(runner).includes(project))
-      throw new NotFoundException('이 Mac에 이은 프로젝트가 아니에요.');
+      throw new NotFoundException('이 Mac에 연결한 프로젝트가 아니에요.');
     return this.runningProjects.ask(project, question);
   }
 
@@ -184,7 +188,7 @@ export class RunnerService {
 
   private owned(person: string, id: string): Runner {
     const runner = this.runnerRepository.find(person, id);
-    if (!runner) throw new NotFoundException('내 Mac 가운데 없는 Mac이에요. 이을 Mac에서 Nod를 켜요.');
+    if (!runner) throw new NotFoundException('내 Mac을 찾을 수 없어요. 연결할 Mac에서 Nod를 켜 주세요.');
     return runner;
   }
 }

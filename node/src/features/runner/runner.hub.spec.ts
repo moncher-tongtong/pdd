@@ -52,10 +52,10 @@ const turn = (
 describe('Mac에 시킬 일', () => {
   it('앱의 폴더를 열지 않은 Mac에는 시키지 않고, 기다릴 수 없는 일은 까닭을 바로 알려요', async () => {
     await turn([]);
-    const unopened = expect.stringContaining('이 앱의 폴더를 열지 않았어요.');
+    const unopened = expect.stringContaining('앱 폴더가 연결돼 있지 않아요.');
     expect(hub.linked('shop')).toMatchObject({ online: true, problem: unopened });
     expect(hub.away('shop')).toEqual(unopened);
-    await expect(hub.call('shop', 'flags.read', {})).rejects.toThrow('이 앱의 폴더를 열지 않았어요.');
+    await expect(hub.call('shop', 'flags.read', {})).rejects.toThrow('앱 폴더가 연결돼 있지 않아요.');
     const checking = hub.call('shop', 'workspace.check', CHECK);
     expect((await turn([])).start).toEqual([]);
     const [{ id }] = (await turn()).start;
@@ -119,7 +119,7 @@ describe('Mac에 시킬 일', () => {
     const reading = hub.call('shop', 'flags.read', {});
     accounts.removeSession('session');
     vi.advanceTimersByTime(ONLINE_MILLISECONDS);
-    await expect(reading).rejects.toThrow('이은 Mac에 Nod가 켜져 있어야 해요.');
+    await expect(reading).rejects.toThrow('연결한 Mac의 Nod가 꺼져 있거나 로그아웃돼 있어요.');
     expect(changed).toHaveLength(5);
   });
 });
@@ -153,7 +153,7 @@ describe('GitHub에 있는 앱에서 사람마다 시킬 일', () => {
 
   it('자기 Mac을 잇지 않은 사람의 일은 다른 사람의 Mac이 대신하지 않아요', async () => {
     await mine.turn();
-    const unjoined = '이 일을 시킨 사람의 Mac이 프로젝트에 이어져 있지 않아요.';
+    const unjoined = '이 작업을 요청한 사람의 Mac이 프로젝트에 연결돼 있지 않아요.';
     expect(hub.away('shop', 'minji')).toContain(unjoined);
     await expect(hub.call('shop', 'flags.read', {}, { person: 'minji' })).rejects.toThrow(unjoined);
     directory.keepProject({ ...shop, runner: RUNNER });

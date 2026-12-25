@@ -62,8 +62,8 @@ extension ChangedFile.Kind {
     switch self {
     case .added: "새 파일"
     case .modified: nil
-    case .renamed: "옮김"
-    case .deleted: "지움"
+    case .renamed: "이름 바뀜"
+    case .deleted: "지워짐"
     }
   }
 }

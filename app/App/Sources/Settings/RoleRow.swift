@@ -36,7 +36,7 @@ struct RoleRow: View {
       Text(
         role.holders.isEmpty
           ? "맡은 사람이 없어요."
-          : "맡은 사람에게서도 빠져요: \(role.holders.joined(separator: ", "))"
+          : "맡은 사람의 역할도 해제돼요: \(role.holders.joined(separator: ", "))"
       )
     }
   }

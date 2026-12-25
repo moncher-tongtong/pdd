@@ -76,11 +76,11 @@ export function migrate(connection: DatabaseSync, migrations: readonly string[])
   const { user_version: done } = connection.prepare('PRAGMA user_version').get() as { user_version: number };
   if (done > migrations.length)
     throw new Error(
-      `더 새로운 서버가 만든 파일이라 열지 않아요. 그 서버로 다시 띄워요: ${connection.location()}`,
+      `더 새로운 버전의 서버가 만든 파일이라 열지 않아요. 그 버전의 서버를 실행해 주세요: ${connection.location()}`,
     );
   if (!done && connection.prepare('SELECT 1 FROM sqlite_schema').get())
     throw new Error(
-      `버전을 적지 않던 서버가 만든 파일이라 열지 않아요. 개발용 서버면 .build/dev를 지우고 다시 띄워요: ${connection.location()}`,
+      `버전을 적지 않던 서버가 만든 파일이라 열지 않아요. 개발용 서버면 .build/dev를 지우고 다시 실행해 주세요: ${connection.location()}`,
     );
   for (let version = done; version < migrations.length; version++)
     transacted(connection, () => {

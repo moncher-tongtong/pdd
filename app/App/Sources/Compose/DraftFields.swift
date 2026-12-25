@@ -40,7 +40,7 @@ struct DraftFields: View {
         if let place = draft.place {
           HStack(spacing: 4) {
             Chip(text: place.label, symbol: Page.map.symbol)
-            DetachButton(title: "자리 떼기") { draft.place = nil }
+            DetachButton(title: "기능 맵 위치 지우기") { draft.place = nil }
           }
         }
         FigmaChip(address: $draft.figma)

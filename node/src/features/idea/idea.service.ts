@@ -79,7 +79,7 @@ export class IdeaService implements OnModuleDestroy {
 
   /** 정리도 처음부터 다시 해요. 더한 의견과 참여자, 맵에서 고른 자리는 그대로예요. */
   edit(id: string, form: unknown): IdeaResponse {
-    this.own(this.unconfirmed(id), '고칠');
+    this.own(this.unconfirmed(id), '수정할');
     this.ideaRepository.edit(id, shaped(form, 'edit'));
     return this.summarize(id);
   }
@@ -100,8 +100,9 @@ export class IdeaService implements OnModuleDestroy {
   /** PRD로 넘길 의견은 올린 사람이 골라요. 뺀 것도 지우지 않아서 다시 넣을 수 있어요. */
   dropOpinion(id: string, opinion: number, dropped: boolean): IdeaResponse {
     const idea = this.unconfirmed(id);
-    this.own(idea, '의견을 뺄');
-    if (!idea.opinions.some((item) => item.id === opinion)) throw new NotFoundException('없는 의견이에요.');
+    this.own(idea, '의견을 제외할');
+    if (!idea.opinions.some((item) => item.id === opinion))
+      throw new NotFoundException('의견을 찾을 수 없어요.');
     this.ideaRepository.dropOpinion(opinion, dropped);
     return this.one(id);
   }
@@ -155,7 +156,7 @@ export class IdeaService implements OnModuleDestroy {
       const summary = await writer.write({ label, body, figma, place }, SCHEMA, this.closed.signal);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
-      if (errors.length) throw new Error(`정리한 모양이 맞지 않아요.\n${errors.join('\n')}`);
+      if (errors.length) throw new Error(`AI가 쓴 요약의 형식이 맞지 않아요.\n${errors.join('\n')}`);
       this.ideaRepository.addSummary(id, summary as IdeaSummary);
       this.writings.delete(id);
     } catch (error) {
@@ -173,10 +174,10 @@ export class IdeaService implements OnModuleDestroy {
     return [
       ...(place ? [toldPlace(place)] : []),
       body,
-      ...lines('컨펌한 정리', [
+      ...lines('컨펌한 요약', [
         ...(problem ? [`문제: ${problem}`] : []),
         `제안: ${proposal}`,
-        ...(effect ? [`기대: ${effect}`] : []),
+        ...(effect ? [`기대 효과: ${effect}`] : []),
       ]),
       ...lines(
         '의견',
@@ -191,13 +192,13 @@ export class IdeaService implements OnModuleDestroy {
 
   private find(id: string): Idea {
     const idea = this.ideaRepository.findAll().find((item) => item.id === id);
-    if (!idea) throw new NotFoundException('없는 아이디어예요.');
+    if (!idea) throw new NotFoundException('아이디어를 찾을 수 없어요.');
     return idea;
   }
 
   private unconfirmed(id: string): Idea {
     const idea = this.find(id);
-    if (idea.confirmation) throw new ConflictException('이미 컨펌해서 PRD에서 이어 가고 있어요.');
+    if (idea.confirmation) throw new ConflictException('이미 컨펌한 아이디어예요. PRD에서 계속해 주세요.');
     return idea;
   }
 
@@ -210,7 +211,7 @@ export class IdeaService implements OnModuleDestroy {
     const { confirmation, author, opinions, participants, ...rest } = idea;
     const state = this.summaryState(idea);
     const writing = this.writings.get(idea.id);
-    const unwritten = state === 'stale' ? '아이디어를 정리하지 못했어요.' : undefined;
+    const unwritten = state === 'stale' ? '아이디어를 요약하지 못했어요.' : undefined;
     const stage = confirmation ? this.taskService.prdStage(idea.id) : 'gathering';
     return {
       ...rest,
@@ -235,10 +236,10 @@ export class IdeaService implements OnModuleDestroy {
     return [
       { kind: 'confirm', blocked: this.blocked(idea, team) },
       { kind: 'opine' },
-      { kind: 'choose', blocked: notAuthor(author, team, '의견을 뺄') },
+      { kind: 'choose', blocked: notAuthor(author, team, '의견을 제외할') },
       { kind: 'summarize' },
       ...(author === team.me ? [] : [{ kind: participants.includes(team.me) ? 'leave' : 'join' } as const]),
-      { kind: 'edit', blocked: notAuthor(author, team, '고칠') },
+      { kind: 'edit', blocked: notAuthor(author, team, '수정할') },
       { kind: 'remove', blocked: notAuthor(author, team, '지울') },
     ];
   }
@@ -255,8 +256,8 @@ export class IdeaService implements OnModuleDestroy {
     const short = team.ideaQuorum - heldBy(idea.participants, team).length;
     if (short > 0) return `참여자가 ${short}명 더 있어야 컨펌할 수 있어요.`;
     const state = this.summaryState(idea);
-    if (state === 'writing') return 'AI가 아이디어를 정리하고 있어요. 마치면 컨펌할 수 있어요.';
-    return state === 'stale' ? '아이디어를 정리해야 컨펌할 수 있어요.' : undefined;
+    if (state === 'writing') return 'AI가 아이디어를 요약하고 있어요. 요약이 끝나면 컨펌할 수 있어요.';
+    return state === 'stale' ? 'AI 요약이 있어야 컨펌할 수 있어요. 다시 요약해 주세요.' : undefined;
   }
 }
 

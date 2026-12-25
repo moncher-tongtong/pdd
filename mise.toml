@@ -20,11 +20,11 @@ run = [
 ]
 
 [tasks.dev]
-description = "서버를 빌드해 127.0.0.1:3000에 띄우고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더는 맥앱에서 이어요. 데이터는 .build/dev에 둬요."
+description = "서버를 빌드해 127.0.0.1:3000에 실행하고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더는 맥앱에서 연결해요. 데이터는 .build/dev에 저장해요."
 run = ["npm --prefix node run --silent build", "node node/dist/dev/main.js"]
 
 [tasks.admin]
-description = "운영자 화면을 고치면서 보게 http://127.0.0.1:5173 에 띄워요. `mise run dev`를 먼저 띄워 둬요."
+description = "운영자 화면을 고치면서 보게 http://127.0.0.1:5173 에서 실행해요. `mise run dev`를 먼저 실행해 둬요."
 run = ["npm --prefix admin run --silent api", "npm --prefix admin run dev"]
 
 [tasks.hosted]

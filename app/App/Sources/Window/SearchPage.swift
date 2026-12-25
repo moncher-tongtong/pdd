@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 찾기 탭이에요. 명령 메뉴와 같은 것을 찾아요.
+/// 검색 탭이에요. 명령 메뉴와 같은 것을 찾아요.
 struct SearchPage: View {
   let window: WindowDesk
   private let openWorkspace: WorkspaceOpener = .init()
@@ -24,8 +24,8 @@ struct SearchPage: View {
         }
       }
       .background(Theme.surface)
-      .navigationTitle("찾기")
+      .navigationTitle("검색")
     }
-    .searchable(text: $text, prompt: "무엇을 할까요?")
+    .searchable(text: $text, prompt: "명령, 프로젝트, PRD 검색")
   }
 }

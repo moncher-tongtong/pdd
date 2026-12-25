@@ -60,7 +60,7 @@ describe('결합과 의존', () => {
         .map((bond) => [bond.source, bond.target, bond.kind, bond.rules]),
     ).toEqual([['style', 'shoot', 'data', ['uses-style']]]);
     expect(made.problems).toEqual([
-      'rules (apart): 규칙은 맵 노드 하나나 이어진 두 맵 노드의 결합에 붙여요 (shoot, web)',
+      'rules (apart): 규칙은 맵 노드 하나나 서로 연결된 두 맵 노드에만 붙일 수 있어요 (shoot, web)',
     ]);
   });
 
@@ -70,7 +70,7 @@ describe('결합과 의존', () => {
     };
     const partly = featureMap(some);
     expect(withdrawProblems(partly.model, partly.made)).toEqual([
-      'features (style): 구성요소를 모두 끄는 원격 플래그가 없어서 거둘 수 없어요 (camera.dial)',
+      'features (style): 구성요소를 모두 끄는 플래그가 없어서 이 기능을 끌 수 없어요 (camera.dial)',
     ]);
     const whole = featureMap((m) => {
       some(m);

@@ -10,13 +10,15 @@ import { LostCall, Mac, seatOf } from './interfaces/mac.interface.js';
 import type { LinkedMac } from './interfaces/mac.interface.js';
 import { RunnerRepository } from './interfaces/runner-repository.interface.js';
 
-const UNLINKED = '이 프로젝트의 일을 할 Mac이 없어요. 관리자가 Mac의 Nod에서 앱의 폴더를 이어요.';
+const UNLINKED =
+  '이 프로젝트에 연결한 Mac이 없어요. 프로젝트의 관리자가 Mac의 Nod에서 앱 폴더를 연결해야 해요.';
 const UNJOINED =
-  '이 일을 시킨 사람의 Mac이 프로젝트에 이어져 있지 않아요. 그 사람이 Mac의 Nod에서 프로젝트의 설정을 열어 자기 Mac을 이어요.';
-const UNOPENED = '이은 Mac의 Nod가 이 앱의 폴더를 열지 않았어요. 그 Mac에서 앱의 폴더를 다시 이어요.';
+  '이 작업을 요청한 사람의 Mac이 프로젝트에 연결돼 있지 않아요. 그 사람이 Mac의 Nod에서 프로젝트의 설정을 열어 자기 Mac을 연결해야 해요.';
+const UNOPENED =
+  '연결한 Mac의 Nod에 앱 폴더가 연결돼 있지 않아요. 그 Mac에서 프로젝트의 설정을 열어 폴더를 다시 골라 주세요.';
 
 const ELSEWHERE =
-  '이은 폴더가 이 프로젝트의 GitHub 저장소가 아니에요. 그 Mac에서 프로젝트의 저장소를 받은 폴더를 다시 이어요.';
+  '연결한 폴더가 이 프로젝트의 GitHub 저장소가 아니에요. 그 Mac에서 프로젝트의 저장소가 있는 폴더로 다시 골라 주세요.';
 
 /** 할 일이 있는지 묻고 있는 Mac이에요. */
 interface Station {
@@ -70,7 +72,8 @@ export class RunnerHub extends Mac {
     const linked = this.runnerRepository.linked(project, person);
     if (!linked) return person && this.runnerRepository.linked(project) ? UNJOINED : UNLINKED;
     const station = linked.signedIn ? this.stations.get(seatOf(linked)) : undefined;
-    if (!station) return `이은 Mac에 Nod가 켜져 있어야 해요. 그 Mac에서 Nod를 켜요: ${linked.name}`;
+    if (!station)
+      return `연결한 Mac의 Nod가 꺼져 있거나 로그아웃돼 있어요. 그 Mac에서 Nod를 켜고 로그인해 주세요: ${linked.name}`;
     return this.shut(station, project, linked.repository);
   }
 
@@ -144,7 +147,12 @@ export class RunnerHub extends Mac {
     const fresh = told.slice(Math.max(0, pending.heard - from));
     if (!fresh.every(progress) || (end && 'answer' in end && !answer(end.answer))) {
       const { kind } = pending.call;
-      this.fail(pending, new Error(`Mac이 알린 것의 모양이 약속과 달라요. Nod를 새로 받아요: ${kind}`));
+      this.fail(
+        pending,
+        new Error(
+          `Mac이 보낸 데이터의 형식이 맞지 않아요. 그 Mac의 Nod를 최신 버전으로 업데이트해 주세요: ${kind}`,
+        ),
+      );
       return true;
     }
     pending.heard = Math.max(pending.heard, from + told.length);

@@ -306,11 +306,11 @@ describe('여러 프로젝트에서 모은 것', () => {
     expect(notices.workspaces).toMatchObject([{ waiting: 1 }]);
     const { body } = await ask(`/api/workspaces/${notices.workspaces[0].id}/tasks`, Cookie).expect(200);
     expect(body.mine).toMatchObject([
-      { kind: 'build', topic: '멈춘 구현', reason: '확정했지만 아직 만들지 않았어요.' },
+      { kind: 'build', topic: '멈춘 구현', reason: '확정했지만 아직 구현을 시작하지 않았어요.' },
     ]);
     vi.setSystemTime(Date.now() + 1000);
     const { body: next } = await ask(`/api/notices?after=${notices.cursor}`, Cookie).expect(200);
-    expect(next.notices).toMatchObject([{ kind: 'task', body: '결정할 일이 올라왔어요.' }]);
+    expect(next.notices).toMatchObject([{ kind: 'task', body: '결정할 일이 생겼어요.' }]);
   });
 
   it('한 프로젝트의 데이터가 깨져도 나머지를 내놓고 Mac도 일하고, 읽지 못한 것은 알려서 보관하게 해요', async () => {
@@ -321,7 +321,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     writeFileSync(join(data, 'pdd.db'), '데이터베이스가 아니에요.'.repeat(100));
     await raised(on.at, [on.person]);
 
-    const problem = '읽지 못한 프로젝트가 있어요: Cafe';
+    const problem = '불러오지 못해서 빠진 프로젝트가 있어요: Cafe';
     const { body: notices } = await ask('/api/notices', Cookie).expect(200);
     expect(notices).toMatchObject({ workspaces: [{ waiting: 1 }], problem });
     const workspace = `/api/workspaces/${notices.workspaces[0].id}`;
@@ -355,7 +355,7 @@ describe('여러 프로젝트에서 모은 것', () => {
     const written = streams.flatMap((stream) => stream.mock.calls.map(([text]) => String(text)));
     for (const stream of streams) stream.mockRestore();
 
-    for (const failed of ['프로젝트를 읽지', '만들던 것을 이어', '보관할 프로젝트의 일을 읽지'])
+    for (const failed of ['프로젝트를 읽지', '구현을 계속하지', '보관할 프로젝트의 진행 중인 작업을 읽지'])
       expect(written).toContainEqual(expect.stringMatching(`${failed} .*: ${id}`));
     expect(written.filter((text) => /민지|minji/.test(text))).toEqual([]);
   });
@@ -386,7 +386,9 @@ describe('여러 프로젝트에서 모은 것', () => {
     await replying(on.at, Owner);
     await change('archive', Cookie).expect(403);
     const { body: refused } = await change('archive', Owner).expect(409);
-    expect(refused.message).toBe('하고 있는 일을 마치거나 취소한 뒤에 보관해요. 공유(AI가 답하는 중)');
+    expect(refused.message).toBe(
+      '진행 중인 작업을 마치거나 취소한 뒤에 보관해 주세요. 진행 중인 작업: 공유(AI가 답하는 중)',
+    );
     const cancel = request(on.server).delete(`${on.at}/api/requests/share/chat/reply`);
     await cancel.set({ Cookie: Owner }).expect(200);
 
@@ -417,7 +419,9 @@ describe('여러 프로젝트에서 모은 것', () => {
     await raised(cafe, [on.person]);
     await replying(cafe, Owner);
     const { body } = await change('archive', Cookie, cafe).expect(409);
-    expect(body.message).toBe('하고 있는 일을 마치거나 취소한 뒤에 보관해요. AI가 답하는 중');
+    expect(body.message).toBe(
+      '진행 중인 작업을 마치거나 취소한 뒤에 보관해 주세요. 진행 중인 작업: AI가 답하는 중',
+    );
   });
 
   it('Mac의 답을 기다리던 화면에 답한 뒤에 보관해요', async () => {

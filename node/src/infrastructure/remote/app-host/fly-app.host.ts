@@ -19,7 +19,7 @@ const FLY = 'https://api.machines.dev';
 const siteOf = (app: string): string => `https://${app}.fly.dev`;
 
 const TOKEN = 'fly-token';
-const NO_TOKEN = '이은 Mac에 Fly.io 토큰이 없어요. 설정의 배포에서 Fly.io를 다시 이어요.';
+const NO_TOKEN = '연결한 Mac에 Fly.io 토큰이 없어요. 설정의 배포에서 Fly.io를 다시 연결해 주세요.';
 
 /** 이 Mac에 깔린 것이 무엇이든 확인한 버전만 써요. */
 const FLYCTL = ['mise', 'exec', 'flyctl@0.5.41', '--', 'flyctl'];
@@ -79,7 +79,7 @@ export class FlyAppHost extends AppHost {
     const postgres = await fly.findPostgres(app, org);
     if (postgres && hosting.smaller.includes(postgres.plan))
       throw new Error(
-        `확정한 서버 구성보다 지금 Postgres의 요금제가 작아요. Fly.io 대시보드에서 요금제를 ${hosting.postgres} 이상으로 올린 뒤 다시 배포해요.`,
+        `지금 쓰는 Postgres의 요금제가 확정한 서버 구성보다 낮아요. Fly.io 대시보드에서 요금제를 ${hosting.postgres} 이상으로 올린 뒤 다시 배포해 주세요.`,
       );
     if (!(await fly.hasSecret(app, DATABASE))) {
       const { id } = postgres ?? (await fly.createPostgres(app, org, hosting.postgres));
@@ -97,7 +97,7 @@ export class FlyAppHost extends AppHost {
       const why = `${(error as Error).message}\n${await this.logs(app, signal)}`;
       const isReplaced = last !== undefined && (await fly.images(app))[0] !== last;
       if (isReplaced) await this.deploy(['--image', last], signal);
-      throw new Error(isReplaced ? `${why}\n앞의 서버로 되돌렸어요.` : why, { cause: error });
+      throw new Error(isReplaced ? `${why}\n이전 버전의 서버로 되돌렸어요.` : why, { cause: error });
     }
     await keepOut(this.app, outRef(app), commit, signal);
     await this.keepApi(signal);
@@ -111,7 +111,7 @@ export class FlyAppHost extends AppHost {
     };
     if (!dependencies.pg)
       throw new Error(
-        '이 앱의 서버는 데이터를 SQLite 파일에 저장해서 배포하면 사라져요. PDD README의 ‘앱의 서버를 Postgres로 옮기기’대로 고친 뒤 다시 배포해요.',
+        '이 앱의 서버는 데이터를 SQLite 파일에 저장해서 배포하면 데이터가 사라져요. PDD 저장소의 README에 있는 ‘앱의 서버를 Postgres로 옮기기’를 따라 고친 뒤 다시 배포해 주세요.',
       );
   }
 
@@ -120,7 +120,7 @@ export class FlyAppHost extends AppHost {
     await this.ready(fly, id, signal);
     const attach = ['mpg', 'attach', id, '--app', app, '--variable-name', DATABASE];
     await step(
-      '앱의 서버에 Postgres를 잇지 못했어요.',
+      '앱의 서버에 Postgres를 연결하지 못했어요.',
       [...this.flyctl(), ...attach, '--hide-connection-string'],
       this.copy,
       signal,
@@ -133,14 +133,16 @@ export class FlyAppHost extends AppHost {
       const { status } = await fly.postgres(id);
       if (status === 'ready') return;
       if (status === 'failed' || status === 'error')
-        throw new Error('Fly.io가 Postgres를 만들지 못했어요. Fly.io 대시보드에서 지운 뒤 다시 배포해요.');
+        throw new Error(
+          'Fly.io가 Postgres를 만들다 실패했어요. Fly.io 대시보드에서 실패한 이 앱의 Postgres를 지운 뒤 다시 배포해 주세요.',
+        );
       if (Date.now() > until) throw new Error('Fly.io가 Postgres를 15분 안에 만들지 못했어요.');
       await rest(this.askMs, undefined, { signal });
     }
   }
 
   private async readApi(signal: AbortSignal): Promise<string> {
-    await step('서버의 패키지를 받지 못했어요.', ['mise', 'run', 'packages'], this.copy, signal);
+    await step('서버의 패키지를 설치하지 못했어요.', ['mise', 'run', 'packages'], this.copy, signal);
     const read = ['mise', 'exec', '--', 'node', 'src/openapi.ts'];
     return must(read, join(this.copy, 'Server'), signal);
   }
@@ -174,7 +176,7 @@ export class FlyAppHost extends AppHost {
       this.recipe('dockerignore'),
     ];
     await step(
-      '서버를 Fly.io에 올리지 못했어요.',
+      '서버를 Fly.io에 배포하지 못했어요.',
       [...deploy, '--remote-only', '--ha=false', '--yes', ...image],
       this.copy,
       signal,
@@ -196,7 +198,7 @@ export class FlyAppHost extends AppHost {
   private async wake(app: string, signal: AbortSignal): Promise<void> {
     const until = Date.now() + this.wakeMs;
     while (!(await isAnswering(this.site(app)))) {
-      if (Date.now() > until) throw new Error('서버를 올렸지만 답하지 않아요.');
+      if (Date.now() > until) throw new Error('서버를 배포했지만 응답하지 않아요.');
       await rest(this.askMs, undefined, { signal });
     }
   }

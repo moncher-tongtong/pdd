@@ -11,7 +11,7 @@ struct PrdHeader: View {
     desk.editing == nil ? request.action(.edit) : nil
   }
 
-  /// PRD가 멈춘 까닭은 다시 정리하는 버튼과 함께, 만들다 물은 것은 누가 정하는지와 함께 바로 아래에 나와서 여기서는 빼요.
+  /// PRD가 멈춘 까닭은 다시 쓰는 버튼과 함께, 만들다 물은 것은 누가 정하는지와 함께 바로 아래에 나와서 여기서는 빼요.
   private var note: Components.Schemas.StatusNoteDto? {
     guard
       let note = request.note?.value1,
@@ -28,7 +28,7 @@ struct PrdHeader: View {
           .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
         HStack {
           if let edit {
-            Button(action: desk.edit) { KeyLabel(title: "수정", keys: "E") }
+            Button(action: desk.edit) { KeyLabel(title: "수정하기", keys: "E") }
               .disabled(edit.blocked != nil)
           }
         }

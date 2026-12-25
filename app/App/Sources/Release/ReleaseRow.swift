@@ -12,7 +12,7 @@ struct ReleaseRow: View {
   let open: () -> Void
 
   private var title: String {
-    action == .release ? "배포" : "빼기"
+    action == .release ? "배포" : "대기 취소"
   }
 
   var body: some View {

@@ -33,9 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func confirms(stopping working: Int) -> Bool {
     let alert = NSAlert()
-    alert.messageText = "하고 있는 일 \(working)개가 멈춰요"
-    alert.informativeText = "하던 구현과 배포는 Nod를 다시 켜면 이어서 해요."
-    alert.addButton(withTitle: "끄기")
+    alert.messageText = "진행 중인 작업 \(working)개가 멈춰요"
+    alert.informativeText = "구현과 배포는 Nod를 다시 켜면 계속해요. AI의 답변과 PRD 쓰기, 아이디어 요약은 다시 요청해야 해요."
+    alert.addButton(withTitle: "종료")
     alert.addButton(withTitle: "취소")
     return alert.runModal() == .alertFirstButtonReturn
   }

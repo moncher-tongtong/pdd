@@ -121,7 +121,7 @@ export function abstract(model: Model, areas: Map<string, string>): FeatureMap {
     );
     if (!between.length) {
       problems.push(
-        `rules (${rule.id}): 규칙은 맵 노드 하나나 이어진 두 맵 노드의 결합에 붙여요 (${places.join(', ')})`,
+        `rules (${rule.id}): 규칙은 맵 노드 하나나 서로 연결된 두 맵 노드에만 붙일 수 있어요 (${places.join(', ')})`,
       );
       continue;
     }
@@ -163,7 +163,7 @@ export function withdrawProblems(model: Model, fmap: FeatureMap): string[] {
       .filter((node) => fmap.areas.get(node.id) === id && !node.flags)
       .map((node) => node.id);
     problems.push(
-      `features (${id}): 구성요소를 모두 끄는 원격 플래그가 없어서 거둘 수 없어요` +
+      `features (${id}): 구성요소를 모두 끄는 플래그가 없어서 이 기능을 끌 수 없어요` +
         (stuck.length ? ` (${stuck.join(', ')})` : ''),
     );
   }

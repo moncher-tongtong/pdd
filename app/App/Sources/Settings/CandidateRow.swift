@@ -25,10 +25,10 @@ struct CandidateRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         Button { Task { await desk.add(candidate) } } label: {
-          BusyLabel(title: "더하기", isBusy: isAdding)
+          BusyLabel(title: "추가하기", isBusy: isAdding)
         }
         .disabled(isAdding)
-        .accessibilityLabel("\(candidate.name) 더하기")
+        .accessibilityLabel("\(candidate.name) 추가하기")
       }
       RefusalLabel(reason: desk.errands.refusals[.member(candidate.id)])
     }

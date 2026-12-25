@@ -7,7 +7,7 @@ import { CodexIdeaWriter } from './codex-idea.writer.js';
 import { CodexPrdWriter } from './codex-prd.writer.js';
 import { codexCommand, MISSING } from './codex.command.js';
 
-const SIGNED_OUT = '이 프로젝트를 맡은 Mac의 ChatGPT 앱이나 codex login 명령으로 Codex에 로그인해요.';
+const SIGNED_OUT = '이 프로젝트에 연결한 Mac의 ChatGPT 앱이나 codex login 명령으로 Codex에 로그인해 주세요.';
 
 export const codexAgent = ({ app, reading, copies }: Folders) =>
   ({

@@ -37,7 +37,7 @@ struct IdeaDetail: View {
         if window.arrangement == .tabs {
           IdeaConfirmation(idea: idea, window: window, project: project)
         }
-        DetailSection(title: "처음 적은 것") {
+        DetailSection(title: "처음 적은 내용") {
           Text(idea.body).font(.title3).lineSpacing(5)
         }
         Divider().overlay(Theme.hairline)
@@ -74,7 +74,7 @@ struct IdeaDetail: View {
         Task { await desk.remove(idea, from: window) }
       }
     } message: {
-      Text("의견과 정리한 내용까지 모두 사라지고 되살릴 수 없어요.")
+      Text("의견과 요약까지 모두 사라지고 되돌릴 수 없어요.")
     }
   }
 }

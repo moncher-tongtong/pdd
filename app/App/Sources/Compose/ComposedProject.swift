@@ -14,7 +14,7 @@ struct ComposedProject: View {
   var body: some View {
     let name = window.workspace.project(chosen.wrappedValue)?.name ?? ""
     Menu {
-      Picker("올릴 프로젝트", selection: chosen) {
+      Picker("프로젝트", selection: chosen) {
         ForEach(window.workspace.projects, id: \.id) { project in
           Text(project.name).tag(project.id)
         }
@@ -25,6 +25,6 @@ struct ComposedProject: View {
     }
     .menuStyle(.button)
     .buttonStyle(.pill(isSelected: false))
-    .accessibilityLabel("올릴 프로젝트, \(name)")
+    .accessibilityLabel("프로젝트, \(name)")
   }
 }

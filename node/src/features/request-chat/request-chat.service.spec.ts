@@ -147,11 +147,16 @@ describe('요청을 두고 나누는 대화', () => {
   it('PRD를 적고 있으면 알리고, 에이전트에게는 지금 PRD를 보여 줘요', () => {
     const { id, chat } = requested();
     latest = { rules: [], screens: [], excluded: [], events: [], decided: [], asks: [], open: [] };
-    prd = { state: 'writing', writingSince: 5, left: ['왜 만드는지'], waiting: ['돈을 받나요?'] };
+    prd = {
+      state: 'writing',
+      writingSince: 5,
+      left: ['구현하면 무엇이 달라질지'],
+      waiting: ['돈을 받나요?'],
+    };
     expect(chat.say(id, { text: '친구요' }).writingPrdSince).toBe(5);
     expect(agent.turns[0]).toMatchObject({
       prd: latest,
-      left: ['왜 만드는지', '결정을 기다려요: 돈을 받나요?'],
+      left: ['구현하면 무엇이 달라질지', '결정을 기다려요: 돈을 받나요?'],
     });
   });
 
@@ -230,7 +235,7 @@ describe('요청을 두고 나누는 대화', () => {
     agent.write('그럼');
     const late = agent.finish;
     const canceled = chat.cancel(id);
-    expect(canceled).toMatchObject({ state: 'stopped', problem: '답 받기를 취소했어요.' });
+    expect(canceled).toMatchObject({ state: 'stopped', problem: 'AI의 답변을 멈췄어요.' });
     expect(canceled.messages).toHaveLength(2);
     chat.say(id, { text: '아니, 가족이요' });
     late('늦은 답');

@@ -13,7 +13,7 @@ struct StoreKeyFormTests {
       StoreKeyForm(feed: Feed([]) { throw CancellationError() }, client: fake.client)
     )
     let text = try await window.written().joined(separator: "\n")
-    for fact in ["손님이라도", "승인 없이", "다른 사람의 Mac일 수도", "남아 있으니", "키를 취소해요"] {
+    for fact in ["게스트라도", "승인 없이", "다른 사람의 Mac일 수도", "남아 있으니", "키를 취소해 주세요"] {
       #expect(text.contains(fact), "\(fact)")
     }
     window.window.close()

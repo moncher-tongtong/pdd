@@ -3,7 +3,7 @@ import type { Column } from './Listing';
 import { timeText } from './time';
 
 const words = (suspended?: SuspensionDto): string[] =>
-  suspended ? ['멈춤', timeText(suspended.at), suspended.reason] : ['쓰는 중'];
+  suspended ? ['정지됨', timeText(suspended.at), suspended.reason] : ['정상'];
 
 /** 조직이나 사람을 멈췄는지와, 멈췄으면 언제 왜 멈췄는지예요. */
 export const STATE: Column<{ suspended?: SuspensionDto }> = {

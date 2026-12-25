@@ -55,6 +55,9 @@ export class RunnerTurnController {
 }
 
 function checked<Report>(body: unknown, isReport: Check): Report {
-  if (!isReport(body)) throw new BadRequestException('Mac이 보낸 것의 모양이 약속과 달라요.');
+  if (!isReport(body))
+    throw new BadRequestException(
+      'Mac이 보낸 데이터의 형식이 맞지 않아요. Nod를 최신 버전으로 업데이트해 주세요.',
+    );
   return body as Report;
 }

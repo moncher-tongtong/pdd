@@ -15,7 +15,7 @@ struct PartDetail: View {
     ForEach(part.details ?? [], id: \.self) { Text($0).foregroundStyle(.secondary).lineSpacing(3) }
     RuleList(rules: part.rules)
     if !part.decisions.isEmpty {
-      DetailSection(title: "결정") {
+      DetailSection(title: "정한 것") {
         ForEach(part.decisions, id: \.id) { Text("\($0.id). \($0.label)") }
       }
     }

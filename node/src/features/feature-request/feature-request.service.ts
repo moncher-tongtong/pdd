@@ -13,7 +13,7 @@ export class FeatureRequestService {
 
   find(id: string): FeatureRequest {
     const request = this.featureRequestRepository.find(id);
-    if (!request) throw new NotFoundException('없는 요청이에요.');
+    if (!request) throw new NotFoundException('PRD를 찾을 수 없어요.');
     return request;
   }
 

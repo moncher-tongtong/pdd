@@ -14,11 +14,11 @@ extension WindowDesk {
         shortcut: "⌘↩",
       ) { Task { await visibleDesk.approve() } })
     }
-    if visibleDesk.canDecide {
+    if visibleDesk.canDecide, let kind = visibleDesk.current?.kind {
       now.append(PaletteCommand(
         id: "giveBack",
         section: .now,
-        title: "돌려보내기",
+        title: kind.givingBack,
         glyph: .symbol("arrow.uturn.backward"),
         shortcut: "⌘⌫",
       ) { visibleDesk.isGivingBack = true })

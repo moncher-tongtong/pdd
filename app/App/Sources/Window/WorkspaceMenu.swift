@@ -39,11 +39,11 @@ struct WorkspaceMenu: View {
       }
       #if os(macOS)
       if !window.workspace.guest {
-        Button("폴더 열기…") { isChoosingFolder = true }
+        Button("앱 폴더로 프로젝트 만들기…") { isChoosingFolder = true }
       }
       #endif
       Button("조직 만들기…") { window.placeSheet = .newOrganization }
-      Button("초대 코드 넣기…") { window.placeSheet = .inviteCode }
+      Button("초대 코드 입력…") { window.placeSheet = .inviteCode }
     } label: {
       HStack(spacing: 6) {
         Text(window.title).font(.headline).lineLimit(1)

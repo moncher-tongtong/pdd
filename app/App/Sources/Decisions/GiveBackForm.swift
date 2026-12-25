@@ -10,7 +10,7 @@ struct GiveBackForm: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    SheetForm(width: 360, padding: 16, spacing: 12, narrowTitle: "돌려보내기") {
+    SheetForm(width: 360, padding: 16, spacing: 12, narrowTitle: kind.givingBack) {
       TextField(prompt, text: $reason, axis: .vertical)
         .lineLimit(3 ... 8)
         .focused($isFocused)
@@ -27,7 +27,7 @@ struct GiveBackForm: View {
           Button("취소", role: .cancel) { dismiss() }
         }
         Spacer()
-        Button(kind == .ask ? "대화로 돌려보내기" : "고칠 것 보내기") { send() }
+        Button(kind.givingBack) { send() }
           .mainButton()
           .keyboardShortcut(.defaultAction)
           .disabled(reason.isBlank)
@@ -44,11 +44,11 @@ struct GiveBackForm: View {
 
   private var prompt: String {
     switch kind {
-    case .prd: "무엇을 고쳐야 하는지 적으면 AI가 이어서 고쳐요"
-    case .ask: "여기서 정하지 않는 까닭을 적으면 AI와 이야기하며 정해요"
-    case .merge: "무엇을 고쳐야 하는지 적으면 AI가 고친 뒤에 다시 올려요"
-    case .hosting: "크기나 비용을 어떻게 바꿔야 하는지 적으면 AI가 다시 정해서 올려요"
-    case .build: "무엇을 고쳐야 하는지 적으면 AI가 그것부터 고치고 이어서 만들어요"
+    case .prd: "무엇을 고쳐야 하는지 적으면 AI가 PRD를 고쳐요"
+    case .ask: "여기서 정하지 않는 이유를 적으면 AI와 대화하며 정해요"
+    case .merge: "무엇을 고쳐야 하는지 적으면 AI가 고친 뒤에 다시 확인을 요청해요"
+    case .hosting: "서버 크기나 비용을 어떻게 바꿔야 하는지 적으면 AI가 다시 정하고 확정을 요청해요"
+    case .build: "무엇을 고쳐야 하는지 적으면 AI가 그것부터 고치고 구현을 계속해요"
     }
   }
 }

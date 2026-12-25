@@ -70,7 +70,7 @@ export class RequestPrdService implements OnModuleDestroy {
     if (writing?.problem) return { state: 'stopped', problem: writing.problem, ...told };
     if (writing) return { state: 'writing', writingSince: writing.startedAt, ...told };
     if (this.requestPrdRepository.isWriting(requestId))
-      return { state: 'stopped', problem: '이야기를 PRD에 다 옮겨 적지 못했어요.', ...told };
+      return { state: 'stopped', problem: '대화를 PRD에 모두 반영하지 못했어요.', ...told };
     return { state: !prd ? 'new' : isSettled(prd) ? 'settled' : 'open', ...told };
   }
 
@@ -103,7 +103,7 @@ export class RequestPrdService implements OnModuleDestroy {
   begin(requestId: string, person: string): void {
     const request = this.featureRequestService.find(requestId);
     const messages = this.teamService.named(this.requestChatRepository.messages(requestId));
-    if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
+    if (!messages.length) throw new BadRequestException('아직 나눈 대화가 없어요.');
     const {
       lines = [],
       products = [],
@@ -126,7 +126,7 @@ export class RequestPrdService implements OnModuleDestroy {
     const { version, rules, ...edited } = filled as PrdEdit;
     const last = this.requestPrdRepository.latest(requestId);
     if (last?.version !== version)
-      throw new ConflictException('고치는 사이에 PRD가 바뀌었어요. 바뀐 PRD를 보고 다시 고쳐요.');
+      throw new ConflictException('수정하는 사이에 PRD가 바뀌었어요. 바뀐 PRD를 보고 다시 수정해 주세요.');
     const { can: _can, hypothesis: _hypothesis, uncounted: _uncounted, ...kept } = last.prd;
     const named = rules.map((rule) => ({ id: `rule-${randomUUID().slice(0, 8)}`, ...rule }));
     this.keep(requestId, { ...kept, ...edited, rules: named });
@@ -192,21 +192,21 @@ export class RequestPrdService implements OnModuleDestroy {
   private locked(requestId: string): string | undefined {
     const { participants } = this.featureRequestService.find(requestId);
     const team = this.teamService.find();
-    if (!heldBy(participants, team).includes(team.me)) return '참여자만 고칠 수 있어요.';
+    if (!heldBy(participants, team).includes(team.me)) return '참여자만 수정할 수 있어요.';
     const writing = this.writings.get(requestId);
     return writing && !writing.problem
-      ? 'AI가 이야기를 PRD에 옮겨 적고 있어요. 마치면 고칠 수 있어요.'
+      ? 'AI가 대화를 PRD에 반영하고 있어요. 마치면 수정할 수 있어요.'
       : undefined;
   }
 }
 
 function checked(value: unknown): Prd {
   const errors = shapeErrors(value, PRD_SPECS, 'prd', '$');
-  if (errors.length) throw new Error(`PRD의 규격에 맞지 않아요.\n${errors.join('\n')}`);
+  if (errors.length) throw new Error(`AI가 쓴 PRD의 형식이 맞지 않아요.\n${errors.join('\n')}`);
   const prd = value as Prd;
   for (const [label, items] of [
     ['규칙', prd.rules],
-    ['넘긴 물음', prd.asks],
+    ['담당 역할에게 물어볼 질문', prd.asks],
   ] as const) {
     const ids = items.map(({ id }) => id);
     const twice = ids.filter((id, index) => ids.indexOf(id) !== index);
@@ -252,9 +252,9 @@ function leftIn({ line, product, can, hypothesis, rules, events, uncounted, open
   return [
     ...(line && product ? [] : ['어느 제품에 들어가는지']),
     ...(can ? [] : ['무엇을 할 수 있게 되는지']),
-    ...(hypothesis ? [] : ['왜 만드는지']),
+    ...(hypothesis ? [] : ['구현하면 무엇이 달라질지']),
     ...(rules.length ? [] : ['꼭 지켜야 하는 규칙']),
-    ...(events.length || uncounted ? [] : ['가설이 맞는지 보려고 셀 행동']),
+    ...(events.length || uncounted ? [] : ['가설이 맞는지 보려고 측정할 행동']),
     ...open,
   ];
 }

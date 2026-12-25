@@ -6,7 +6,7 @@ export async function attempt<T>(
 ): Promise<T | undefined> {
   try {
     const value = await read();
-    if (value === undefined) notes.push(`${what} 읽을 원격을 잇지 않았어요`);
+    if (value === undefined) notes.push(`${what} 읽을 서비스를 연결하지 않았어요`);
     return value;
   } catch (error) {
     notes.push(`${what} 읽지 못했어요 (${(error as Error).message})`);

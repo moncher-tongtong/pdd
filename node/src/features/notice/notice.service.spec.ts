@@ -76,7 +76,7 @@ describe('알릴 일', () => {
     const notice = { kind: 'task', requestId: 'a', taskId: 'mine', title: '공유', at: 3 };
     expect(noticing({ tasks }).find()).toEqual({
       count: 1,
-      notices: [{ ...notice, body: '결정할 일이 올라왔어요.' }],
+      notices: [{ ...notice, body: '결정할 일이 생겼어요.' }],
     });
   });
 
@@ -92,7 +92,7 @@ describe('알릴 일', () => {
         kind: 'release-stopped',
         requestId: 'a',
         title: '1.1.0 버전',
-        body: '배포가 멈췄어요. 까닭을 보고 다시 배포해야 해요.',
+        body: '배포하지 못했어요. 이유를 확인하고 다시 배포해 주세요.',
         at: 4,
       },
     ]);

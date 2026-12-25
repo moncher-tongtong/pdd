@@ -27,12 +27,12 @@ struct StepsPane: View {
       if let steps = steps.value, let build = build.value {
         if steps.isEmpty, build.doing == nil {
           ContentUnavailableView {
-            Text("아직 만들지 않았어요")
+            Text("아직 구현을 시작하지 않았어요")
           } description: {
             if let note = request.note?.value1 {
               RequestNote(note: note)
             } else {
-              Text("만들기를 누르면 AI가 한 일이 여기에 차례로 나와요.")
+              Text("‘구현 시작’을 누르면 AI가 한 일이 여기에 차례로 나와요.")
             }
           }
         } else {

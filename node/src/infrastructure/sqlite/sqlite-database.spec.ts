@@ -34,6 +34,7 @@ it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
     'a95b8310216c229253a8550ec7c2848397d37586d2103344b0f319fb8c9b410a',
     '03c3c4d20f699920c24c4e92f4b92bc07568cf33255cb3bef6166907aaff9f77',
     '405360fa173cf05562209324fea7b71dd09d38e38c823dd12beae79aa26f2257',
+    '2f17d6c7c3e50709ed596eeaea2f9d0e9f11ca71f965c3f866066f57ac2ce379',
   ]);
   expect(hashed(PROJECT_MIGRATIONS)).toEqual([
     '89a7ecc175b6f62bcfe8b421889c9d388866636e01cdb74cc3358ffa06928bf5',
@@ -116,6 +117,13 @@ it('조직의 첫 관리자가 모든 프로젝트에서 CEO, CTO, CFO를 맡고
   expect(teams.latest('touched')).toEqual({
     ...touched,
     roles: [...CHIEFS, owner],
+    policies: [
+      touched.policies[0],
+      {
+        ...touched.policies[1],
+        when: '나중에 되돌리기 어려운 저장 방식이나 구조, 새로 쓰는 외부 서비스, 보안과 개인 정보',
+      },
+    ],
     members: [
       { ...touched.members[0], name: '민지' },
       { id: 'na', name: '나', roles: ['ceo', 'cto', 'cfo'], manages: false },
@@ -137,7 +145,7 @@ it('더 새로운 서버가 만든 파일은 열지 않아요', () => {
   const database = new ProjectDatabase(path);
   // 한 번 받지 않은 파일을 다음에 부를 때도 받지 않아요.
   for (let time = 0; time < 2; time++)
-    expect(() => database.all('SELECT 1')).toThrow('더 새로운 서버가 만든 파일');
+    expect(() => database.all('SELECT 1')).toThrow('더 새로운 버전의 서버가 만든 파일');
 });
 
 it('버전을 적지 않던 서버가 만든 파일은 열지 않고 개발용 데이터를 지우라고 알려요', () => {

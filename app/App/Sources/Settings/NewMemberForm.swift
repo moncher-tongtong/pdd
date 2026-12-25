@@ -21,7 +21,7 @@ struct NewMemberForm: View {
 
   var body: some View {
     SheetForm(width: 460, padding: 24, spacing: 20) {
-      Text("사람 더하기").font(.title2.weight(.semibold))
+      Text("사람 추가하기").font(.title2.weight(.semibold))
       if !candidates.isEmpty {
         VStack(alignment: .leading, spacing: 8) {
           Text("워크스페이스에 있는 사람").font(.headline)
@@ -33,7 +33,7 @@ struct NewMemberForm: View {
       VStack(alignment: .leading, spacing: 12) {
         VStack(alignment: .leading, spacing: 4) {
           Text("새로 초대할 사람").font(.headline)
-          Text("더하면 이 사람에게 보낼 초대 코드가 나와요.").foregroundStyle(.secondary)
+          Text("추가하면 이 사람에게 보낼 초대 코드가 나와요.").foregroundStyle(.secondary)
         }
         TextField("이름", text: $name)
           .textFieldStyle(.plain)
@@ -52,11 +52,11 @@ struct NewMemberForm: View {
           }
         }
         SettingsCard {
-          SettingsRow(title: "관리자로 두기", guide: "사람과 역할, 누가 결정하는지를 정해요.") {
-            Toggle("관리자로 두기", isOn: $seat.manages).toggleStyle(.switch).labelsHidden()
+          SettingsRow(title: "관리자로 지정하기", guide: "사람과 역할, 누가 결정하는지를 정해요.") {
+            Toggle("관리자로 지정하기", isOn: $seat.manages).toggleStyle(.switch).labelsHidden()
           }
           if newcomer == .choice {
-            SettingsRow(title: "이 프로젝트만 보여 주기", guide: "끄면 모두에게 연 다른 프로젝트도 보고 들어가요.") {
+            SettingsRow(title: "이 프로젝트만 보여 주기", guide: "끄면 워크스페이스에 공개한 다른 프로젝트도 보고 들어갈 수 있어요.") {
               Toggle("이 프로젝트만 보여 주기", isOn: $isGuest).toggleStyle(.switch).labelsHidden()
             }
           }
@@ -73,7 +73,7 @@ struct NewMemberForm: View {
         Button("닫기", role: .cancel) { dismiss() }
           .keyboardShortcut(.cancelAction)
           .disabled(isAdding)
-        Button(action: add) { BusyLabel(title: "더하고 초대하기", isBusy: isAdding) }
+        Button(action: add) { BusyLabel(title: "추가하고 초대하기", isBusy: isAdding) }
           .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(name.isBlank || isAdding)

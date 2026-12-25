@@ -19,9 +19,9 @@ export const WORK_KINDS = [
 ] as const;
 
 export const WORK_LABELS: Record<(typeof WORK_KINDS)[number], string> = {
-  summary: '아이디어 정리 중',
+  summary: '아이디어 요약 중',
   reply: 'AI가 답하는 중',
-  prd: 'PRD 정리 중',
+  prd: 'PRD에 반영하는 중',
   release: '배포하는 중',
   queued: '구현 대기',
   building: '구현 중',

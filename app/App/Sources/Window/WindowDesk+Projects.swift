@@ -42,7 +42,7 @@ extension WindowDesk {
     await mute.set(isMuted)
     if let refusal = mute.errand.refusal {
       uncoverToast()
-      toaster.warn("알림을 바꾸지 못했어요", detail: refusal)
+      toaster.warn("알림 설정을 바꾸지 못했어요", detail: refusal)
     }
   }
 

@@ -33,11 +33,11 @@ struct RequestProperties: View {
               Avatar(name: request.author)
             }
             PropertyDate(
-              title: "시작한 때",
+              title: "시작한 날",
               date: Date(timeIntervalSince1970: request.createdAt),
             )
             if let place = request.place?.value1 {
-              PropertyLine(title: "붙은 자리", value: place.label) {
+              PropertyLine(title: "기능 맵 위치", value: place.label) {
                 window.open(place.kind.value1.key(of: place.id), on: .map)
               } icon: {
                 Image(systemName: Page.map.symbol).accessibilityHidden(true)
@@ -63,7 +63,7 @@ struct RequestProperties: View {
             DeployToggle(request: request, project: project)
           }
           RequestParticipants(request: request, window: window, project: project)
-          PropertyGroup(title: "처음 적은 것") {
+          PropertyGroup(title: "처음 적은 내용") {
             Text(request.idea)
               .foregroundStyle(.secondary)
               .lineSpacing(3)

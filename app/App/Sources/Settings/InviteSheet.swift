@@ -26,9 +26,11 @@ struct InviteSheet: View {
       .padding(14)
       .raisedBox(edge: Theme.edge)
       VStack(alignment: .leading, spacing: 6) {
-        Text("\(invitation.name) 님에게 이 코드를 보내요.")
-        Text("앱에서 GitHub으로 로그인하고 ‘초대 코드 넣기’에 적으면 돼요. 이미 들어간 곳이 있으면 이 버튼은 왼쪽 위 메뉴에 있어요.")
-          .foregroundStyle(.secondary)
+        Text("\(invitation.name) 님에게 이 코드를 보내 주세요.")
+        Text(
+          "Nod에서 GitHub으로 로그인하고 ‘초대 코드 입력’을 눌러 적으면 돼요. 이미 들어간 워크스페이스나 프로젝트가 있으면 이 버튼은 왼쪽 위 메뉴에 있어요."
+        )
+        .foregroundStyle(.secondary)
       }
       .fixedSize(horizontal: false, vertical: true)
     } actions: {

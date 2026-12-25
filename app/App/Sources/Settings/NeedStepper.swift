@@ -11,7 +11,7 @@ struct NeedStepper: View {
       label: {
         HStack(spacing: 6) {
           Text(label)
-          Text(count == 0 ? "안 함" : "\(count.formatted())명")
+          Text(count == 0 ? "결정하지 않음" : "\(count.formatted())명")
             .monospacedDigit()
             .foregroundStyle(count == 0 ? .secondary : .primary)
         }

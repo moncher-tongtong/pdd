@@ -171,7 +171,7 @@ describe('GitHub에 있는 앱의 사본', () => {
     await make();
     await propose();
     writeFileSync(join(app, 'Feature.swift'), '적던 것');
-    await expect(merge()).rejects.toThrow('앱 폴더의 변경과 겹쳐서');
+    await expect(merge()).rejects.toThrow('커밋하지 않은 변경과 겹쳐서');
     expect(gitIn(hub, 'log', '--format=%s', 'main')).toBe('App.swift');
   });
 

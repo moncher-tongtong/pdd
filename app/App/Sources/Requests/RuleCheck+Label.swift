@@ -6,7 +6,7 @@ extension RuleCheck {
   var label: String {
     switch self {
     case .test: "테스트로 확인"
-    case .screen: "화면으로 확인"
+    case .screen: "사람이 화면에서 확인"
     }
   }
 

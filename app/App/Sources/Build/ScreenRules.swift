@@ -12,7 +12,7 @@ struct ScreenRules: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Text("화면에서 다음을 확인했는지 봐요.")
+        Text("화면이 아래 규칙대로인지 확인하고 체크해 주세요.")
         Spacer()
         Text("\(seen.count) / \(rules.count)").monospacedDigit()
       }

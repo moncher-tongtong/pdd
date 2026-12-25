@@ -69,7 +69,7 @@ describe('워크스페이스', () => {
       expect(ranks().at(-1)).toEqual(['jimin', 'guest', ['Cafe']]);
       expect(membership.find(id).projects).toMatchObject([{ id: cafe.id, people: 2, enters: 'member' }]);
     });
-    as('jimin', () => expect(() => membership.find(id)).toThrow('없는 워크스페이스예요.'));
+    as('jimin', () => expect(() => membership.find(id)).toThrow('워크스페이스를 찾을 수 없어요.'));
   });
 
   it('관리자가 이름을 정하고, 사람을 관리자로 올리고, 손님을 구성원으로 바꿔요', () => {
@@ -84,7 +84,7 @@ describe('워크스페이스', () => {
     as(minji, () => {
       expect(membership.rename(id, { name: ' 앱 팀 ' })).toMatchObject({ name: '앱 팀' });
       expect(membership.regrade(id, 'jimin', { manages: false }).people.at(-1)?.rank).toBe('member');
-      expect(() => membership.regrade(id, minji, { manages: false })).toThrow('다른 관리자가 바꿔요');
+      expect(() => membership.regrade(id, minji, { manages: false })).toThrow('다른 관리자만 바꿀 수 있어요');
       expect(() => membership.regrade(id, 'none', { manages: false })).toThrow('이미 내보냈어요.');
       expect(directory.join(shop.id, minji)).toMatchObject({ id: shop.id, locked: undefined });
     });
@@ -102,7 +102,8 @@ describe('워크스페이스', () => {
     expect(membership.remove(id, 'jimin').projects.map(({ people }) => people)).toEqual([1, 1]);
     expect(workspacesOf(minji)).toEqual([]);
     expect(() => membership.remove(id, minji)).toThrow('이미 내보냈어요.');
-    const kept = '조직의 관리자예요. 조직 설정에서 먼저 바꿔요.';
+    const kept =
+      '조직의 관리자라서 여기서 바꿀 수 없어요. 조직의 ‘모든 사람’에서 먼저 관리자 권한을 해제해 주세요.';
     expect(membership.find(id).people[0].kept).toBe(kept);
     expect(() => membership.remove(id, MANAGER)).toThrow(kept);
     expect(() => membership.regrade(id, MANAGER, { manages: false })).toThrow(kept);
@@ -134,7 +135,9 @@ describe('둘째 워크스페이스', () => {
     ]);
     as(minji, () => {
       expect(() => membership.create({ organization, name: '남의 곳' })).toThrow('조직의 관리자만');
-      expect(() => membership.create({ organization: 'none', name: '남의 곳' })).toThrow('없는 조직이에요.');
+      expect(() => membership.create({ organization: 'none', name: '남의 곳' })).toThrow(
+        '조직을 찾을 수 없어요.',
+      );
     });
     expect(() => membership.create({ name: '작업실' })).toThrow('Bad Request');
     expect(workspacesOf(MANAGER).map(({ title }) => title)).toEqual(['앱 팀', '연구소']);
@@ -149,7 +152,7 @@ describe('둘째 워크스페이스', () => {
       { id: organization, title: '메이커', manages: false, workspaces: [{ id: lab, title: '연구소' }] },
     ]);
     expect(organizations[0].workspaces).toHaveLength(1);
-    as(minji, () => expect(() => membership.find(id)).toThrow('없는 워크스페이스예요.'));
+    as(minji, () => expect(() => membership.find(id)).toThrow('워크스페이스를 찾을 수 없어요.'));
     expect(directory.refusal(cafe.id, minji)?.getStatus()).toBe(404);
   });
 });

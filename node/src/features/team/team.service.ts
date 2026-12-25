@@ -23,7 +23,7 @@ import type {
 } from './interfaces/team-response.interface.js';
 import { TeamRepository } from './interfaces/team-repository.interface.js';
 
-const NO_MANAGER = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
+const NO_MANAGER = '관리자가 한 명뿐이에요. 다른 관리자를 먼저 지정해 주세요.';
 
 /** 누가 어떤 역할을 맡고, 무엇을 결정할 수 있는지 정해요. */
 @Injectable()
@@ -191,7 +191,7 @@ export class TeamService {
 
   private existing(id: string): Member {
     const member = this.member(id);
-    if (!member) throw new NotFoundException('이미 지워졌어요.');
+    if (!member) throw new NotFoundException('이미 프로젝트에서 나간 사람이에요.');
     return member;
   }
 
@@ -204,7 +204,7 @@ export class TeamService {
     return this.directoryRepository.workspaceOf(this.place.id);
   }
 
-  /** 손님으로 둘지는, 구성원이 되면 더 보게 될 프로젝트가 있을 때만 물어요. */
+  /** 게스트로 둘지는, 구성원이 되면 더 보게 될 프로젝트가 있을 때만 물어요. */
   private newcomer({ id, members }: Workspace): Newcomer {
     if (!members.some((member) => member.id === actor() && member.manages)) return 'guest';
     const others = this.directoryRepository
@@ -265,7 +265,7 @@ function chiefConflict(before: Team, next: Team): string | undefined {
     ].toSorted();
   return isDeepStrictEqual(told(before), told(next))
     ? undefined
-    : 'CEO, CTO, CFO와 맡은 사람은 조직의 관리자가 조직 설정에서 바꿔요.';
+    : 'CEO, CTO, CFO 역할과 맡은 사람은 조직의 관리자가 조직의 ‘모든 사람’에서만 바꿀 수 있어요.';
 }
 
 /** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */
@@ -304,7 +304,7 @@ function conflictIn({ roles, members, policies }: Team): string | undefined {
   const policy = twice(policies.map(({ label }) => label));
   if (policy) return `이름이 같은 결정이 있어요: ${policy}`;
   const known = (id: string): boolean => roles.some((item) => item.id === id);
-  if (!members.every((member) => member.roles.every(known))) return '없는 역할을 맡겼어요.';
+  if (!members.every((member) => member.roles.every(known))) return '역할을 찾을 수 없어요.';
   for (const { label, needs } of policies) {
     if (!needs.length) return `${label} 결정을 맡을 역할이 하나는 있어야 해요.`;
     if (!needs.every((need) => known(need.role))) return '결정을 맡고 있는 역할은 지울 수 없어요.';
@@ -329,7 +329,7 @@ function shortagesIn(team: Team): Shortage[] {
   return [
     {
       missing: ideaQuorum - members.length,
-      told: `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 사람이 ${members.length}명이에요.`,
+      told: `컨펌하려면 참여자 ${ideaQuorum}명이 모여야 하는데 이 프로젝트에 있는 사람은 ${members.length}명이에요.`,
     },
     ...roles.map(({ id, label }) => {
       const need = Math.max(0, ...needs.filter(({ role }) => role === id).map(({ count }) => count));

@@ -9,7 +9,7 @@ struct FirstPlace: View {
   var body: some View {
     EntranceForm(
       title: "어디서 시작할까요?",
-      guide: "조직을 새로 만들거나, 초대받은 곳에 들어가요.",
+      guide: "조직을 새로 만들거나 받은 초대 코드를 입력해 주세요.",
       width: 300,
     ) {
       VStack(spacing: 10) {
@@ -19,7 +19,7 @@ struct FirstPlace: View {
         .buttonStyle(.prominent)
         .keyboardShortcut(.defaultAction)
         Button { sheet = .inviteCode } label: {
-          Text("초대 코드 넣기").frame(maxWidth: .infinity)
+          Text("초대 코드 입력").frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
         if let me = session.me {

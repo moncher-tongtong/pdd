@@ -54,7 +54,7 @@ extension PaletteCommand.Section {
     case .features: Page.features.title
     case .closedDecisions: "끝난 결정"
     case .closedIdeas: "끝난 아이디어"
-    case .closedRequests: "합친 PRD"
+    case .closedRequests: "main에 합친 PRD"
     }
   }
 

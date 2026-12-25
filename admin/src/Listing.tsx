@@ -33,10 +33,10 @@ export function Listing<Row extends { id: string | number }>({
         {rows && found && (
           <output>{found.length === rows.length ? rows.length : `${found.length} / ${rows.length}`}</output>
         )}
-        <Search label={`${title} 찾기`} typed={typed} onType={setTyped} />
+        <Search label={`${title} 검색`} typed={typed} onType={setTyped} />
       </div>
       {error && <p role="alert">{error.message}</p>}
-      {found?.length === 0 && <p>{typed.trim() ? '찾은 것이 없어요.' : '아직 없어요.'}</p>}
+      {found?.length === 0 && <p>{typed.trim() ? '검색 결과가 없어요.' : '아직 없어요.'}</p>}
       {found && found.length > 0 && (
         <table>
           <thead>

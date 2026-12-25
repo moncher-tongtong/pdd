@@ -44,7 +44,7 @@ extension WindowDesk {
       (.edit, PaletteCommand(
         id: "edit",
         section: .now,
-        title: "아이디어 수정",
+        title: "아이디어 수정하기",
         glyph: .symbol("pencil"),
         shortcut: "E",
       ) { desk.edits[idea.id] = Draft(idea) }),

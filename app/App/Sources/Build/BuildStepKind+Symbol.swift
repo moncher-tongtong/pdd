@@ -16,12 +16,12 @@ extension BuildStep.Kind {
   var label: String {
     switch self {
     case .stage: "단계"
-    case .say: "말"
+    case .say: "AI의 말"
     case .skill: "스킬"
-    case .read: "읽음"
-    case .edit: "고침"
-    case .run: "실행"
-    case .failed: "막힘"
+    case .read: "파일 읽기"
+    case .edit: "파일 수정"
+    case .run: "명령 실행"
+    case .failed: "오류"
     }
   }
 }

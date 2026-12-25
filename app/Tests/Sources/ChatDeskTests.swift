@@ -45,14 +45,14 @@ struct ChatDeskTests {
   @Test
   func `보내지 못하면 그사이에 더 적은 말 앞에 적던 말을 되돌려요`() async throws {
     let desk = try await desk()
-    try fake.refuse("postChatMessage", status: 409, because: "답을 다 쓴 뒤에 보내요.")
+    try fake.refuse("postChatMessage", status: 409, because: "AI가 답변을 마친 뒤에 보내 주세요.")
     fake.whileAnswering("postChatMessage") {
       await MainActor.run { desk.draft = " 그리고 색도요" }
     }
     desk.draft = "글자 크기요"
     await desk.say()
     #expect(desk.draft == "글자 크기요 그리고 색도요")
-    #expect(desk.errand.refusal == "답을 다 쓴 뒤에 보내요.")
+    #expect(desk.errand.refusal == "AI가 답변을 마친 뒤에 보내 주세요.")
     #expect(desk.lines.isEmpty)
   }
 

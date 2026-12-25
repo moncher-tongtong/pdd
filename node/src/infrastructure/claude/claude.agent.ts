@@ -7,7 +7,7 @@ import { ClaudeIdeaWriter } from './claude-idea.writer.js';
 import { ClaudePrdWriter } from './claude-prd.writer.js';
 import { MISSING } from './claude.process.js';
 
-const SIGNED_OUT = '이 프로젝트를 맡은 Mac의 터미널에서 claude를 켜고 로그인해요.';
+const SIGNED_OUT = '이 프로젝트에 연결한 Mac의 터미널에서 claude를 실행해 로그인해 주세요.';
 
 export const claudeAgent = ({ app, reading, copies }: Folders) =>
   ({

@@ -19,13 +19,13 @@ describe('모델 검사', () => {
   });
 
   it('element id는 parent id로 시작해요', () => {
-    rejected((m) => (node(m, 'camera.dial').id = 'camera-dial'), "'camera.이름' 꼴");
+    rejected((m) => (node(m, 'camera.dial').id = 'camera-dial'), "'camera.이름' 형식");
   });
 
   it('점은 element id에만 써요', () => {
     rejected(
       (m) => m.nodes.push({ id: 'camera.web', kind: 'screen', label: 'x', summary: 's' }),
-      '점은 element id에만',
+      '마침표(.)는 element id에만',
     );
   });
 
@@ -46,7 +46,7 @@ describe('모델 검사', () => {
   });
 
   it('기능의 화면은 entry에서 닿아야 해요', () => {
-    rejected((m) => m.links.shift(), '닿지 않아요');
+    rejected((m) => m.links.shift(), '갈 수 없어요');
   });
 
   it('구성요소는 기능에 속해야 해요', () => {
@@ -56,7 +56,7 @@ describe('모델 검사', () => {
   it('store는 data 링크가 있어야 해요', () => {
     rejected(
       (m) => (m.links = m.links.filter((found) => found.kind !== 'data')),
-      '이 노드에 닿는 링크가 없어요',
+      '이 노드에 연결된 링크가 없어요',
     );
   });
 
@@ -110,6 +110,6 @@ describe('모델 검사', () => {
   });
 
   it('테스트는 suite와 이름으로 적어요', () => {
-    rejected((m) => (m.rules![0].tests = ['keeps order']), "'Suite/테스트 이름' 꼴");
+    rejected((m) => (m.rules![0].tests = ['keeps order']), "'Suite/테스트 이름' 형식");
   });
 });

@@ -62,7 +62,7 @@ export class Runner {
     for (const [project, folder] of Object.entries(folders)) {
       if (this.apps.has(project)) continue;
       if (isProject(project)) this.linkApp(project, folder);
-      else console.error(`프로젝트의 id가 아니라서 잇지 않았어요: ${project}`);
+      else console.error(`프로젝트의 id가 아니라서 연결하지 않았어요: ${project}`);
     }
     this.changed.abort();
   }
@@ -89,7 +89,7 @@ export class Runner {
         if (!this.take(turn)) await gap;
       } catch (error) {
         if (signal.aborted) continue;
-        console.error(`서버에 할 일을 묻지 못했어요. ${whyFailed(error as Error)}`);
+        console.error(`서버에서 작업 목록을 가져오지 못했어요. ${whyFailed(error as Error)}`);
         await restAfter(++failures, signal);
       }
     }
@@ -120,7 +120,7 @@ export class Runner {
     for (const id of stop) {
       const held = this.held.get(id);
       if (!held || held.stop.signal.aborted) continue;
-      held.stop.abort(new Error('서버가 멈추라고 해서 멈췄어요.'));
+      held.stop.abort(new Error('서버에서 작업이 취소돼서 멈췄어요.'));
       isNew = true;
     }
     for (const { project, request, removedAt } of drop) {
@@ -156,7 +156,7 @@ export class Runner {
 
   private async work(call: Call, onTold: (told: unknown) => void, signal: AbortSignal): Promise<unknown> {
     const app = this.apps.get(call.project)?.app;
-    if (!app) throw new Error('이 Mac에 이은 프로젝트가 아니에요.');
+    if (!app) throw new Error('이 Mac에 연결한 프로젝트가 아니에요.');
     const problem = gone(app.folder) ?? refusal(call);
     if (problem) throw new Error(problem);
     return handle(app.handlers, call, onTold, signal);
@@ -184,7 +184,7 @@ export class Runner {
         await rest(TELL_GAP_MS, signal);
       } catch (error) {
         if (signal.aborted) break;
-        console.error(`한 일을 서버에 알리지 못했어요. ${whyFailed(error as Error)}`);
+        console.error(`작업 상황을 서버에 보내지 못했어요. ${whyFailed(error as Error)}`);
         await restAfter(++failures, signal);
       }
     }

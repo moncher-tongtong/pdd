@@ -145,9 +145,9 @@ describe('요청의 PRD', () => {
       left: [
         '어느 제품에 들어가는지',
         '무엇을 할 수 있게 되는지',
-        '왜 만드는지',
+        '구현하면 무엇이 달라질지',
         '꼭 지켜야 하는 규칙',
-        '가설이 맞는지 보려고 셀 행동',
+        '가설이 맞는지 보려고 측정할 행동',
         '누구에게 보내나요?',
       ],
     });
@@ -155,7 +155,7 @@ describe('요청의 PRD', () => {
 
   it('셀 행동이 없으면 그 까닭을 정해야 만들 수 있어요', async () => {
     await written({ ...SETTLED, events: [] });
-    expect(prds.find(id)).toMatchObject({ state: 'open', left: ['가설이 맞는지 보려고 셀 행동'] });
+    expect(prds.find(id)).toMatchObject({ state: 'open', left: ['가설이 맞는지 보려고 측정할 행동'] });
     await written({ ...SETTLED, events: [], uncounted: '사용자가 겪는 것은 그대로예요.' });
     expect(prds.find(id)).toMatchObject({ state: 'settled', left: [] });
   });
@@ -217,7 +217,7 @@ describe('요청의 PRD', () => {
     });
     expect(heard).toEqual([{ requestId: id, version: edited.version, settled: false, asks: [ASK] }]);
     expect(edited.version).not.toBe(version);
-    expect(() => prds.edit(id, { ...form, version })).toThrow('고치는 사이에 PRD가 바뀌었어요.');
+    expect(() => prds.edit(id, { ...form, version })).toThrow('수정하는 사이에 PRD가 바뀌었어요.');
     expect(() => prds.edit(id, { ...form, rules: [{ check: 'test' }], version: edited.version })).toThrow(
       BadRequestException,
     );
@@ -227,7 +227,7 @@ describe('요청의 PRD', () => {
     await written(SETTLED);
     expect(prds.find(id).locked).toBeUndefined();
     prds.rewrite(id);
-    expect(prds.find(id).locked).toContain('마치면 고칠 수 있어요.');
+    expect(prds.find(id).locked).toContain('마치면 수정할 수 있어요.');
     expect(() => prds.edit(id, {})).toThrow(ConflictException);
     writer.calls.at(-1)!.finish(SETTLED);
     await vi.waitFor(() => expect(prds.find(id).locked).toBeUndefined());
@@ -237,7 +237,7 @@ describe('요청의 PRD', () => {
       manages: false,
     });
     database.run('UPDATE feature_request SET participants = ?', JSON.stringify([other]));
-    expect(() => prds.edit(id, {})).toThrow('참여자만 고칠 수 있어요.');
+    expect(() => prds.edit(id, {})).toThrow('참여자만 수정할 수 있어요.');
   });
 
   it('적는 동안 이야기가 더 오가면 나중 대화로 적은 것만 남겨요', async () => {
@@ -258,7 +258,7 @@ describe('요청의 PRD', () => {
     const restarted = started();
     expect(restarted.find(id)).toMatchObject({
       state: 'stopped',
-      problem: '이야기를 PRD에 다 옮겨 적지 못했어요.',
+      problem: '대화를 PRD에 모두 반영하지 못했어요.',
     });
     expect(restarted.stoppedAt(id)).toBeUndefined();
     await written(SETTLED);
@@ -272,7 +272,7 @@ describe('요청의 PRD', () => {
     expect(prds.find(id)).toMatchObject({ state: 'settled' });
     prds.rewrite(id);
     prds = started();
-    const problem = '이야기를 PRD에 다 옮겨 적지 못했어요.';
+    const problem = '대화를 PRD에 모두 반영하지 못했어요.';
     expect(prds.find(id)).toMatchObject({ state: 'stopped', problem, prd: SHOWN, locked: undefined });
     await written(SETTLED);
     prds = started();

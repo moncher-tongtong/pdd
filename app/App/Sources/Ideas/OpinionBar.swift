@@ -25,7 +25,7 @@ struct OpinionBar: View {
       WrapRow(alignment: .bottom) {
         ProseField(
           title: "의견",
-          prompt: isNarrow ? "의견을 적어요" : "의견을 적어요. 컨펌하면 PRD를 쓸 때 전달해요",
+          prompt: isNarrow ? "의견을 적어 주세요" : "의견을 적어 주세요. 컨펌하면 PRD를 쓸 때 AI에게 전달해요",
           text: text,
           lines: 1 ... 10,
           lineHeight: 19,
@@ -41,7 +41,7 @@ struct OpinionBar: View {
         .padding(.bottom, 1)
         HStack(spacing: 12) {
           if isNarrow {
-            Button("의견 더하기", systemImage: "arrow.up") { Task { await add() } }
+            Button("의견 남기기", systemImage: "arrow.up") { Task { await add() } }
               .labelStyle(.iconOnly)
               .buttonStyle(.touch(.prominent))
               .buttonBorderShape(.circle)
@@ -49,7 +49,7 @@ struct OpinionBar: View {
             if !isFocused, text.wrappedValue.isEmpty, blocked == nil {
               KeyHint(keys: "M")
             }
-            SubmitButton(title: "의견 더하기", isBusy: isBusy, submit: add)
+            SubmitButton(title: "의견 남기기", isBusy: isBusy, submit: add)
           }
         }
         .disabled(

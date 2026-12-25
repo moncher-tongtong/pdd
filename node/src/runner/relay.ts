@@ -40,7 +40,7 @@ export class Relay {
     while (!signal.aborted) {
       const why = await scanner.watch(`http://127.0.0.1:${port}/${this.key}/${project}`, signal);
       if (signal.aborted) break;
-      this.tell(project, `스캐너가 멈췄어요. ${why}`);
+      this.tell(project, `앱 코드 분석이 멈춰서 기능 맵을 업데이트하지 못하고 있어요. ${why}`);
       await rest(RETRY_MS, signal);
     }
     this.problems.delete(project);
@@ -57,7 +57,7 @@ export class Relay {
     response.once('close', () => left.abort());
     const answered = await this.passOn(`/runner/projects/${project}/${part}`, request, left.signal);
     if (!isAccepted(answered)) {
-      const why = `맵을 서버에 보내지 못했어요. ${sentence(answered)}`;
+      const why = `기능 맵을 서버에 보내지 못했어요. ${sentence(answered)}`;
       console.error(why);
       // 끊긴 연결과 풀린 로그인, 오래된 Nod는 맵만의 문제가 아니라서 러너가 따로 알려요.
       if (answered.status < 500 && ![401, 426].includes(answered.status)) this.tell(project, why);

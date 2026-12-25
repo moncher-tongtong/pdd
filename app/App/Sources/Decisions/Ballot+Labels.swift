@@ -4,7 +4,7 @@ extension Ballot {
     switch self {
     case .approve,
          .answer: kind.approved
-    case .giveBack: "돌려보냈어요"
+    case .giveBack: kind.gaveBack
     }
   }
 }

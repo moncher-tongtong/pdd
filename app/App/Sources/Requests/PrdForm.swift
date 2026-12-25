@@ -17,8 +17,8 @@ struct PrdForm: View {
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
       : AnyLayout(WrapRow(alignment: .top))
     VStack(alignment: .leading, spacing: 28) {
-      field(.can, draft.can, prompt: "누가 무엇을 할 수 있게 되는지 적어요")
-      field(.hypothesis, draft.hypothesis, prompt: "만들면 무엇이 달라질지 적어요")
+      field(.can, draft.can, prompt: "누가 무엇을 할 수 있게 되는지 적어 주세요")
+      field(.hypothesis, draft.hypothesis, prompt: "구현하면 무엇이 달라질지 적어 주세요")
       rows(.rules, draft.rules, blank: .init(text: "", check: .init(value1: .test))) { rule in
         ruleLine {
           TextField("꼭 지켜야 하는 것", text: rule.text, axis: .vertical).fieldBox()
@@ -33,9 +33,9 @@ struct PrdForm: View {
       rows(.screens, draft.screens, blank: .init()) { screen in
         VStack(alignment: .leading, spacing: 8) {
           TextField("화면 이름", text: screen.label).fieldBox()
-          TextField("나오는 곳", text: screen.place, axis: .vertical).fieldBox()
-          EditRows(title: "달라지는 모습", rows: screen.states, blank: "") { state in
-            TextField("달라지는 모습", text: state, axis: .vertical).fieldBox()
+          TextField("화면 위치", text: screen.place, axis: .vertical).fieldBox()
+          EditRows(title: "상황별 모습", rows: screen.states, blank: "") { state in
+            TextField("상황별 모습", text: state, axis: .vertical).fieldBox()
           }
           .padding(.leading, 16)
         }
@@ -43,10 +43,10 @@ struct PrdForm: View {
       }
       lines(.excluded, draft.excluded)
       lines(.events, draft.events)
-      field(.uncounted, draft.uncounted, prompt: "셀 행동이 없을 때만 적어요")
+      field(.uncounted, draft.uncounted, prompt: "측정할 행동이 없을 때만 적어 주세요")
       rows(.decided, draft.decided, blank: .init(question: "", answer: "")) { decision in
         VStack(spacing: 8) {
-          TextField("물음", text: decision.question, axis: .vertical).fieldBox()
+          TextField("질문", text: decision.question, axis: .vertical).fieldBox()
           TextField("답", text: decision.answer, axis: .vertical).fieldBox()
         }
         .padding(.bottom, 12)

@@ -12,7 +12,7 @@ struct GoMenu: Commands {
 
   var body: some Commands {
     CommandMenu("이동") {
-      Button("찾기") { showsCommands?.toggle() }
+      Button("검색") { showsCommands?.toggle() }
         .keyboardShortcut("k")
         .disabled(showsCommands == nil)
       Divider()

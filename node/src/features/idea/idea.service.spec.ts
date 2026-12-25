@@ -119,18 +119,18 @@ describe('아이디어', () => {
     const author = team.addMember({ name: '민지', roles: [], manages: false }).id;
     repository.add({ ...PROPOSAL, id: 'a', author, createdAt: 1 });
     const [{ id: said }] = ideas.addOpinion('a', { text: '좋아요' }).opinions;
-    expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 뺄 수 있어요.');
-    expect(() => ideas.edit('a', PROPOSAL)).toThrow('민지 님만 고칠 수 있어요.');
+    expect(() => ideas.dropOpinion('a', said, true)).toThrow('민지 님만 의견을 제외할 수 있어요.');
+    expect(() => ideas.edit('a', PROPOSAL)).toThrow('민지 님만 수정할 수 있어요.');
     expect(() => ideas.remove('a')).toThrow('민지 님만 지울 수 있어요.');
     expect(ideas.list().map(({ actions }) => actions)).toEqual([
       [],
       [
         { kind: 'confirm', blocked: '민지 님만 컨펌할 수 있어요.' },
         { kind: 'opine' },
-        { kind: 'choose', blocked: '민지 님만 의견을 뺄 수 있어요.' },
+        { kind: 'choose', blocked: '민지 님만 의견을 제외할 수 있어요.' },
         { kind: 'summarize' },
         { kind: 'join' },
-        { kind: 'edit', blocked: '민지 님만 고칠 수 있어요.' },
+        { kind: 'edit', blocked: '민지 님만 수정할 수 있어요.' },
         { kind: 'remove', blocked: '민지 님만 지울 수 있어요.' },
       ],
     ]);
@@ -164,14 +164,14 @@ describe('아이디어', () => {
     ideas.edit(id, { label: '인쇄', body: '뽑고 싶어요.' });
     const restarted = started();
     expect(restarted.list()[0]).toMatchObject({
-      problem: '아이디어를 정리하지 못했어요.',
+      problem: '아이디어를 요약하지 못했어요.',
       summary: undefined,
     });
-    expect(() => restarted.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
+    expect(() => restarted.confirm(id)).toThrow('AI 요약이 있어야 컨펌할 수 있어요');
     writings.at(-1)!.fail(new Error('로그인해요'));
     await settled();
     expect(ideas.list()[0]).toMatchObject({ problem: '로그인해요', summarizingSince: undefined });
-    expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
+    expect(() => ideas.confirm(id)).toThrow('AI 요약이 있어야 컨펌할 수 있어요');
   });
 
   it('지우면 의견과 정리까지 사라지고, 정리하던 것이 뒤늦게 와도 버려요', async () => {
@@ -190,7 +190,7 @@ describe('아이디어', () => {
     writings[0].fail(new Error('로그인해요'));
     await settled();
     expect(ideas.list()[0]).toMatchObject({ problem: '로그인해요', summarizingSince: undefined });
-    expect(() => ideas.confirm(id)).toThrow('정리해야 컨펌할 수 있어요');
+    expect(() => ideas.confirm(id)).toThrow('AI 요약이 있어야 컨펌할 수 있어요');
     ideas.summarize(id);
     expect(await summarized({ proposal: 1 })).toMatchObject({
       problem: expect.stringContaining('$.proposal'),

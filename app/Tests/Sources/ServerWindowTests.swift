@@ -128,8 +128,8 @@ struct ServerWindowTests {
     try fake.answer("getDirectory", with: Directory.fixture([.fixture(), away]))
     let window = try await open(nil)
     let rows = try await window.spoken()
-    #expect(rows.contains("Shop, 작업실 Mac · 켜져 있어요"))
-    #expect(rows.contains("Cafe, 작업실 Mac · 꺼져 있어요"))
+    #expect(rows.contains("Shop, 작업실 Mac · Nod가 켜져 있어요"))
+    #expect(rows.contains("Cafe, 작업실 Mac · Nod가 꺼져 있어요"))
     window.window.close()
   }
 
@@ -238,7 +238,7 @@ struct ServerWindowTests {
     #expect(await archive())
     try await window.settle()
     #expect(opened.place == WindowPlace(workspace: "a"))
-    #expect(try await window.written().contains("보관했어요: Shop"))
+    #expect(try await window.written().contains("보관한 프로젝트: Shop"))
     window.window.close()
   }
 
@@ -250,7 +250,7 @@ struct ServerWindowTests {
     )
     try fake.answer("getDirectory", with: Directory(organizations: [
       .fixture(workspaces: [left]),
-      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 멈춘 조직이에요."),
+      .fixture(id: "guild", title: "길드", workspaces: [], problem: "이용이 정지된 조직이에요."),
     ]))
     let window = try await open("shop")
     #expect(try await window.written().contains("보관한 프로젝트예요"))
@@ -276,20 +276,20 @@ struct ServerWindowTests {
     let left = { id in
       Components.Schemas.WorkspaceDto.fixture(id: id, archived: [.init(name: "Shop", id: "shop")])
     }
-    let folder = "앱의 저장소 폴더를 열면 여기에 나와요."
+    let folder = "앱 코드가 있는 폴더로 프로젝트를 만들면 여기에 나와요."
     let guides: [(organization: DirectoryOrganization, guide: String)] = [
       (
         .fixture(manages: true, workspaces: [empty, other]),
-        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요.",
+        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 이 워크스페이스로 옮길 수 있어요.",
       ),
       (
         .fixture(manages: true, workspaces: [empty, left("b")]),
-        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 옮겨요.",
+        "\(folder) 이미 있는 프로젝트는 그 프로젝트의 설정에서 이 워크스페이스로 옮길 수 있어요.",
       ),
       (.fixture(manages: true, workspaces: [empty]), folder),
       (
         .fixture(manages: true, workspaces: [left("a"), other]),
-        "\(folder) 이미 있는 프로젝트는 둘러보고 들어가거나 되살려요.",
+        "\(folder) 이미 있는 프로젝트는 둘러보고 들어가거나 복원할 수 있어요.",
       ),
       (.fixture(workspaces: [empty, other]), folder),
       (.fixture(workspaces: [.fixture(guest: true)]), "프로젝트에 초대받으면 여기에 나와요."),
@@ -310,7 +310,7 @@ struct ServerWindowTests {
       try fake.answer("getDirectory", with: Directory(workspaces: [workspace]))
       await session.directory.refresh()
       let window = try await open(WindowPlace(workspace: "a"))
-      #expect(try await window.spoken().contains("폴더 열기") == !guest)
+      #expect(try await window.spoken().contains("앱 폴더로 프로젝트 만들기") == !guest)
       window.window.close()
     }
   }
@@ -363,7 +363,7 @@ struct ServerWindowTests {
     let window = try await open(nil)
     let ways = try await window.spoken()
     #expect(ways.contains("조직 만들기"))
-    #expect(ways.contains("초대 코드 넣기"))
+    #expect(ways.contains("초대 코드 입력"))
     try fake.answer("postOrganization", status: 201, with: Components.Schemas.NewOrganizationDto(
       id: "maker",
       workspace: "a",
@@ -387,7 +387,7 @@ struct ServerWindowTests {
   @Test(arguments: [true, false])
   func `멈춘 조직은 까닭을 보여 줘요`(whileOpen: Bool) async throws {
     let suspended = Directory(organizations: [
-      .fixture(workspaces: [], problem: "이용이 멈춘 조직이에요.")
+      .fixture(workspaces: [], problem: "이용이 정지된 조직이에요.")
     ])
     try fake.answer("getDirectory", with: whileOpen ? .fixture([.fixture()]) : suspended)
     let window = try await open("shop")
@@ -398,7 +398,7 @@ struct ServerWindowTests {
     }
     #expect(reach.window == nil)
     let shown = try await window.written() + window.spoken()
-    for expected in ["메이커", "이용이 멈춘 조직이에요.", "조직 만들기", "초대 코드 넣기"] {
+    for expected in ["메이커", "이용이 정지된 조직이에요.", "조직 만들기", "초대 코드 입력"] {
       #expect(shown.contains(expected))
     }
     window.window.close()
@@ -501,7 +501,7 @@ struct ServerWindowTests {
     ))
     try await window.settle()
     #expect(opened.place == nil)
-    #expect(try await window.spoken().contains("Cafe, 작업실 Mac · 켜져 있어요"))
+    #expect(try await window.spoken().contains("Cafe, 작업실 Mac · Nod가 켜져 있어요"))
     window.window.close()
   }
 

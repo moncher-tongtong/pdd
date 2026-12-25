@@ -14,7 +14,7 @@ struct ChatNotice: View {
             .foregroundStyle(.secondary)
             .lineSpacing(4)
           RefusalLabel(reason: chat.problem)
-          ReplyButton(title: "이야기 시작하기", desk: desk)
+          ReplyButton(title: "대화 시작하기", desk: desk)
         }
 
       case .replying:
@@ -22,13 +22,13 @@ struct ChatNotice: View {
 
       case .stopped:
         VStack(alignment: .leading, spacing: 12) {
-          RefusalLabel(reason: chat.problem ?? "답을 받다가 멈췄어요.")
-          ReplyButton(title: "답 다시 받기", desk: desk)
+          RefusalLabel(reason: chat.problem ?? "AI의 답변이 중간에 끊겼어요.")
+          ReplyButton(title: "답변 다시 받기", desk: desk)
         }
 
       case .ready:
         if let since = chat.writingPrdSince {
-          BusyNote(text: "PRD에 옮겨 적고 있어요", since: since)
+          BusyNote(text: "대화를 PRD에 반영하고 있어요", since: since)
         }
       }
     }

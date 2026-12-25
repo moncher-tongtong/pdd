@@ -18,7 +18,7 @@ import type { Served } from './server.js';
 
 type Method = 'get' | 'post' | 'put' | 'delete';
 
-const OFFLINE = expect.stringContaining('이은 Mac에 Nod가 켜져 있어야 해요.');
+const OFFLINE = expect.stringContaining('연결한 Mac의 Nod가 꺼져 있거나 로그아웃돼 있어요.');
 /** 사람이 화면으로 확인해야 합칠 수 있는 PRD예요. */
 const SEEN: Prd = {
   ...PRD,
@@ -177,11 +177,16 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const again = await mac.take('build.build', 2);
     expect(again.id).not.toBe(made.id);
     expect(again.ask).toEqual(made.ask);
-    await until(chat('cards'), { state: 'stopped', problem: expect.stringContaining('하던 일이 끊겨서') });
+    await until(chat('cards'), {
+      state: 'stopped',
+      problem: expect.stringContaining('하던 작업이 중간에 끊겼어요.'),
+    });
     await mac.report(again.id, { end: { answer: MADE } });
     await until(build(), { state: 'merged' });
     const steps = await read<{ text: string }[]>(`${build()}/steps`);
-    expect(steps.map(({ text }) => text)).toContain('Mac에서 하던 일이 끊겨서 이어 해요.');
+    expect(steps.map(({ text }) => text)).toContain(
+      'Mac에서 하던 작업이 끊겨서 멈춘 곳부터 계속하고 있어요.',
+    );
   });
 
   it('서버가 다시 떠도 만들던 것을 이어서 시켜요', async () => {
@@ -206,7 +211,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await ask('delete', build()).expect(200);
     await vi.waitFor(() => expect(mac.stopped).toContain(id));
     expect(await read(build())).toMatchObject({ state: 'canceling' });
-    await mac.report(id, { end: { problem: '서버가 멈추라고 해서 멈췄어요.' } });
+    await mac.report(id, { end: { problem: '서버에서 작업이 취소돼서 멈췄어요.' } });
     const canceled = { state: 'stopped', problem: expect.stringContaining('구현을 취소했어요.') };
     await until(build(), canceled);
 
@@ -264,7 +269,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     for (const wrong of [{}, { projects: [{ id: 1, copies: [] }], holding: [] }])
       expect((await mac.send('POST', 'turns', wrong)).status).toBe(400);
     await mac.report(id, { end: { answer: { outcome: {}, session: '--last' } } });
-    await until(build(), { state: 'stopped', problem: expect.stringContaining('모양이 약속과 달라요') });
+    await until(build(), { state: 'stopped', problem: expect.stringContaining('형식이 맞지 않아요.') });
   });
 
   it('로그아웃하거나 프로젝트에서 빠지면 그 Mac은 더 일하지 못해요', async () => {
@@ -338,7 +343,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await ask('delete', link, undefined, Member).expect(403);
     await ask('put', `${on.at}/api/team/members/${me.id}`, { roles: [], manages: true }).expect(200);
     const { body: stolen } = await ask('put', link, { runner: mine }, Member).expect(404);
-    expect((stolen as { message: string }).message).toContain('내 Mac 가운데 없는 Mac이에요.');
+    expect((stolen as { message: string }).message).toContain('내 Mac을 찾을 수 없어요.');
     const { body: linked } = await ask('put', link, { runner: theirs }, Member).expect(200);
     expect(linked).toMatchObject({ mac: { id: theirs, owner: '지민', mine: true, online: false } });
     expect(await shop()).toMatchObject({ mac: { id: theirs, owner: '지민', mine: false } });
@@ -419,7 +424,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const link = (): request.Test => ask('put', `/api${on.at}/runner`, { runner: other });
     const { body } = await link().expect(409);
     expect((body as { message: string }).message).toBe(
-      '하고 있는 일을 마치거나 취소한 뒤에 Mac을 바꿔요. 공유(구현 중)',
+      '진행 중인 작업을 마치거나 취소한 뒤에 Mac을 바꿔 주세요. 진행 중인 작업: 공유(구현 중)',
     );
     await ask('delete', `/api${on.at}/runner`).expect(409);
     await mac.report(id, { end: { answer: MADE } });
@@ -430,7 +435,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await link().expect(200);
     expect(await read(build())).toMatchObject({
       state: 'stopped',
-      problem: '다른 Mac으로 옮겨서 다시 만들어야 해요.',
+      problem: '구현하는 Mac이 바뀌어서 처음부터 다시 구현해야 해요.',
     });
     next.on();
     await say('cards');
@@ -448,12 +453,12 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await mac.take('build.build');
     const { body } = await link().expect(409);
     expect((body as { message: string }).message).toBe(
-      '하고 있는 일을 마치거나 취소한 뒤에 폴더를 바꿔요. 공유(구현 중)',
+      '진행 중인 작업을 마치거나 취소한 뒤에 폴더를 바꿔 주세요. 진행 중인 작업: 공유(구현 중)',
     );
     mac.off();
     mac.projects = [];
     mac.on();
-    const unopened = expect.stringContaining('폴더를 열지 않았어요.');
+    const unopened = expect.stringContaining('앱 폴더가 연결돼 있지 않아요.');
     await until(build(), { state: 'building', doing: { text: unopened } });
     await link().expect(200);
     expect(await read(build())).toMatchObject({ state: 'building' });
@@ -483,7 +488,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     expect(theirs.given.map(({ kind }) => kind).slice(0, 2)).toEqual(['workspace.open', 'build.build']);
     await vi.waitFor(() => expect(next.stopped).toContain(id));
     const steps = await read<{ text: string }[]>(`${build()}/steps`, Jimin);
-    expect(steps.map(({ text }) => text)).toContain('다른 Mac으로 옮겨서 처음부터 다시 만들어요.');
+    expect(steps.map(({ text }) => text)).toContain('구현하는 Mac이 바뀌어서 처음부터 다시 구현하고 있어요.');
   });
 
   it('꺼진 Mac을 기다리는 일이 있어도 다른 Mac으로 바꿔서 거기서 만들어요', async () => {
@@ -670,7 +675,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const report = { projects: [], holding: ['없는 일'] };
     const app = (version: string): request.Test => ask('get', '/api/session').set('PDD-Version', version);
     const { body } = await app('0.0.3').expect(426);
-    expect(body).toEqual({ message: '앱이 오래됐어요. 새로 받아 주세요.' });
+    expect(body).toEqual({ message: 'Nod 버전이 오래됐어요. 최신 버전으로 업데이트해 주세요.' });
     expect((await mac.send('POST', 'turns', report, '0.0.3')).status).toBe(426);
     for (const version of ['0.0.4', '1.0']) {
       await app(version).expect(200);

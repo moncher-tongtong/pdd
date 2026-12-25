@@ -26,9 +26,10 @@ export const DRAFT_STATES = ['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW'];
 
 /** 심사에서 돌아와서 고쳐 내야 하는 버전이에요. */
 export const RETURNED: Record<string, string> = {
-  REJECTED: '심사에서 반려됐어요. 까닭은 App Store Connect의 앱 심사에 있어요.',
-  METADATA_REJECTED: '스토어에 적은 정보가 반려됐어요. App Store Connect에서 고친 뒤 다시 제출해요.',
-  INVALID_BINARY: 'Apple이 올린 앱을 받지 않았어요. 까닭은 Apple이 개발자 계정에 보낸 메일에 있어요.',
+  REJECTED: '심사에서 반려됐어요. 이유는 App Store Connect의 앱 심사에서 확인해 주세요.',
+  METADATA_REJECTED: '스토어에 입력한 정보가 반려됐어요. App Store Connect에서 수정한 뒤 다시 제출해 주세요.',
+  INVALID_BINARY:
+    '업로드한 앱을 Apple이 거부했어요. 이유는 Apple이 개발자 계정에 보낸 메일에서 확인해 주세요.',
   DEVELOPER_REJECTED: 'App Store Connect에서 심사 제출을 취소했어요.',
 };
 
@@ -38,15 +39,15 @@ export const STATE_LABELS: Record<string, string> = {
   WAITING_FOR_REVIEW: '심사 대기 중',
   IN_REVIEW: '심사 중',
   ACCEPTED: '심사 통과',
-  PENDING_DEVELOPER_RELEASE: '출시 버튼을 기다리는 중',
+  PENDING_DEVELOPER_RELEASE: 'App Store Connect에서 출시해야 함',
   PENDING_APPLE_RELEASE: 'Apple의 출시를 기다리는 중',
   PROCESSING_FOR_DISTRIBUTION: '출시하는 중',
   READY_FOR_DISTRIBUTION: '출시됨',
-  REPLACED_WITH_NEW_VERSION: '새 버전으로 바뀜',
+  REPLACED_WITH_NEW_VERSION: '새 버전으로 대체됨',
   WAITING_FOR_EXPORT_COMPLIANCE: '수출 규정 확인을 기다리는 중',
   REJECTED: '반려됨',
-  METADATA_REJECTED: '정보 반려됨',
-  INVALID_BINARY: '받지 않은 빌드',
+  METADATA_REJECTED: '스토어 정보 반려됨',
+  INVALID_BINARY: '빌드 거부됨',
   DEVELOPER_REJECTED: '제출 취소됨',
 };
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// 앱의 `main`이 바뀌는 일이라 한 번 더 묻고, 사람이 봐야 하는 규칙을 하나씩 짚어 보게 해요.
 struct MergeSheet: View {
   /// 합치면 무엇이 달라지는지예요.
-  static let consequence = "합치면 앱의 main이 바뀌고 기능 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요."
+  static let consequence = "합치면 앱의 main이 바뀌고 구현한 내용이 기능 맵에도 나와요. 그사이 main이 바뀌었으면 다시 검사한 뒤에 합쳐요."
 
   let desk: BuildDesk
   let toaster: Toaster

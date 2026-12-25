@@ -137,9 +137,10 @@ function working(
   { replyingSince, writingPrdSince, state, problem }: RequestChatResponse,
 ): StatusNote | undefined {
   if (replyingSince) return { tone: 'busy', text: 'AI가 답하고 있어요.', since: replyingSince };
-  if (writingPrdSince) return { tone: 'busy', text: 'AI가 PRD에 옮겨 적고 있어요.', since: writingPrdSince };
+  if (writingPrdSince)
+    return { tone: 'busy', text: 'AI가 대화를 PRD에 반영하고 있어요.', since: writingPrdSince };
   return isUnsettled(phase) && state !== 'ready'
-    ? { tone: 'stuck', text: problem ?? '답을 받다가 멈췄어요.' }
+    ? { tone: 'stuck', text: problem ?? 'AI의 답변이 중간에 끊겼어요.' }
     : undefined;
 }
 
@@ -159,6 +160,6 @@ function noteOn(
   if (isUnsettled(phase) && prd.problem) return { tone: 'stuck', text: prd.problem };
   if (phase === 'drafting')
     return { tone: 'waiting', text: `정할 것이 ${prd.left.length + prd.waiting.length}개 남았어요.` };
-  if (phase === 'deciding') return { tone: 'waiting', text: '참여자의 확정을 기다려요.' };
+  if (phase === 'deciding') return { tone: 'waiting', text: '참여자의 확정을 기다리고 있어요.' };
   return held ? { tone: 'waiting', text: held } : undefined;
 }

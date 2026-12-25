@@ -28,7 +28,7 @@ struct IdeaConfirmation: View {
         Button { window.openChat(of: idea.id) } label: {
           Text("PRD 보기").frame(maxWidth: .infinity)
         }
-        Text("\(name) 님이 컨펌했어요. 이제 PRD에서 이어 가요.").foregroundStyle(.secondary)
+        Text("\(name) 님이 컨펌했어요. 이제 PRD에서 계속해요.").foregroundStyle(.secondary)
       }
     }
     .controlSize(.large)

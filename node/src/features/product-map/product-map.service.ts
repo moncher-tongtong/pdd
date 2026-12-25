@@ -31,8 +31,10 @@ export class ProductMapService {
     if (!definition || !structure) {
       return {
         problems: [
-          ...(definition ? [] : ['제품 정의를 아직 받지 못했어요.']),
-          ...(structure ? [] : ['코드의 구조를 아직 받지 못했어요.']),
+          ...(definition
+            ? []
+            : ['연결한 Mac에서 제품과 기능의 정의(product/map.json)를 아직 받지 못했어요.']),
+          ...(structure ? [] : ['연결한 Mac에서 앱 코드를 분석한 결과를 아직 받지 못했어요.']),
         ],
       };
     }

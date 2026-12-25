@@ -11,7 +11,7 @@ struct SignInForm: View {
   }
 
   var body: some View {
-    EntranceForm(title: "시작하기", guide: "받은 초대 코드는 로그인한 뒤에 넣어요.", width: 300) {
+    EntranceForm(title: "시작하기", guide: "초대 코드를 받았으면 로그인한 뒤에 입력해 주세요.", width: 300) {
       VStack(spacing: 14) {
         Button(action: signIn) {
           BusyLabel(title: "GitHub으로 로그인", isBusy: isBusy).frame(maxWidth: .infinity)

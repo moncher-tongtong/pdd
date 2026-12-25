@@ -73,7 +73,7 @@ export function validate(value: unknown): Checked {
     if (node.feature !== undefined) {
       if (!features.has(node.feature)) errors.push(`${where}: features에 없는 기능이에요 (${node.feature})`);
       if (node.kind === 'external') {
-        errors.push(`${where}: external은 기능에 넣지 않아요. 맵에 바깥 노드로 따로 놓여요`);
+        errors.push(`${where}: external은 기능에 넣지 않아요. 맵에 외부 서비스 노드로 따로 놓여요`);
       }
     }
     if (node.kind === 'element') {
@@ -83,12 +83,12 @@ export function validate(value: unknown): Checked {
       else if (!PLACES.has(nodes.get(owner)!.kind))
         errors.push(`${where}: parent는 screen이나 overlay여야 해요`);
       else if (!id.startsWith(`${owner}.`) || id.slice(owner.length + 1).includes('.')) {
-        errors.push(`${where}: id는 '${owner}.이름' 꼴이어야 해요`);
+        errors.push(`${where}: id는 '${owner}.이름' 형식이어야 해요`);
       }
       continue;
     }
     if (node.parent !== undefined) errors.push(`${where}: parent는 element에만 적어요`);
-    if (id.includes('.')) errors.push(`${where}: 점은 element id에만 써요`);
+    if (id.includes('.')) errors.push(`${where}: 마침표(.)는 element id에만 써요`);
   }
 
   const seenLinks = new Map<string, number>();
@@ -103,7 +103,7 @@ export function validate(value: unknown): Checked {
       return;
     }
     if (link.from === end.parent || link.to === start.parent) {
-      errors.push(`${where}: 화면과 그 요소는 링크로 잇지 않아요. 요소는 parent로 이미 이어져 있어요`);
+      errors.push(`${where}: 화면과 그 요소는 링크로 연결하지 않아요. 요소는 parent로 이미 연결돼 있어요`);
     }
     if (link.kind === 'data') {
       if (!MUST_BE_LINKED.has(start.kind) && !MUST_BE_LINKED.has(end.kind)) {
@@ -135,7 +135,7 @@ export function validate(value: unknown): Checked {
       errors.push(`nodes (${id}): 어느 기능의 구성요소인지 feature에 적어요`);
   }
   for (const id of features.keys()) {
-    if (nodes.get(id)?.kind === 'external') errors.push(`features (${id}): 바깥 노드와 id가 같아요`);
+    if (nodes.get(id)?.kind === 'external') errors.push(`features (${id}): 외부 서비스 노드와 id가 같아요`);
   }
   if (errors.length) return { errors, areas: none };
   const used = new Set(areas.values());
@@ -167,10 +167,10 @@ export function validate(value: unknown): Checked {
   for (const [id, node] of nodes) {
     const where = `nodes (${id})`;
     if (MUST_BE_REACHED.has(node.kind) && !reached.has(id)) {
-      errors.push(`${where}: entry에서 navigate나 trigger 링크로 닿지 않아요`);
+      errors.push(`${where}: entry에서 navigate나 trigger 링크로 갈 수 없어요`);
     }
     if (MUST_BE_LINKED.has(node.kind) && !touched.has(id))
-      errors.push(`${where}: 이 노드에 닿는 링크가 없어요`);
+      errors.push(`${where}: 이 노드에 연결된 링크가 없어요`);
   }
 
   for (const rule of index(model.rules ?? [], 'rules').values()) {

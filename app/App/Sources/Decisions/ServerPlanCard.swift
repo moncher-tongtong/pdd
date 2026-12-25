@@ -36,7 +36,7 @@ struct ServerPlanCard: View {
       }
       Divider()
       VStack(alignment: .leading, spacing: 6) {
-        Label("AI가 이렇게 정한 까닭", systemImage: "sparkle")
+        Label("AI가 이렇게 정한 이유", systemImage: "sparkle")
           .font(.callout)
           .foregroundStyle(.secondary)
         Text(plan.why).lineSpacing(3)
@@ -45,9 +45,11 @@ struct ServerPlanCard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(16)
     .raisedBox()
-    Text("확정하면 이 구성으로 배포하고, 비용은 이어 둔 Fly.io 계정에 나와요. 실제 비용은 쓴 만큼 달라져요.")
-      .foregroundStyle(.secondary)
-      .lineSpacing(3)
+    Text(
+      "확정하면 이 기능을 배포할 때 서버도 이 구성으로 배포해요. 비용은 연결한 Fly.io 계정으로 청구돼요. 실제 비용은 쓴 만큼 달라져요."
+    )
+    .foregroundStyle(.secondary)
+    .lineSpacing(3)
   }
 
   @ContentBuilder

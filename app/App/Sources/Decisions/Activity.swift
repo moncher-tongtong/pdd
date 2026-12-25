@@ -12,7 +12,7 @@ struct Activity: View {
         Image(systemName: "sparkle").font(.caption).glyphColumn(width: 18)
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
-        Text("결정할 일에 올라왔어요")
+        Text("결정할 일에 추가됐어요")
         AgoText(date: decision.createdAt)
       }
       .font(.callout)

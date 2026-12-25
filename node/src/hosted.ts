@@ -22,7 +22,7 @@ export function hostedBy(
   const hosted = {
     settings: new Settings(
       read('PDD_DATA', '데이터를 둘 폴더의 절대 경로를 적어요. 예: /data', folder),
-      read('PDD_URL', '앱이 부르는 https:// 주소를 적어요. 예: https://pdd.example', origin),
+      read('PDD_URL', '앱이 접속할 https:// 주소를 적어요. 예: https://pdd.example', origin),
       {
         id: read('GITHUB_CLIENT_ID', 'GitHub App의 Client ID를 적어요.', word),
         secret: read('GITHUB_CLIENT_SECRET', 'GitHub App에서 만든 Client secret을 적어요.', word),
@@ -41,11 +41,15 @@ export function hostedBy(
         ),
       },
     ),
-    port: read('PORT', '앱이 부를 포트를 적어요. 예: 3000', port),
+    port: read('PORT', '앱이 접속할 포트를 적어요. 예: 3000', port),
     adminPort: read('ADMIN_PORT', '운영자 화면을 열 포트를 적어요. 예: 3001', port),
   };
   if (!wrong.length) return hosted;
-  return { problem: ['환경 변수가 없거나 틀려서 뜨지 않았어요. 고치고 다시 띄워요.', ...wrong].join('\n') };
+  return {
+    problem: ['환경 변수가 없거나 틀려서 실행하지 못했어요. 고친 뒤 다시 실행해 주세요.', ...wrong].join(
+      '\n',
+    ),
+  };
 }
 
 const folder = (text: string): string | undefined => (isAbsolute(text) ? text : undefined);

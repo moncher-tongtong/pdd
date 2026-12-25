@@ -15,7 +15,7 @@ struct RestingBuild: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Label(
-        decision.kind == .merge ? "아직 합치지 않은 까닭" : "멈춘 까닭",
+        decision.kind == .merge ? "아직 합치지 않은 이유" : "멈춘 이유",
         systemImage: decision.kind.symbol,
       )
       .font(.callout)
@@ -48,7 +48,7 @@ struct RestingBuild: View {
       }
       .task { await desk.build.follow(project.live) }
     } else {
-      Text("이어서 만들면 그때까지 만든 것에서 이어 가요. 고칠 방향을 알면 돌려보내면서 적어요.")
+      Text("구현을 계속하면 지금까지 구현한 코드에서 시작해요. 고칠 방향을 알면 ‘수정 요청하기’를 눌러 적어 주세요.")
         .foregroundStyle(.secondary)
         .lineSpacing(3)
     }

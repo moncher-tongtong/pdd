@@ -23,7 +23,7 @@ struct DeskMenu: Commands {
       Button(desk?.current?.kind.approval ?? "확정하기") { Task { await desk?.approve() } }
         .keyboardShortcut(approves ? KeyboardShortcut(.return) : nil)
         .disabled(!approves)
-      Button("돌려보내기") { desk?.isGivingBack = true }
+      Button(desk?.current?.kind.givingBack ?? "수정 요청하기") { desk?.isGivingBack = true }
         .keyboardShortcut(decides ? KeyboardShortcut(.delete) : nil)
         .disabled(!decides)
       Divider()

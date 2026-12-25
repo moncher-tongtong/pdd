@@ -1,6 +1,6 @@
 import type { CallReport } from './runner.contract.js';
 
-const TOO_LARGE = '한 일의 결과가 너무 커서 서버가 받지 못했어요.';
+const TOO_LARGE = '작업 결과가 너무 커서 서버로 보내지 못했어요.';
 
 /** 시킨 일 하나에서 서버가 아직 받지 못한 진행과 답이에요. */
 export class Progress {

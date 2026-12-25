@@ -20,7 +20,7 @@ struct PersonForm: View {
     SheetForm(width: 380, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
         Text("이름 바꾸기").font(.title2.weight(.semibold))
-        Text("들어간 프로젝트에 모두 바뀌어 보여요.").foregroundStyle(.secondary)
+        Text("들어간 모든 프로젝트에서 바뀐 이름으로 보여요.").foregroundStyle(.secondary)
       }
       TextField("이름", text: $name)
         .textContentType(.name)

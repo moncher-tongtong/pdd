@@ -19,7 +19,7 @@ struct ChatTimeline: View {
       // `LazyVStack`은 높이가 제각각인 말의 전체 높이를 잘못 어림잡아서 맨 아래가 비어 보여요.
       VStack(alignment: .leading, spacing: 20) {
         if hiddenCount > 0, let first = shown.first {
-          Button("앞에서 한 말 더 보기", systemImage: "chevron.up") {
+          Button("이전 대화 더 보기", systemImage: "chevron.up") {
             hiddenCount = max(0, hiddenCount - 60)
             position.scrollTo(id: first.id, anchor: .bottom)
           }

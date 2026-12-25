@@ -17,7 +17,8 @@ import type {
   OrganizationSeatResponse,
 } from './interfaces/organization-response.interface.js';
 
-const LAST_MANAGER = '지금 들어올 수 있는 관리자가 하나뿐이에요. 다른 관리자가 들어온 뒤에 바꿔요.';
+const LAST_MANAGER =
+  '조직을 관리할 수 있는 사람이 한 명뿐이라 바꿀 수 없어요. 다른 관리자가 로그인한 뒤에 바꿔 주세요.';
 
 /** 조직을 만들고, 조직의 이름과 모든 워크스페이스에 있는 사람을 다뤄요. 만드는 것 말고는 조직의 관리자만 써요. */
 @Injectable()
@@ -179,7 +180,7 @@ const withoutChief = (chiefs: Chief[], { role, person }: Chief): Chief[] =>
 
 function chiefRole(id: string): Chief['role'] {
   const role = CHIEFS.find((chief) => chief.id === id);
-  if (!role) throw new NotFoundException('없는 역할이에요.');
+  if (!role) throw new NotFoundException('역할을 찾을 수 없어요.');
   return role.id;
 }
 
@@ -187,7 +188,7 @@ function assertLed(chiefs: Chief[]): void {
   const empty = CHIEFS.filter(({ id }) => !chiefs.some(({ role }) => role === id));
   if (empty.length) {
     const labels = empty.map(({ label }) => label).join(', ');
-    throw new ConflictException(`${labels} 역할을 맡은 사람이 없게 돼요. 다른 사람에게 먼저 맡겨요.`);
+    throw new ConflictException(`${labels} 역할을 맡은 사람이 없게 돼요. 먼저 다른 사람에게 맡겨 주세요.`);
   }
 }
 

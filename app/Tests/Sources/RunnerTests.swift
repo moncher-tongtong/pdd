@@ -146,7 +146,7 @@ final class RunnerTests {
       #expect(orders.map(\.token) == ["열쇠", "새 열쇠"])
       try cut(program)
       await wait { !runner.isOn }
-      #expect(runner.problem == "이 Mac에서 다른 Nod가 일을 맡았어요. 그 Nod를 끄고 다시 켜요.")
+      #expect(runner.problem == "이 Mac에 켜져 있는 다른 Nod가 AI 작업을 넘겨받았어요. 그 Nod를 종료하고 ‘다시 시도’를 눌러 주세요.")
       #expect(fake.receivedCount(of: "putRunner") == 2)
     }
   }
@@ -184,7 +184,7 @@ final class RunnerTests {
       folders.link("/tmp/Shop", to: "shop", by: "minji")
       await signIn()
       await wait { runner.problem != nil }
-      #expect(runner.problem == "까닭을 남기지 않고 세 번 이어서 꺼졌어요.")
+      #expect(runner.problem == "AI 작업을 실행하는 프로그램이 이유를 남기지 않고 세 번 연속으로 종료됐어요.")
       #expect(program.starts == 3)
     }
   }
@@ -236,7 +236,7 @@ final class RunnerTests {
       folders.link("/tmp/Shop", to: "shop", by: "minji")
       await signIn()
       await wait { runner.problem != nil }
-      #expect(runner.problem == "기다려요\n셸 설정이 끝나지 않아서 일을 시작하지 못했어요.")
+      #expect(runner.problem == "기다려요\n셸 설정 파일(.zshrc 등)이 끝까지 실행되지 않아서 AI가 작업을 시작하지 못했어요.")
       #expect(program.starts == 0)
     }
   }

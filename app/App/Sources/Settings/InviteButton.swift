@@ -8,7 +8,7 @@ struct InviteButton<Person: ListedPerson>: View {
   var body: some View {
     if person.blocked == nil {
       Button(person.invitedUntil == nil ? "초대하기" : "다시 초대하기", action: invite)
-        .help(person.invitedUntil == nil ? "들어올 코드를 만들어요" : "앞서 준 코드는 쓸 수 없게 돼요")
+        .help(person.invitedUntil == nil ? "초대 코드를 만들어요" : "앞서 준 코드는 쓸 수 없게 돼요")
     }
   }
 }

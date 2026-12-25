@@ -36,7 +36,7 @@ struct WorkspaceDeskTests {
 
   @Test
   func `서버가 받지 않은 까닭은 그 사람의 줄에만 보여 줘요`() async throws {
-    let reason = "내 자리는 다른 관리자가 바꿔요."
+    let reason = "내 권한은 다른 관리자만 바꿀 수 있어요."
     let workspace = Workspace.fixture(people: [harin])
     try fake.answer("getWorkspace", with: workspace)
     await desk.workspace.refresh()
@@ -53,8 +53,8 @@ struct WorkspaceDeskTests {
       try fake.answer("getDirectory", with: directory)
       #expect(await desk.restore(.init(name: "Shop", id: "shop")) == opens)
     }
-    try fake.refuse("postRestore", status: 403, because: "관리자만 프로젝트를 바꿀 수 있어요.")
+    try fake.refuse("postRestore", status: 403, because: "관리자만 프로젝트 설정을 바꿀 수 있어요.")
     #expect(await !desk.restore(.init(name: "Shop", id: "shop")))
-    #expect(desk.errands.refusals == [.project("shop"): "관리자만 프로젝트를 바꿀 수 있어요."])
+    #expect(desk.errands.refusals == [.project("shop"): "관리자만 프로젝트 설정을 바꿀 수 있어요."])
   }
 }

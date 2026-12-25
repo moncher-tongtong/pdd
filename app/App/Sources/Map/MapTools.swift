@@ -27,8 +27,8 @@ struct MapTools: View {
   private func notes(isBrief: Bool) -> some View {
     MapNote(problems: desk.feed.value?.problems ?? [], isBrief: isBrief)
     MapNote(
-      title: "원격에만 있는 플래그",
-      detail: "원격에는 있지만 코드에서 쓰지 않는 플래그예요.",
+      title: "플래그 서비스에만 있는 플래그",
+      detail: "플래그 서비스에는 있지만 코드에서 쓰지 않는 플래그예요.",
       lines: desk.flags.value?.stale ?? [],
       symbol: "switch.2",
       color: Theme.secondary,

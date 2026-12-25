@@ -49,19 +49,21 @@ export async function assertCanMerge(app: string, signal: AbortSignal): Promise<
   const { ok, stdout, tail } = await run(asked, app, signal).catch(() => {
     signal.throwIfAborted();
     throw new Error(
-      'PR을 만들려면 이 Mac에 GitHub CLI가 있어야 해요. 설치하고 `gh auth login`으로 로그인해요.',
+      'PR을 만들려면 연결한 Mac에 GitHub CLI가 있어야 해요. 설치하고 `gh auth login`으로 로그인해 주세요.',
     );
   });
   if (!ok)
     throw new Error(
-      `이 Mac에서 앱의 GitHub 저장소를 열지 못했어요. \`gh auth login\`으로 로그인해요.\n${tail}`,
+      `연결한 Mac에서 앱의 GitHub 저장소를 열지 못했어요. \`gh auth login\`으로 로그인해 주세요.\n${tail}`,
     );
   const { viewerPermission, mergeCommitAllowed } = JSON.parse(stdout) as {
     viewerPermission: string;
     mergeCommitAllowed: boolean;
   };
   if (!['ADMIN', 'MAINTAIN', 'WRITE'].includes(viewerPermission))
-    throw new Error('이 Mac의 GitHub 계정은 앱의 저장소에 올릴 수 없어요. 저장소의 쓰기 권한을 받아요.');
+    throw new Error(
+      '연결한 Mac의 GitHub 계정에 앱 저장소의 쓰기 권한이 없어요. 저장소의 관리자에게 쓰기 권한을 요청해 주세요.',
+    );
   if (!mergeCommitAllowed)
     throw new Error('앱의 GitHub 저장소 설정에서 `Allow merge commits`를 켜야 PR을 합칠 수 있어요.');
 }
@@ -76,18 +78,18 @@ export async function openPull(
 ): Promise<string> {
   // 앱의 훅은 푸시할 때 검사를 처음부터 다시 돌려요. 방금 통과한 커밋이라 돌리지 않아요.
   const push = ['git', 'push', '--quiet', '--no-verify', 'origin', `${commit}:refs/heads/${branch}`];
-  await step('GitHub에 브랜치를 올리지 못했어요.', push, app, signal);
+  await step('GitHub에 브랜치를 푸시하지 못했어요.', push, app, signal);
   const find = ['gh', 'pr', 'list', '--head', branch, '--base', 'main', '--json', 'number,url'];
   const [found] = JSON.parse(await must(find, app, signal)) as { number: number; url: string }[];
   if (found) {
     const edit = ['gh', 'api', '--silent', '-X', 'PATCH', `repos/{owner}/{repo}/pulls/${found.number}`];
     const text = ['-f', `title=${title}`, '-f', `body=${body}`];
-    await step('PR의 글을 고치지 못했어요.', [...edit, ...text], app, signal);
+    await step('PR의 제목과 설명을 수정하지 못했어요.', [...edit, ...text], app, signal);
     return found.url;
   }
   const create = ['gh', 'pr', 'create', '--head', branch, '--base', 'main', '--title', title, '--body', body];
   const { ok, stdout, tail } = await run(create, app, signal);
-  if (!ok) throw new Error(`PR을 열지 못했어요.\n${tail}`);
+  if (!ok) throw new Error(`PR을 만들지 못했어요.\n${tail}`);
   return stdout.trim();
 }
 
@@ -117,5 +119,5 @@ async function fetch(app: string, branch: string, signal: AbortSignal): Promise<
   })();
   last.set(app, fetched);
   const { ok, tail } = await fetched;
-  if (!ok) throw new Error(`GitHub에서 앱의 \`${branch}\`을 받지 못했어요.\n${tail}`);
+  if (!ok) throw new Error(`GitHub에서 앱의 \`${branch}\` 브랜치를 가져오지 못했어요.\n${tail}`);
 }

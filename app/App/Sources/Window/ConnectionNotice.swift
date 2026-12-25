@@ -9,7 +9,7 @@ struct ConnectionNotice: View {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         BusyMark().glyphColumn()
         VStack(alignment: .leading, spacing: 2) {
-          Text("다시 잇고 있어요")
+          Text("다시 연결하고 있어요")
           Text(reason).font(.caption)
             .fixedSize(horizontal: false, vertical: true)
         }

@@ -19,7 +19,7 @@ extension Workspace {
         opened: true,
         rank: .init(value1: .manager),
         projects: ["Shop", "Cafe"],
-        kept: "조직의 관리자예요. 조직 설정에서 먼저 바꿔요.",
+        kept: "조직의 관리자라서 여기서 바꿀 수 없어요. 조직의 ‘모든 사람’에서 먼저 관리자 권한을 해제해 주세요.",
       ),
       .init(
         id: "b",
@@ -34,7 +34,7 @@ extension Workspace {
         name: "지민",
         login: "jimin-with-a-long-github-login-name",
         opened: true,
-        blocked: "이미 들어온 사람이에요.",
+        blocked: "이미 로그인한 사람이라 초대 코드가 필요 없어요.",
         suspended: true,
         rank: .init(value1: .member),
         projects: [],

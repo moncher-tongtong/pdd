@@ -153,7 +153,7 @@ struct TeamDeskTests {
     let (_, desk) = try await open()
     let added = Components.Schemas.NewMemberDto(id: "harin", team: team)
     try fake.answer("postMember", status: 201, with: added)
-    let reason = "이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요."
+    let reason = "이 사람이 있는 워크스페이스와 프로젝트를 모두 관리하는 사람만 초대 코드를 만들 수 있어요. 이 사람이 조직의 관리자나 CEO, CTO, CFO면 조직의 관리자여야 해요."
     try fake.refuse("postInvite", status: 403, because: reason)
     desk.sheet = .adding
     await desk.addMember(.init(roles: [], manages: false, name: "하린"))

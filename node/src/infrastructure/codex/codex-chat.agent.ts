@@ -6,7 +6,8 @@ import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
 import { codexCommand, confined, MISSING, OWN_TOOLS_ONLY, PROFILE, UNFINISHED } from './codex.command.js';
 
-const OUTDATED = '앱 폴더만 읽게 할 수 없는 Codex예요. ChatGPT 앱이나 codex 명령을 새 버전으로 바꿔요.';
+const OUTDATED =
+  '설치된 Codex가 오래돼서 AI가 앱 폴더만 읽게 제한할 수 없어요. ChatGPT 앱이나 codex 명령을 최신 버전으로 업데이트해 주세요.';
 
 /** 보낸 것에 돌아온 답이에요. */
 interface Answer {

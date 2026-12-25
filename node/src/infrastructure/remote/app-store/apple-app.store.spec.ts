@@ -198,11 +198,11 @@ describe('이은 Mac의 App Store Connect', () => {
     const file = join(home, 'keys/shop/AuthKey.p8');
     expect(statSync(file).mode & 0o777).toBe(0o600);
     await expect(store.connect({ ...KEY, key: 'ZZZZZ99999' })).rejects.toThrow('열쇠가 달라요');
-    await expect(store.connect({ ...KEY, secret: '열쇠' })).rejects.toThrow('열쇠 파일이 아니에요.');
+    await expect(store.connect({ ...KEY, secret: '열쇠' })).rejects.toThrow('키 파일이 아니에요.');
     expect(readFileSync(file, 'utf8')).toBe(KEY.secret);
     expect(await store.apps()).toEqual([{ id: '1', name: 'Shop' }]);
     rmSync(join(home, 'keys'), { recursive: true });
-    await expect(store.apps()).rejects.toThrow('이은 Mac에 App Store Connect 열쇠가 없어요.');
+    await expect(store.apps()).rejects.toThrow('연결한 Mac에 App Store Connect 키가 없어요.');
   });
 
   it('잠깐 끊겨도 버전의 상태를 다시 물어서 읽어요', async () => {
@@ -234,7 +234,9 @@ describe('이은 Mac의 App Store Connect', () => {
     const old = commit('App.swift');
     const now = commit('Now.swift');
     await upload(now);
-    await expect(upload(old)).rejects.toThrow('앱이 예전으로 돌아가지 않게 멈췄어요');
+    await expect(upload(old)).rejects.toThrow(
+      '앱이 예전 버전으로 돌아가지 않게 이번에는 업로드하지 않았어요',
+    );
     await upload(now);
     await upload(commit('Next.swift'));
     expect(calls().filter((call) => call.startsWith('xcodebuild'))).toHaveLength(3);
@@ -256,7 +258,7 @@ describe('이은 Mac의 App Store Connect', () => {
     vi.stubEnv('SERVER', 'http://127.0.0.1:8787');
     const server = 'https://app-0123456789abcdef.fly.dev';
     const at = commit('App.swift');
-    await expect(upload(at)).rejects.toThrow('앱이 부를 서버가 없어요');
+    await expect(upload(at)).rejects.toThrow('앱이 쓸 서버가 없어요');
     for (const sdk of ['iphonesimulator', 'macosx']) {
       vi.stubEnv('APP_SDK', sdk);
       await store.upload({ ...uploading(at), server }, signal);
@@ -337,7 +339,7 @@ describe('이은 Mac의 App Store Connect', () => {
     );
     expect(await store.submit(SUBMISSION, signal)).toBe('submitted');
     connect.row('v').relationships!.build.data.id = 'other';
-    await expect(store.submit(SUBMISSION, signal)).rejects.toThrow('다른 빌드로 이미 심사에 냈어요');
+    await expect(store.submit(SUBMISSION, signal)).rejects.toThrow('다른 빌드로 이미 심사에 제출했어요');
     connect.row('b').attributes.processingState = 'INVALID';
     expect(await store.submit(SUBMISSION, signal)).toBe('broken');
     expect(connect.wrote).toEqual([]);

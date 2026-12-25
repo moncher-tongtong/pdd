@@ -11,8 +11,8 @@ struct MacSettings: View {
     if let problem = runner.problem {
       SettingsCard {
         VStack(alignment: .leading, spacing: 0) {
-          SettingsRow(title: "이 Mac에서 일을 이어 가지 못하고 있어요") {
-            Button("다시 켜기") { runner.start() }
+          SettingsRow(title: "이 Mac에서 AI가 작업하지 못하고 있어요") {
+            Button("다시 시도") { runner.start() }
           }
           Text(problem)
             .font(.callout.monospaced())
@@ -25,10 +25,10 @@ struct MacSettings: View {
     }
     let linked = runner.linked
     if linked.isEmpty {
-      Text("이 Mac에 이은 폴더가 없어요. 폴더를 열어 프로젝트를 만들거나, 프로젝트의 설정에서 이 Mac에 이어요.")
+      Text("이 Mac에 연결한 폴더가 없어요. 앱 폴더로 프로젝트를 만들거나 프로젝트의 설정에서 이 Mac을 연결해 주세요.")
         .foregroundStyle(.secondary)
     } else {
-      Text("이 Mac에서 Nod를 켜 둔 동안 이 폴더들에서 일해요.").foregroundStyle(.secondary)
+      Text("이 Mac에서 Nod를 켜 둔 동안 AI가 이 폴더들에서 작업해요.").foregroundStyle(.secondary)
       SettingsCard {
         ForEach(linked) { row(of: $0) }
       }
@@ -56,7 +56,7 @@ struct MacSettings: View {
     let path = linked.folder.shortPath
     guard let project = linked.project else { return path }
     if !runner.serves(project) {
-      return "\(path)\n지금은 이 Mac에 이어져 있지 않아요."
+      return "\(path)\n지금은 이 Mac에서 이 프로젝트의 AI 작업을 하지 않아요."
     }
     return [path, (runner.leads(project) ? project.mac?.value1 : project.myMac?.value1)?.problem]
       .compactMap(\.self).joined(separator: "\n")

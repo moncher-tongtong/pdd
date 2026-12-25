@@ -80,7 +80,7 @@ export class RequestIntakeService {
   private unsettled(id: string): FeatureRequest {
     const request = this.featureRequestService.find(id);
     if (!request.direct)
-      throw new ConflictException('아이디어에서 나온 PRD는 컨펌할 때의 참여자가 확정해요.');
+      throw new ConflictException('아이디어에서 시작한 PRD는 컨펌할 때 참여자가 정해져서 바꿀 수 없어요.');
     if (this.taskService.prdStage(id) === 'settled')
       throw new ConflictException('PRD를 확정한 뒤에는 참여자를 바꿀 수 없어요.');
     return request;

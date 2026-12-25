@@ -16,7 +16,7 @@ struct TabWindow: View {
         }
         .badge(page == .decisions ? session.notices.waiting(in: window.workspace.id) : 0)
       }
-      Tab("찾기", systemImage: "magnifyingglass", value: .search, role: .search) {
+      Tab("검색", systemImage: "magnifyingglass", value: .search, role: .search) {
         SearchPage(window: window)
       }
     }

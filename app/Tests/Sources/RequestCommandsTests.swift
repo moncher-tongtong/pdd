@@ -35,11 +35,11 @@ struct RequestCommandsTests {
   @Test
   func `명령 메뉴에는 연 요청에 지금 할 수 있는 일과 볼 것만 있어요`() async throws {
     try await open(.stopped, [.build, .edit, .deploy], blocked: [.remove])
-    #expect(titles == ["이어서 만들기", "PRD 수정하기", "구현 과정 보기", "변경 보기", "AI와 이야기하기"])
+    #expect(titles == ["구현 계속하기", "PRD 수정하기", "구현 과정 보기", "바뀐 코드 보기", "AI와 대화하기"])
     try await open(.merging, [.cancel])
-    try run("변경 보기")
-    #expect(titles == ["합치기 취소", "PRD 보기", "구현 과정 보기", "AI와 이야기하기"])
-    try run("AI와 이야기하기")
+    try run("바뀐 코드 보기")
+    #expect(titles == ["합치기 취소", "PRD 보기", "구현 과정 보기", "AI와 대화하기"])
+    try run("AI와 대화하기")
     #expect(titles == ["합치기 취소", "PRD 보기", "구현 과정 보기"])
     window.go(to: .requests)
     #expect(titles.isEmpty)

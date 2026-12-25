@@ -21,7 +21,7 @@ struct ViewMenu: Commands {
       })
       .keyboardShortcut(KeyEquivalent(SidePanel.Kind.properties.letter))
       .disabled(panel == nil)
-      Toggle("AI와 이야기하기", isOn: Binding { panel?.isShowing(.chat) == true } set: { _ in
+      Toggle("AI와 대화하기", isOn: Binding { panel?.isShowing(.chat) == true } set: { _ in
         window?.toggleChat()
       })
       .keyboardShortcut(KeyEquivalent(SidePanel.Kind.chat.letter))

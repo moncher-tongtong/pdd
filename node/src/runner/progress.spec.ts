@@ -45,7 +45,7 @@ describe('서버에 알릴 진행과 답', () => {
       ({ end } = report);
     }
     expect(known).toEqual(['하나', '둘', '셋']);
-    expect(end).toEqual({ problem: '한 일의 결과가 너무 커서 서버가 받지 못했어요.' });
+    expect(end).toEqual({ problem: '작업 결과가 너무 커서 서버로 보내지 못했어요.' });
   });
 
   it('서버가 받고도 답하지 못한 것이 있으면, 뒤에 난 큰 진행을 빼도 그 뒤의 것이 묻히지 않아요', async () => {

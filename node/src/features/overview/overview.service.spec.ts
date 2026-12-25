@@ -133,7 +133,7 @@ describe('여러 프로젝트의 것', () => {
     const quiet = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
     const broken = new Error('파일이 깨졌어요');
     const service = gathering({ Shop: broken, Cafe: [waiting('a', 1)] });
-    const problem = '읽지 못한 프로젝트가 있어요: Shop';
+    const problem = '불러오지 못해서 빠진 프로젝트가 있어요: Shop';
     expect(await service.tasks('apps', MANAGER)).toMatchObject({ mine: [{ id: 'a' }], problem });
     const { problem: told } = await gathering({ Shop: broken }).notices(MANAGER);
     expect(told).toBe(problem);

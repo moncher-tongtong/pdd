@@ -8,8 +8,8 @@ struct MembersSettings: View {
 
   var body: some View {
     SettingsHead(
-      guide: "구성원은 모두에게 연 프로젝트를 보고 스스로 들어가요. 손님은 초대받은 프로젝트만 봐요.",
-      verb: "사람 더하기…",
+      guide: "구성원은 워크스페이스에 공개한 프로젝트를 보고 초대 없이 들어갈 수 있어요. 게스트는 초대받은 프로젝트만 볼 수 있어요.",
+      verb: "사람 추가하기…",
     ) { desk.sheet = .adding }
       .disabled(workspace.locked != nil)
       .sheet(item: $desk.sheet) { sheet in

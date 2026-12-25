@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LifecycleDeskTests {
-  private static let reason = "하고 있는 일을 마치거나 취소한 뒤에 보관해요. 인사말 바꾸기(구현하고 있어요)"
+  private static let reason = "진행 중인 작업을 마치거나 취소한 뒤에 보관해 주세요. 진행 중인 작업: 인사말 바꾸기(구현 중)"
 
   private let cafe: Components.Schemas.ProjectDto = .fixture(id: "cafe", name: "Cafe")
   /// Cafe를 보관한 뒤에 서버가 알려 주는 목록이에요.

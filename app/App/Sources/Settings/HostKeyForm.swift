@@ -23,9 +23,9 @@ struct HostKeyForm: View {
     let isBusy = errand.running != nil
     SheetForm(width: 460, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Fly.io 잇기").font(.title2.weight(.semibold))
+        Text("Fly.io 연결하기").font(.title2.weight(.semibold))
         Text(
-          "카드를 등록한 조직을 대시보드에서 고르고 ‘Tokens’에서 토큰을 만들어요. 서버와 데이터베이스의 비용은 이 조직에 나와요."
+          "카드를 등록한 Fly.io 조직을 대시보드에서 고르고 ‘Tokens’에서 토큰을 만들어 주세요. 서버와 데이터베이스의 비용은 이 조직에 청구돼요."
         )
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -35,7 +35,7 @@ struct HostKeyForm: View {
       }
       Group {
         VStack(alignment: .leading, spacing: 6) {
-          TextField("조직 이름", text: $form.org).fieldBox()
+          TextField("Fly.io 조직 이름", text: $form.org).fieldBox()
           Text("대시보드의 주소에서 fly.io/dashboard/ 뒤에 있는 이름이에요.")
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -46,9 +46,9 @@ struct HostKeyForm: View {
       .autocorrectionDisabled()
       .disabled(isBusy)
       VStack(alignment: .leading, spacing: 6) {
-        Text("이으면 손님이라도 요청의 참여자는 관리자의 승인 없이 서버를 배포할 수 있어요.")
+        Text("연결하면 게스트라도 PRD의 참여자는 관리자의 승인 없이 서버를 배포할 수 있어요.")
         Text(
-          "토큰은 이 프로젝트에 이은 Mac에 둬요. 다른 사람의 Mac일 수도 있어요. 연결을 끊거나 Mac을 바꿔도 남아 있으니, 그때는 Fly.io에서 토큰을 취소해요."
+          "토큰은 이 프로젝트에 연결한 Mac에 저장해요. 다른 사람의 Mac일 수도 있어요. 연결을 끊거나 Mac을 바꿔도 남아 있으니 그때는 Fly.io에서 토큰을 취소해 주세요."
         )
       }
       .font(.callout)
@@ -61,7 +61,7 @@ struct HostKeyForm: View {
         Button("취소", role: .cancel) { dismiss() }
           .keyboardShortcut(.cancelAction)
           .disabled(isBusy)
-        Button { Task { await connect() } } label: { BusyLabel(title: "잇기", isBusy: isBusy) }
+        Button { Task { await connect() } } label: { BusyLabel(title: "연결하기", isBusy: isBusy) }
           .buttonStyle(.prominent)
           .keyboardShortcut(.defaultAction)
           .disabled(form.org.isBlank || form.token.isBlank || isBusy)

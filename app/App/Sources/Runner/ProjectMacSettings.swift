@@ -11,8 +11,8 @@ struct ProjectMacSettings: View {
   #endif
 
   private var guide: String {
-    guard let mac = project.mac?.value1 else { return "이은 Mac이 없어요" }
-    return "\(mac.status)\n이은 사람: \(mac.owner)"
+    guard let mac = project.mac?.value1 else { return "연결한 Mac이 없어요" }
+    return "\(mac.status)\n연결한 사람: \(mac.owner)"
   }
 
   /// 프로젝트의 Mac을 이은 사람은 그 Mac에서 자기 일도 해서, 따로 이을 것이 없어요.
@@ -22,11 +22,11 @@ struct ProjectMacSettings: View {
 
   var body: some View {
     SettingsCard {
-      SettingsRow(title: "일하는 Mac", guide: guide) {
+      SettingsRow(title: "프로젝트 Mac", guide: guide) {
         #if os(macOS)
         if project.linkable {
           FolderOpener(
-            title: runner.leads(project) ? "폴더 다시 고르기" : "이 Mac에 잇기",
+            title: runner.leads(project) ? "폴더 다시 고르기" : "이 Mac 연결하기",
             target: .existing(project),
           ) { _ in } ask: { app = $0 }
         }
@@ -35,11 +35,11 @@ struct ProjectMacSettings: View {
       if hasOwnRow {
         SettingsRow(
           title: "내 Mac",
-          guide: "\(project.macStatus)\n내가 AI에게 시킨 일은 여기에 이은 Mac에서 내 계정으로 해요.",
+          guide: "\(project.macStatus)\n내가 AI에게 요청한 작업은 여기에 연결한 Mac에서 내 계정으로 해요.",
         ) {
           #if os(macOS)
           FolderOpener(
-            title: runner.serves(project) ? "폴더 다시 고르기" : "이 Mac에 잇기",
+            title: runner.serves(project) ? "폴더 다시 고르기" : "이 Mac 연결하기",
             target: .mine(project),
           ) { _ in } ask: { ownApp = $0 }
           #endif

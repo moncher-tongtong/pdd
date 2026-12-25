@@ -19,13 +19,13 @@ struct NewerPrd: View {
     }
     .safeAreaBar(edge: .bottom) {
       row {
-        Text("내가 고친 칸은 적던 대로 두고, 나머지는 바뀐 것으로 채워요.")
+        Text("내가 수정한 항목은 그대로 두고 나머지는 바뀐 내용으로 채워요.")
           .font(.callout)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading)
         HStack(spacing: isNarrow ? 20 : 8) {
           Button("닫기", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-          Button("이어서 고치기") {
+          Button("계속 수정하기") {
             desk.catchUp()
             dismiss()
           }

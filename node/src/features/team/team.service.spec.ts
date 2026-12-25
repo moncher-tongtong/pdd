@@ -65,12 +65,12 @@ describe('팀', () => {
   it('아이디어를 컨펌할 참여자 수는 1명에서 시작하고, 팀의 사람 수보다 많게 하지 않아요', () => {
     const team = started();
     expect(team.find().ideaQuorum).toBe(1);
-    expect(() => team.editIdeaQuorum({ count: 2 })).toThrow('사람이 1명이에요');
+    expect(() => team.editIdeaQuorum({ count: 2 })).toThrow('있는 사람은 1명이에요');
     const minji = team.addMember({ name: '민지', roles: [], manages: false }).id;
     expect(team.editIdeaQuorum({ count: 2 })).toMatchObject({ ideaQuorum: 2, short: [] });
     expect(team.removeMember(minji)).toMatchObject({
       ideaQuorum: 2,
-      short: ['컨펌하려면 참여자 2명이 모여야 하는데 사람이 1명이에요.'],
+      short: ['컨펌하려면 참여자 2명이 모여야 하는데 이 프로젝트에 있는 사람은 1명이에요.'],
     });
   });
 
@@ -121,7 +121,8 @@ describe('팀', () => {
       () => team.addMember({ name: '하린', roles: ['cfo'], manages: false }),
       () => team.removeMember(MANAGER),
     ];
-    for (const change of changes) expect(change).toThrow('조직의 관리자가 조직 설정에서 바꿔요.');
+    for (const change of changes)
+      expect(change).toThrow('조직의 관리자가 조직의 ‘모든 사람’에서만 바꿀 수 있어요.');
     const { roles, members } = team.editMember(MANAGER, { roles: [...chiefs, developer], manages: false });
     expect(members[0].roles).toEqual([...chiefs, developer]);
     expect(roles.map(({ byOrganization }) => byOrganization)).toEqual([true, true, true, false]);
@@ -130,7 +131,9 @@ describe('팀', () => {
   it('헷갈리는 이름이나 없는 역할은 받지 않아요', () => {
     const team = started();
     expect(() => team.addRole({ label: 'CEO' })).toThrow('이름이 같은 역할');
-    expect(() => team.addMember({ name: '지민', roles: ['none'], manages: false })).toThrow('없는 역할');
+    expect(() => team.addMember({ name: '지민', roles: ['none'], manages: false })).toThrow(
+      '역할을 찾을 수 없어요.',
+    );
     expect(() => team.addMember({ name: ' ', roles: [], manages: false })).toThrow(BadRequestException);
   });
 
@@ -196,7 +199,8 @@ describe('팀', () => {
     const minji = team.addMember({ name: '민지', roles: [], manages: false }).id;
     const jimin = team.addMember({ name: '지민', roles: [], manages: true, guest: true }).id;
     acting.run({ member: jimin }, () => {
-      const blocked = '이 사람이 들어간 모든 곳의 관리자만 초대 코드를 만들 수 있어요.';
+      const blocked =
+        '이 사람이 있는 워크스페이스와 프로젝트를 모두 관리하는 사람만 초대 코드를 만들 수 있어요. 이 사람이 조직의 관리자나 CEO, CTO, CFO면 조직의 관리자여야 해요.';
       expect(team.people().people[1].blocked).toBe(blocked);
       expect(() => team.invite(minji)).toThrow(blocked);
       const own = team.addMember({ name: '하린', roles: [], manages: false }).id;
@@ -216,7 +220,7 @@ describe('팀', () => {
     const team = teamIn(database);
     const { me } = team.find();
     const [mine] = team.find().members;
-    const only = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
+    const only = '관리자가 한 명뿐이에요. 다른 관리자를 먼저 지정해 주세요.';
     expect(team.people().people[0].kept).toBe(only);
     expect(() => team.removeMember(me)).toThrow(only);
     expect(() => team.editMember(me, { ...seatOf(mine), manages: false })).toThrow(only);

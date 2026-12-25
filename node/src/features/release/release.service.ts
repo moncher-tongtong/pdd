@@ -59,8 +59,8 @@ import type {
   StoreState,
 } from './interfaces/release-response.interface.js';
 
-const UNSET = '설정의 배포에서 App Store Connect를 이어야 배포할 수 있어요.';
-const UNHOSTED = '서버만 바뀐 기능이에요. 설정의 배포에서 Fly.io를 이어야 배포할 수 있어요.';
+const UNSET = '설정의 배포에서 App Store Connect를 연결하고 앱을 골라야 배포할 수 있어요.';
+const UNHOSTED = '서버만 바뀐 기능이에요. 설정의 배포에서 Fly.io를 연결해야 배포할 수 있어요.';
 
 /**
  * 합친 기능을 App Store 심사에 내요. App Store Connect는 버전을 한 번에 하나만 심사해서, 심사하는 동안 누른 것은 모아
@@ -114,7 +114,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
         requestId,
         label: this.featureRequestService.find(requestId).label,
         at,
-        locked: this.locked(requestId, '뺄'),
+        locked: this.locked(requestId, '배포 대기를 취소할'),
       })),
       queueNote: this.queueNote(),
       past: this.releaseRepository
@@ -144,14 +144,14 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
           const release = releases.get(build);
           if (release) return [requestId, { offered: false, queued: false, ...this.standing(release) }];
           const isQueued = queued.has(build);
-          const locked = this.locked(requestId, isQueued ? '뺄' : '배포할');
+          const locked = this.locked(requestId, isQueued ? '배포 대기를 취소할' : '배포할');
           return [
             requestId,
             {
               offered: !isQueued,
               queued: isQueued,
               blocked: locked ?? (isQueued ? undefined : this.unset(serverOnly ? 'server' : 'app')),
-              text: isQueued ? '다음 배포를 기다려요.' : undefined,
+              text: isQueued ? '다음 배포를 기다리고 있어요.' : undefined,
               stuck: false,
             },
           ];
@@ -192,7 +192,8 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     this.featureRequestService.find(requestId);
     const standing = this.requests().get(requestId);
     if (!standing) throw new ConflictException('main에 합친 기능만 배포할 수 있어요.');
-    if (!standing.offered) throw new ConflictException('이미 배포를 눌렀거나 함께 나간 기능이에요.');
+    if (!standing.offered)
+      throw new ConflictException('이미 배포를 눌렀거나 다른 기능과 함께 배포된 기능이에요.');
     if (standing.blocked) throw new ConflictException(standing.blocked);
     this.enqueue(requestId, actor());
     return this.find();
@@ -202,7 +203,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   withdraw(requestId: string): ReleaseResponse {
     const item = this.releaseRepository.queue().find((queued) => queued.requestId === requestId);
     if (!item) throw new NotFoundException('배포를 기다리는 기능이 아니에요.');
-    const locked = this.locked(requestId, '뺄');
+    const locked = this.locked(requestId, '배포 대기를 취소할');
     if (locked) throw new ForbiddenException(locked);
     this.releaseRepository.dequeue(item.build);
     return this.find();
@@ -213,7 +214,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const stopped = RELEASE_LANES.flatMap((lane) => this.releaseRepository.current(lane) ?? []).filter(
       ({ problem }) => problem,
     );
-    if (!stopped.length) throw new ConflictException('멈춘 배포가 없어요.');
+    if (!stopped.length) throw new ConflictException('실패한 배포가 없어요.');
     const mine = stopped.filter((release) => !this.lockedRetry(release));
     if (!mine.length) throw new ForbiddenException(this.lockedRetry(stopped[0]));
     for (const release of mine) {
@@ -240,9 +241,9 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   async connect(form: unknown): Promise<ReleaseSettingResponse> {
     const { issuer, key, secret } = this.managed<StoreKey>(form, 'key');
     if (!isUuid(issuer))
-      throw new BadRequestException('Issuer ID는 UUID예요. App Store Connect에서 복사해요.');
+      throw new BadRequestException('Issuer ID의 형식이 맞지 않아요. App Store Connect에서 복사해 주세요.');
     if (!KEY_ID.test(key))
-      throw new BadRequestException('열쇠 ID는 대문자와 숫자예요. App Store Connect에서 복사해요.');
+      throw new BadRequestException('키 ID의 형식이 맞지 않아요. App Store Connect에서 복사해 주세요.');
     try {
       await this.appStore.connect({ issuer, key, secret });
     } catch (error) {
@@ -259,7 +260,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const { org, token } = this.managed<HostKey>(form, 'host');
     if (!ORG.test(org))
       throw new BadRequestException(
-        '조직은 주소에 나오는 짧은 이름이에요. Fly.io 대시보드의 주소에서 복사해요.',
+        'Fly.io 조직 이름의 형식이 맞지 않아요. 대시보드의 주소에서 fly.io/dashboard/ 뒤에 있는 이름을 복사해 주세요.',
       );
     this.isMoving(org);
     try {
@@ -282,11 +283,12 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const { apps, problem, locked } = found;
     if (locked) throw new ForbiddenException(locked);
     const setting = this.releaseRepository.setting();
-    if (!setting?.key || problem) throw new ConflictException(problem ?? '열쇠부터 이어야 해요.');
+    if (!setting?.key || problem)
+      throw new ConflictException(problem ?? 'App Store Connect 키를 먼저 연결해 주세요.');
     const app = apps.find(({ id }) => id === wanted.app);
-    if (!app) throw new ConflictException('이은 열쇠로 배포할 수 없는 앱이에요.');
+    if (!app) throw new ConflictException('연결한 App Store Connect 키로 배포할 수 없는 앱이에요.');
     if (setting.app && app.id !== setting.app.id && this.releaseRepository.current('app'))
-      throw new ConflictException('하고 있는 배포가 끝난 뒤에 앱을 바꿔요.');
+      throw new ConflictException('진행 중인 배포가 끝난 뒤에 앱을 바꿔 주세요.');
     this.releaseRepository.addSetting(
       { ...setting, app, notes: wanted.notes, exempt: wanted.exempt },
       actor(),
@@ -300,7 +302,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const isMoving = this.releaseRepository.setting()?.host?.org !== org;
     if (isMoving && this.releaseRepository.server())
       throw new ConflictException(
-        '이미 나간 앱이 지금 조직의 서버를 불러서 조직을 바꿀 수 없어요. 토큰만 새로 이을 수 있어요.',
+        '앱이 지금 Fly.io 조직에 배포한 서버를 쓰고 있어서 조직을 바꿀 수 없어요. 토큰만 새로 연결할 수 있어요.',
       );
     return isMoving;
   }
@@ -389,8 +391,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
         if (await this.advance()) this.isCalled = true;
       }
     } catch (error) {
-      if (!this.closed.signal.aborted)
-        this.logger.error('배포를 이어 가지 못했어요.', (error as Error).stack);
+      if (!this.closed.signal.aborted) this.logger.error('배포를 계속하지 못했어요.', (error as Error).stack);
     }
     this.isWorking = false;
     if (!this.closed.signal.aborted) this.timer = setTimeout(() => this.wake(), WATCH_MILLISECONDS).unref();
@@ -452,11 +453,11 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const broken = before ? brokenCalls(before.api, api) : [];
     if (broken.length)
       throw new Error(
-        `이미 배포한 앱에서 깨지는 곳이 있어서 서버를 올리지 않았어요. 예전 요청도 받게 고친 뒤 다시 배포해요.\n${broken.join('\n')}`,
+        `새 서버를 쓰면 이미 배포한 앱에서 작동하지 않는 곳이 생겨서 서버를 배포하지 않았어요. 예전 버전의 앱도 작동하게 고친 뒤 다시 배포해 주세요.\n${broken.join('\n')}`,
       );
     const { plan, errors } = readServerPlan(written);
     if (written !== null && !plan)
-      throw new Error(`앱의 서버 구성이 틀려서 서버를 올리지 않았어요.\n${errors.join('\n')}`);
+      throw new Error(`앱의 서버 구성에 오류가 있어서 서버를 배포하지 않았어요.\n${errors.join('\n')}`);
     const hosting = plan ? hostingOf(plan) : FIRST_HOSTING;
     const url =
       before && !changed ? before.url : await this.appHost.serve({ ...host, commit, hosting }, signal);
@@ -519,7 +520,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     if (problem || Date.now() / 1000 - stagedAt < SETTLE_SECONDS) return false;
     const why = state
       ? (RETURNED[state] ?? RETURNED.DEVELOPER_REJECTED)
-      : 'App Store Connect에서 이 버전이 없어졌어요. 다시 제출하면 새로 만들어요.';
+      : 'App Store Connect에서 이 버전이 없어졌어요. 다시 제출하면 같은 버전을 새로 만들어서 제출해요.';
     this.releaseRepository.stage(id, state === 'INVALID_BINARY' ? 'uploading' : 'reviewing', why);
     return false;
   }
@@ -548,7 +549,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
         this.releaseRepository.stage(
           id,
           'uploading',
-          '올린 빌드가 App Store Connect에 나오지 않아요. Apple이 개발자 계정에 보낸 메일을 봐요.',
+          '업로드한 빌드가 App Store Connect에 나오지 않아요. Apple이 개발자 계정에 보낸 메일을 확인해 주세요.',
         );
       return answer === 'submitted';
     } catch (error) {
@@ -582,7 +583,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     since?: number;
   } {
     if (releasedAt) {
-      const text = lane === 'server' ? '서버에 배포했어요.' : `${version} 버전으로 App Store에 나갔어요.`;
+      const text = lane === 'server' ? '서버에 배포했어요.' : `${version} 버전으로 App Store에 출시됐어요.`;
       return { text, stuck: false };
     }
     if (problem) return { text: problem, stuck: true };
@@ -590,10 +591,12 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
       this.releaseRepository.look()?.versions.find((found) => found.version === version) ?? {};
     const away = this.mac.away(this.place.id);
     const text = {
-      serving: away ?? (lane === 'server' ? '새 서버를 띄워요.' : '앱을 내기 전에 새 서버를 띄워요.'),
-      uploading: away ?? '앱을 빌드해서 App Store Connect에 올려요.',
-      processing: away ?? 'Apple이 올린 빌드를 처리하기를 기다려요.',
-      reviewing: state && isFlying({ version, state }) ? labelOf(state) : '심사에 냈어요.',
+      serving:
+        away ??
+        (lane === 'server' ? '새 서버를 배포하고 있어요.' : '앱을 제출하기 전에 새 서버를 배포하고 있어요.'),
+      uploading: away ?? '앱을 빌드해서 App Store Connect에 업로드하고 있어요.',
+      processing: away ?? '업로드한 빌드를 Apple이 처리하고 있어요.',
+      reviewing: state && isFlying({ version, state }) ? labelOf(state) : '심사에 제출했어요.',
     }[stage];
     return { text, stuck: false, since: stagedAt };
   }
@@ -608,14 +611,16 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   private queueNote(): string | undefined {
     if (this.queueOf('app').length) return this.unset('app') ? undefined : this.appQueueNote();
     if (!this.queueOf('server').length) return undefined;
-    return this.unset('server') ?? this.mac.away(this.place.id) ?? '앞의 일을 마치면 바로 서버에 배포해요.';
+    return (
+      this.unset('server') ?? this.mac.away(this.place.id) ?? '진행 중인 배포가 끝나면 바로 서버에 배포해요.'
+    );
   }
 
   private appQueueNote(): string {
     const release = this.releaseRepository.current('app');
     if (release)
       return release.problem
-        ? `멈춘 ${release.version} 버전을 다시 제출할 때 함께 내요.`
+        ? `배포하지 못한 ${release.version} 버전을 다시 제출할 때 함께 제출해요.`
         : `${release.version} 버전의 심사가 끝나면 모아서 바로 제출해요.`;
     const away = this.mac.away(this.place.id);
     if (away) return away;
@@ -623,7 +628,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const flying = versions.find(isFlying);
     if (problem) return problem;
     return flying
-      ? `App Store Connect에서 직접 낸 ${flying.version} 버전의 심사가 끝나면 바로 제출해요.`
+      ? `App Store Connect에서 직접 제출한 ${flying.version} 버전의 심사가 끝나면 바로 제출해요.`
       : '곧 제출해요.';
   }
 
@@ -655,7 +660,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const team = this.teamService.find();
     if (!notManager(team, '다시 제출할')) return undefined;
     const isMine = this.releaseRepository.items(id).some(({ requestId }) => !this.locked(requestId, ''));
-    return isMine ? undefined : '함께 나가는 기능의 참여자와 관리자만 다시 제출할 수 있어요.';
+    return isMine ? undefined : '이 배포에 들어 있는 기능의 참여자와 관리자만 다시 배포할 수 있어요.';
   }
 }
 

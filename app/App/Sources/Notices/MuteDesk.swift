@@ -6,7 +6,7 @@ import PDDApi
 @Observable
 final class MuteDesk {
   static let title = "이 프로젝트 알림 끄기"
-  static let guide = "알림만 멈춰요. 결정할 일의 수에는 그대로 들어가요."
+  static let guide = "알림만 꺼져요. 이 프로젝트에서 결정할 일은 계속 개수에 포함돼요."
 
   let errand: Errand<Bool> = .init()
   @ObservationIgnored private let project: String

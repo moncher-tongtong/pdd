@@ -22,9 +22,11 @@ import type {
   WorkspaceProjectResponse,
 } from './interfaces/membership-response.interface.js';
 
-const ORGANIZATION_KEPT = '조직의 관리자예요. 조직 설정에서 먼저 바꿔요.';
-const CHIEF_KEPT = '조직의 CEO, CTO, CFO는 내보낼 수 없어요. 조직 설정에서 먼저 다른 사람에게 맡겨요.';
-const SELF_KEPT = '내 자리는 다른 관리자가 바꿔요.';
+const ORGANIZATION_KEPT =
+  '조직의 관리자라서 여기서 바꿀 수 없어요. 조직의 ‘모든 사람’에서 먼저 관리자 권한을 해제해 주세요.';
+const CHIEF_KEPT =
+  '조직의 CEO, CTO, CFO는 내보낼 수 없어요. 조직의 ‘모든 사람’에서 먼저 다른 사람에게 역할을 맡겨 주세요.';
+const SELF_KEPT = '내 권한은 다른 관리자만 바꿀 수 있어요.';
 
 /** 워크스페이스의 사람을 정해요. 사람과 프로젝트는 부른 사람이 있는 줄 알아도 되는 것만 보여 줘요. */
 @Injectable()
@@ -122,7 +124,7 @@ export class MembershipService {
   private existing(id: string): Workspace {
     const workspace = this.directoryRepository.workspace(id);
     if (!workspace?.members.some((member) => member.id === actor()))
-      throw new NotFoundException('없는 워크스페이스예요.');
+      throw new NotFoundException('워크스페이스를 찾을 수 없어요.');
     this.directoryService.assertOpen(workspace.organization);
     return workspace;
   }

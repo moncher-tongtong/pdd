@@ -16,6 +16,6 @@ it('열지 못하는 데이터가 있으면 첫 요청을 기다리지 않고 �
     { id: 'pdd', secret: 'secret', web: 'https://github.example', api: 'https://github.example' },
     { url: 'https://admin.pdd.example', operators: [] },
   );
-  await expect(prepared(settings)).rejects.toThrow('더 새로운 서버가 만든 파일');
+  await expect(prepared(settings)).rejects.toThrow('더 새로운 버전의 서버가 만든 파일');
   rmSync(data, { recursive: true });
 });

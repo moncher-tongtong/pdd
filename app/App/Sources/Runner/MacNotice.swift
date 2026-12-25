@@ -29,7 +29,7 @@ struct MacNotice: View {
         #if os(macOS)
         if isStopped(project) {
           Spacer(minLength: 0)
-          Button("까닭 보기") { window.open(SettingsSection.mac.id, on: .settings) }
+          Button("이유 보기") { window.open(SettingsSection.mac.id, on: .settings) }
         }
         #endif
       }
@@ -44,13 +44,13 @@ struct MacNotice: View {
     #if os(macOS)
     // 앱을 켜 둔 이 Mac이 꺼져 있다고 하지 않아요.
     if isMissing(project) {
-      return "이 Mac에 이은 폴더가 없어요"
+      return "이 Mac에 연결한 폴더가 없어요"
     }
     if isStopped(project) {
-      return "이 Mac에서 일을 이어 가지 못하고 있어요"
+      return "이 Mac에서 AI가 작업하지 못하고 있어요"
     }
     if isStarting(project) {
-      return "이 Mac을 잇고 있어요"
+      return "이 Mac을 연결하고 있어요"
     }
     #endif
     return project.problem
@@ -59,20 +59,20 @@ struct MacNotice: View {
   private func remedy(for project: Components.Schemas.ProjectDto) -> String? {
     guard let mac = project.myMac?.value1 else {
       return project.mac == nil
-        ? "프로젝트의 관리자가 설정에서 Mac을 이으면 AI가 일해요."
-        : "Mac의 Nod에서 이 프로젝트의 설정을 열어 내 Mac을 이으면, 내가 시킨 일을 AI가 해요."
+        ? "프로젝트의 관리자가 설정에서 Mac을 연결하면 AI가 작업해요."
+        : "Mac의 Nod에서 이 프로젝트의 설정을 열어 내 Mac을 연결하면 내가 요청한 작업을 AI가 해요."
     }
     #if os(macOS)
     if isMissing(project) {
       return runner.leads(project)
-        ? "프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 이어서 일해요."
-        : "설정에서 폴더를 다시 고르면 AI가 이어서 일해요."
+        ? "프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 작업을 계속해요."
+        : "설정에서 폴더를 다시 고르면 AI가 작업을 계속해요."
     }
     if runner.serves(project) {
       return nil
     }
     #endif
-    return mac.online ? nil : "그 Mac에서 Nod를 켜면 AI가 이어서 일해요."
+    return mac.online ? nil : "그 Mac에서 Nod를 켜면 AI가 작업을 계속해요."
   }
 
   #if os(macOS)

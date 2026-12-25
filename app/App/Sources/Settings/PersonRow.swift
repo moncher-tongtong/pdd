@@ -36,7 +36,7 @@ struct PersonRow<Person: ListedPerson, Details: View, Removal: View>: View {
                 Text("나").foregroundStyle(.secondary)
               }
               if isGuest {
-                Text("손님").foregroundStyle(.secondary)
+                Text("게스트").foregroundStyle(.secondary)
               }
             }
             if let login = person.login {
@@ -58,14 +58,14 @@ struct PersonRow<Person: ListedPerson, Details: View, Removal: View>: View {
           details.frame(maxWidth: .infinity, alignment: .leading)
           if let until = person.invitedUntil {
             let day = Text(Date(timeIntervalSince1970: until), format: .dateTime.month().day())
-            Text("초대함 · \(day)까지")
+            Text("초대함 · \(day)까지 유효")
               .font(.callout)
               .foregroundStyle(.secondary)
           }
         }
         Group {
           if person.suspended == true {
-            Text("서비스 운영자가 이용을 멈춰서 로그인하지 못해요.")
+            Text("서비스 운영자가 이용을 정지해서 로그인하지 못해요.")
           }
           if !isLocked, !isMe, !person.opened, let blocked = person.blocked {
             Text(blocked)

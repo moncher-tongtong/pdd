@@ -7,7 +7,7 @@ struct WorkRows: View {
 
   var body: some View {
     if let works = window.works.value, !works.isEmpty {
-      SidebarHeading(title: "지금 하는 일")
+      SidebarHeading(title: "진행 중인 작업")
       ForEach(works, id: \.self) { work in
         Button { window.open(work) } label: {
           VStack(alignment: .leading, spacing: 2) {

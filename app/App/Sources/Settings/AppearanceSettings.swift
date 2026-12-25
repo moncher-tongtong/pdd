@@ -6,8 +6,8 @@ struct AppearanceSettings: View {
 
   var body: some View {
     SettingsCard {
-      SettingsRow(title: "화면 밝기", guide: "이 \(Device.name)에서 여는 모든 창에 적용해요.") {
-        Picker("화면 밝기", selection: $appearance) {
+      SettingsRow(title: "화면 모드", guide: "이 \(Device.name)에서 여는 모든 창에 적용해요.") {
+        Picker("화면 모드", selection: $appearance) {
           ForEach(Appearance.allCases, id: \.self) { Text($0.label) }
         }
         .menuLine()

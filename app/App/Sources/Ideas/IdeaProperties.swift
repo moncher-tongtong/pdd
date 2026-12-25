@@ -25,9 +25,9 @@ struct IdeaProperties: View {
           ) {
             Avatar(name: idea.author)
           }
-          PropertyDate(title: "올린 때", date: Date(timeIntervalSince1970: idea.createdAt))
+          PropertyDate(title: "올린 날", date: Date(timeIntervalSince1970: idea.createdAt))
           if let place = idea.place?.value1 {
-            PropertyLine(title: "붙은 자리", value: place.label) {
+            PropertyLine(title: "기능 맵 위치", value: place.label) {
               window.open(place.kind.value1.key(of: place.id), on: .map)
             } icon: {
               Image(systemName: Page.map.symbol).accessibilityHidden(true)

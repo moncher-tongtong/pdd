@@ -25,7 +25,7 @@ struct NoticeSettings: View {
         Toggle("\(Device.name) 알림", isOn: isOn).toggleStyle(.switch).labelsHidden()
       }
       if notifier.isWanted, notifier.permission == .asking {
-        SettingsRow(title: "허락을 기다리고 있어요", guide: SystemNotices.askingGuide) {
+        SettingsRow(title: "알림을 허용해 주세요", guide: SystemNotices.askingGuide) {
           ProgressView().controlSize(.small)
         }
       }

@@ -24,7 +24,7 @@ struct DirectoryRows: View {
       }
       EntryRow(title: "조직 만들기", symbol: "building.2") { sheet = .newOrganization }
         .padding(.top, 14)
-      EntryRow(title: "초대 코드 넣기", symbol: "ticket") { sheet = .inviteCode }
+      EntryRow(title: "초대 코드 입력", symbol: "ticket") { sheet = .inviteCode }
       if let me = session.me {
         EntryRow(
           title: "\(me.name) 계정에서 로그아웃",

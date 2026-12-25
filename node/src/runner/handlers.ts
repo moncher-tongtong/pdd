@@ -54,12 +54,14 @@ export class LinkedApp {
     try {
       await inOrder(join(this.copies, request), async () => {
         if (await this.workspace.isAhead(request, removedAt))
-          throw new Error('서버가 모르는 것이 있어서 그대로 둬요.');
+          throw new Error('서버에 없는 변경이 있어서 지우지 않았어요.');
         await this.workspace.discard(request);
       });
       this.dropped.delete(request);
     } catch (error) {
-      console.error(`사본을 지우지 못했어요: ${join(this.copies, request)}\n${(error as Error).message}`);
+      console.error(
+        `작업용 복사본을 지우지 못했어요: ${join(this.copies, request)}\n${(error as Error).message}`,
+      );
     }
   }
 }

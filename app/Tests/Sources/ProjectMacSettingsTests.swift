@@ -16,7 +16,7 @@ struct ProjectMacSettingsTests {
       project.linkable = linkable
       let settings = ProjectMacSettings(project: project).appEnvironment(defaults, session: session)
       let window = try await ViewWindow(settings)
-      #expect(try await window.spoken().contains("이 Mac에 잇기") == linkable)
+      #expect(try await window.spoken().contains("이 Mac 연결하기") == linkable)
       window.window.close()
     }
   }
@@ -39,7 +39,7 @@ struct ProjectMacSettingsTests {
       let settings = ProjectMacSettings(project: project).appEnvironment(defaults, session: session)
       let window = try await ViewWindow(settings)
       #expect(try await window.written().contains("내 Mac") == shows)
-      #expect(try await window.spoken().contains("이 Mac에 잇기") == shows)
+      #expect(try await window.spoken().contains("이 Mac 연결하기") == shows)
       window.window.close()
     }
   }

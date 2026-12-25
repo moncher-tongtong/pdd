@@ -64,7 +64,7 @@ struct TeamSettingsTests {
         MemberRow(person: person, team: locked, desk: TeamDesk(project), session: session)
           .frame(width: 640)
       )
-      let isTold = try await window.written().contains("서비스 운영자가 이용을 멈춰서 로그인하지 못해요.")
+      let isTold = try await window.written().contains("서비스 운영자가 이용을 정지해서 로그인하지 못해요.")
       #expect(isTold == (suspended == true))
       window.window.close()
     }

@@ -25,7 +25,7 @@ struct RequestsScreen: View {
       ContentUnavailableView {
         Text("PRD를 찾을 수 없어요")
       } description: {
-        Text("지워졌거나 아직 받아 오지 못했어요.")
+        Text("지워졌거나 아직 불러오지 못했어요.")
       }
       .navigationTitle(Page.requests.title)
     } else if !requests.isEmpty {
@@ -34,7 +34,7 @@ struct RequestsScreen: View {
       } row: { request in
         RequestRow(request: request)
       } actions: { request in
-        Button("AI와 이야기하기", systemImage: "bubble.left.and.text.bubble.right") {
+        Button("AI와 대화하기", systemImage: "bubble.left.and.text.bubble.right") {
           window.openChat(of: request.id)
         }
       }

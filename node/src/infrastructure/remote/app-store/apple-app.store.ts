@@ -21,15 +21,16 @@ const APPLE = 'https://api.appstoreconnect.apple.com';
 const KEY = 'AuthKey.p8';
 const KEY_IDS = 'key.json';
 
-const NO_KEY = '이은 Mac에 App Store Connect 열쇠가 없어요. 설정의 배포에서 열쇠를 다시 이어요.';
+const NO_KEY = '연결한 Mac에 App Store Connect 키가 없어요. 설정의 배포에서 키를 다시 연결해 주세요.';
 
 const OLD_APP =
-  '앱의 뼈대가 예전 것이라 배포할 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 제출해요.';
+  '앱의 템플릿이 예전 버전이라 배포할 수 없어요. PDD 저장소의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 제출해 주세요.';
 
-const NO_SERVER = '앱이 부를 서버가 없어요. 설정의 배포에서 앱의 서버를 올릴 Fly.io를 이은 뒤 다시 제출해요.';
+const NO_SERVER =
+  '앱이 쓸 서버가 없어요. 설정의 배포에서 앱의 서버를 배포할 Fly.io를 연결한 뒤 다시 제출해 주세요.';
 
 const OUTDATED =
-  '이 버전보다 나중에 합친 것을 이미 App Store Connect에 올려서, 앱이 예전으로 돌아가지 않게 멈췄어요. 새로 합친 기능을 배포하면 함께 내요.';
+  '이 버전보다 나중에 합친 코드를 이미 App Store Connect에 업로드했어요. 앱이 예전 버전으로 돌아가지 않게 이번에는 업로드하지 않았어요. 새로 합친 기능을 배포하면 함께 제출돼요.';
 
 /** 그 앱으로 마지막에 올린 커밋이에요. */
 const outRef = (app: string): string => `refs/nod/uploaded/${app}`;
@@ -122,7 +123,7 @@ export class AppleAppStore extends AppStore {
     writeFileSync(join(this.copy, OPTIONS), exportOptions(team));
     const send = ['-archivePath', ARCHIVE, '-exportOptionsPlist', OPTIONS, '-exportPath', '.build/release'];
     await step(
-      '빌드한 앱을 App Store Connect에 올리지 못했어요.',
+      '빌드한 앱을 App Store Connect에 업로드하지 못했어요.',
       ['xcodebuild', '-exportArchive', ...send, ...signing],
       this.copy,
       signal,
@@ -140,7 +141,7 @@ export class AppleAppStore extends AppStore {
     if (found && !EDITABLE.includes(found.attributes.appVersionState)) {
       const { id } = await connect.one(`/v1/appStoreVersions/${found.id}/build`);
       if (id === uploaded.id) return 'submitted';
-      throw new Error(`App Store Connect에서 ${version} 버전을 다른 빌드로 이미 심사에 냈어요.`);
+      throw new Error(`App Store Connect에서 ${version} 버전을 다른 빌드로 이미 심사에 제출했어요.`);
     }
     signal.throwIfAborted();
     if (exempt && uploaded.attributes.usesNonExemptEncryption === null)
@@ -182,7 +183,7 @@ export class AppleAppStore extends AppStore {
       relationships?.appStoreVersion?.data?.id === version;
     if (!left.every(isOurs))
       throw new Error(
-        'App Store Connect에 아직 내지 않은 다른 심사 항목이 있어요. 함께 내지 않게 멈췄으니, 그것을 내거나 빼고 다시 제출해요.',
+        'App Store Connect에 아직 제출하지 않은 다른 심사 항목이 있어요. 함께 제출될 수 있어서 이 버전을 제출하지 않았어요. 그 항목을 먼저 제출하거나 지운 뒤 다시 제출해 주세요.',
       );
     if (!left.length)
       await connect.create(
@@ -220,7 +221,7 @@ export class AppleAppStore extends AppStore {
       'filter[identifier]': bundle,
     });
     const own = found.find(({ attributes: { identifier } }) => identifier === bundle);
-    if (!own) throw new Error(`이은 열쇠로는 앱의 번들 ID를 볼 수 없어요: ${bundle}`);
+    if (!own) throw new Error(`연결한 키로는 앱의 번들 ID를 볼 수 없어요: ${bundle}`);
     return own.attributes.seedId;
   }
 

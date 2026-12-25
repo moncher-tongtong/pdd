@@ -33,11 +33,11 @@ import type {
   WorkspaceResponse,
 } from './interfaces/directory-response.interface.js';
 
-const NOWHERE = '없는 프로젝트예요.';
-const LOCKED = '관리자만 프로젝트를 바꿀 수 있어요.';
-const ARCHIVED = '보관한 프로젝트예요. 관리자가 되살리면 다시 쓸 수 있어요.';
+const NOWHERE = '프로젝트를 찾을 수 없어요.';
+const LOCKED = '관리자만 프로젝트 설정을 바꿀 수 있어요.';
+const ARCHIVED = '보관한 프로젝트예요. 관리자가 복원하면 다시 쓸 수 있어요.';
 /** 까닭은 운영자끼리만 봐요. */
-const SUSPENDED = '이용이 멈춘 조직이에요. 서비스 운영자에게 문의해요.';
+const SUSPENDED = '이용이 정지된 조직이에요. 서비스 운영자에게 문의해 주세요.';
 
 /** 서버가 어떤 프로젝트를 맡고, 누가 어디에 들어가는지 정해요. */
 @Injectable()
@@ -124,7 +124,7 @@ export class DirectoryService {
   /** 이 사람이 관리하는 조직이에요. 있는 줄 몰라야 하는 조직은 없는 조직과 똑같이 답해요. */
   managedOrganization(id: string, person: string): Organization {
     const organization = this.directoryRepository.organizationsOf(person).find((item) => item.id === id);
-    if (!organization) throw new NotFoundException('없는 조직이에요.');
+    if (!organization) throw new NotFoundException('조직을 찾을 수 없어요.');
     this.assertOpen(id);
     if (!organization.managers.includes(person))
       throw new ForbiddenException('조직의 관리자만 할 수 있어요.');
@@ -152,7 +152,7 @@ export class DirectoryService {
       this.directoryRepository.projectsOf(person).some((project) => project.workspace === workspace);
     return known && isInside && this.directoryRepository.isSuspended(known.organization)
       ? new ForbiddenException(SUSPENDED)
-      : new NotFoundException('없는 워크스페이스예요.');
+      : new NotFoundException('워크스페이스를 찾을 수 없어요.');
   }
 
   /** 지금 열 수 있는 프로젝트의 자리예요. 보관했거나 조직이 멈춘 프로젝트는 띄우지도 일을 시키지도 않아서 없어요. */
@@ -204,7 +204,9 @@ export class DirectoryService {
     const known = this.existing(id, person);
     // 부른 사람이 모르는 곳이 정말 있는지는 알 수 없게, 없는 곳과 똑같이 답해요.
     if (!this.destinations(known, person).some((destination) => destination.id === workspace))
-      throw new ForbiddenException('두 곳을 모두 관리하는 사람만 다른 워크스페이스로 옮길 수 있어요.');
+      throw new ForbiddenException(
+        '지금 워크스페이스와 옮길 워크스페이스를 모두 관리하는 사람만 프로젝트를 옮길 수 있어요.',
+      );
     this.directoryRepository.keepProject({ ...known.project, workspace });
     return this.one(id, person);
   }
@@ -270,11 +272,11 @@ export class DirectoryService {
   create(workspace: string, name: string, { person, id }: Runner): ProjectResponse {
     const place = this.directoryRepository.workspace(workspace);
     if (!place?.members.some((member) => member.id === person))
-      throw new NotFoundException('없는 워크스페이스예요.');
+      throw new NotFoundException('워크스페이스를 찾을 수 없어요.');
     this.assertOpen(place.organization);
     if (this.known(workspace, person).some(({ project }) => project.name === name))
       throw new ConflictException(
-        '같은 이름의 프로젝트가 이미 있어요. 다른 이름을 적거나 그 프로젝트에 이어요.',
+        '같은 이름의 프로젝트가 이미 있어요. 다른 이름을 입력하거나 그 프로젝트의 설정에서 이 Mac을 연결해 주세요.',
       );
     const project = { id: newId(), workspace, name, private: true, runner: { person, id } };
     this.directoryRepository.atomically(() => {
@@ -288,7 +290,8 @@ export class DirectoryService {
   /** 이 사람이 Mac을 잇거나 끊을 수 있는 프로젝트예요. */
   linkable(id: string, person: string): Project {
     const { project, standing } = this.existing(id, person);
-    if (!links(standing)) throw new ForbiddenException('프로젝트의 관리자만 Mac을 잇거나 끊을 수 있어요.');
+    if (!links(standing))
+      throw new ForbiddenException('프로젝트의 관리자만 Mac을 연결하거나 연결을 끊을 수 있어요.');
     return project;
   }
 
@@ -297,7 +300,7 @@ export class DirectoryService {
     const refusal = this.refusal(id, person);
     if (refusal) throw refusal;
     if (!this.directoryRepository.project(id)!.repository)
-      throw new ConflictException('앱의 저장소가 GitHub에 있어야 사람마다 자기 Mac에서 일할 수 있어요.');
+      throw new ConflictException('앱의 저장소가 GitHub에 있어야 사람마다 자기 Mac을 연결할 수 있어요.');
   }
 
   /** 프로젝트의 Mac이 알려 준 앱의 GitHub 저장소를 적고, 바뀌었는지 돌려줘요. 다른 Mac이 알린 것은 적지 않아요. */

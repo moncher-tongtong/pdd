@@ -12,13 +12,13 @@ struct LifecycleSettings: View {
   var body: some View {
     Group {
       if !project.destinations.isEmpty {
-        card(title: "다른 워크스페이스로 옮기기", guide: "사람과 규칙, 하던 일을 그대로 가지고 가요.", deed: .move) {
+        card(title: "다른 워크스페이스로 옮기기", guide: "사람과 규칙, 진행 중인 작업을 그대로 옮겨요.", deed: .move) {
           SavingMark(isSaving: lifecycle.errand.running == .move)
           destinations
         }
       }
       if project.archivable {
-        card(title: "프로젝트 보관하기", guide: "다 쓴 프로젝트를 치워 두고, 다시 쓸 때 되살려요.", deed: .archive) {
+        card(title: "프로젝트 보관하기", guide: "다 쓴 프로젝트를 목록에서 숨겨 두고 다시 쓸 때 복원해요.", deed: .archive) {
           Button { isArchiving = true } label: {
             BusyLabel(title: "보관하기…", isBusy: lifecycle.errand.running == .archive)
           }
@@ -35,7 +35,7 @@ struct LifecycleSettings: View {
       Button("옮기기") { Task { await lifecycle.move(to: destination.id) } }
     } message: { destination in
       Text(
-        "옮길 곳: \(destination.title)\n프로젝트에 있는 사람은 그대로예요. 옮긴 워크스페이스의 구성원이 아니면 손님이 돼요."
+        "옮길 곳: \(destination.title)\n프로젝트에 있는 사람은 그대로예요. 그중 옮길 워크스페이스의 구성원이 아닌 사람은 게스트가 돼요."
       )
     }
     .archiveDialog(for: project.name, isPresented: $isArchiving) {

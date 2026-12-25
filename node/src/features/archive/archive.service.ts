@@ -18,7 +18,7 @@ export class ArchiveService {
   async archive(id: string, person: string): Promise<void> {
     const { standing } = this.directoryService.managed(id, person);
     await this.runningProjects.askWhenIdle(id, (app) => {
-      assertIdle(this.worksIn(app, id), '보관해요.', standing.project !== undefined);
+      assertIdle(this.worksIn(app, id), '보관해 주세요.', standing.project !== undefined);
       // 여기서 바로 적어야, 일이 없는 것을 본 뒤에 새로 시작하는 일이 없어요.
       this.directoryService.archive(id, person);
     });
@@ -30,7 +30,10 @@ export class ArchiveService {
     try {
       return app.get(WorkService).list();
     } catch (error) {
-      this.logger.error(`보관할 프로젝트의 일을 읽지 못했어요: ${project}`, (error as Error).stack);
+      this.logger.error(
+        `보관할 프로젝트의 진행 중인 작업을 읽지 못했어요: ${project}`,
+        (error as Error).stack,
+      );
       return [];
     }
   }

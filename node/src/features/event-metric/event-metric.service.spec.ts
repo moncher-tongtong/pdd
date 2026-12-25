@@ -38,7 +38,7 @@ describe('이벤트 지표', () => {
   it('원격을 잇지 않았거나 실패하면 지표 없이 까닭을 적어요', async () => {
     expect(await service(async () => undefined).read()).toEqual({
       events: [{ key: 'item_bought', metrics: [] }],
-      notes: ['지표를 읽을 원격을 잇지 않았어요'],
+      notes: ['지표를 읽을 서비스를 연결하지 않았어요'],
     });
     const failed = await service(async () => {
       throw new Error('503');

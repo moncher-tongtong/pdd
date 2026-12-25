@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-export const MISSING = 'Codex를 켜지 못했어요. ChatGPT 앱이나 codex 명령이 깔려 있는지 봐요.';
+export const MISSING = 'Codex를 실행하지 못했어요. ChatGPT 앱이나 codex 명령이 설치돼 있는지 확인해 주세요.';
 
 export const UNFINISHED = 'Codex가 답을 마치지 못했어요.';
 

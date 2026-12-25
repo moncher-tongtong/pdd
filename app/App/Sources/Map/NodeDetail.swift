@@ -25,7 +25,7 @@ struct NodeDetail: View {
         .first(where: { MapPlaceKind.product.key(of: $0.id) == key })
     {
       DetailHead(kicker: Level.product.label, title: product.label)
-      DetailSection(title: "푸는 문제") { Text(product.problem).lineSpacing(3) }
+      DetailSection(title: "해결하는 문제") { Text(product.problem).lineSpacing(3) }
       FlagChips(flags: product.flags)
       PlacePlans(place: project.map.place(.product, product.id), window: window, project: project)
     }

@@ -47,8 +47,8 @@ final class MacNoticeTests {
   func `프로젝트가 하나여도 그 프로젝트의 화면마다 Mac이 꺼졌거나 없다고 알려요`() async throws {
     let away = Components.Schemas.ProjectDto.fixture(mac: .fixture(online: false))
     for page in [Page.decisions, .ideas, .requests, .features, .map] {
-      #expect(try await texts(on: page, of: [away]).contains("작업실 Mac · 꺼져 있어요"), "\(page)")
-      #expect(try await texts(on: page, of: [.fixture(mac: nil)]).contains("이은 Mac이 없어요"))
+      #expect(try await texts(on: page, of: [away]).contains("작업실 Mac · Nod가 꺼져 있어요"), "\(page)")
+      #expect(try await texts(on: page, of: [.fixture(mac: nil)]).contains("연결한 Mac이 없어요"))
       #expect(try await !texts(on: page, of: [.fixture()]).contains { $0.contains("작업실 Mac") })
     }
   }
@@ -57,7 +57,7 @@ final class MacNoticeTests {
   func `사람마다 자기 Mac에서 일하면 프로젝트의 Mac이 아니라 내 Mac을 두고 알려요`() async throws {
     let theirs = Components.Schemas.ProjectMacDto.fixture(mine: false, online: false)
     let unlinked = Components.Schemas.ProjectDto.fixture(mac: theirs, individual: true)
-    #expect(try await texts(on: .ideas, of: [unlinked]).contains("내 Mac을 잇지 않았어요"))
+    #expect(try await texts(on: .ideas, of: [unlinked]).contains("내 Mac을 연결하지 않았어요"))
     let own = Components.Schemas.ProjectDto.fixture(
       mac: theirs,
       individual: true,
@@ -71,7 +71,7 @@ final class MacNoticeTests {
     let away = Components.Schemas.ProjectDto.fixture(mac: .fixture(online: false))
     let cafe = Components.Schemas.ProjectDto.fixture(id: "cafe", name: "Cafe")
     let texts = try await texts(on: .ideas, of: [away, cafe])
-    #expect(texts.contains("Shop · 작업실 Mac · 꺼져 있어요"))
+    #expect(texts.contains("Shop · 작업실 Mac · Nod가 꺼져 있어요"))
   }
 
   @Test
@@ -85,15 +85,15 @@ final class MacNoticeTests {
       break
     }
     let texts = try await texts(on: .ideas, of: [own], runner: runner)
-    #expect(texts.contains("이 Mac에서 일을 이어 가지 못하고 있어요"))
+    #expect(texts.contains("이 Mac에서 AI가 작업하지 못하고 있어요"))
     #expect(!texts.contains { $0.contains("꺼져 있어요") })
   }
 
   @Test
   func `서버가 이 Mac에 맡겼는데 이은 폴더가 없으면 꺼져 있다고 하지 않고 폴더를 다시 고르라고 해요`() async throws {
     let texts = try await texts(on: .ideas, of: [own()])
-    #expect(texts.contains("이 Mac에 이은 폴더가 없어요"))
-    #expect(texts.contains("프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 이어서 일해요."))
+    #expect(texts.contains("이 Mac에 연결한 폴더가 없어요"))
+    #expect(texts.contains("프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 작업을 계속해요."))
     #expect(!texts.contains { $0.contains("꺼져 있어요") })
   }
 

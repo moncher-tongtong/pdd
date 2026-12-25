@@ -16,7 +16,7 @@ struct DecisionProperties: View {
           PropertyLine(title: "종류", value: decision.topic) {
             Image(systemName: decision.kind.symbol).accessibilityHidden(true)
           }
-          PropertyDate(title: "올라온 때", date: decision.createdAt)
+          PropertyDate(title: "요청한 날", date: decision.createdAt)
           if let place = decision.prd?.place?.value1 {
             PropertyLine(title: "제품", value: place.label) {
               Image(systemName: Page.features.symbol).accessibilityHidden(true)
@@ -30,7 +30,7 @@ struct DecisionProperties: View {
             }
           }
           if let section = decision.kind.section {
-            PropertyLine(title: "만든 것", value: "\(section.label) 보기") {
+            PropertyLine(title: "구현", value: "\(section.label) 보기") {
               window.openRequest(decision.requestId, showing: section, in: decision.id.project)
             } icon: {
               Image(systemName: section.symbol).accessibilityHidden(true)

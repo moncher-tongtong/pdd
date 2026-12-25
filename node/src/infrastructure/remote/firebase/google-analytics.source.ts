@@ -9,8 +9,8 @@ const REPORT_DAYS = 7;
 
 /** 이벤트마다 물을 GA4 지표와 맵 화면에 보일 이름이에요. */
 const REPORT_METRICS = [
-  { name: 'eventCount', label: `${REPORT_DAYS}일 횟수` },
-  { name: 'totalUsers', label: `${REPORT_DAYS}일 사용자` },
+  { name: 'eventCount', label: `최근 ${REPORT_DAYS}일 횟수` },
+  { name: 'totalUsers', label: `최근 ${REPORT_DAYS}일 사용자` },
 ] as const;
 
 /** `runReport`의 답에서 지표를 읽는 데 쓰는 칸만 적었어요. 행마다 이벤트 이름과 물은 차례대로의 지표 값이에요. */

@@ -7,7 +7,7 @@ struct WorkspaceNameSettings: View {
   let desk: WorkspaceDesk
 
   var body: some View {
-    Text("워크스페이스는 여러 프로젝트를 함께 쓰는 사람들의 자리예요. 이름은 손님에게도 보여요.")
+    Text("워크스페이스는 프로젝트와 사람을 함께 관리하는 곳이에요. 이름은 게스트에게도 보여요.")
       .foregroundStyle(.secondary)
     SettingsCard {
       SavedNameRow(

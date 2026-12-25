@@ -3,7 +3,7 @@ import SwiftUI
 
 typealias ReleaseSetting = Components.Schemas.ReleaseSettingDto
 
-/// App Store Connect와 앱의 서버를 올릴 Fly.io를 잇고, 어느 앱으로 무엇을 적어 배포할지 정해요.
+/// App Store Connect와 앱의 서버를 배포할 Fly.io를 잇고, 어느 앱으로 무엇을 적어 배포할지 정해요.
 struct ReleaseSettings: View {
   let project: ProjectDesk
   @State private var feed: Feed<ReleaseSetting>
@@ -26,16 +26,16 @@ struct ReleaseSettings: View {
         }
         SettingsCard {
           SettingsRow(
-            title: "App Store Connect 열쇠",
-            guide: setting.key ?? "앱을 올려서 심사에 내고 상태를 읽어요.",
+            title: "App Store Connect 키",
+            guide: setting.key ?? "앱을 업로드해서 심사에 제출하고 심사 상태를 확인해요.",
           ) {
-            Button(setting.key == nil ? "잇기" : "바꾸기") { isConnecting = true }
+            Button(setting.key == nil ? "연결하기" : "바꾸기") { isConnecting = true }
           }
           SettingsRow(
-            title: "앱의 서버를 올릴 Fly.io",
-            guide: setting.server ?? setting.org ?? "앱이 부르는 서버를 앱보다 먼저 배포해요.",
+            title: "앱의 서버를 배포할 Fly.io",
+            guide: setting.server ?? setting.org ?? "앱이 쓰는 서버를 앱보다 먼저 배포해요.",
           ) {
-            Button(setting.org == nil ? "잇기" : "바꾸기") { isHosting = true }
+            Button(setting.org == nil ? "연결하기" : "바꾸기") { isHosting = true }
           }
         }
         .disabled(setting.locked != nil)

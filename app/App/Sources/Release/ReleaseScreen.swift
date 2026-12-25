@@ -40,7 +40,7 @@ struct ReleaseScreen: View {
       }
     }
     if release.current != nil || release.server != nil {
-      ReleaseSection(title: "하고 있는 배포") {
+      ReleaseSection(title: "진행 중인 배포") {
         if let current = release.current?.value1 {
           CurrentRelease(release: current, retryTitle: "다시 제출", project: project)
           features(current.features)
@@ -54,7 +54,7 @@ struct ReleaseScreen: View {
     queue(of: release)
     let ready = ready
     if !ready.isEmpty {
-      ReleaseSection(title: "아직 배포하지 않은 기능", note: "먼저 합친 기능은 누르지 않아도 함께 나가요.") {
+      ReleaseSection(title: "아직 배포하지 않은 기능", note: "하나를 배포하면 main에 그보다 먼저 합친 기능도 함께 배포돼요.") {
         ForEach(ready) { request in
           ReleaseRow(
             label: request.label,
@@ -104,8 +104,8 @@ struct ReleaseScreen: View {
     ForEach(features, id: \.requestId) { feature in
       ReleaseLine(label: feature.label) { open(feature.requestId) } tail: {
         if feature.carried {
-          Text("함께 나가요").font(.callout).foregroundStyle(.secondary)
-            .help("배포를 누르지 않았지만 먼저 합쳐 둬서 같은 버전에 들어 있어요")
+          Text("함께 배포").font(.callout).foregroundStyle(.secondary)
+            .help("배포를 누르지 않았지만 main에 먼저 합쳐서 이 배포에 포함됐어요")
         }
       }
     }

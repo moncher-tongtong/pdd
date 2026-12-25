@@ -8,7 +8,7 @@ struct FigmaChip: View {
   var body: some View {
     HStack(spacing: 4) {
       Button { isWriting = true } label: {
-        Chip(text: address.isBlank ? "Figma 붙이기" : address, symbol: "link")
+        Chip(text: address.isBlank ? "Figma 주소 추가하기" : address, symbol: "link")
           .truncationMode(.middle)
           .frame(maxWidth: 260, alignment: .leading)
           .fixedSize()
@@ -24,7 +24,7 @@ struct FigmaChip: View {
           .textFieldStyle(.plain)
           .fieldBox()
           .onSubmit { isWriting = false }
-          Text("화면이 있으면 참고할 디자인을 붙여요.")
+          Text("참고할 디자인이 있으면 Figma 주소를 추가해 주세요.")
             .font(.callout)
             .foregroundStyle(.secondary)
         }
@@ -33,7 +33,7 @@ struct FigmaChip: View {
         .presentationCompactAdaptation(.popover)
       }
       if !address.isBlank {
-        DetachButton(title: "Figma 떼기") { address = "" }
+        DetachButton(title: "Figma 주소 지우기") { address = "" }
       }
     }
   }

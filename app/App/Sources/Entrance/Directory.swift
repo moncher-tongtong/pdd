@@ -54,7 +54,7 @@ extension Components.Schemas.WorkspaceDto {
 extension Components.Schemas.ProjectDto {
   /// 내가 시킨 일을 하는 Mac의 이름과 그 Mac이 지금 어떤지예요.
   var macStatus: String {
-    myMac?.value1.status ?? (mac == nil ? "이은 Mac이 없어요" : "내 Mac을 잇지 않았어요")
+    myMac?.value1.status ?? (mac == nil ? "연결한 Mac이 없어요" : "내 Mac을 연결하지 않았어요")
   }
 
   /// 내가 시킨 일을 할 Mac이 없거나 꺼져 있거나, 켜져 있어도 일을 하거나 맵을 보내지 못하는 까닭이에요.
@@ -67,6 +67,6 @@ extension Components.Schemas.ProjectDto {
 extension Components.Schemas.ProjectMacDto {
   /// Mac의 이름과 그 Mac이 지금 어떤지예요.
   var status: String {
-    "\(name) · \(online ? problem ?? "켜져 있어요" : "꺼져 있어요")"
+    "\(name) · \(online ? problem ?? "Nod가 켜져 있어요" : "Nod가 꺼져 있어요")"
   }
 }

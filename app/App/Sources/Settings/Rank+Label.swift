@@ -5,7 +5,7 @@ extension Components.Schemas.Rank {
     switch self {
     case .manager: "관리자"
     case .member: "구성원"
-    case .guest: "손님"
+    case .guest: "게스트"
     }
   }
 }

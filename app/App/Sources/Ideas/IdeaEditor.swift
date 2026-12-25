@@ -14,8 +14,8 @@ struct IdeaEditor: View {
 
   var body: some View {
     let isBusy = desk.errand.running?.action == .edit
-    SheetForm(width: 750, narrowTitle: "아이디어 고치기", isDivided: true) {
-      Text("저장하면 AI가 다시 정리해요. 의견과 참여자는 그대로예요.")
+    SheetForm(width: 750, narrowTitle: "아이디어 수정하기", isDivided: true) {
+      Text("저장하면 AI가 다시 요약해요. 의견과 참여자는 그대로예요.")
         .font(.callout)
         .foregroundStyle(.secondary)
       DraftFields(draft: draft, kind: .idea).disabled(isBusy)

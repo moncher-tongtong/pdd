@@ -16,8 +16,9 @@ struct InviteCodeForm: View {
   var body: some View {
     SheetForm(width: 380, padding: 24) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("초대 코드 넣기").font(.title2.weight(.semibold))
-        Text("초대한 사람에게 받은 코드를 적으면 초대받은 곳에 들어가요.").foregroundStyle(.secondary)
+        Text("초대 코드 입력").font(.title2.weight(.semibold))
+        Text("초대한 사람에게 받은 코드를 입력하면 초대받은 워크스페이스나 프로젝트에 들어가요.")
+          .foregroundStyle(.secondary)
       }
       TextField("초대 코드", text: $code)
         #if !os(macOS)

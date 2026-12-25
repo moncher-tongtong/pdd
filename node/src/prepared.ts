@@ -30,9 +30,9 @@ export async function serve(
   const app = await prepared(settings);
   app.enableShutdownHooks([], { useProcessExit: true });
   await listen(app, port);
-  console.log(`서버를 띄웠어요: ${settings.url}`);
+  console.log(`서버를 실행했어요: ${settings.url}`);
   await listen(await preparedAdmin(settings, app, web), adminPort);
-  console.log(`운영자 서버를 띄웠어요: ${adminPort}번 포트`);
+  console.log(`운영자 서버를 실행했어요: ${adminPort}번 포트`);
 }
 
 /** 아직 듣지 않는 서버예요. */

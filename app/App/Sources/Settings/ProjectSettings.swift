@@ -40,8 +40,8 @@ struct ProjectSettings: View {
         SettingsRow(title: "누가 볼 수 있나요") {
           SavingMark(isSaving: errands.isRunning(.sight))
           Picker("누가 볼 수 있나요", selection: isPrivate) {
-            Text("초대한 사람만").tag(true)
-            Text("워크스페이스 모두").tag(false)
+            Text("초대받은 사람만").tag(true)
+            Text("워크스페이스 전체").tag(false)
           }
           .menuLine()
         }
@@ -49,7 +49,7 @@ struct ProjectSettings: View {
           Text(
             project._private
               ? "초대하지 않은 구성원에게는 이 프로젝트가 있는지도 보이지 않아요. 워크스페이스의 관리자는 이름을 보고 관리자로 들어올 수 있어요."
-              : "워크스페이스의 구성원이면 이 프로젝트를 보고 스스로 들어와요."
+              : "워크스페이스의 구성원이면 이 프로젝트를 보고 초대 없이 들어올 수 있어요."
           )
           .font(.callout)
           .foregroundStyle(.secondary)
@@ -61,14 +61,14 @@ struct ProjectSettings: View {
     }
     .disabled(project.locked != nil)
     .confirmationDialog(
-      "워크스페이스 모두에게 열까요?",
+      "워크스페이스에 공개할까요?",
       isPresented: $isOpening,
       titleVisibility: .visible,
     ) {
-      Button("모두에게 열기") { Task { await save(.sight) { $0._private = false } } }
+      Button("워크스페이스에 공개하기") { Task { await save(.sight) { $0._private = false } } }
     } message: {
       Text(
-        "들어온 사람은 누구나 이 프로젝트에 이은 Mac에서 AI에게 일을 시키고 main에 합칠 수 있어요. 배포를 설정했으면 앱과 서버도 내보낼 수 있어요."
+        "들어온 사람은 누구나 이 프로젝트에 연결한 Mac에서 AI가 작업하도록 요청하고 main에 합칠 수 있어요. 배포를 설정했으면 앱과 서버도 배포할 수 있어요."
       )
     }
   }

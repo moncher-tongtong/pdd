@@ -30,7 +30,7 @@ export class AppStoreConnect {
     try {
       this.secret = createPrivateKey(key.secret);
     } catch {
-      throw new Error('열쇠 파일이 아니에요. App Store Connect에서 받은 .p8 파일의 내용을 모두 붙여 넣어요.');
+      throw new Error('키 파일이 아니에요. App Store Connect에서 받은 .p8 파일을 골라 주세요.');
     }
   }
 
@@ -94,15 +94,18 @@ export class AppStoreConnect {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
-      throw new Error('App Store Connect에 닿지 못했어요. 이은 Mac의 인터넷 연결을 봐요.', { cause: error });
+      throw new Error(
+        'App Store Connect에 연결하지 못했어요. 연결한 Mac이 인터넷에 접속돼 있는지 확인해 주세요.',
+        { cause: error },
+      );
     }
     if (response.ok) return response.json();
     const why = await reasonIn(response);
     if (response.status === 401)
       throw new Refused(
-        `App Store Connect가 열쇠를 받지 않았어요. 열쇠를 지웠거나 issuer ID나 열쇠 ID가 달라요. ${why}`,
+        `App Store Connect가 키를 거부했어요. 키가 지워졌거나 Issuer ID나 키 ID가 맞지 않아요. ${why}`,
       );
-    const told = `App Store Connect가 받지 않았어요(${response.status}). ${why}`;
+    const told = `App Store Connect가 요청을 거부했어요(${response.status}). ${why}`;
     throw response.status === 429 || response.status >= 500 ? new Error(told) : new Refused(told);
   }
 

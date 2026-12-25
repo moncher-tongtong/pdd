@@ -149,7 +149,7 @@ struct LiveTests {
     async let run: Void = live.run()
     async let _: Void = feed.follow(project(on: live))
     await wait(until: feed, holds: ["a"])
-    let reason = "앱이 오래됐어요. 새로 받아 주세요."
+    let reason = "Nod 버전이 오래됐어요. 최신 버전으로 업데이트해 주세요."
     for operation in ["getLive", "getTasks"] {
       try fake.refuse(operation, status: 426, because: reason)
     }

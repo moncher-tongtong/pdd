@@ -54,7 +54,7 @@ enum SettingsSection: Hashable, Identifiable {
   var title: String {
     switch self {
     case .account: "내 계정"
-    case .appearance: "모양"
+    case .appearance: "화면 모드"
     case .notices: "알림"
     case .mac: "이 Mac"
     case .project: "프로젝트"

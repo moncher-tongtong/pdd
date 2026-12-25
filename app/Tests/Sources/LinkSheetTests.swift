@@ -87,21 +87,21 @@ final class LinkSheetTests {
     let text = try await window.written().joined(separator: "\n")
     for fact in [
       "Claude나 Codex",
-      "프로젝트에 있는 사람이 시킨 것을 모두",
-      "샌드박스 없이",
+      "프로젝트에 있는 사람이 요청한 것을 모두",
+      "(샌드박스) 없이",
       "main",
       "PR을 만들어 합쳐요",
       "App Store 심사",
-      "손님이라도",
+      "게스트라도",
       "승인 없이",
-      "열쇠도 이 Mac에",
+      "토큰도 이 Mac에",
       "코드의 구조",
       "제품 정의",
       "대화",
       "PRD",
       "파일에 쓴 글",
       "바뀐 코드",
-      "이미지",
+      "스크린샷",
       "플래그와 지표",
       "심사 상태",
       "켜 둔 동안만",
@@ -116,7 +116,7 @@ final class LinkSheetTests {
     for (mac, warns) in [("other", true), (Self.mac, false)] {
       let project = Components.Schemas.ProjectDto.fixture(mac: .fixture(id: mac))
       let window = try await open(.existing(project))
-      #expect(try await window.written().contains { $0.contains("main을 푸시해요") } == warns)
+      #expect(try await window.written().contains { $0.contains("main을 푸시해 주세요") } == warns)
       try await press("\r", in: window)
       window.window.close()
     }
@@ -134,9 +134,9 @@ final class LinkSheetTests {
     try fake.answer("putMyRunner", with: Components.Schemas.ProjectDto.fixture())
     let window = try await open(.mine(.fixture(mac: .fixture(mine: false), individual: true)))
     let text = try await window.written().joined(separator: "\n")
-    #expect(text.contains("내가 시킨 대화, 요약, PRD 쓰기, 구현만 해요."))
+    #expect(text.contains("내가 요청한 대화, 요약, PRD 쓰기, 구현만 해요."))
     #expect(!text.contains("App Store 심사"))
-    #expect(!text.contains("main을 푸시해요"))
+    #expect(!text.contains("main을 푸시해 주세요"))
     try await press("\r", in: window)
     let forms = try fake.received("putMyRunner", as: Components.Schemas.ProjectRunnerFormDto.self)
     #expect(forms == [.init(runner: Self.mac)])

@@ -20,7 +20,7 @@ const WAYS = [
   '파일은 Write와 Edit로 쓰고 `rm`으로 지워요. 그 밖에 셸로 쓰는 명령은 막혀 있어요.',
   '여러 파일은 `tail -n +1 <파일>…`로 한 번에 읽어요. 셸 변수, `{a,b}`, `find -exec`가 든 명령은 막혀 있어요.',
   '앱의 도구는 `mise run <태스크>`로만 돌려요. 포맷과 린트는 `mise run lint`예요.',
-  '병합 충돌을 풀었거나 기능 폴더를 더했으면 `mise run generate`를 돌려요.',
+  '병합 충돌을 풀었거나 기능 폴더를 추가했으면 `mise run generate`를 돌려요.',
   '`mise run check`가 통과하면 마쳐요.',
 ];
 

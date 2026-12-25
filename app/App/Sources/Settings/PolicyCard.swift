@@ -1,7 +1,7 @@
 import PDDApi
 import SwiftUI
 
-/// 역할에게 넘기는 결정 하나예요.
+/// 담당 역할이 정하는 결정 하나예요.
 struct PolicyCard: View {
   let policy: Policy
   let roles: [Role]
@@ -19,8 +19,8 @@ struct PolicyCard: View {
         RemoveButton(title: "\(policy.label) 지우기") { isRemoving = true }
       }
       VStack(alignment: .leading, spacing: 2) {
-        Text("언제 넘기나요").font(.subheadline).foregroundStyle(.secondary).padding(.leading, 6)
-        SavedField(title: "언제 넘기나요", value: policy.when, axis: .vertical) { when in
+        Text("언제 물어보나요").font(.subheadline).foregroundStyle(.secondary).padding(.leading, 6)
+        SavedField(title: "언제 물어보나요", value: policy.when, axis: .vertical) { when in
           await desk.edit(policy) { $0.when = when }
         }
       }
@@ -44,7 +44,7 @@ struct PolicyCard: View {
     ) {
       Button("지우기", role: .destructive) { Task { await desk.remove(policy) } }
     } message: {
-      Text("이런 일이 나와도 역할에게 넘기지 않고 이야기하는 사람끼리 정해요.")
+      Text("이런 일이 생겨도 담당 역할에게 물어보지 않고 대화하는 사람끼리 정해요.")
     }
   }
 }

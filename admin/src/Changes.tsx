@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 
-const ACTIONS = { suspend: '멈추기', restore: '되살리기', delete: '지우기' };
+const ACTIONS = { suspend: '이용 정지', restore: '정지 해제', delete: '지우기' };
 
 type Change = keyof typeof ACTIONS;
 
@@ -62,7 +62,7 @@ export function Retype({ label, name }: { label: string; name: string }) {
   return (
     <label>
       <span>
-        {label} <b className="exact">{name}</b> 그대로 적기
+        {label} <b className="exact">{name}</b> 그대로 입력하기
       </span>
       {/* 한 줄 칸은 붙여 넣은 이름에서 줄바꿈을 지워요. */}
       <textarea name="retyped" rows={1} required autoComplete="off" autoCapitalize="off" spellCheck={false} />
@@ -107,7 +107,7 @@ export function ChangeDialog({
         <p>{effect}</p>
         {fields}
         <label>
-          까닭 (운영자끼리만 봐요)
+          이유 (운영자만 볼 수 있어요)
           <input name="reason" required autoComplete="off" />
         </label>
         {error && <p role="alert">{error.message}</p>}

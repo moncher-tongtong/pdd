@@ -32,7 +32,7 @@ struct DecisionQueueTests {
   func `읽지 못한 프로젝트가 있으면 서버가 알린 말을 목록과 함께 받아요`() async throws {
     let queue = try await queue()
     #expect(queue.list.value?.problem == nil)
-    let problem = "읽지 못한 프로젝트가 있어요: Cafe"
+    let problem = "불러오지 못해서 빠진 프로젝트가 있어요: Cafe"
     try fake.answer(tasks: [.fixture()], problem: problem)
     await queue.list.refresh()
     #expect(queue.list.value?.problem == problem)

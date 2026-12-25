@@ -10,7 +10,7 @@ struct NewWorkspaceForm: View {
   var body: some View {
     NamingForm(
       title: "워크스페이스 만들기",
-      guide: "‘\(organization.title)’ 조직에서 프로젝트와 사람을 따로 모아 두는 곳이에요. 만들고 나서 프로젝트와 사람을 더해요.",
+      guide: "‘\(organization.title)’ 조직 안에서 프로젝트와 사람을 워크스페이스마다 나눠서 관리해요. 만든 뒤에 프로젝트와 사람을 추가할 수 있어요.",
       field: "워크스페이스 이름",
       session: session,
       make: { await session.makeWorkspace(named: $0, in: organization.id) },

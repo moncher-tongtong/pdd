@@ -10,8 +10,8 @@ describe('GA4 리포트의 지표', () => {
     };
     const auth = { request: async () => ({ data: report }) } as unknown as GoogleAuth;
     expect(await new GoogleAnalyticsSource(auth, '123').read(['hello_said', 'item_bought'])).toEqual({
-      hello_said: { '7일 횟수': 120, '7일 사용자': 31 },
-      item_bought: { '7일 횟수': 0, '7일 사용자': 0 },
+      hello_said: { '최근 7일 횟수': 120, '최근 7일 사용자': 31 },
+      item_bought: { '최근 7일 횟수': 0, '최근 7일 사용자': 0 },
     });
   });
 

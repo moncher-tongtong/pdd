@@ -16,7 +16,7 @@ struct CommandPalette: View {
     let commands = groups.flatMap(\.items)
     let current = commands.first { $0.id == highlighted } ?? commands.first
     VStack(spacing: 0) {
-      TextField("무엇을 할까요?", text: $text)
+      TextField("명령, 프로젝트, PRD 검색", text: $text)
         .textFieldStyle(.plain)
         .font(.title3)
         .focused($isFocused)
@@ -38,7 +38,7 @@ struct CommandPalette: View {
       .frame(maxHeight: 360)
       .fixedSize(horizontal: false, vertical: true)
       if commands.isEmpty {
-        Text("찾은 것이 없어요").foregroundStyle(.secondary).padding(.bottom, 24)
+        Text("검색 결과가 없어요").foregroundStyle(.secondary).padding(.bottom, 24)
       }
     }
     .frame(width: 600)

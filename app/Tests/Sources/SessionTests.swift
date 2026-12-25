@@ -86,9 +86,9 @@ struct SessionTests {
 
   @Test
   func `초대 코드를 넣으면 들어간 프로젝트를 알려 주고, 쓸 수 없는 코드면 까닭을 보여 줘요`() async throws {
-    try fake.refuse("postAcceptance", status: 403, because: "쓸 수 없는 초대 코드예요. 새로 받아요.")
+    try fake.refuse("postAcceptance", status: 403, because: "쓸 수 없는 초대 코드예요. 새 초대 코드를 받아 주세요.")
     #expect(await session.accept("old") == nil)
-    #expect(session.errand.refusal == "쓸 수 없는 초대 코드예요. 새로 받아요.")
+    #expect(session.errand.refusal == "쓸 수 없는 초대 코드예요. 새 초대 코드를 받아 주세요.")
     try fake.answer("postAcceptance", with: Session.Acceptance(project: "shop"))
     try fake.answer("getDirectory", with: Directory.fixture([.fixture()]))
     #expect(await session.accept("new")?.project == "shop")

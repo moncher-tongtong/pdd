@@ -49,7 +49,7 @@ export class HttpGitHub extends GitHub {
       },
     );
     // 받지 않아도 200으로 답해요.
-    if ('error' in answer) throw new Error(`GitHub이 코드를 받지 않았어요: ${answer.error}`);
+    if ('error' in answer) throw new Error(`GitHub이 로그인 코드를 거부했어요: ${answer.error}`);
     return answer.access_token;
   }
 }

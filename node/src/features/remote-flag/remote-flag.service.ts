@@ -25,7 +25,7 @@ export class RemoteFlagService {
     const strange = Object.entries(remote ?? {}).filter(([, state]) => !REMOTE_FLAG_STATES.includes(state));
     if (strange.length) {
       notes.push(
-        `원격이 모르는 플래그 값을 줬어요 (${strange.map(([key, state]) => `${key}: ${String(state)}`).join(', ')})`,
+        `플래그 서비스에서 알 수 없는 플래그 값을 받았어요 (${strange.map(([key, state]) => `${key}: ${String(state)}`).join(', ')})`,
       );
     }
     const state = (key: string): FlagState => {

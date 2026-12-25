@@ -19,7 +19,7 @@ struct NoDecision: View {
         ContentUnavailableView(
           "고른 결정이 없어요",
           systemImage: Page.decisions.symbol,
-          description: Text("왼쪽에서 고르거나 J와 K로 오르내려요."),
+          description: Text("왼쪽 목록에서 고르거나 J와 K 키로 이동해 주세요."),
         )
       }
     }

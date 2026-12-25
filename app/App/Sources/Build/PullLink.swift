@@ -10,7 +10,7 @@ struct PullLink: View {
         Chip(text: "PR 보기", symbol: "arrow.triangle.pull").contentShape(.capsule)
       }
       .buttonStyle(.touch(.plain))
-      .help("만든 것을 올린 GitHub PR을 브라우저에서 열어요")
+      .help("구현한 코드가 있는 GitHub PR을 브라우저에서 열어요")
     }
   }
 }

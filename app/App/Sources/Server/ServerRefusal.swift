@@ -25,7 +25,7 @@ extension ServerRefusal {
     if let reason = await Self.reason(in: body) {
       self.init(errorDescription: reason, status: status)
     } else {
-      self.init(errorDescription: "서버가 잠시 답하지 못해요. 조금 뒤에 다시 해 주세요.")
+      self.init(errorDescription: "서버가 잠시 응답하지 못하고 있어요. 잠시 뒤에 다시 시도해 주세요.")
     }
   }
 

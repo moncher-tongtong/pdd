@@ -12,9 +12,9 @@ struct ArchivedProjectRow: View {
       Text(project.name).fontWeight(.medium)
     } control: {
       Button(action: restore) {
-        BusyLabel(title: "되살리기", isBusy: desk.errands.isRunning(.project(project.id)))
+        BusyLabel(title: "복원하기", isBusy: desk.errands.isRunning(.project(project.id)))
       }
-      .accessibilityLabel("\(project.name) 프로젝트 되살리기")
+      .accessibilityLabel("\(project.name) 프로젝트 복원하기")
     }
   }
 }

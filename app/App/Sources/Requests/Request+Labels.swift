@@ -3,7 +3,7 @@ import PDDApi
 extension Request {
   /// 멈춘 것은 하던 데서 이어서 만들어요.
   var buildTitle: String {
-    phase.value1 == .stopped ? "이어서 만들기" : "만들기"
+    phase.value1 == .stopped ? "구현 계속하기" : "구현 시작"
   }
 
   var cancelTitle: String {
@@ -16,7 +16,7 @@ extension RequestDesk.Section {
     switch self {
     case .prd: "PRD"
     case .steps: "구현 과정"
-    case .changes: "변경"
+    case .changes: "바뀐 코드"
     }
   }
 

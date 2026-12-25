@@ -10,9 +10,9 @@ struct IdeaSummary: View {
     VStack(alignment: .leading, spacing: 14) {
       Group {
         if let since = idea.summarizingSince {
-          BusyNote(text: "AI가 정리하고 있어요", since: since)
+          BusyNote(text: "AI가 요약하고 있어요", since: since)
         } else {
-          Text("AI가 정리한 것").foregroundStyle(.secondary)
+          Text("AI 요약").foregroundStyle(.secondary)
         }
       }
       .font(.callout.weight(.medium))
@@ -20,7 +20,7 @@ struct IdeaSummary: View {
         VStack(alignment: .leading, spacing: 10) {
           ReasonText(text: problem).foregroundStyle(Theme.returned)
           Button { Task { await desk.summarize(idea.id) } } label: {
-            BusyLabel(title: "다시 정리하기", isBusy: desk.errand.running?.action == .summarize)
+            BusyLabel(title: "다시 요약하기", isBusy: desk.errand.running?.action == .summarize)
           }
           .disabled(desk.errand.running != nil)
           RefusalLabel(reason: desk.refusal(of: .summarize, on: idea.id))
@@ -30,7 +30,7 @@ struct IdeaSummary: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 14) {
           SummaryLine(title: "문제", text: summary.problem)
           SummaryLine(title: "제안", text: summary.proposal)
-          SummaryLine(title: "기대", text: summary.effect)
+          SummaryLine(title: "기대 효과", text: summary.effect)
         }
         .opacity(idea.summarizingSince == nil ? 1 : 0.5)
       }
