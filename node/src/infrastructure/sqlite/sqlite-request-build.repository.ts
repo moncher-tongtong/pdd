@@ -106,6 +106,10 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     });
   }
 
+  propose(id: number, pull: string): void {
+    this.database.run('UPDATE build SET pull = ? WHERE id = ?', pull, id);
+  }
+
   finish(
     id: number,
     {
@@ -232,4 +236,5 @@ const buildIn = (row: ReturnType<ProjectDatabase['all']>[number]): Build => ({
   unfixed: (row.unfixed as string | null) ?? undefined,
   wanted: (row.wanted as string | null) ?? undefined,
   range: row.base === null ? undefined : { base: row.base as string, head: row.head as string },
+  pull: (row.pull as string | null) ?? undefined,
 });

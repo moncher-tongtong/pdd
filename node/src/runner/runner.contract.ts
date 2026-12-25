@@ -16,7 +16,11 @@ import type {
   Upload,
 } from '../features/release/interfaces/app-store.interface.js';
 import type { BuildStep } from '../features/request-build/entities/request-build.entity.js';
-import type { AppWorkspace, Opening } from '../features/request-build/interfaces/app-workspace.interface.js';
+import type {
+  AppWorkspace,
+  Opening,
+  PullText,
+} from '../features/request-build/interfaces/app-workspace.interface.js';
 import type { BuildTurn } from '../features/request-build/interfaces/build-agent.interface.js';
 import type { ChatTurn } from '../features/request-chat/interfaces/chat-agent.interface.js';
 import type { PrdSource } from '../features/request-prd/interfaces/prd-writer.interface.js';
@@ -60,6 +64,8 @@ export interface Calls {
   'workspace.made': Workspace<'made'>;
   'workspace.shot': Workspace<'shot', { rule: string }>;
   'workspace.map': Workspace<'map', { checked: string }>;
+  /** 답은 PR의 주소예요. */
+  'workspace.propose': Workspace<'propose', { checked: string; text: PullText }>;
   'workspace.merge': Workspace<'merge', { checked: string }>;
   /** 원격을 잇지 않았으면 `null`이에요. */
   'flags.read': Exchange<Record<string, never>, Record<string, RemoteFlagState> | null>;

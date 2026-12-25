@@ -272,6 +272,7 @@ struct NarrowWindowTests {
       cancelable: false,
       toSee: [.init(id: "largest", text: "가장 큰 크기에서도 글자가 잘리지 않아요.")],
       branch: "request/a",
+      pull: "https://github.com/team/shop/pull/1",
     ))
     try fake.refuse("getBuildShot", status: 404, because: "이 규칙이 보이는 화면을 찍은 이미지가 없어요.")
     try fake.answer("getBuildSteps", with: [Components.Schemas.BuildStepDto(

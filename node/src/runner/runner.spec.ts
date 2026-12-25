@@ -370,6 +370,7 @@ describe('러너', () => {
       ['workspace.open', { request: REQUEST, createdAt: '--global', prd: {}, agent: 'codex' }],
       ['workspace.map', { request: REQUEST, checked: `--output=${path}` }],
       ['workspace.merge', { request: REQUEST, checked: `--output=${path}` }],
+      ['workspace.propose', { request: REQUEST, checked: 'main', text: { title: '정렬', body: '정렬해요' } }],
       ['workspace.merge', { request: REQUEST, checked: 'main' }],
       [
         'host.serve',

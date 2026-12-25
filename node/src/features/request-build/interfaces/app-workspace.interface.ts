@@ -24,6 +24,12 @@ export interface Opening {
   checked?: string;
 }
 
+/** PR에 적을 글이에요. */
+export interface PullText {
+  title: string;
+  body: string;
+}
+
 /** 요청의 사본이 보고 있는 앱 저장소의 브랜치예요. */
 export const branchOf = (requestId: string): string => `request/${requestId}`;
 
@@ -67,10 +73,20 @@ export abstract class AppWorkspace {
    */
   abstract map(requestId: string, checked: string, signal: AbortSignal): Promise<MappedCopy>;
   /**
-   * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고 `main`의 커밋을 돌려줘요. 맵이 읽을 테스트 결과도 앱으로
-   * 옮겨요. 합치지 못하면 까닭을 던져요.
+   * 검사를 통과한 커밋 `checked`를 GitHub에 올려 PR을 열고 그 주소를 돌려줘요. 이미 열려 있으면 고쳐 적어요. GitHub에 없는
+   * 앱이면 `null`이에요.
+   */
+  abstract propose(
+    requestId: string,
+    checked: string,
+    text: PullText,
+    signal: AbortSignal,
+  ): Promise<string | null>;
+  /**
+   * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고 `main`의 커밋을 돌려줘요. GitHub에 있는 앱이면 PR을 합쳐요. 맵이
+   * 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면 까닭을 던져요.
    *
-   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `null`을 돌려줘요. 이미 `main`에
+   * 그 뒤에 `main`이나 사본, PR이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `null`을 돌려줘요. 이미 `main`에
    * 들어가 있으면 합친 것이라, 답을 받지 못했으면 다시 불러도 돼요. 옮기기 시작한 뒤에는 멈추라고 해도 끝까지 옮겨요.
    */
   abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<string | null>;

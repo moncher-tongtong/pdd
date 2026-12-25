@@ -106,6 +106,8 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
       inCopy(request, () => workspace.shot(request, rule, signal)),
     'workspace.map': ({ request, checked }, _, signal) =>
       inCopy(request, () => workspace.map(request, checked, signal)),
+    'workspace.propose': ({ request, checked, text }, _, signal) =>
+      inCopy(request, () => workspace.propose(request, checked, text, signal)),
     'workspace.merge': ({ request, checked }, _, signal) =>
       inCopy(request, () => workspace.merge(request, checked, signal)),
     'flags.read': async () => (await flagSourceIn(await miseEnv(folder)).read()) ?? null,

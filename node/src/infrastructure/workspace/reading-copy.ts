@@ -1,15 +1,18 @@
 import { existsSync, rmSync } from 'node:fs';
 import { must, run, UNHOOKED } from './command.js';
 import { bringLocalSettings } from './git-app-workspace.js';
-
-const MAIN = 'refs/heads/main';
+import { latestMain } from './github.js';
 
 /**
  * 대화하고 글을 정리하는 에이전트가 볼 `copy`를 앱의 `main`으로 맞춰요. 저장소에 올린 파일만 있어서, 앱 폴더의
  * `mise.local.toml`이나 `.env`는 에이전트에게 닿지 않아요.
  */
 export async function refreshReadingCopy(app: string, copy: string, signal: AbortSignal): Promise<void> {
-  const { ok, stdout } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], app, signal);
+  const { ok, stdout } = await run(
+    ['git', 'rev-parse', '--quiet', '--verify', await latestMain(app, signal)],
+    app,
+    signal,
+  );
   if (!ok) throw new Error('앱 폴더의 `main` 브랜치에 커밋이 있어야 AI가 앱을 읽을 수 있어요.');
   // 사본이 앞서 이었던 저장소의 것일 수도 있어서, 이름이 아니라 지금 앱의 커밋으로 맞춰요.
   await checkOut(app, copy, stdout.trim(), signal);
@@ -39,7 +42,8 @@ export async function openRelease(
   commit: string,
   signal: AbortSignal,
 ): Promise<void> {
-  if (!(await run(['git', 'merge-base', '--is-ancestor', commit, 'main'], app, signal)).ok)
+  const main = await latestMain(app, signal);
+  if (!(await run(['git', 'merge-base', '--is-ancestor', commit, main], app, signal)).ok)
     throw new Error('이은 Mac의 앱 폴더에 있는 `main`에 배포할 커밋이 없어요. 앱 폴더를 최신으로 맞춰요.');
   await checkOut(app, copy, commit, signal);
   bringLocalSettings(app, copy);

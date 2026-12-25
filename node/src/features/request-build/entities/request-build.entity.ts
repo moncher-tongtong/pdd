@@ -28,6 +28,8 @@ export interface Build {
   wanted?: string;
   /** 만들면서 바뀐 범위예요. 검사를 통과해야 생겨요. */
   range?: ChangeRange;
+  /** 만든 것을 올린 GitHub PR의 주소예요. */
+  pull?: string;
 }
 
 /** 앱 저장소의 두 커밋이에요. `head`가 검사를 통과한 커밋이라, 합칠 때는 그 커밋만 합쳐요. */

@@ -38,7 +38,7 @@ struct LinkSheet: View {
           프로젝트에 있는 사람은 누구나 대화, 요약, PRD 쓰기, 구현을 시킬 수 있어요.
           """)
         fact("hammer", "AI가 쓴 코드를 샌드박스 없이 돌려요", """
-          만든 것은 이 Mac의 main에 합치고, 푸시하지 않아요.
+          앱의 저장소가 GitHub에 있으면 이 Mac의 GitHub 계정으로 브랜치를 올리고 PR을 만들어 합쳐요. 없으면 이 Mac의 main에만 합쳐요.
           """)
         fact("paperplane", "배포를 설정하면 앱과 서버도 내보내요", """
           손님이라도 요청의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 내고 서버를 띄울 수 있어요. App Store Connect와 Fly.io의 열쇠도 이 Mac에 둬요.

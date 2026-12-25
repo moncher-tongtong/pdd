@@ -44,6 +44,7 @@ export const COPIES: Script = {
   'workspace.made': () => ({ range: { base: 'a'.repeat(40), head: 'b'.repeat(40) }, files: [] }),
   'workspace.shot': () => btoa('png'),
   'workspace.map': () => COPY,
+  'workspace.propose': () => null,
   'workspace.merge': ({ checked }) => checked,
 };
 

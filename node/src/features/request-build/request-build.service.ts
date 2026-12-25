@@ -24,6 +24,7 @@ import { BUILD_DECISIONS, BUILD_SPECS, MAX_REWORKS } from './constants/request-b
 import type { Build, BuildOutcome, BuildStep, FileChange, Made } from './entities/request-build.entity.js';
 import { AppWorkspace, branchOf, SERVER_PLAN_FILE } from './interfaces/app-workspace.interface.js';
 import type { MappedCopy } from './interfaces/app-workspace.interface.js';
+import { pullText } from './request-build-pull.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type {
   BuildChanges,
@@ -244,13 +245,14 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const { version, prd } = this.requestPrdRepository.latest(requestId)!;
     if (build?.prdVersion !== version) return { state: 'ready' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
-    if (build.merged) return { state: 'merged' };
+    if (build.merged) return { state: 'merged', pull: build.pull };
     if (this.isUnconfirmed(requestId, build.hosting))
       return { state: 'asking', problem: '결정할 일에서 서버 구성을 확정하기를 기다려요.' };
     return {
       state: 'built',
       held: build.held,
       branch: branchOf(requestId),
+      pull: build.pull,
       head: build.range?.head,
       toSee: screenRules(prd),
     };
@@ -530,6 +532,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       this.assertSettled(running);
       if (hosting && this.requestBuildRepository.changes(requestId).some(isServer))
         ({ plan } = readServerPlan(hosting));
+      const { label } = this.featureRequestService.find(requestId);
+      const pull = await this.appWorkspace.propose(requestId, checked, pullText(label, prd), abort.signal);
+      if (pull) this.requestBuildRepository.propose(running.id, pull);
       if (held || this.isUnconfirmed(requestId, plan)) return { held, hosting: plan };
       this.note(running, 'stage', '`main`에 합쳐요.');
       const head = await this.appWorkspace.merge(requestId, checked, abort.signal);

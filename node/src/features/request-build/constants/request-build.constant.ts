@@ -55,6 +55,9 @@ export const STEP_KINDS = ['stage', 'say', 'skill', 'read', 'edit', 'run', 'fail
 
 export const CHANGE_KINDS = ['added', 'modified', 'renamed', 'deleted'] as const;
 
+/** 앱에서 눌러 여는 주소라 다른 곳을 가리키지 못하게 봐요. */
+export const PULL_URL = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+
 /** 검사에 걸린 것을 사람에게 묻지 않고 에이전트에게 돌려보내는 횟수예요. */
 export const MAX_REWORKS = 2;
 

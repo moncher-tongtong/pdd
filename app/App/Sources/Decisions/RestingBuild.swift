@@ -42,6 +42,9 @@ struct RestingBuild: View {
         if let branch = desk.build.value?.branch {
           BranchButton(name: branch, toaster: window.toaster)
         }
+        if let pull = desk.build.value?.pull {
+          PullLink(address: pull)
+        }
       }
       .task { await desk.build.follow(project.live) }
     } else {

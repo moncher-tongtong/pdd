@@ -28,6 +28,9 @@ struct MergeSheet: View {
           if let branch = desk.build.value?.branch {
             BranchButton(name: branch, toaster: toaster)
           }
+          if let pull = desk.build.value?.pull {
+            PullLink(address: pull)
+          }
         }
         Spacer()
         Button("취소", role: .cancel) { dismiss() }

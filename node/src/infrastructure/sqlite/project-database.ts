@@ -193,6 +193,9 @@ export const PROJECT_MIGRATIONS = [
     removed_at REAL NOT NULL
   ) STRICT;
 `,
+  `
+  ALTER TABLE build ADD COLUMN pull TEXT;
+`,
 ];
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

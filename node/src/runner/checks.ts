@@ -73,6 +73,11 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
   'workspace.made': { request: isRequest },
   'workspace.shot': { request: isRequest, rule: isRule },
   'workspace.map': { request: isRequest, checked: isCommit },
+  'workspace.propose': {
+    request: isRequest,
+    checked: isCommit,
+    text: shaped<Calls['workspace.propose']['ask']['text']>({ title: isText, body: isText }),
+  },
   'workspace.merge': { request: isRequest, checked: isCommit },
   'flags.read': {},
   'metrics.read': { keys: areTexts },

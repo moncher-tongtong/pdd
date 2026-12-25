@@ -90,7 +90,7 @@ final class LinkSheetTests {
       "누구나",
       "샌드박스 없이",
       "main",
-      "푸시하지 않아요",
+      "PR을 만들어 합쳐요",
       "App Store 심사",
       "손님이라도",
       "승인 없이",

@@ -22,6 +22,8 @@ export abstract class RequestBuildRepository {
   abstract leave(id: number, unfixed: string): void;
   /** 검사를 통과한 것을 적고, 그 요청에 앞서 적은 파일과 화면은 지워요. */
   abstract pass(build: Pick<Build, 'id' | 'requestId'>, made: Made): void;
+  /** 만든 것을 올린 PR의 주소를 적어요. */
+  abstract propose(id: number, pull: string): void;
   /** `head`는 합친 `main`의 커밋이고, `serverOnly`는 합친 것이 앱의 서버만 바꿨는지예요. */
   abstract finish(
     id: number,

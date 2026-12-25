@@ -18,7 +18,7 @@ import { HOST_URL, SUBMISSIONS } from '../../release/constants/release.constant.
 import type { StoreApp, StoreVersion } from '../../release/entities/release.entity.js';
 import type { Inspected } from '../../release/interfaces/app-host.interface.js';
 import { REMOTE_FLAG_STATES } from '../../remote-flag/constants/remote-flag.constant.js';
-import { CHANGE_KINDS, STEP_KINDS } from '../../request-build/constants/request-build.constant.js';
+import { CHANGE_KINDS, PULL_URL, STEP_KINDS } from '../../request-build/constants/request-build.constant.js';
 import type { FileChange, Made } from '../../request-build/entities/request-build.entity.js';
 import type { MappedCopy } from '../../request-build/interfaces/app-workspace.interface.js';
 
@@ -78,6 +78,7 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
   },
   'workspace.shot': { answer: nullable(isText), told: nothing },
   'workspace.map': { answer: isMappedCopy, told: nothing },
+  'workspace.propose': { answer: nullable(like(PULL_URL)), told: nothing },
   'workspace.merge': { answer: nullable(isCommit), told: nothing },
   'flags.read': {
     answer: nullable(recordOf((value) => REMOTE_FLAG_STATES.some((state) => state === value))),

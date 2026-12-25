@@ -1,6 +1,10 @@
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { MappedCopy, Opening } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import type {
+  MappedCopy,
+  Opening,
+  PullText,
+} from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Mac } from '../../features/runner/interfaces/mac.interface.js';
 
 /** 프로젝트에 이은 Mac에 둔 사본이에요. */
@@ -42,6 +46,10 @@ export class MacAppWorkspace extends AppWorkspace {
 
   map(request: string, checked: string, signal: AbortSignal): Promise<MappedCopy> {
     return this.mac.call(this.project, 'workspace.map', { request, checked }, { signal });
+  }
+
+  propose(request: string, checked: string, text: PullText, signal: AbortSignal): Promise<string | null> {
+    return this.mac.call(this.project, 'workspace.propose', { request, checked, text }, { signal });
   }
 
   merge(request: string, checked: string, signal: AbortSignal): Promise<string | null> {

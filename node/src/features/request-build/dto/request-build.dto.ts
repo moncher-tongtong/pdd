@@ -30,6 +30,7 @@ export class RequestBuildDto implements Pick<RequestBuildResponse, keyof Request
   toSee?: ScreenRuleDto[];
   @ApiPropertyOptional({ description: '지금 PRD를 지울 수 없는 까닭이에요.' }) kept?: string;
   @ApiPropertyOptional({ description: '만든 것이 있는 앱 저장소의 브랜치예요.' }) branch?: string;
+  @ApiPropertyOptional({ description: '만든 것을 올린 GitHub PR의 주소예요.' }) pull?: string;
   @ApiPropertyOptional({ description: '만든 것의 커밋이에요. 합칠 때 그대로 돌려줘요.' }) head?: string;
 }
 

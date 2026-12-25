@@ -16,10 +16,24 @@ import {
   branchOf,
   SERVER_PLAN_FILE,
 } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { MappedCopy, Opening } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import type {
+  MappedCopy,
+  Opening,
+  PullText,
+} from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
 import { must, run, UNHOOKED } from './command.js';
 import { fileChanges } from './file-changes.js';
+import {
+  assertCanMerge,
+  deleteTheirBranch,
+  isOnGitHub,
+  latestMain,
+  mainOf,
+  mergedPull,
+  openPull,
+  theirBranch,
+} from './github.js';
 import { lockedIn } from './locked.js';
 import { miseEnv } from './mise-env.js';
 
@@ -56,8 +70,12 @@ const CLAUDE_PLUGIN = ['claude', 'plugin', 'install', 'pdd-swift@pdd', '--scope'
 
 const NO_MAIN = `앱 폴더의 \`${MAIN}\` 브랜치에 커밋이 있어야 만들 수 있어요. \`${MAIN}\`에 커밋한 뒤 이어서 만들어요.`;
 
+const UNPUSHED = `앱 폴더의 \`${MAIN}\`에 GitHub에 없는 커밋이 있어요. \`${MAIN}\`을 푸시한 뒤 이어서 만들어요.`;
+
 const OLD_APP =
   '앱의 뼈대가 예전 것이라 만들 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 이어서 만들어요.';
+
+const OVERLAPPED = '앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.';
 
 const ELSEWHERE =
   '만든 것이 지금 이은 앱 폴더에 없어서 합치지 못했어요. 만들 때 이었던 폴더를 다시 잇거나, 돌려보내서 다시 만들게 해요.';
@@ -75,12 +93,14 @@ export class GitAppWorkspace extends AppWorkspace {
   async open(opening: Opening, signal: AbortSignal): Promise<string[]> {
     const { request: requestId, createdAt, removedAt, prd, agent, checked } = opening;
     const copy = this.copy(requestId);
+    const main = await this.readyMain(signal);
     await this.leave(requestId, signal);
     if (removedAt !== undefined && !(await this.isSince(requestId, removedAt))) await this.discard(requestId);
-    const resumed = await this.follows(copy, signal);
-    if (!resumed) await this.create(requestId, createdAt, signal);
+    const resumed =
+      (await this.follows(copy, signal)) ||
+      (await this.create(requestId, main, { createdAt, isAnew: removedAt !== undefined }, signal));
     writeFileSync(join(placeOf(copy), BORN), String(bornAt(copy)));
-    const clashed = resumed ? await this.update(requestId, signal) : [];
+    const clashed = resumed ? await this.update(requestId, main, signal) : [];
     const holds = ['git', 'merge-base', '--is-ancestor'];
     if (checked && !(await run([...holds, checked, 'HEAD'], copy, signal)).ok) throw new Error(ELSEWHERE);
     const written = join(PRDS, `${requestId}.json`);
@@ -146,7 +166,9 @@ export class GitAppWorkspace extends AppWorkspace {
 
   async made(requestId: string, signal: AbortSignal): Promise<Omit<Made, 'shots'>> {
     const head = await this.commitOf('HEAD', this.copy(requestId), signal);
-    const base = (await must(['git', 'merge-base', MAIN, head], this.app, signal)).trim();
+    const base = (
+      await must(['git', 'merge-base', await mainOf(this.app, signal), head], this.app, signal)
+    ).trim();
     const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
     const [counts, patches] = await Promise.all([
       must([...diff, '--numstat', '-z'], this.app, signal),
@@ -162,31 +184,65 @@ export class GitAppWorkspace extends AppWorkspace {
   }
 
   async map(requestId: string, checked: string, signal: AbortSignal): Promise<MappedCopy> {
-    if (await this.isMerged(checked, signal)) return this.mapIn(this.app, MAIN, signal);
+    if (await this.isMerged(checked, signal))
+      return this.mapIn(this.app, await mainOf(this.app, signal), signal);
     const copy = this.copy(requestId);
     if (!(await this.follows(copy, signal))) throw new Error(ELSEWHERE);
     return this.mapIn(copy, 'HEAD', signal);
   }
 
   async merge(requestId: string, checked: string, signal: AbortSignal): Promise<string | null> {
-    // 합친 것을 적기 전에 서버가 꺼졌거나, 합치기 전의 백업으로 서버를 되돌린 것이에요.
-    if (await this.isMerged(checked, signal)) return this.commitOf(MAIN, this.app, signal);
+    const main = await latestMain(this.app, signal);
+    // 합친 것을 적기 전에 서버가 꺼졌거나, 합치기 전의 백업으로 서버를 되돌렸거나, 사람이 GitHub에서 합친 것이에요.
+    if (await this.isMerged(checked, signal)) return this.commitOf(main, this.app, signal);
     const copy = this.copy(requestId);
     const head = await this.commitOf('HEAD', copy, signal);
     if (head !== checked) return null;
-    if (!(await run(['git', 'merge-base', '--is-ancestor', MAIN, head], this.app, signal)).ok) return null;
+    const theirs = await theirBranch(this.app, branchOf(requestId), signal);
+    for (const ref of [main, MAIN, theirs]) if (ref && !(await this.holds(head, ref, signal))) return null;
     const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
     // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
-    const move =
+    const move = (to: string): string[] =>
       opened === MAIN
-        ? ['git', 'merge', '--quiet', '--ff-only', head]
-        : ['git', 'fetch', '--quiet', '.', `${head}:${MAIN}`];
+        ? ['git', 'merge', '--quiet', '--ff-only', to]
+        : ['git', 'fetch', '--quiet', '.', `${to}:${MAIN}`];
     const { signal: never } = new AbortController();
     await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], copy, never);
-    const { ok, tail } = await run(move, this.app, never);
-    if (!ok)
-      throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
+    if (await isOnGitHub(this.app, signal)) {
+      if (opened === MAIN && (await this.overlaps(head, never))) throw new Error(OVERLAPPED);
+      const pull = ['gh', 'pr', 'merge', branchOf(requestId), '--merge', '--match-head-commit', head];
+      const { ok, tail } = await run(pull, this.app, never);
+      await latestMain(this.app, never);
+      if (!(await this.isMerged(head, never))) {
+        if (!(await this.holds(head, main, never))) return null;
+        throw new Error(
+          `GitHub에서 PR을 합치지 못했어요. PR에서 까닭을 보고 다시 합쳐요.\n${ok ? '' : tail}`,
+        );
+      }
+      // 이미 GitHub에 합쳐서, 앱 폴더를 맞추지 못해도 합친 것이에요.
+      const moved = await run(move(main), this.app, never);
+      if (!moved.ok) console.error(`앱 폴더의 \`${MAIN}\`을 GitHub에 맞추지 못했어요.\n${moved.tail}`);
+      return this.commitOf(main, this.app, never);
+    }
+    const { ok, tail } = await run(move(head), this.app, never);
+    if (!ok) throw new Error(`${OVERLAPPED}\n${tail}`);
     return head;
+  }
+
+  async propose(
+    requestId: string,
+    checked: string,
+    text: PullText,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    if (!(await isOnGitHub(this.app, signal))) return null;
+    const branch = branchOf(requestId);
+    await latestMain(this.app, signal);
+    if (await this.isMerged(checked, signal)) return (await mergedPull(this.app, branch, signal)) ?? null;
+    const theirs = await theirBranch(this.app, branch, signal);
+    // 사람이 PR에 커밋을 더했으면 덮지 않아요. 합칠 때 그것까지 합쳐서 다시 검사해요.
+    const commit = theirs && !(await this.holds(checked, theirs, signal)) ? theirs : checked;
+    return openPull(this.app, branch, commit, text, signal);
   }
 
   /**
@@ -199,7 +255,8 @@ export class GitAppWorkspace extends AppWorkspace {
     if (removedAt !== undefined) return this.isSince(requestId, removedAt);
     const copy = this.copy(requestId);
     const { signal } = new AbortController();
-    const unmerged = ['git', 'branch', '--no-merged', MAIN, '--list', branchOf(requestId)];
+    const main = await mainOf(this.app, signal);
+    const unmerged = ['git', 'branch', '--no-merged', main, '--list', branchOf(requestId)];
     if (await must(unmerged, this.app, signal)) return true;
     if (!(await this.follows(copy, signal))) return existsSync(join(copy, '.git'));
     // 새 파일을 보이지 않게 해 둔 사람의 git 설정을 따르면 남은 것을 놓쳐요.
@@ -212,6 +269,7 @@ export class GitAppWorkspace extends AppWorkspace {
     const { signal } = new AbortController();
     await this.clear(requestId, signal);
     await run(['git', 'branch', '--quiet', '-D', branchOf(requestId)], this.app, signal);
+    await deleteTheirBranch(this.app, branchOf(requestId), signal);
   }
 
   private copy(requestId: string): string {
@@ -257,8 +315,35 @@ export class GitAppWorkspace extends AppWorkspace {
     return Number(await must(read, this.app, signal)) >= time;
   }
 
+  /** 새로 받은 앱의 `main`이에요. 만들어도 합칠 수 없으면 까닭을 던져요. */
+  private async readyMain(signal: AbortSignal): Promise<string> {
+    const { ok, tail } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], this.app, signal);
+    if (!ok) throw new Error(`${NO_MAIN}\n${tail}`.trim());
+    if (await isOnGitHub(this.app, signal)) await assertCanMerge(this.app, signal);
+    const main = await latestMain(this.app, signal);
+    if (!(await this.holds(main, MAIN, signal))) throw new Error(UNPUSHED);
+    return main;
+  }
+
   private async isMerged(commit: string, signal: AbortSignal): Promise<boolean> {
-    return (await run(['git', 'merge-base', '--is-ancestor', commit, MAIN], this.app, signal)).ok;
+    return this.holds(await mainOf(this.app, signal), commit, signal);
+  }
+
+  /** `head`가 바꾸는 파일을 앱 폴더에서 사람이 고치고 있는지예요. GitHub에 합친 뒤에는 되돌릴 수 없어서 먼저 봐요. */
+  private async overlaps(head: string, signal: AbortSignal): Promise<boolean> {
+    const listed = async (...command: string[]): Promise<string[]> =>
+      (await must(['git', ...command, '-z'], this.app, signal)).split('\0').filter(Boolean);
+    const coming = new Set(await listed('diff', '--name-only', '--no-renames', MAIN, head));
+    const editing = [
+      ...(await listed('diff', '--name-only', '--no-renames', 'HEAD')),
+      ...(await listed('ls-files', '--others', '--exclude-standard')),
+    ];
+    return editing.some((path) => coming.has(path));
+  }
+
+  /** `commit`에 `other`까지 들어 있는지예요. */
+  private async holds(commit: string, other: string, signal: AbortSignal): Promise<boolean> {
+    return (await run(['git', 'merge-base', '--is-ancestor', other, commit], this.app, signal)).ok;
   }
 
   private async commitOf(name: string, folder: string, signal: AbortSignal): Promise<string> {
@@ -286,9 +371,16 @@ export class GitAppWorkspace extends AppWorkspace {
     return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
   }
 
-  private async create(requestId: string, createdAt: number, signal: AbortSignal): Promise<void> {
-    const { ok } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], this.app, signal);
-    if (!ok) throw new Error(NO_MAIN);
+  /**
+   * 사본을 새로 만들고, 다른 Mac에서 GitHub에 올려 둔 것을 이어받았는지 돌려줘요. `isAnew`면 앞서 올린 것은 사람이 버린
+   * 것이라 지우고 새로 시작해요.
+   */
+  private async create(
+    requestId: string,
+    main: string,
+    { createdAt, isAnew }: { createdAt: number; isAnew: boolean },
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const branch = branchOf(requestId);
     // 사본을 만들다 멈추면 git이 폴더만 치우고 브랜치는 남겨 둬요.
     const { ok: left } = await run(
@@ -298,11 +390,15 @@ export class GitAppWorkspace extends AppWorkspace {
     );
     await this.clear(requestId, signal);
     // 앱의 훅이 실패하면 git은 사본을 다 만들고도 실패해서, 언제 받은 요청인지는 사본보다 먼저 적어요.
+    let theirs: string | undefined;
     if (!left) {
-      await must(['git', 'branch', branch, MAIN], this.app, signal);
+      if (isAnew) await deleteTheirBranch(this.app, branch, signal);
+      else theirs = await theirBranch(this.app, branch, signal);
+      await must(['git', 'branch', '--no-track', branch, theirs ?? main], this.app, signal);
       await must(['git', 'config', createdKey(requestId), String(createdAt)], this.app, signal);
     }
     await must(['git', 'worktree', 'add', this.copy(requestId), branch], this.app, signal);
+    return theirs !== undefined;
   }
 
   /**
@@ -349,22 +445,29 @@ export class GitAppWorkspace extends AppWorkspace {
    *
    * 멈출 때는 `restore`를 거치지 않으니, 막은 자리는 충돌했든 고쳐졌든 `main`의 것으로 되돌려요.
    */
-  private async update(requestId: string, signal: AbortSignal): Promise<string[]> {
+  private async update(requestId: string, main: string, signal: AbortSignal): Promise<string[]> {
     const copy = this.copy(requestId);
     const solving = (await this.merging(copy, signal)) && (await this.clashed(copy, signal)).length > 0;
     if (!solving) {
       await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
-      const { ok, tail } = await run(
-        ['git', 'merge', '--ff', '--no-verify', '--no-edit', MAIN],
-        copy,
-        signal,
-      );
-      if (!ok && !(await this.merging(copy, signal)))
-        throw new Error(`사본에 \`${MAIN}\`을 합치지 못했어요.\n${tail}`);
+      const theirs = await theirBranch(this.app, branchOf(requestId), signal);
+      for (const from of [theirs, main]) {
+        if (!from) continue;
+        const { ok, tail } = await run(
+          ['git', 'merge', '--ff', '--no-verify', '--no-edit', from],
+          copy,
+          signal,
+        );
+        if (ok) continue;
+        if (!(await this.merging(copy, signal)))
+          throw new Error(`사본에 \`${from}\`을 합치지 못했어요.\n${tail}`);
+        // 하나씩만 풀 수 있어요. 남은 것은 합치기 전에 다시 열어서 합쳐요.
+        break;
+      }
     }
     const locked = await lockedIn(this.app, signal);
-    const moved = await filesIn(locked, ['diff', '--name-only', '--no-renames', MAIN], copy, signal);
-    const reset = [...UNHOOKED, 'restore', '--source', MAIN, '--staged', '--worktree', '--', ...moved];
+    const moved = await filesIn(locked, ['diff', '--name-only', '--no-renames', main], copy, signal);
+    const reset = [...UNHOOKED, 'restore', '--source', main, '--staged', '--worktree', '--', ...moved];
     if (moved.length) await must(reset, copy, signal);
     return this.clashed(copy, signal);
   }

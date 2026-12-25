@@ -31,7 +31,7 @@ import type {
 import type { TeamService } from '../team/team.service.js';
 import type { TaskService } from '../task/task.service.js';
 import type { BuildStep } from './entities/request-build.entity.js';
-import type { MappedCopy } from './interfaces/app-workspace.interface.js';
+import type { MappedCopy, PullText } from './interfaces/app-workspace.interface.js';
 import type { BuildAgent, BuildTurn } from './interfaces/build-agent.interface.js';
 import { RequestBuildService } from './request-build.service.js';
 
@@ -39,6 +39,8 @@ const PRD = {
   rules: [{ id: 'one-friend', text: '한 번에 한 명에게 보내요.', check: 'test' }],
   events: ['친구에게 보내기'],
   asks: [] as Prd['asks'],
+  excluded: [] as string[],
+  decided: [] as Prd['decided'],
 } as Prd;
 const SEEN: Prd = {
   ...PRD,
@@ -101,6 +103,8 @@ let clashes: string[][];
 let shots: (string | null)[];
 /** 사본을 연 요청과, 거기서 만들 에이전트와, 합치기만 하면 되는 커밋이에요. */
 let opened: string[];
+/** PR에 적은 글이에요. */
+let proposed: PullText[];
 /** 지금 고른 에이전트예요. */
 let chosen: AgentId;
 /** 고른 에이전트에게 일을 맡길 수 없는 까닭이에요. */
@@ -133,6 +137,7 @@ beforeEach(() => {
   clashes = [];
   shots = [];
   opened = [];
+  proposed = [];
   chosen = 'claude';
   refusal = undefined;
   off = undefined;
@@ -200,6 +205,10 @@ function started(): RequestBuildService {
         return hasCopies ? btoa(image ?? 'png') : null;
       },
       map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
+      propose: async (_id, checked, text) => {
+        proposed.push(text);
+        return `https://github.com/t/app/pull/${checked.length}`;
+      },
       merge: async (_id, checked) => (merges.shift() ?? (() => checked))(),
     },
     choosing(() => {
@@ -503,6 +512,7 @@ describe('확정한 PRD 만들기', () => {
       state: 'built',
       held: '화면으로 확인할 규칙이 남아 있어요. 만든 것을 보고 합쳐요.',
       branch: 'request/a',
+      pull: 'https://github.com/t/app/pull/1',
       head: 'a',
       cancelable: false,
       toSee: [{ id: 'near-photo', text: '버튼이 사진 옆에 보여요.' }],
@@ -514,6 +524,16 @@ describe('확정한 PRD 만들기', () => {
     expect(builds.merge('a', { head: 'a' }).state).toBe('merging');
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(turns).toHaveLength(1);
+  });
+
+  it('사람이 보기를 기다리는 동안 PRD를 적은 PR을 열어 두고, 합친 뒤에도 어느 PR인지 알려요', async () => {
+    await built();
+    const pull = 'https://github.com/t/app/pull/1';
+    expect(builds.find('a').pull).toBe(pull);
+    expect(proposed).toEqual([{ title: 'a', body: expect.stringContaining('버튼이 사진 옆에 보여요.') }]);
+    builds.merge('a', { head: 'a' });
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    expect(builds.find('a').pull).toBe(pull);
   });
 
   it('그사이 main이 바뀌었으면 합친 것을 다시 검사하고, 걸리면 고치게 한 뒤에 합쳐요', async () => {

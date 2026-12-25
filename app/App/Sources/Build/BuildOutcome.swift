@@ -19,6 +19,9 @@ struct BuildOutcome: View {
       if let branch = build.branch {
         BranchButton(name: branch, toaster: window.toaster)
       }
+      if let pull = build.pull {
+        PullLink(address: pull)
+      }
     }
   }
 }

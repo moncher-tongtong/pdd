@@ -34,6 +34,8 @@ export interface RequestBuildResponse {
   kept?: string;
   /** 만든 것이 있는 앱 저장소의 브랜치예요. */
   branch?: string;
+  /** 만든 것을 올린 GitHub PR의 주소예요. */
+  pull?: string;
   /** 만든 것의 커밋이에요. 합칠 때 함께 받아서, 본 것과 다른 것을 합치지 않아요. */
   head?: string;
 }
