@@ -25,7 +25,7 @@ describe('LiveServerTests', () => {
     const app = routes().get('/count', () => live(route, read));
     app.onError((_, context) => context.json({}, 404));
     await new Promise<void>((resolve) => {
-      server = serve({ fetch: app.fetch, port: 0 }, () => resolve());
+      server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, () => resolve());
     });
     address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/count`;
   });

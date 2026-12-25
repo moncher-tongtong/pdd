@@ -63,7 +63,8 @@ export class Backend {
     this.isOn = true;
     const server = spawn(process.execPath, ['test/serve.ts'], {
       cwd: this.folder,
-      env: { ...process.env, PORT: '0', DATABASE_FOLDER: 'memory://' },
+      // 모든 주소에서 들으면 다른 프로그램이 이미 듣는 포트를 받기도 하고, 그러면 앱의 요청이 그 프로그램으로 가요.
+      env: { ...process.env, LISTEN_HOST: HOST, PORT: '0', DATABASE_FOLDER: 'memory://' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.server = server;

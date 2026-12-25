@@ -29,9 +29,10 @@ const server = http.createServer((request, response) => {
   if (request.url === '/abort') process.abort();
   if (request.url === '/refuse') response.statusCode = 413;
   if (request.url === '/live') return void response.write('data: 1\\n\\n');
+  if (request.url === '/host') return void response.end(server.address().address);
   response.end(request.url === '/data' ? process.env.DATABASE_FOLDER : '안녕');
 });
-server.listen(process.env.PORT, () => console.info('http://127.0.0.1:' + server.address().port));
+server.listen(process.env.PORT, process.env.LISTEN_HOST, () => console.info('http://127.0.0.1:' + server.address().port));
 `;
 
 /** 시키는 대로 적어 두기만 해요. \`plutil\`은 Linux에 없어서 JSON으로 흉내 내요. */
@@ -141,6 +142,7 @@ describe('pdd qa', () => {
     const first = await fresh();
     expect(await (await fetch(`${door()}/data`)).text()).toBe('memory://');
     expect(await (await fetch(`${first}/`)).text()).toBe('안녕');
+    expect(await (await fetch(`${first}/host`)).text()).toBe('127.0.0.1');
     expect(await ask('finish')).toEqual({});
     const second = await fresh();
     await ask('finish');
@@ -196,6 +198,7 @@ describe('pdd qa', () => {
       await fresh();
       await expect(fetch(`${door()}/${path}`)).rejects.toThrow();
       await until(async () => (await ask('finish')).problem?.startsWith('서버가 꺼졌어요.'));
+      expect((await ask('story')).text).toContain(`GET /${path} 답 없음\n서버가 꺼졌어요.`);
     }
     await end();
   });

@@ -144,11 +144,15 @@ class Session {
 }
 
 /** 시험이 떨어졌을 때 함께 보여 줄, 앱이 서버와 주고받은 것이에요. */
-function story({ sent, complaints }: Backend): string {
+function story({ sent, complaints, hasDied }: Backend): string {
   const lines = sent
     .slice(-RECENT)
     .map(({ method, path, status }) => `${method} ${path} ${status ?? '답 없음'}`);
-  return [lines.join(', ') || '없음', ...(complaints ? [`서버의 오류: ${complaints}`] : [])].join('\n');
+  return [
+    lines.join(', ') || '없음',
+    ...(hasDied ? ['서버가 꺼졌어요.'] : []),
+    ...(complaints ? [`서버의 오류: ${complaints}`] : []),
+  ].join('\n');
 }
 
 function problem(backend: Backend): string | undefined {
