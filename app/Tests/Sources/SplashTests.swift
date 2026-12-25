@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct SplashTests {
-  private let rect: CGRect = .init(x: 10, y: 20, width: 714, height: 354)
+  private let rect: CGRect = .init(x: 10, y: 20, width: 597, height: 260)
 
   @Test
   func `다 쓴 글씨는 주어진 자리를 넘치지 않고 채워요`() {
