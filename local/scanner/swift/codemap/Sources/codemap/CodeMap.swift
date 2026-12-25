@@ -29,12 +29,11 @@ enum CodeMap {
     }
   }
 
-  /// 서버가 갑자기 꺼지면 끝내라는 신호가 오지 않아요. 그때는 부모가 바뀌어서 알 수 있어요.
+  /// 서버가 갑자기 꺼지면 끝내라는 신호가 오지 않아요. 그때는 부모가 `launchd`로 바뀌어서 알 수 있어요.
   private static func watch(_ options: Options, with sender: Sender) async throws {
-    let parent = getppid()
     var sent: [String: Date]?
     var complaint = ""
-    while getppid() == parent {
+    while getppid() != 1 {
       do {
         let stamp = try Files.stamp(inputs(options))
         if stamp != sent {
