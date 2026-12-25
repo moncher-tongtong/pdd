@@ -27,6 +27,9 @@ case "$*" in
     curl -sS -X PUT "$FLY/machine" -d "{\\"image\\":\\"$image\\"}"
     [ -f Server/Broken.ts ] && [ "$image" = "$(git rev-parse HEAD)" ] && { echo '검사에 걸렸어요' >&2; exit 1; }
     exit 0 ;;
+  *' mpg attach '*)
+    [ "$FLY_ACCESS_TOKEN" = '${TOKEN}' ] || exit 1
+    curl -sS -X PUT "$FLY/secret" ;;
   *' logs '*) echo 'SyntaxError: 서버의 로그' ;;
 esac
 `;
@@ -35,6 +38,11 @@ esac
 class FakeFly {
   readonly apps: object[] = [];
   images: string[] = [];
+  /** 만들어 달라고 한 Postgres예요. */
+  readonly postgres: { name: string }[] = [];
+  /** 물을 때마다 하나씩 답하는 Postgres의 상태예요. 마지막 것은 계속 답해요. */
+  states = ['ready'];
+  secrets: { name: string }[] = [];
   status = 404;
   readonly server: Server = createServer((request, response) => void this.answer(request, response));
 
@@ -43,18 +51,32 @@ class FakeFly {
       response.writeHead(status).end(JSON.stringify(body));
     };
     if (request.url === '/site') return reply(this.status);
+    if (request.url === '/secret') {
+      this.secrets.push({ name: 'DATABASE_URL' });
+      return reply(200);
+    }
     if (request.method === 'PUT') {
       this.images.push(((await json(request)) as { image: string }).image);
       return reply(200);
     }
     if (request.headers.authorization !== `Bearer ${TOKEN}`) return reply(401);
+    const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
+    if (pathname.startsWith('/v1/postgres')) {
+      if (request.method === 'POST') this.postgres.push((await json(request)) as { name: string });
+      const [status] = this.states;
+      const made = this.postgres.map(({ name }) => ({ id: 'pg1', name, status }));
+      if (pathname.endsWith('/pg1') && this.states.length > 1) this.states.shift();
+      return reply(200, {
+        data: request.method === 'GET' && !pathname.endsWith('/pg1') ? made : made.at(-1),
+      });
+    }
     if (request.method === 'POST') {
       this.apps.push((await json(request)) as object);
       return reply(201);
     }
-    const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
     if (pathname === '/v1/apps') return reply(searchParams.get('org_slug') === 'shop' ? 200 : 404);
     if (!this.apps.length) return reply(404);
+    if (pathname.endsWith('/secrets')) return reply(200, { secrets: this.secrets });
     if (!pathname.endsWith('/machines')) return reply(200);
     reply(200, this.images.length ? [{ config: { image: this.images.at(-1) } }] : []);
   }
@@ -91,8 +113,17 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     git('init', '--quiet', '-b', 'main');
     git('config', 'user.name', 't');
     git('config', 'user.email', 't@t');
+    commit('Server/package.json', '{"dependencies":{"pg":"8.23.1"}}');
     commit('Server/api.json', '{"paths":{}}');
-    host = new FlyAppHost(app, join(home, 'copies/release'), join(home, 'keys'), url, () => `${url}/site`, 0);
+    host = new FlyAppHost(
+      app,
+      join(home, 'copies/release'),
+      join(home, 'keys'),
+      url,
+      () => `${url}/site`,
+      0,
+      0,
+    );
     await host.connect({ org: 'shop', token: TOKEN });
   });
   afterEach(() => {
@@ -123,6 +154,47 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     expect(calls().join('\n')).not.toContain(TOKEN);
     await serve(at);
     expect(fly.apps).toHaveLength(1);
+  });
+
+  it('Postgres를 앱마다 하나 만들어 다 뜬 뒤에 잇고, 다음부터는 그것을 그대로 써요', async () => {
+    fly.states = ['creating', 'creating', 'ready'];
+    const at = git('rev-parse', 'HEAD');
+    await serve(at);
+    await serve(at);
+    expect(fly.postgres).toEqual([
+      {
+        name: APP,
+        org_slug: 'shop',
+        region: 'nrt',
+        plan: 'dev-256',
+        pg_major_version: '18',
+        postgis_enabled: false,
+      },
+    ]);
+    const attached = calls().filter((call) => call.includes(' mpg attach '));
+    expect(attached).toHaveLength(1);
+    expect(attached[0]).toContain(`mpg attach pg1 --app ${APP}`);
+    expect(attached[0]).toContain('--hide-connection-string');
+    expect(calls().findIndex((call) => call.includes(' mpg '))).toBeLessThan(
+      calls().findIndex((call) => call.includes(' deploy ')),
+    );
+  });
+
+  it('Postgres를 만들지 못하면 서버를 올리지 않고, 다시 배포하면 만들던 것을 써요', async () => {
+    fly.states = ['failed'];
+    const at = git('rev-parse', 'HEAD');
+    await expect(serve(at)).rejects.toThrow('Postgres를 만들지 못했어요');
+    expect(fly.images).toEqual([]);
+    fly.states = ['ready'];
+    await serve(at);
+    expect(fly.postgres).toHaveLength(1);
+    expect(fly.images).toEqual([at]);
+  });
+
+  it('데이터를 파일에 저장하는 예전 서버는 올리지 않아요', async () => {
+    const at = commit('Server/package.json', '{"dependencies":{"hono":"5.0.4"}}');
+    await expect(serve(at)).rejects.toThrow('SQLite 파일에 저장해서 배포하면 사라져요');
+    expect(fly.apps).toEqual([]);
   });
 
   it('뜨지 않으면 로그와 함께 알리고 앞의 서버로 되돌려요', async () => {

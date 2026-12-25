@@ -25,7 +25,7 @@ struct HostKeyForm: View {
       VStack(alignment: .leading, spacing: 6) {
         Text("Fly.io 잇기").font(.title2.weight(.semibold))
         Text(
-          "카드를 등록한 조직을 대시보드에서 고르고 ‘Tokens’에서 토큰을 만들어요. 토큰은 이 프로젝트에 이은 Mac에만 두고, 서버의 비용은 이 조직에 나와요."
+          "카드를 등록한 조직을 대시보드에서 고르고 ‘Tokens’에서 토큰을 만들어요. 토큰은 이 프로젝트에 이은 Mac에만 두고, 서버와 데이터베이스의 비용은 이 조직에 나와요."
         )
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)

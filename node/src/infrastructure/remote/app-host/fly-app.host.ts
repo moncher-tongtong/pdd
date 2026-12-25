@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as rest } from 'node:timers/promises';
 import { AppHost } from '../../../features/release/interfaces/app-host.interface.js';
@@ -8,6 +8,7 @@ import type {
   Inspecting,
   Serving,
 } from '../../../features/release/interfaces/app-host.interface.js';
+import type { ServerHost } from '../../../features/release/entities/release.entity.js';
 import { must, run, step } from '../../workspace/command.js';
 import { openRelease } from '../../workspace/reading-copy.js';
 import { KeyFolder } from '../key.folder.js';
@@ -25,6 +26,10 @@ const FLYCTL = ['mise', 'exec', 'flyctl@0.5.41', '--', 'flyctl'];
 /** 앱의 검사(`mise run lint`)가 앞서 배포한 규격과 견주려고 읽는 자리예요. */
 const SERVED_REF = 'refs/nod/server-api';
 
+/** 앱의 서버가 Postgres의 주소를 읽는 자리예요. */
+const DATABASE = 'DATABASE_URL';
+const POSTGRES_MS = 15 * 60_000;
+
 const WAKE_MS = 3 * 60_000;
 const ASK_MS = 3000;
 
@@ -40,6 +45,7 @@ export class FlyAppHost extends AppHost {
     private readonly url = FLY,
     private readonly site = siteOf,
     private readonly wakeMs = WAKE_MS,
+    private readonly askMs = ASK_MS,
   ) {
     super();
     this.keys = new KeyFolder(keys, NO_TOKEN);
@@ -60,7 +66,9 @@ export class FlyAppHost extends AppHost {
   async serve({ org, app, commit }: Serving, signal: AbortSignal): Promise<string> {
     const fly = new FlyApi(this.keys.read(TOKEN), this.url);
     await openRelease(this.app, this.copy, commit, signal);
+    this.checkPostgres();
     await fly.ensureApp(app, org);
+    if (!(await fly.hasSecret(app, DATABASE))) await this.attachPostgres(fly, { org, app }, signal);
     const last = await fly.image(app);
     await this.writeRecipe(app, signal);
     try {
@@ -75,6 +83,42 @@ export class FlyAppHost extends AppHost {
     }
     await this.keepApi(signal);
     return this.site(app);
+  }
+
+  /** 새 서버가 뜰 때마다 디스크를 비워서, 파일에 저장하는 서버를 올리면 데이터가 사라져요. */
+  private checkPostgres(): void {
+    const { dependencies } = JSON.parse(readFileSync(join(this.copy, 'Server/package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    if (!dependencies.pg)
+      throw new Error(
+        '이 앱의 서버는 데이터를 SQLite 파일에 저장해서 배포하면 사라져요. PDD README의 ‘앱의 서버를 Postgres로 옮기기’대로 고친 뒤 다시 배포해요.',
+      );
+  }
+
+  /** 주소에는 암호가 들어 있어서 까닭으로 보여 줄 출력에 남기지 않아요. */
+  private async attachPostgres(fly: FlyApi, { org, app }: ServerHost, signal: AbortSignal): Promise<void> {
+    const { id } = await fly.ensurePostgres(app, org);
+    await this.ready(fly, id, signal);
+    const attach = ['mpg', 'attach', id, '--app', app, '--variable-name', DATABASE];
+    await step(
+      '앱의 서버에 Postgres를 잇지 못했어요.',
+      [...this.flyctl(), ...attach, '--hide-connection-string'],
+      this.copy,
+      signal,
+    );
+  }
+
+  private async ready(fly: FlyApi, id: string, signal: AbortSignal): Promise<void> {
+    const until = Date.now() + POSTGRES_MS;
+    for (;;) {
+      const { status } = await fly.postgres(id);
+      if (status === 'ready') return;
+      if (status === 'failed' || status === 'error')
+        throw new Error('Fly.io가 Postgres를 만들지 못했어요. Fly.io 대시보드에서 지운 뒤 다시 배포해요.');
+      if (Date.now() > until) throw new Error('Fly.io가 Postgres를 15분 안에 만들지 못했어요.');
+      await rest(this.askMs, undefined, { signal });
+    }
   }
 
   private async readApi(signal: AbortSignal): Promise<string> {
@@ -124,7 +168,7 @@ export class FlyAppHost extends AppHost {
     const until = Date.now() + this.wakeMs;
     while (!(await isAnswering(this.site(app)))) {
       if (Date.now() > until) throw new Error('서버를 올렸지만 답하지 않아요.');
-      await rest(ASK_MS, undefined, { signal });
+      await rest(this.askMs, undefined, { signal });
     }
   }
 
@@ -159,19 +203,12 @@ RUN npm ci --omit=dev --no-audit --no-fund
 CMD ["node", "src/main.ts"]
 `;
 
-/** SQLite 파일 하나를 함께 쓸 수 없어서 기계는 하나만 켜 둬요. Fly.io에는 서울이 없어서 가장 가까운 도쿄에 둬요. */
+/** Fly.io에는 서울이 없어서 가장 가까운 도쿄에 둬요. */
 const config = (app: string): string => `app = "${app}"
 primary_region = "nrt"
 
 [env]
 PORT = "8080"
-DATABASE = "/data/server.db"
-
-[[mounts]]
-source = "data"
-destination = "/data"
-initial_size = "1GB"
-snapshot_retention = 14
 
 [http_service]
 internal_port = 8080

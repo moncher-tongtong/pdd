@@ -68,7 +68,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 |---|---|
 | `Project.swift`, `Workspace.swift`, `Tuist/` | 앱, 기능, 공용의 세 층으로 나눈 Tuist 프로젝트예요 |
 | `App/`, `Core/`, `Features/Hello/` | 뷰와 모델, 원격 플래그의 모양을 보여 주는 예시 기능이에요 |
-| `Server/` | 앱이 부르는 서버예요. Hono와 SQLite로 만들었고 서버의 규격에서 앱의 `Api` 모듈이 만들어져요 |
+| `Server/` | 앱이 부르는 서버예요. Hono와 Postgres로 만들었고 서버의 규격에서 앱의 `Api` 모듈이 만들어져요 |
 | `Tests/Sources/` | 화면을 띄워 눌러 보는 예시 테스트예요. 뷰와 모델의 짝, 테스트 이름, 주석의 언어를 검사하고 화면의 이미지를 남기는 테스트도 있어요 |
 | `.swiftformat`, `.swiftlint.yml`, `.periphery.yml` | 코드의 모양, 나쁜 습관, 안 쓰는 코드를 검사하는 설정이에요 |
 | `.githooks/pre-push` | 푸시하기 전에 `mise run check`를 돌려요. `mise run generate`나 `mise run start`가 켜요 |
@@ -317,7 +317,34 @@ DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 
 이미 나간 앱은 새 서버도 불러요. 예전 앱이 쓰던 요청을 없애거나 칸을 바꾸면 `mise run lint`가 만들 때 막고, 배포하기 전에도 한 번 더 막아요. 이럴 때는 예전 요청을 두고 새 요청을 더해요.
 
-서버는 도쿄에서 한 대로 돌아요. Fly.io에는 서울이 없어요. 데이터는 `/data`의 SQLite 파일에 있고 Fly.io가 날마다 뜬 사본을 14일 동안 둬요. 새로 배포할 때는 한 대를 바꿔 끼우느라 잠깐 끊겨요. 서버가 쓰는 비밀 값은 Fly.io의 그 앱에 **Secrets**로 넣어요.
+서버는 도쿄에서 한 대로 돌아요. Fly.io에는 서울이 없어요. 새로 배포할 때는 한 대를 바꿔 끼우느라 잠깐 끊겨요. 서버가 쓰는 비밀 값은 Fly.io의 그 앱에 **Secrets**로 넣어요.
+
+### 앱의 데이터베이스
+
+처음 배포할 때 Fly.io의 [관리형 Postgres](https://docs.fly.io/mpg)를 앱마다 하나 만들어 서버에 이어요. 만드는 데 몇 분 걸려요. 데이터는 서버가 아니라 여기에 있어서 서버를 새로 띄우거나 서버가 고장 나도 남아요. Postgres는 두 대로 돌아서 한 대가 고장 나면 다른 한 대로 넘어가요.
+
+처음에는 월 $4인 Developer 요금제로 만들어요. 실제 사용자의 데이터를 받기 시작하면 Fly.io 대시보드에서 Basic으로 올려요.
+
+| | Developer | Basic |
+| --- | --- | --- |
+| 요금 | 월 $4 | 월 $38에 저장 공간 1GB마다 $0.28 |
+| 저장 공간 | 5GB까지 | 1TB까지 |
+| 백업 | 하루 한 번, 1일 보관 | 10일 보관 |
+| 원하는 시점으로 되돌리기 | 안 돼요 | 돼요 |
+
+잘못 만든 기능이 데이터를 지우면 두 대에서 함께 지워져요. 지우기 바로 앞으로 되돌리는 일은 Basic부터 할 수 있어요. Basic에서 Developer로는 내리지 못해요.
+
+서버가 뜨지 않아 앞의 서버로 되돌려도 새 서버가 이미 바꾼 테이블은 그대로 남아요.
+
+### 앱의 서버를 Postgres로 옮기기
+
+서버가 데이터를 SQLite 파일에 저장하는 앱은 배포되지 않아요. 새 서버가 뜰 때마다 파일이 사라지기 때문이에요. `Server/package.json`에 `pg`가 없으면 다음을 한 번 고쳐요.
+
+1. [템플릿의 `Server`](template/swift/Server)에서 `src/core/core.ts`, `src/core/database.ts`, `src/main.ts`, `src/openapi.ts`와 `test/` 폴더를 옮겨요.
+2. `Server`에서 `npm install pg@8.23.1`과 `npm install --save-dev @electric-sql/pglite@0.5.17 @electric-sql/pglite-socket@0.2.20 @types/pg@8.23.1`을 돌려요.
+3. `migrations`의 파일을 Postgres의 SQL로 고쳐요. 이미 내놓은 파일을 고치면 검사에 걸리니 이번에는 `main`에서 바로 고쳐 커밋해요.
+4. `store`에서 `database.prepare`로 읽고 쓰던 것을 `await database.query`로, `transaction`을 `await transaction`으로 바꿔요. SQL의 `?`는 `$1`, `$2`로 적어요.
+5. `mise.toml`의 `serve` 태스크가 `test/serve.ts`를 띄우게 해요.
 
 ### 심사 중에 누른 배포
 
