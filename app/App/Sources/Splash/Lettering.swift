@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 붓을 떼지 않고 고리를 지으며 한 줄로 쓰는 앱의 이름 ‘nod’예요. 아이콘은 첫 글자에서 들어오는 획을 뺀 `n`이에요.
+/// 붓을 떼지 않고 고리를 지으며 한 줄로 쓰는 앱의 이름 ‘nod’예요.
 @Animatable
 struct Lettering: Shape {
   /// 글씨의 너비와 높이의 비율이에요.
