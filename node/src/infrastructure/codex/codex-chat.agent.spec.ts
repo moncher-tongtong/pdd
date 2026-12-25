@@ -1,6 +1,7 @@
 import { FROM_IDEA } from '../../../test/base.js';
 import { fakeCodex, recorded } from '../../../test/fake-codex.js';
 import type { FakeCodex } from '../../../test/fake-codex.js';
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import { CodexChatAgent } from './codex-chat.agent.js';
 
@@ -43,8 +44,9 @@ describe('Codex와 나누는 대화', () => {
   const reply = (
     turn: ChatTurn = TURN,
     { signal } = new AbortController(),
+    options: AgentOptions = { guides: [] },
   ): Promise<{ text: string; session: string }> =>
-    new CodexChatAgent(codex.folder).reply(turn, (text) => written.push(text), signal);
+    new CodexChatAgent(codex.folder, options).reply(turn, (text) => written.push(text), signal);
   const sent = (): Sent[] =>
     codex
       .received('stdin')
@@ -89,6 +91,18 @@ describe('Codex와 나누는 대화', () => {
     });
     expect(JSON.stringify(sent()[4].params)).toContain('여덟 잔이요');
     expect(JSON.stringify(sent()[4].params)).not.toContain('몇 잔이요?');
+  });
+
+  it('고른 모델과 깊이로 답하고, 항상 지킬 것은 맨 뒤에 알려요', async () => {
+    await reply();
+    expect(sent()[4].params).toMatchObject({ effort: 'medium' });
+    expect(sent()[4].params).not.toHaveProperty('model');
+    await reply(TURN, new AbortController(), { model: 'gpt', effort: 'low', guides: ['짧게 답해요.'] });
+    expect(sent()[4].params).toMatchObject({
+      model: 'gpt',
+      effort: 'low',
+      input: [{ text: expect.stringMatching(/여덟 잔이요[^]*짧게 답해요\.$/) }],
+    });
   });
 
   it('이어 가던 자리가 없어졌거나 답을 마치지 못하면 Codex가 말한 까닭으로 실패해요', async () => {

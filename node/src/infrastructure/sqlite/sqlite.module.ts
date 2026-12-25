@@ -49,8 +49,9 @@ import { SqliteTeamRepository } from './sqlite-team.repository.js';
     },
     {
       provide: AgentRepository,
-      inject: [ProjectDatabase],
-      useFactory: (database: ProjectDatabase) => new SqliteAgentRepository(database),
+      inject: [ProjectDatabase, SharedDatabase, Place],
+      useFactory: (database: ProjectDatabase, shared: SharedDatabase, { id }: Place) =>
+        new SqliteAgentRepository(database, shared, id),
     },
     {
       provide: ProductDefinitionRepository,

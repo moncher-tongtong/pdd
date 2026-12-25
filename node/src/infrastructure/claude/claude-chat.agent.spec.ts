@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import { FROM_IDEA } from '../../../test/base.js';
 import { ClaudeChatAgent } from './claude-chat.agent.js';
@@ -44,6 +45,8 @@ function install(lines: object[], complaint = ''): void {
   vi.stubEnv('PATH', `${root}:/bin:/usr/bin`);
 }
 
+const agent = (options: AgentOptions = { guides: [] }): ClaudeChatAgent => new ClaudeChatAgent(root, options);
+
 const start = { type: 'stream_event', event: { type: 'message_start' } };
 const delta = (text: string): object => ({
   type: 'stream_event',
@@ -56,20 +59,20 @@ describe('Claude와 나누는 대화', () => {
   it('쓰는 만큼 알리고, 코드를 읽기 전에 한 말은 답에 넣지 않아요', async () => {
     install([start, delta('코드를 볼게요.'), start, delta('좋아요.'), delta(' 언제요?'), result]);
     const written: string[] = [];
-    const answer = await new ClaudeChatAgent(root).reply(TURN, (text) => written.push(text), SIGNAL);
+    const answer = await agent().reply(TURN, (text) => written.push(text), SIGNAL);
     expect(answer).toEqual({ text: '좋아요. 언제요?', session: 'next' });
     expect(written).toEqual(['코드를 볼게요.', '좋아요.', '좋아요. 언제요?']);
   });
 
   it('처음에는 요청과 대화를 들려주고, 이어 갈 때는 새로 한 말만 보내요', async () => {
     install([result]);
-    await new ClaudeChatAgent(root).reply(TURN, () => {}, SIGNAL);
+    await agent().reply(TURN, () => {}, SIGNAL);
     for (const told of ['사진을 보내고 싶어요.', '누구에게 보내요?', '친구요']) {
       expect(received('stdin')).toContain(told);
     }
     expect(received('args')).not.toContain('--resume');
 
-    await new ClaudeChatAgent(root).reply({ ...TURN, session: 'first' }, () => {}, SIGNAL);
+    await agent().reply({ ...TURN, session: 'first' }, () => {}, SIGNAL);
     expect(received('stdin')).toContain('친구요');
     expect(received('stdin')).not.toContain('누구에게 보내요?');
     expect(received('args')).toContain('--resume first');
@@ -88,11 +91,7 @@ describe('Claude와 나누는 대화', () => {
       open: [],
     };
     for (const session of [undefined, 'first']) {
-      await new ClaudeChatAgent(root).reply(
-        { ...TURN, session, prd, left: ['구현하면 무엇이 달라질지'] },
-        () => {},
-        SIGNAL,
-      );
+      await agent().reply({ ...TURN, session, prd, left: ['구현하면 무엇이 달라질지'] }, () => {}, SIGNAL);
       for (const told of ['친구에게 보내요.', '- 구현하면 무엇이 달라질지'])
         expect(received('stdin')).toContain(told);
     }
@@ -101,32 +100,49 @@ describe('Claude와 나누는 대화', () => {
   it('담당 역할이 정하는 결정을 처음에도 이어 갈 때도 알려 줘요', async () => {
     install([result]);
     for (const session of [undefined, 'first']) {
-      await new ClaudeChatAgent(root).reply({ ...TURN, session }, () => {}, SIGNAL);
+      await agent().reply({ ...TURN, session }, () => {}, SIGNAL);
       expect(received('stdin')).toContain('비즈니스: 돈을 받는 것');
     }
-    await new ClaudeChatAgent(root).reply({ ...TURN, policies: [] }, () => {}, SIGNAL);
+    await agent().reply({ ...TURN, policies: [] }, () => {}, SIGNAL);
     expect(received('stdin')).not.toContain('결정할 일');
   });
 
   it('앱을 읽는 도구만 줘요', async () => {
     install([result]);
-    await new ClaudeChatAgent(root).reply(TURN, () => {}, SIGNAL);
+    await agent().reply(TURN, () => {}, SIGNAL);
     expect(received('args')).toContain(
       '--strict-mcp-config --no-chrome --restricted --permission-mode dontAsk --tools Read,Glob,Grep --append',
     );
+  });
+
+  it('고른 모델과 깊이로 띄우고, 항상 지킬 것은 이어 갈 때도 맨 뒤에 알려요', async () => {
+    install([result]);
+    const options: AgentOptions = {
+      model: 'opus',
+      effort: 'max',
+      guides: ['짧게 답해요.', '존댓말을 써요.'],
+    };
+    for (const session of [undefined, 'first']) {
+      await agent(options).reply({ ...TURN, session }, () => {}, SIGNAL);
+      expect(received('args')).toContain('--model opus --effort max --restricted');
+      expect(received('stdin')).toMatch(/친구요[^]*항상 지켜 달라고[^]*짧게 답해요\.\n\n존댓말을 써요\.$/);
+    }
+    await agent().reply(TURN, () => {}, SIGNAL);
+    expect(received('args')).not.toMatch(/--model|--effort/);
+    expect(received('stdin')).not.toContain('항상 지켜 달라고');
   });
 
   it('취소하면 Claude를 바로 꺼요', async () => {
     install([]);
     writeFileSync(join(root, 'claude'), '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
     const abort = new AbortController();
-    const reply = new ClaudeChatAgent(root).reply(TURN, () => {}, abort.signal);
+    const reply = agent().reply(TURN, () => {}, abort.signal);
     abort.abort();
     await expect(reply).rejects.toThrow('Claude가 답을 마치지 못했어요');
   });
 
   it('답을 마치지 못하면 Claude가 말한 까닭으로 실패해요', async () => {
-    const reply = (): Promise<unknown> => new ClaudeChatAgent(root).reply(TURN, () => {}, SIGNAL);
+    const reply = (): Promise<unknown> => agent().reply(TURN, () => {}, SIGNAL);
     install([{ ...result, is_error: true, result: 'Not logged in' }]);
     await expect(reply()).rejects.toThrow('Not logged in');
     install([], 'unknown option');

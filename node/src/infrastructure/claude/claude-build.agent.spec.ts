@@ -38,7 +38,10 @@ describe('Claude가 만드는 앱', () => {
     writeFileSync(join(home, 'mise'), '#!/bin/sh\ncat locked\n', { mode: 0o755 });
     install([RESULT]);
     vi.stubEnv('PATH', `${home}${delimiter}${process.env.PATH}`);
-    agent = new ClaudeBuildAgent(app, join(home, 'builds'));
+    agent = new ClaudeBuildAgent(app, join(home, 'builds'), {
+      model: 'opus',
+      guides: ['테스트를 먼저 써요.'],
+    });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -63,6 +66,14 @@ describe('Claude가 만드는 앱', () => {
       'Bash(mise run deploy *)',
     ])
       expect(denied).toContain(rule);
+  });
+
+  it('고른 모델로 만들고, 고칠 때도 항상 지킬 것을 알려요', async () => {
+    for (const rework of [undefined, { session: 'before', problem: '실패했어요' }]) {
+      await agent.build(turn({ rework }), {}, () => {}, signal);
+      expect(received('args')).toContain('--model opus');
+      expect(received('stdin')).toMatch(/테스트를 먼저 써요\.$/);
+    }
   });
 
   it('검사에 걸리면 하던 자리에서 걸린 것을 고치게 해요', async () => {

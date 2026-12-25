@@ -1,3 +1,5 @@
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
+import { guided } from '../agent/guide.prompt.js';
 import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
@@ -31,17 +33,18 @@ export type ClaudeEvent =
 /**
  * https://code.claude.com/docs/en/headless 의 스트리밍 방식대로 이 컴퓨터에 깔린 Claude Code를 돌려요.
  *
- * 앱의 설정과 훅은 읽지 않아요. `options`로 준 도구만 쓸 수 있어요.
+ * 앱의 설정과 훅은 읽지 않아요. `args`로 준 도구만 쓸 수 있어요.
  */
 export function runClaude(
   app: string,
-  options: string[],
+  options: AgentOptions,
+  args: string[],
   prompt: string,
   onStream: (event: StreamEvent) => void = () => {},
   signal?: AbortSignal,
 ): Promise<ClaudeResult> {
-  const child = spawnGroup('claude', [...COMMON, ...READ_ONLY, ...options], app, answering(signal));
-  return talkTo(child, prompt, (said) => {
+  const child = spawnGroup('claude', [...started(options), ...READ_ONLY, ...args], app, answering(signal));
+  return talkTo(child, guided(prompt, options.guides), (said) => {
     if (said.type === 'stream_event') onStream(said.event);
   });
 }
@@ -75,4 +78,11 @@ export const COMMON = [
   '--strict-mcp-config',
   '--no-chrome',
 ];
-const READ_ONLY = ['--restricted', '--permission-mode', 'dontAsk'];
+export const READ_ONLY = ['--restricted', '--permission-mode', 'dontAsk'];
+
+/** 어느 일이든 앞에 붙여요. 고른 모델과 깊이가 여기에 들어가요. */
+export const started = ({ model, effort }: AgentOptions): string[] => [
+  ...COMMON,
+  ...(model ? ['--model', model] : []),
+  ...(effort ? ['--effort', effort] : []),
+];

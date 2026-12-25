@@ -76,7 +76,7 @@ beforeEach(() => {
       teamIn(new SharedDatabase(join(root, 'shared.db'))),
       chats,
       new SqliteRequestPrdRepository(database),
-      choosing(() => ({ id: 'claude', prd: writer })),
+      choosing(() => ({ agent: 'claude', prd: writer })),
     );
   prds = started();
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;

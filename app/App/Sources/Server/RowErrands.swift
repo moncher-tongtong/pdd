@@ -25,6 +25,10 @@ final class RowErrands<Row: Hashable> {
     refusals[row] = nil
   }
 
+  func dismissRefusals() {
+    refusals = [:]
+  }
+
   /// 끝까지 했으면 참이에요.
   @discardableResult
   func run(_ row: Row, _ work: @escaping @MainActor () async throws -> Void) async -> Bool {

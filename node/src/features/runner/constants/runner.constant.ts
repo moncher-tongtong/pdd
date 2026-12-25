@@ -13,7 +13,7 @@ export const ONLINE_MILLISECONDS = 40_000;
 
 /** Mac이 꺼져 있으면 켜질 때까지 기다리는지예요. 사람이 답을 보고 있는 일은 몇 시간 뒤의 답이 쓸모없어서 기다리지 않아요. */
 export const WAITS: Record<CallKind, boolean> = {
-  'agent.blocked': false,
+  'agent.offer': false,
   'idea.write': false,
   'prd.write': false,
   'chat.reply': false,

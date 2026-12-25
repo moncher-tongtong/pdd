@@ -26,6 +26,7 @@ final class ProjectDesk {
   let release: Feed<Release>
   let plans: Feed<[PlacePlan]>
   let team: Feed<Team>
+  let agentDesk: AgentDesk
   let mute: MuteDesk
   let lifecycle: LifecycleDesk
   /// 화면마다 마지막으로 연 것이에요. 목록으로 돌아오면 거기부터 이어 봐요.
@@ -51,6 +52,7 @@ final class ProjectDesk {
       try await client.getPlans().ok.body.json
     }
     team = Feed([.team]) { try await client.getTeam().ok.body.json }
+    agentDesk = AgentDesk(client: client)
     mute = MuteDesk(id, of: session)
     lifecycle = LifecycleDesk(id, of: session)
     ideaDesk = IdeaDesk(client: client, project: id, ideas: ideas, toaster: toaster)

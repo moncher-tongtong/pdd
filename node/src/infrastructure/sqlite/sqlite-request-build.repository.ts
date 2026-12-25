@@ -1,3 +1,4 @@
+import type { Assignment } from '../../features/agent/interfaces/agents.interface.js';
 import type {
   Build,
   BuildStep,
@@ -47,8 +48,8 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     { range, unfixed, wanted, pull, seat }: Parameters<RequestBuildRepository['start']>[2],
   ): void {
     this.database.run(
-      `UPDATE build SET started_at = ?, prd_id = ?, base = ?, head = ?, unfixed = ?, wanted = ?, pull = ?, seat = ?
-         WHERE id = ?`,
+      `UPDATE build SET started_at = ?, prd_id = ?, base = ?, head = ?, unfixed = ?, wanted = ?, pull = ?, seat = ?,
+         assigned = NULL WHERE id = ?`,
       Date.now() / 1000,
       prdVersion,
       range?.base ?? null,
@@ -69,6 +70,11 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
 
   sit(id: number, seat: string): void {
     this.database.run('UPDATE build SET seat = ? WHERE id = ?', seat, id);
+  }
+
+  assign(id: number, { agent, options }: Assignment): void {
+    const assigned = JSON.stringify({ agent, options });
+    this.database.run('UPDATE build SET assigned = ? WHERE id = ?', assigned, id);
   }
 
   sendBack(
@@ -150,7 +156,7 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
   remake(requestId: string, problem: string): void {
     this.database.run(
       `UPDATE build SET problem = iif(finished_at IS NULL, NULL, ?), held = NULL, base = NULL, head = NULL,
-         unfixed = NULL, pull = NULL, seat = NULL, merges = 0, wanted = iif(merges, (
+         unfixed = NULL, pull = NULL, seat = NULL, assigned = NULL, merges = 0, wanted = iif(merges, (
            SELECT wanted FROM build AS seen WHERE seen.request_id = build.request_id AND seen.id < build.id
              ORDER BY seen.id DESC LIMIT 1
          ), wanted)
@@ -248,6 +254,7 @@ const buildIn = (row: ReturnType<ProjectDatabase['all']>[number]): Build => ({
   prdVersion: row.prd_id as number,
   person: (row.person as string | null) ?? undefined,
   seat: (row.seat as string | null) ?? undefined,
+  assigned: row.assigned ? (JSON.parse(row.assigned as string) as Assignment) : undefined,
   merges: row.merges === 1,
   startedAt: row.started_at as number,
   problem: (row.problem as string | null) ?? undefined,

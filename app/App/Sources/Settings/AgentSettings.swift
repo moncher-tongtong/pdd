@@ -1,70 +1,41 @@
 import PDDApi
 import SwiftUI
 
-/// 이 프로젝트의 일을 맡길 에이전트를 골라요.
+/// AI가 하는 일마다 어느 에이전트에게 어떻게 맡길지 정해요. 프로젝트의 것을 각자 자기가 시킨 일에서만 바꿀 수 있어요.
 struct AgentSettings: View {
   let project: ProjectDesk
-  @State private var feed: Feed<Components.Schemas.AgentDto>
-  @State private var errand: Errand<Components.Schemas.AgentId> = .init()
   @Environment(\.appearsActive) private var appearsActive
 
-  init(project: ProjectDesk) {
-    self.project = project
-    let client = project.client
-    _feed = State(initialValue: Feed([.team, .build]) { try await client.getAgent().ok.body.json })
-  }
-
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      if let agent = feed.value {
-        if let locked = agent.locked {
-          Label(locked, systemImage: "lock").foregroundStyle(.secondary)
-        }
-        SettingsCard {
-          ForEach(agent.agents, id: \.id) { candidate in
-            SettingsRow(title: candidate.name, guide: candidate.blocked ?? "") {
-              choice(of: candidate, isChosen: candidate.id.value1 == agent.chosen.value1)
-            }
+    @Bindable var desk = project.agentDesk
+    VStack(alignment: .leading, spacing: 28) {
+      if let setup = desk.setup.value {
+        VStack(alignment: .leading, spacing: 10) {
+          Picker("작업", selection: $desk.job) {
+            ForEach(setup.jobs, id: \.id) { Text($0.id.value1.title).tag($0.id.value1) }
           }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+          Text(desk.job.guide).foregroundStyle(.secondary)
+          RefusalLabel(reason: setup.jobs.first { $0.id.value1 == desk.job }?.problem)
         }
-        .disabled(agent.locked != nil)
-        Text("고르면 다음에 시작하는 작업부터 사용해요. 진행 중인 작업은 하던 에이전트가 마쳐요.")
+        AgentSection(place: .init(job: desk.job, owner: .project), setup: setup, desk: desk)
+          .disabled(setup.locked != nil)
+        AgentSection(place: .init(job: desk.job, owner: .mine), setup: setup, desk: desk)
+        Text("바꾸면 다음에 시작하는 작업부터 적용돼요. 진행 중인 작업은 하던 대로 마쳐요.")
           .font(.callout)
           .foregroundStyle(.secondary)
-        RefusalLabel(reason: errand.refusal)
       } else {
-        FeedNotice(problem: feed.problem).frame(minHeight: 160)
+        FeedNotice(problem: desk.setup.problem).frame(minHeight: 160)
       }
     }
-    .task { await feed.follow(project.live) }
+    .onAppear { desk.errands.dismissRefusals() }
+    .task { await desk.setup.follow(project.live) }
     // 막힌 까닭을 보고 다른 곳에서 로그인한 뒤 돌아오면 바로 고를 수 있게 다시 물어요.
     .onChange(of: appearsActive) {
       if appearsActive {
-        Task { await feed.refresh() }
+        Task { await desk.setup.refresh() }
       }
-    }
-  }
-
-  @ContentBuilder
-  private func choice(
-    of candidate: Components.Schemas.AgentStatusDto,
-    isChosen: Bool,
-  ) -> some View {
-    if isChosen {
-      Label("사용 중", systemImage: "checkmark").foregroundStyle(Theme.accent)
-    } else {
-      Button { Task { await choose(candidate.id.value1) } } label: {
-        BusyLabel(title: "사용하기", isBusy: errand.running == candidate.id.value1)
-      }
-      .disabled(candidate.blocked != nil)
-      .accessibilityLabel("\(candidate.name) 사용하기")
-    }
-  }
-
-  private func choose(_ id: Components.Schemas.AgentId) async {
-    await errand.run(id) {
-      let form = Components.Schemas.AgentFormDto(agent: .init(value1: id))
-      try await feed.replace(with: project.client.putAgent(body: .json(form)).ok.body.json)
     }
   }
 }

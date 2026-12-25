@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
+import { guided } from '../agent/guide.prompt.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
 import { strict, withoutNulls } from './codex-schema.js';
@@ -37,18 +39,31 @@ type CodexEvent =
   | { type: 'turn.failed'; error: { message: string } }
   | { type: 'error'; message: string };
 
+/** `codex exec`은 설정을 하나씩 TOML로 받아요. 없는 것은 Codex의 기본값이에요. */
+export const settings = (config: object): string[] =>
+  Object.entries(config)
+    .filter(([, value]) => value !== undefined)
+    .flatMap(([key, value]) => ['-c', `${key}=${toml(value)}`]);
+
+function toml(value: string | object): string {
+  if (typeof value === 'string') return JSON.stringify(value);
+  const pairs = Object.entries(value) as [string, string | object][];
+  return `{${pairs.map(([key, inner]) => `${JSON.stringify(key)}=${toml(inner)}`).join(',')}}`;
+}
+
 interface Order {
   folder: string;
   prompt: string;
   schema: object;
+  options: AgentOptions;
   /** 이어 갈 때도 처음과 똑같이 줘야 해요. 빠뜨리면 이 컴퓨터의 기본 샌드박스에서 돌아요. */
-  options: string[];
+  args: string[];
   session?: string;
 }
 
 /** 이 컴퓨터에 깔린 Codex에게 시키고 `schema`에 맞춘 답을 받아요. 로그인만 빌리고 개인 설정은 읽지 않아요. */
 export async function runCodex(
-  { folder, prompt, schema, options, session }: Order,
+  { folder, prompt, schema, options, args, session }: Order,
   signal: AbortSignal,
   onItem: (item: CodexItem) => void = () => {},
 ): Promise<{ answer: unknown; session: string }> {
@@ -86,7 +101,7 @@ export async function runCodex(
   try {
     const shape = join(kept, 'schema.json');
     writeFileSync(shape, JSON.stringify(strict(schema)));
-    const args = [
+    const all = [
       'exec',
       '--json',
       '--ignore-user-config',
@@ -94,15 +109,16 @@ export async function runCodex(
       '-c',
       'approval_policy="never"',
       ...OWN_TOOLS_ONLY,
-      ...options,
+      ...settings({ model: options.model, model_reasoning_effort: options.effort }),
+      ...args,
       '--output-schema',
       shape,
       ...(session ? ['resume', session] : []),
       '-',
     ];
-    const child = spawnGroup(codexCommand(), args, folder, signal);
+    const child = spawnGroup(codexCommand(), all, folder, signal);
     const closed = readLines(child, MISSING, hear);
-    child.stdin.end(prompt);
+    child.stdin.end(guided(prompt, options.guides));
     const complaint = await closed;
     if (!heard.done || !heard.message) throw new Error(`${UNFINISHED}\n${heard.problem ?? complaint}`.trim());
     return { answer: withoutNulls(JSON.parse(heard.message.text)), session: heard.session };

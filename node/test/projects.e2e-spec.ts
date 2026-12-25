@@ -369,9 +369,9 @@ describe('여러 프로젝트에서 모은 것', () => {
   /** 답을 마치지 않는 에이전트에게 그 요청의 답을 시켜요. */
   async function replying(at: string, Cookie: string): Promise<void> {
     const chat = { reply: () => new Promise<never>(() => {}) };
-    const agents = choosing(() => ({ id: 'claude', chat }));
-    vi.spyOn((await projectAt(on, at)).get(AgentService), 'chosen').mockImplementation((person) =>
-      agents.chosen(person),
+    const agents = choosing(() => ({ agent: 'claude', chat }));
+    vi.spyOn((await projectAt(on, at)).get(AgentService), 'chosen').mockImplementation((job, person) =>
+      agents.chosen(job, person),
     );
     await say(at, Cookie).expect(201);
   }
@@ -460,10 +460,10 @@ describe('여러 프로젝트에서 모은 것', () => {
     await raised(on.at, [on.person]);
     await change('archive', Owner).expect(204);
     const reply = vi.fn(() => new Promise<never>(() => {}));
-    const agents = choosing(() => ({ id: 'claude', chat: { reply } }));
+    const agents = choosing(() => ({ agent: 'claude', chat: { reply } }));
     const chosen = vi
       .spyOn(AgentService.prototype, 'chosen')
-      .mockImplementation((person) => agents.chosen(person));
+      .mockImplementation((job, person) => agents.chosen(job, person));
     const create = NestFactory.create.bind(NestFactory);
     const slow = vi.spyOn(NestFactory, 'create');
     slow.mockImplementation((...given) => setTimeout(50).then(() => create(...given)));

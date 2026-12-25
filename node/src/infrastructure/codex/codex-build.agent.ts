@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import { BuildAgent } from '../../features/request-build/interfaces/build-agent.interface.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 import { buildPrompt, reworkPrompt } from '../agent/build.prompt.js';
@@ -8,7 +9,7 @@ import { BUILD_MS } from '../agent/limits.js';
 import { must } from '../workspace/command.js';
 import { lockedIn } from '../workspace/locked.js';
 import { confined, PROFILE } from './codex.command.js';
-import { runCodex } from './codex.process.js';
+import { runCodex, settings } from './codex.process.js';
 import type { CodexItem } from './codex.process.js';
 
 /** Claude Code처럼 플러그인을 사본에 깔 수 없어서, PDD와 함께 나가는 스킬의 글을 바로 읽게 해요. */
@@ -28,6 +29,7 @@ export class CodexBuildAgent extends BuildAgent {
   constructor(
     private readonly app: string,
     private readonly copies: string,
+    private readonly options: AgentOptions,
   ) {
     super();
   }
@@ -48,7 +50,8 @@ export class CodexBuildAgent extends BuildAgent {
           ? reworkPrompt(rework.problem, '고친 뒤')
           : buildPrompt(turn, await lockedIn(this.app, signal), WAYS),
         schema,
-        options: settings({ default_permissions: PROFILE, ...confined('write', [SKILLS, history]) }),
+        options: this.options,
+        args: settings({ default_permissions: PROFILE, ...confined('write', [SKILLS, history]) }),
         session: rework?.session,
       },
       AbortSignal.any([signal, AbortSignal.timeout(BUILD_MS)]),
@@ -56,16 +59,6 @@ export class CodexBuildAgent extends BuildAgent {
     );
     return { outcome: answer, session };
   }
-}
-
-/** `codex exec`은 설정을 하나씩 TOML로 받아요. */
-const settings = (config: object): string[] =>
-  Object.entries(config).flatMap(([key, value]) => ['-c', `${key}=${toml(value)}`]);
-
-function toml(value: string | object): string {
-  if (typeof value === 'string') return JSON.stringify(value);
-  const pairs = Object.entries(value) as [string, string | object][];
-  return `{${pairs.map(([key, inner]) => `${JSON.stringify(key)}=${toml(inner)}`).join(',')}}`;
 }
 
 function stepsOf(item: CodexItem, folder: string): Step[] {

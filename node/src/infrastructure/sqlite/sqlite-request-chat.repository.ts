@@ -1,4 +1,4 @@
-import type { AgentId } from '../../features/agent/entities/agent.entity.js';
+import type { Assignment } from '../../features/agent/interfaces/agents.interface.js';
 import type { ChatMessage } from '../../features/request-chat/entities/request-chat.entity.js';
 import { RequestChatRepository } from '../../features/request-chat/interfaces/request-chat-repository.interface.js';
 import type { ProjectDatabase } from './project-database.js';
@@ -37,11 +37,12 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
     return last?.author === 'agent' ? (last.created_at as number) : undefined;
   }
 
-  session(requestId: string, agent: AgentId, seat: string): string | undefined {
+  session(requestId: string, { agent, options }: Assignment, seat: string): string | undefined {
     const [row] = this.database.all(
-      'SELECT session FROM chat_session WHERE request_id = ? AND agent = ? AND seat = ?',
+      'SELECT session FROM chat_session WHERE request_id = ? AND agent = ? AND options = ? AND seat = ?',
       requestId,
       agent,
+      JSON.stringify(options),
       seat,
     );
     return (row?.session as string | null | undefined) ?? undefined;
@@ -49,12 +50,14 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
 
   keepSession(
     requestId: string,
-    { agent, seat, session }: { agent: AgentId; seat: string; session: string },
+    { agent, options }: Assignment,
+    { seat, session }: { seat: string; session: string },
   ): void {
     this.database.run(
-      'INSERT OR REPLACE INTO chat_session (request_id, agent, seat, session) VALUES (?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO chat_session (request_id, agent, options, seat, session) VALUES (?, ?, ?, ?, ?)',
       requestId,
       agent,
+      JSON.stringify(options),
       seat,
       session,
     );

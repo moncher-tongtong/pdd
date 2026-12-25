@@ -8,6 +8,7 @@ import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
+import type { Chosen } from '../agent/interfaces/agents.interface.js';
 import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
@@ -47,7 +48,7 @@ const CANCELING: Doing = { kind: 'stage', text: '하던 작업을 취소하고 �
 
 interface Running extends Build {
   /** 처음 시킬 때 골라요. 그 뒤에 다시 고르더라도 시작한 에이전트가 마쳐요. */
-  agent?: ReturnType<AgentService['chosen']>;
+  agent?: Chosen<'build'>;
   copy: AppWorkspace;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
@@ -280,20 +281,26 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return mac && seatOf(mac);
   }
 
+  /** 두 사람이 시킨 일을 같은 Mac이 하는지예요. */
+  private isSameMac(one: string | undefined, other: string | undefined): boolean {
+    const seat = this.seat(one);
+    return seat !== undefined && seat === this.seat(other);
+  }
+
   /** 프로젝트의 Mac은 있지만 이 사람이 시킨 일을 할 Mac은 없는지예요. */
   private isUnjoined(person: string | undefined): boolean {
     return !this.seat(person) && this.seat(undefined) !== undefined;
   }
 
   /**
-   * `me`가 만들거나 합치라고 하면 누구의 Mac이 하는지예요. 만들던 사람의 Mac이 켜져 있으면 거기서 이어 가고, 꺼져 있으면
-   * `me`의 Mac이 이어받아요.
+   * `me`가 만들거나 합치라고 하면 누가 시킨 일로 하는지예요. 만들던 사람의 Mac이 켜져 있으면 그 사람의 일로 거기서 이어
+   * 가고, 꺼져 있으면 `me`의 Mac이 이어받아요. 둘이 같은 Mac을 쓰면 `me`의 AI 설정으로 해요.
    */
   private worker(requestId: string, me: string): string | undefined {
     const last = this.requestBuildRepository.latest(requestId);
     const isOnline = (person: string | undefined): boolean =>
       this.mac.linked(this.place.id, person)?.online === true;
-    if (!last || this.isUnjoined(last.person)) return me;
+    if (!last || this.isUnjoined(last.person) || this.isSameMac(me, last.person)) return me;
     return isOnline(me) && !isOnline(last.person) ? me : last.person;
   }
 
@@ -372,10 +379,15 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed, wanted, person, seat });
   }
 
-  /** 운영자가 꺼 뒀으면 다시 켜진 뒤에 사람이 시작해요. 기다리던 것을 남겨 두면 차례가 왔을 때 새 PRD를 만들거나 앞의 PRD로 만든 것을 합쳐서, 함께 거둬요. */
+  /**
+   * 만들던 Mac에서 이어서 만들고, 올린 사람도 그 Mac을 쓰면 올린 사람의 AI 설정으로 해요.
+   *
+   * 운영자가 꺼 뒀으면 다시 켜진 뒤에 사람이 시작해요. 기다리던 것을 남겨 두면 차례가 왔을 때 새 PRD를 만들거나 앞의 PRD로 만든 것을 합쳐서, 함께 거둬요.
+   */
   private settle(requestId: string): void {
     const last = this.requestBuildRepository.latest(requestId);
-    const person = last ? last.person : this.featureRequestService.find(requestId).author;
+    const { author } = this.featureRequestService.find(requestId);
+    const person = last && !this.isSameMac(author, last.person) ? last.person : author;
     if (!this.featureSwitchService.blocked('build', this.place.organization) && !this.isUnjoined(person)) {
       this.enqueue(requestId, false, person);
       return;
@@ -485,6 +497,13 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     this.proceed();
   }
 
+  private agentFor({ id, person, assigned }: Running): Chosen<'build'> {
+    if (assigned) return this.agentService.again('build', person, assigned);
+    const chosen = this.agentService.chosen('build', person);
+    this.requestBuildRepository.assign(id, chosen);
+    return chosen;
+  }
+
   /**
    * 검사를 통과할 때까지 만들어요. 검사에 걸리면 까닭을 에이전트에게 돌려줘서 고치게 하고, 그래도 안 되면 던져요.
    *
@@ -493,7 +512,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
     const { requestId, abort } = running;
-    const agent = (running.agent ??= this.agentService.chosen(running.person));
+    const agent = (running.agent ??= this.agentFor(running));
     const { label, createdAt } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 작업용 복사본을 준비하고 있어요.');
     const clashed = await running.copy.open(
@@ -502,7 +521,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         createdAt,
         removedAt: this.featureRequestService.removedAt(requestId),
         prd,
-        agent: agent.id,
+        agent: agent.agent,
         checked: made ? running.range?.head : undefined,
       },
       abort.signal,
@@ -524,7 +543,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       running.state = 'building';
       const rework = problem ? { session, problem } : undefined;
       this.note(running, 'stage', rework ? 'AI가 코드를 고치고 있어요.' : 'AI가 PRD를 보고 구현하고 있어요.');
-      const answer = await agent.build.build(
+      const answer = await agent.worker.build(
         {
           request: requestId,
           prd,

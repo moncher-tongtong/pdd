@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeAgent } from '../infrastructure/claude/claude.agent.js';
-import { codexAgent } from '../infrastructure/codex/codex.agent.js';
+import { claudeAgent, claudeOffer } from '../infrastructure/claude/claude.agent.js';
+import { codexAgent, codexOffer } from '../infrastructure/codex/codex.agent.js';
 import { FlyAppHost } from '../infrastructure/remote/app-host/fly-app.host.js';
 import { AppleAppStore } from '../infrastructure/remote/app-store/apple-app.store.js';
 import { flagSourceIn, metricSourceIn } from '../infrastructure/remote/chosen-remote.source.js';
@@ -10,6 +10,9 @@ import { miseEnv } from '../infrastructure/workspace/mise-env.js';
 import { refreshReadingCopy } from '../infrastructure/workspace/reading-copy.js';
 import { isRequest } from './checks.js';
 import type { Handlers } from './runner.contract.js';
+
+const AGENTS = { claude: claudeAgent, codex: codexAgent };
+const OFFERS = { claude: claudeOffer, codex: codexOffer };
 
 /** 사본마다 마지막으로 맡은 일이에요. 폴더를 다시 이어도 앞의 일이 꺼지기 전에 같은 사본을 만지지 않게 함께 봐요. */
 const last = new Map<string, Promise<void>>();
@@ -72,27 +75,26 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
   const store = new AppleAppStore(folder, releasing, keys);
   const host = new FlyAppHost(folder, releasing, keys);
   const folders = { app: folder, reading, copies };
-  const agents = { claude: claudeAgent(folders), codex: codexAgent(folders) };
   const inCopy = <Answer>(request: string, work: () => Promise<Answer>): Promise<Answer> =>
     inOrder(join(copies, request), work);
   const refresh = (signal: AbortSignal): Promise<void> =>
     inOrder(reading, () => refreshReadingCopy(folder, reading, signal));
   return {
-    'agent.blocked': async ({ agent }) => (await agents[agent].blocked()) ?? null,
-    'idea.write': async ({ agent, source, schema }, _, signal) => {
+    'agent.offer': ({ agent }) => OFFERS[agent](),
+    'idea.write': async ({ agent, options, source, schema }, _, signal) => {
       await refresh(signal);
-      return agents[agent].idea.write(source, schema, signal);
+      return AGENTS[agent](folders, options).idea.write(source, schema, signal);
     },
-    'prd.write': async ({ agent, source, schema }, _, signal) => {
+    'prd.write': async ({ agent, options, source, schema }, _, signal) => {
       await refresh(signal);
-      return agents[agent].prd.write(source, schema, signal);
+      return AGENTS[agent](folders, options).prd.write(source, schema, signal);
     },
-    'chat.reply': async ({ agent, turn }, onTold, signal) => {
+    'chat.reply': async ({ agent, options, turn }, onTold, signal) => {
       await refresh(signal);
-      return agents[agent].chat.reply(turn, onTold, signal);
+      return AGENTS[agent](folders, options).chat.reply(turn, onTold, signal);
     },
-    'build.build': ({ agent, turn, schema }, onTold, signal) =>
-      inCopy(turn.request, () => agents[agent].build.build(turn, schema, onTold, signal)),
+    'build.build': ({ agent, options, turn, schema }, onTold, signal) =>
+      inCopy(turn.request, () => AGENTS[agent](folders, options).build.build(turn, schema, onTold, signal)),
     'workspace.open': (opening, _, signal) => inCopy(opening.request, () => workspace.open(opening, signal)),
     'workspace.restore': ({ request }, _, signal) =>
       inCopy(request, () => workspace.restore(request, signal)),

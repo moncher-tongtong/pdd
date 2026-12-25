@@ -45,7 +45,7 @@ it('적은 것과 메모리에만 있는 것, 그 조직의 사람과 꺼 둔 �
   macs.next('cafe');
   expect(told).toEqual([]);
   shared.changes.next('maker');
-  own.run("INSERT INTO agent_choice (created_at, author, agent) VALUES (1, ?, 'codex')", MANAGER);
+  own.run("INSERT INTO agent_setting (created_at, author, job, body) VALUES (1, ?, 'chat', '{}')", MANAGER);
   for (let letter = 0; letter < 50; letter++) written.next();
   macs.next('shop');
   expect(told).toEqual(['team', 'reply', 'build']);

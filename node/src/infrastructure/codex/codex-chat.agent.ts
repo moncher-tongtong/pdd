@@ -1,10 +1,20 @@
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import { ChatAgent } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import { CHAT_ROLE, chatPrompt } from '../agent/chat.prompt.js';
+import { guided } from '../agent/guide.prompt.js';
 import { answering } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { readLines } from '../process/lines.process.js';
-import { codexCommand, confined, MISSING, OWN_TOOLS_ONLY, PROFILE, UNFINISHED } from './codex.command.js';
+import {
+  codexCommand,
+  confined,
+  INITIALIZE,
+  MISSING,
+  OWN_TOOLS_ONLY,
+  PROFILE,
+  UNFINISHED,
+} from './codex.command.js';
 
 const OUTDATED =
   '설치된 Codex가 오래돼서 AI가 앱 폴더만 읽게 제한할 수 없어요. ChatGPT 앱이나 codex 명령을 최신 버전으로 업데이트해 주세요.';
@@ -30,7 +40,10 @@ type News =
 
 /** 답을 쓰는 대로 보여 주려고, 다 쓴 말만 내놓는 `codex exec` 대신 `codex app-server`와 이야기해요. */
 export class CodexChatAgent extends ChatAgent {
-  constructor(private readonly app: string) {
+  constructor(
+    private readonly app: string,
+    private readonly options: AgentOptions,
+  ) {
     super();
   }
 
@@ -66,9 +79,10 @@ export class CodexChatAgent extends ChatAgent {
         // 권한을 모르는 옛 Codex는 받은 이름을 무시하고 이 컴퓨터의 기본 샌드박스로 열어요.
         if (result!.activePermissionProfile?.id !== PROFILE) return stop(OUTDATED);
         heard.session = result!.thread!.id;
-        const input = [{ type: 'text', text: chatPrompt(turn), text_elements: [] }];
-        // 사람이 기다리고 있어서, 이 컴퓨터의 설정이 더 오래 생각하게 되어 있어도 따르지 않아요.
-        ask('turn/start', { threadId: heard.session, input, effort: 'medium' });
+        const { model, effort = 'medium', guides } = this.options;
+        const input = [{ type: 'text', text: guided(chatPrompt(turn), guides), text_elements: [] }];
+        // 사람이 기다리고 있어서, 고르지 않았으면 이 컴퓨터의 설정이 더 오래 생각하게 되어 있어도 따르지 않아요.
+        ask('turn/start', { threadId: heard.session, input, model, effort });
       }
     };
 
@@ -98,8 +112,7 @@ export class CodexChatAgent extends ChatAgent {
     const closed = readLines<Answer | News>(child, MISSING, (said) =>
       'method' in said ? told(said) : answered(said),
     );
-    const clientInfo = { name: 'pdd', title: 'PDD', version: '0.0.0' };
-    ask('initialize', { clientInfo, capabilities: { experimentalApi: true } });
+    ask('initialize', INITIALIZE);
     const complaint = await closed;
     if (!heard.done) throw new Error(`${UNFINISHED}\n${heard.problem ?? complaint}`.trim());
     return { text: heard.text, session: heard.session };

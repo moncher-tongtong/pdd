@@ -7,7 +7,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { choosing, FROM_IDEA, MANAGER, NO_MAC } from '../../../test/base.js';
 import { Place } from '../../place.js';
-import type { AgentId } from '../agent/entities/agent.entity.js';
+import type { Assignment } from '../agent/interfaces/agents.interface.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
@@ -38,7 +38,7 @@ class FakeAgent extends ChatAgent {
 let root: string;
 let agent: FakeAgent;
 /** 지금 고른 에이전트예요. */
-let chosen: AgentId;
+let chosen: Assignment;
 /** PRD를 다시 적으라고 한 요청이에요. */
 let rewritten: string[];
 /** 지금 붙어 있는 PRD예요. */
@@ -54,7 +54,7 @@ let mac: LinkedMac | undefined;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
-  chosen = 'claude';
+  chosen = { agent: 'claude', options: { guides: [] } };
   rewritten = [];
   prd = { state: 'new', left: [], waiting: [] };
   latest = undefined;
@@ -72,7 +72,7 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
     chat: new RequestChatService(
       requests,
       new SqliteRequestChatRepository(database),
-      choosing(() => ({ id: chosen, chat: agent })),
+      choosing(() => ({ ...chosen, chat: agent })),
       {
         begin: (id: string) => void rewritten.push(id),
         find: () => prd,
@@ -179,21 +179,29 @@ describe('요청을 두고 나누는 대화', () => {
     expect(agent.turns[2].messages).toHaveLength(2);
   });
 
-  it('에이전트를 바꾸면 앞의 자리를 넘기지 않고, 새 에이전트에게 대화를 처음부터 들려줘요', async () => {
+  it('에이전트나 모델, 깊이, 항상 알려 줄 것을 바꾸면 앞의 자리를 넘기지 않고 대화를 처음부터 들려줘요', async () => {
     const { id, chat } = requested();
+    const answered = async (): Promise<void> => {
+      agent.finish('누구에게 보내요?');
+      await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    };
     chat.ask(id);
-    chosen = 'codex';
-    agent.finish('누구에게 보내요?');
-    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
-    chat.say(id, { text: '친구요' });
-    expect(agent.turns[1].session).toBeUndefined();
-    expect(agent.turns[1].messages).toHaveLength(2);
-    chosen = 'claude';
-    agent.finish('몇 명이요?');
-    await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
-    chosen = 'codex';
-    chat.say(id, { text: '한 명이요' });
-    expect(agent.turns[2].session).toBe('first');
+    for (const next of [
+      { agent: 'codex', options: { guides: [] } },
+      { agent: 'codex', options: { model: 'gpt', guides: [] } },
+      { agent: 'codex', options: { model: 'gpt', effort: 'high', guides: [] } },
+      { agent: 'codex', options: { model: 'gpt', effort: 'high', guides: ['영어로 답해요.'] } },
+      { agent: 'codex', options: { model: 'gpt', effort: 'high', guides: [] } },
+    ] satisfies Assignment[]) {
+      chosen = next;
+      await answered();
+      chat.say(id, { text: '친구요' });
+      expect(agent.turns.at(-1)!.session).toBeUndefined();
+      expect(agent.turns.at(-1)!.messages).toHaveLength(agent.turns.length * 2 - 2);
+      await answered();
+      chat.say(id, { text: '한 명이요' });
+      expect(agent.turns.at(-1)!.session).toBe('first');
+    }
   });
 
   it('다른 사람이 말하면 그 사람의 Mac에는 앞의 자리가 없어서, 대화를 처음부터 들려줘요', async () => {

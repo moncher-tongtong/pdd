@@ -33,7 +33,7 @@ describe('Codex가 만드는 앱', () => {
     rework?: BuildTurn['rework'],
     { signal } = new AbortController(),
   ): Promise<{ outcome: unknown; session: string }> =>
-    new CodexBuildAgent(app, dirname(codex.folder)).build(
+    new CodexBuildAgent(app, dirname(codex.folder), { guides: [] }).build(
       { request: basename(codex.folder), prd: PRD, policies: [], serverPlan: '', rework },
       {},
       (step) => steps.push(step),
@@ -76,7 +76,7 @@ describe('Codex가 만드는 앱', () => {
       `${join(codex.folder, '.git')}"="read"`,
     ])
       expect(codex.received('args')).toContain(reach);
-    expect(codex.received('args')).not.toContain('resume');
+    expect(codex.received('args')).not.toMatch(/resume|model/);
     for (const told of [
       '한 잔을 취소할 수 있어요.',
       '`mise.toml`',

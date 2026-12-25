@@ -121,10 +121,10 @@ export class RequestChatService implements OnModuleDestroy {
     this.replies.set(request.id, reply);
     try {
       const { left, waiting } = this.requestPrdService.standing(request.id);
-      const { id: agent, chat } = this.agentService.chosen(person);
+      const agent = this.agentService.chosen('chat', person);
       const mac = this.mac.linked(this.place.id, person);
       const seat = mac && seatOf(mac);
-      const { text, session } = await chat.reply(
+      const { text, session } = await agent.worker.reply(
         {
           request,
           messages: this.teamService.named(this.requestChatRepository.messages(request.id)),
@@ -141,7 +141,7 @@ export class RequestChatService implements OnModuleDestroy {
       );
       if (signal.aborted) return;
       this.requestChatRepository.add(request.id, { author: 'agent', text });
-      if (seat) this.requestChatRepository.keepSession(request.id, { agent, seat, session });
+      if (seat) this.requestChatRepository.keepSession(request.id, agent, { seat, session });
       this.replies.delete(request.id);
       this.requestPrdService.begin(request.id, person);
     } catch (error) {

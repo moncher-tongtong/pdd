@@ -1,4 +1,5 @@
 import type { ServerPlan } from '../../../utils/server-plan.util.js';
+import type { Assignment } from '../../agent/interfaces/agents.interface.js';
 import type { Build, BuildStep, FileChange, Landed, Made } from '../entities/request-build.entity.js';
 
 export abstract class RequestBuildRepository {
@@ -18,6 +19,8 @@ export abstract class RequestBuildRepository {
   abstract unfinished(): Build[];
   /** 사본을 연 Mac을 적어요. */
   abstract sit(id: number, seat: string): void;
+  /** 만들기 시작한 에이전트를 적어요. 다른 Mac이 이어받으면 지워요. */
+  abstract assign(id: number, agent: Assignment): void;
   /** 사람이 돌려보낸 것을 멈춘 것으로 적어요. 다음에 만드는 것이 여기서 이어받아요. */
   abstract sendBack(
     requestId: string,

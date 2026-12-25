@@ -23,13 +23,22 @@ describe('Codex가 적는 PRD', () => {
   });
   afterEach(() => codex.remove());
   const write = (): Promise<unknown> =>
-    new CodexPrdWriter(codex.folder).write(SOURCE, jsonSchema(PRD_SPECS, 'prd'));
+    new CodexPrdWriter(codex.folder, { model: 'gpt', effort: 'high', guides: ['짧게 적어요.'] }).write(
+      SOURCE,
+      jsonSchema(PRD_SPECS, 'prd'),
+    );
 
   it('비운 칸을 걷어 낸 답이 PRD의 규격에 맞아요', async () => {
     const prd = await write();
     expect(shapeErrors(prd, PRD_SPECS, 'prd', '$')).toEqual([]);
     expect(prd).toMatchObject({ product: { id: 'water-reminder' }, asks: [{ topic: 'business' }] });
     expect(prd).not.toHaveProperty('line');
+  });
+
+  it('고른 모델과 깊이로 적고, 항상 지킬 것은 맨 뒤에 알려요', async () => {
+    await write();
+    expect(codex.received('args')).toContain('-c model="gpt" -c model_reasoning_effort="high"');
+    expect(codex.received('stdin')).toMatch(/두 시간마다요[^]*짧게 적어요\.$/);
   });
 
   it('개인 설정과 도구 없이 받은 글만 읽게 하고, 나눈 말을 남기지 않아요', async () => {

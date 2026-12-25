@@ -68,7 +68,7 @@ function started(): IdeaService {
     products: [{ id: 'share', line: 'photo', label: '나누기' }],
     features: [{ id: 'send', product: 'share', label: '보내기' }],
   });
-  const agents = choosing(() => ({ id: 'claude', idea: { write } }));
+  const agents = choosing(() => ({ agent: 'claude', idea: { write } }));
   return new IdeaService(repository, agents, team, definitions, requests, chat, tasks);
 }
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));

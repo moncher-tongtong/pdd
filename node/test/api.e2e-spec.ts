@@ -186,6 +186,7 @@ describe('서버', () => {
         '/api/team/policies/{id}',
         '/api/team/idea-quorum',
         '/api/agent',
+        '/api/agent/mine',
         '/api/tasks',
         '/api/tasks/{id}',
         '/api/tasks/{id}/votes',

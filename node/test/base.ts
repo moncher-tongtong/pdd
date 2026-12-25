@@ -2,8 +2,8 @@ import { NEVER } from 'rxjs';
 import { AccountService, acting } from '../src/features/account/account.service.js';
 import type { Act } from '../src/features/admin/entities/admin.entity.js';
 import type { AgentService } from '../src/features/agent/agent.service.js';
-import type { AgentId } from '../src/features/agent/entities/agent.entity.js';
-import type { Agent } from '../src/features/agent/interfaces/agents.interface.js';
+import type { AgentId, AgentJob } from '../src/features/agent/entities/agent.entity.js';
+import type { Agent, AgentOptions, Assignment } from '../src/features/agent/interfaces/agents.interface.js';
 import type { ProductDefinition } from '../src/features/product-definition/entities/product-definition.entity.js';
 import type { ProductMap } from '../src/features/product-map/interfaces/product-map-response.interface.js';
 import type { Link, Model, Node } from '../src/features/product-map/entities/product-map-model.entity.js';
@@ -101,12 +101,20 @@ export const ALL_ON = { blocked: () => undefined } as unknown as FeatureSwitchSe
  *
  * 서버를 다시 띄우면 시작한 사람 없이 이어 가는 일이에요. 그때만 깨지는 코드를 잡게, 시작한 사람이 남아 있으면 실패해요.
  */
-export const choosing = (chosen: () => { id: AgentId } & Partial<Agent>): AgentService =>
+export const choosing = (
+  chosen: (again?: AgentId) => { agent: AgentId; options?: AgentOptions } & Partial<Agent>,
+): AgentService =>
   ({
-    chosen: () => {
+    chosen: (job: AgentJob) => {
       if (acting.getStore()) throw new Error('에이전트에게 시키는 일에 시작한 사람이 남아 있어요.');
-      return chosen();
+      const { agent, options = { guides: [] }, ...workers } = chosen();
+      return { agent, options, worker: workers[job] };
     },
+    again: (job: AgentJob, _person: string | undefined, { agent, options }: Assignment) => ({
+      agent,
+      options,
+      worker: chosen(agent)[job],
+    }),
   }) as unknown as AgentService;
 
 export type Mutate = (model: Model) => void;

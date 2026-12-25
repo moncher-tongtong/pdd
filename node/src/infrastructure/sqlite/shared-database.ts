@@ -231,6 +231,15 @@ export const SHARED_MIGRATIONS = [
     '"사용자에게 돈을 받을지와 그 값, 다달이 나가거나 한 번에 크게 쓰는 돈"',
     '"사용자에게 돈을 받을지와 그 가격, 매달 나가거나 한 번에 크게 쓰는 비용"');
 `,
+  `
+  CREATE TABLE member_agent (
+    project_id TEXT NOT NULL REFERENCES project (id),
+    person TEXT NOT NULL REFERENCES person (id),
+    job TEXT NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (project_id, person, job)
+  ) STRICT;
+`,
 ];
 
 /** 이 서버를 쓰는 사람과, 조직부터 프로젝트까지 누가 어디에 들어가는지를 두는 파일이에요. */

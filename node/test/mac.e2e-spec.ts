@@ -126,14 +126,20 @@ const say = (id = 'share'): request.Test =>
 
 describe('프로젝트의 일을 맡은 Mac', () => {
   it('Mac에 시킨 일의 답과 진행이 앱에 그대로 보여요', async () => {
-    const mac = macIn(on, url);
+    const mac = macIn(on, url, { script: { 'agent.offer': () => ({ efforts: [], models: [] }) } });
     mac.on();
     await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true, mine: true } }));
     await opened();
+    for (const [job, guide] of [
+      ['chat', '짧게 답해요.'],
+      ['prd', '규칙은 한 문장으로 적어요.'],
+    ])
+      await ask('put', `${on.at}/api/agent/mine`, { job, guide }).expect(200);
     await say();
     const first = await mac.take('chat.reply');
     expect(first.ask).toMatchObject({
       agent: 'claude',
+      options: { guides: ['짧게 답해요.'] },
       turn: { request: { id: 'share' }, messages: [{ text: '링크로 보내요.' }] },
     });
     await mac.report(first.id, { told: ['누구', '누구에게'] });
@@ -141,8 +147,9 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await mac.report(first.id, { from: 2, end: { answer: { text: '누구에게 보내요?', session: SESSION } } });
     await until(chat(), { messages: [{}, { author: 'agent', text: '누구에게 보내요?' }] });
 
-    const { id: written } = await mac.take('prd.write');
-    await mac.report(written, { end: { problem: 'PRD를 적지 못했어요.' } });
+    const written = await mac.take('prd.write');
+    expect(written.ask.options).toEqual({ guides: ['규칙은 한 문장으로 적어요.'] });
+    await mac.report(written.id, { end: { problem: 'PRD를 적지 못했어요.' } });
     await say();
     const second = await mac.take('chat.reply', 2);
     expect(second.ask.turn.session).toBe(SESSION);
@@ -164,12 +171,15 @@ describe('프로젝트의 일을 맡은 Mac', () => {
   });
 
   it('하던 일을 놓치고 다시 켜진 Mac에는 만들던 것을 이어서 시키고, 대화는 멈췄다고 알려요', async () => {
-    const mac = macIn(on, url, { script: COPIES });
+    const script = { ...COPIES, 'agent.offer': () => ({ efforts: [], models: [] }) };
+    const mac = macIn(on, url, { script });
     mac.on();
+    await ask('put', `${on.at}/api/agent/mine`, { job: 'build', guide: '테스트를 먼저 써요.' }).expect(200);
     await building();
     await opened('cards');
     await say('cards');
     const [made, said] = [await mac.take('build.build'), await mac.take('chat.reply')];
+    expect(made.ask.options).toEqual({ guides: ['테스트를 먼저 써요.'] });
     await mac.report(made.id, { told: [STEP] });
     await mac.report(said.id, { told: ['누구'] });
     mac.off();

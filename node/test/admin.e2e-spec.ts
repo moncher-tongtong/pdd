@@ -101,8 +101,10 @@ const isAnywhere = (word: string): boolean =>
 /** `agent`가 할 줄 아는 일 말고는 마치지 않는 에이전트를 고르게 해요. */
 function working(agent?: Partial<Agent>): void {
   const never = () => new Promise<never>(() => {});
-  const agents = choosing(() => ({ id: 'claude', chat: { reply: never }, ...agent }));
-  vi.spyOn(AgentService.prototype, 'chosen').mockImplementation((person) => agents.chosen(person));
+  const agents = choosing(() => ({ agent: 'claude', chat: { reply: never }, ...agent }));
+  const { prototype } = AgentService;
+  vi.spyOn(prototype, 'chosen').mockImplementation((job, person) => agents.chosen(job, person));
+  vi.spyOn(prototype, 'again').mockImplementation((job, person, from) => agents.again(job, person, from));
 }
 
 /** 하린이 민지에게 받은 초대 코드로 Shop과 그 워크스페이스에 들어와요. */

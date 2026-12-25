@@ -1,13 +1,15 @@
 import { join } from 'node:path';
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import { BuildAgent } from '../../features/request-build/interfaces/build-agent.interface.js';
 import type { BuildTurn } from '../../features/request-build/interfaces/build-agent.interface.js';
 import { buildPrompt, reworkPrompt } from '../agent/build.prompt.js';
 import { failed, inside } from '../agent/build.step.js';
 import type { Step } from '../agent/build.step.js';
+import { guided } from '../agent/guide.prompt.js';
 import { BUILD_MS } from '../agent/limits.js';
 import { spawnGroup } from '../process/group.process.js';
 import { lockedIn } from '../workspace/locked.js';
-import { COMMON, talkTo } from './claude.process.js';
+import { started, talkTo } from './claude.process.js';
 import type { ClaudeBlock, ClaudeEvent } from './claude.process.js';
 
 /** 스킬이 가리키는 참고 글은 사본의 밖, 플러그인을 깐 폴더에 있어요. */
@@ -32,6 +34,7 @@ export class ClaudeBuildAgent extends BuildAgent {
   constructor(
     private readonly app: string,
     private readonly copies: string,
+    private readonly options: AgentOptions,
   ) {
     super();
   }
@@ -45,8 +48,8 @@ export class ClaudeBuildAgent extends BuildAgent {
     const { request, rework } = turn;
     const folder = join(this.copies, request);
     const locked = await lockedIn(this.app, signal);
-    const options = [
-      ...COMMON,
+    const args = [
+      ...started(this.options),
       '--setting-sources',
       'project',
       '--settings',
@@ -64,12 +67,15 @@ export class ClaudeBuildAgent extends BuildAgent {
       ...(rework?.session ? ['--resume', rework.session] : []),
     ];
     const ended = AbortSignal.any([signal, AbortSignal.timeout(BUILD_MS)]);
-    const child = spawnGroup('claude', options, folder, ended);
+    const child = spawnGroup('claude', args, folder, ended);
     const { structured_output, session_id } = await talkTo(
       child,
-      rework?.session
-        ? reworkPrompt(rework.problem, '고치고 `mise run check`가 통과하면')
-        : buildPrompt(turn, locked, WAYS),
+      guided(
+        rework?.session
+          ? reworkPrompt(rework.problem, '고치고 `mise run check`가 통과하면')
+          : buildPrompt(turn, locked, WAYS),
+        this.options.guides,
+      ),
       (said) => stepsOf(said, folder).forEach(onStep),
     );
     return { outcome: structured_output, session: session_id };

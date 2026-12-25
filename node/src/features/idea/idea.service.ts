@@ -152,8 +152,8 @@ export class IdeaService implements OnModuleDestroy {
     const writing = { startedAt: now() };
     this.writings.set(id, writing);
     try {
-      const writer = this.agentService.chosen(person).idea;
-      const summary = await writer.write({ label, body, figma, place }, SCHEMA, this.closed.signal);
+      const { worker } = this.agentService.chosen('idea', person);
+      const summary = await worker.write({ label, body, figma, place }, SCHEMA, this.closed.signal);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');
       if (errors.length) throw new Error(`AI가 쓴 요약의 형식이 맞지 않아요.\n${errors.join('\n')}`);

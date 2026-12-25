@@ -1,6 +1,6 @@
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import { Agents } from '../../features/agent/interfaces/agents.interface.js';
-import type { Agent } from '../../features/agent/interfaces/agents.interface.js';
+import type { Agent, AgentOffer, AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import type { Mac } from '../../features/runner/interfaces/mac.interface.js';
 
 /** 일을 시킨 사람마다 다른 Mac에서 도는 에이전트예요. */
@@ -12,39 +12,39 @@ export class MacAgents extends Agents {
     super();
   }
 
-  of(person: string | undefined): Record<AgentId, Agent> {
+  of(person: string | undefined, options: AgentOptions): Record<AgentId, Agent> {
     return {
-      claude: this.agent('claude', 'Claude Code', person),
-      codex: this.agent('codex', 'Codex', person),
+      claude: this.agent('claude', person, options),
+      codex: this.agent('codex', person, options),
     };
   }
 
-  private agent(agent: AgentId, name: string, person: string | undefined): Agent {
+  offer(person: string, agent: AgentId): Promise<AgentOffer> {
+    // Mac이 꺼져 있어서 묻지 못한 것도 지금 쓸 수 없는 까닭이에요.
+    return this.mac
+      .call(this.project, 'agent.offer', { agent }, { person })
+      .catch(({ message }: Error) => ({ blocked: message, efforts: [], models: [] }));
+  }
+
+  private agent(agent: AgentId, person: string | undefined, options: AgentOptions): Agent {
     const { mac, project } = this;
     return {
-      name,
       idea: {
         write: (source, schema, signal) =>
-          mac.call(project, 'idea.write', { agent, source, schema }, { person, signal }),
+          mac.call(project, 'idea.write', { agent, options, source, schema }, { person, signal }),
       },
       prd: {
         write: (source, schema, signal) =>
-          mac.call(project, 'prd.write', { agent, source, schema }, { person, signal }),
+          mac.call(project, 'prd.write', { agent, options, source, schema }, { person, signal }),
       },
       chat: {
         reply: (turn, onTold, signal) =>
-          mac.call(project, 'chat.reply', { agent, turn }, { person, onTold, signal }),
+          mac.call(project, 'chat.reply', { agent, options, turn }, { person, onTold, signal }),
       },
       build: {
         build: (turn, schema, onTold, signal) =>
-          mac.call(project, 'build.build', { agent, turn, schema }, { person, onTold, signal }),
+          mac.call(project, 'build.build', { agent, options, turn, schema }, { person, onTold, signal }),
       },
-      // Mac이 꺼져 있어서 묻지 못한 것도 지금 쓸 수 없는 까닭이에요.
-      blocked: () =>
-        mac.call(project, 'agent.blocked', { agent }, { person }).then(
-          (reason) => reason ?? undefined,
-          ({ message }: Error) => message,
-        ),
     };
   }
 }

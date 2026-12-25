@@ -1,4 +1,5 @@
 import type { AgentId } from '../features/agent/entities/agent.entity.js';
+import type { AgentOffer, Assignment } from '../features/agent/interfaces/agents.interface.js';
 import type { EventMetrics } from '../features/event-metric/interfaces/metric-source.interface.js';
 import type { IdeaSource } from '../features/idea/interfaces/idea-writer.interface.js';
 import type { RemoteFlagState } from '../features/remote-flag/interfaces/flag-source.interface.js';
@@ -43,16 +44,15 @@ type Workspace<Method extends keyof AppWorkspace, Rest = unknown> = Exchange<
  * 명령, 경로, git 주소를 받는 일은 두지 않아요. 서버를 빼앗겨도 시킬 수 있는 일이 여기에서 늘어나지 않아야 해요.
  */
 export interface Calls {
-  /** 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 `null`이에요. */
-  'agent.blocked': Exchange<{ agent: AgentId }, string | null>;
+  'agent.offer': Exchange<{ agent: AgentId }, AgentOffer>;
   /** `schema`에 맞는지는 서버가 다시 봐요. */
-  'idea.write': Exchange<{ agent: AgentId; source: IdeaSource; schema: object }, unknown>;
-  'prd.write': Exchange<{ agent: AgentId; source: PrdSource; schema: object }, unknown>;
+  'idea.write': Exchange<Assignment & { source: IdeaSource; schema: object }, unknown>;
+  'prd.write': Exchange<Assignment & { source: PrdSource; schema: object }, unknown>;
   /** 알릴 때마다 지금까지 쓴 것을 처음부터 모두 보내요. */
-  'chat.reply': Exchange<{ agent: AgentId; turn: ChatTurn }, { text: string; session: string }, string>;
+  'chat.reply': Exchange<Assignment & { turn: ChatTurn }, { text: string; session: string }, string>;
   /** `outcome`이 `schema`에 맞는지는 서버가 다시 봐요. */
   'build.build': Exchange<
-    { agent: AgentId; turn: BuildTurn; schema: object },
+    Assignment & { turn: BuildTurn; schema: object },
     { outcome: unknown; session: string },
     Omit<BuildStep, 'at'>
   >;

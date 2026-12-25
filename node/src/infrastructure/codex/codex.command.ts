@@ -8,6 +8,12 @@ export const UNFINISHED = 'Codex가 답을 마치지 못했어요.';
 
 export const PROFILE = 'pdd';
 
+/** `codex app-server`에 처음 건네는 인사예요. */
+export const INITIALIZE = {
+  clientInfo: { name: 'pdd', title: 'PDD', version: '0.0.0' },
+  capabilities: { experimentalApi: true },
+};
+
 /**
  * 작업 폴더와 시스템 도구, `readable`만 읽게 하는 설정이에요. Codex의 `read-only`와 `workspace-write`는 쓰는 것만 막아서,
  * 대화하는 팀원이 이 컴퓨터를 쓰는 사람의 키까지 읽어 달라고 할 수 있어요.

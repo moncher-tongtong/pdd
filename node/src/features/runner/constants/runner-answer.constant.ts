@@ -13,6 +13,7 @@ import {
 } from '../../../utils/check.util.js';
 import type { Check } from '../../../utils/check.util.js';
 import { isObject, shapeErrors } from '../../../utils/shape.util.js';
+import type { AgentModel, AgentOffer } from '../../agent/interfaces/agents.interface.js';
 import { CODE_STRUCTURE_SPECS } from '../../code-structure/constants/code-structure.constant.js';
 import { HOST_URL, SUBMISSIONS } from '../../release/constants/release.constant.js';
 import type { StoreApp, StoreVersion } from '../../release/entities/release.entity.js';
@@ -40,7 +41,14 @@ const hasProblem = shaped<{ problem: string }>({ problem: isText });
  * 에이전트가 쓴 것은 모양을 그 일의 `schema`로 정해서, 시킨 기능이 봐요.
  */
 export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
-  'agent.blocked': { answer: nullable(isText), told: nothing },
+  'agent.offer': {
+    answer: shaped<AgentOffer>({
+      blocked: optional(isText),
+      efforts: areTexts,
+      models: listOf(shaped<AgentModel>({ id: isText, name: isText, efforts: areTexts })),
+    }),
+    told: nothing,
+  },
   'idea.write': { answer: anything, told: nothing },
   'prd.write': { answer: anything, told: nothing },
   'chat.reply': {

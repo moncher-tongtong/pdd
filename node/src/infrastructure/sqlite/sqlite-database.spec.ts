@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PROJECT_MIGRATIONS, ProjectDatabase } from './project-database.js';
+import { JOBS } from '../../features/agent/constants/agent.constant.js';
 import { CHIEFS } from '../../features/team/constants/team.constant.js';
 import { foundedBy } from '../../features/team/team.service.js';
 import { SHARED_MIGRATIONS, SharedDatabase } from './shared-database.js';
 import { migrate } from './sqlite-database.js';
+import { SqliteAgentRepository } from './sqlite-agent.repository.js';
 import { SqliteDirectoryRepository } from './sqlite-directory.repository.js';
+import { SqliteRequestChatRepository } from './sqlite-request-chat.repository.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 let root: string;
@@ -35,6 +38,7 @@ it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
     '03c3c4d20f699920c24c4e92f4b92bc07568cf33255cb3bef6166907aaff9f77',
     '405360fa173cf05562209324fea7b71dd09d38e38c823dd12beae79aa26f2257',
     '2f17d6c7c3e50709ed596eeaea2f9d0e9f11ca71f965c3f866066f57ac2ce379',
+    'a87dd1f37e78f12aa86fa92eccc314ddbac1eb05bf6f58ca8048b13d7f313efd',
   ]);
   expect(hashed(PROJECT_MIGRATIONS)).toEqual([
     '89a7ecc175b6f62bcfe8b421889c9d388866636e01cdb74cc3358ffa06928bf5',
@@ -43,6 +47,7 @@ it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
     'a2f59a2e3a66ceb6845e886db9159e1e3bb2d742cdc6767502e9ee7e3314d590',
     '93ad0d65105b23c09ca84ef5e78a5994422f4bb006186ddf27978d263426177f',
     'ef70b83bb4deb431ef9460d84c44cbf2ebbbf2b736ed39085b0536839804ac2b',
+    'b4be9eda1932b9b9fa4b635d758877ce77c767d47fcf54f686801b47ded99b70',
   ]);
 });
 
@@ -130,6 +135,24 @@ it('조직의 첫 관리자가 모든 프로젝트에서 CEO, CTO, CFO를 맡고
     ],
   });
   expect(directory.projectsOf('na').map(({ id }) => id)).toEqual(['untouched', 'touched']);
+});
+
+it('앞에서 고른 에이전트는 프로젝트의 AI 설정으로 옮기고, 하던 대화도 이어 가요', () => {
+  at((connection) => {
+    migrate(connection, PROJECT_MIGRATIONS.slice(0, 6));
+    connection.exec(`
+      INSERT INTO agent_choice (created_at, author, agent) VALUES (1, 'na', 'claude'), (2, 'na', 'codex');
+      INSERT INTO feature_request (id, created_at, label, idea, deploy_now, direct, author, participants)
+        VALUES ('share', 1, '공유', '보내요.', 1, 0, 'na', '[]');
+      INSERT INTO chat_session (request_id, agent, seat, session) VALUES ('share', 'codex', 'mac', 'thread');
+    `);
+  });
+  const database = new ProjectDatabase(path);
+  const shared = new SharedDatabase(join(root, 'shared.db'));
+  const agents = new SqliteAgentRepository(database, shared, 'shop');
+  expect(JOBS.map((job) => agents.latest(job))).toEqual(JOBS.map(() => ({ choice: { agent: 'codex' } })));
+  const chat = new SqliteRequestChatRepository(database);
+  expect(chat.session('share', { agent: 'codex', options: { guides: [] } }, 'mac')).toBe('thread');
 });
 
 it('하다가 실패한 것은 처음부터 다시 해요', () => {

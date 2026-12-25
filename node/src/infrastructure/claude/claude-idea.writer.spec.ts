@@ -13,10 +13,12 @@ describe('Claude가 정리하는 아이디어', () => {
       structured_output: summary,
     });
     const source = { label: '공유', body: '사진을 보내고 싶어요.' };
-    expect(await new ClaudeIdeaWriter('/app').write(source, { type: 'object' })).toEqual(summary);
-    const [, options, prompt] = vi.mocked(runClaude).mock.lastCall!;
-    expect(options.slice(0, 2)).toEqual(['--tools', '']);
-    expect(options.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
+    expect(await new ClaudeIdeaWriter('/app', { guides: [] }).write(source, { type: 'object' })).toEqual(
+      summary,
+    );
+    const [, , args, prompt] = vi.mocked(runClaude).mock.lastCall!;
+    expect(args.slice(0, 2)).toEqual(['--tools', '']);
+    expect(args.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
     expect(prompt).toContain('사진을 보내고 싶어요.');
   });
 });

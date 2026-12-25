@@ -1,3 +1,4 @@
+import type { AgentOptions } from '../../features/agent/interfaces/agents.interface.js';
 import { ChatAgent } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import type { ChatTurn } from '../../features/request-chat/interfaces/chat-agent.interface.js';
 import { CHAT_ROLE, chatPrompt } from '../agent/chat.prompt.js';
@@ -5,7 +6,10 @@ import { runClaude } from './claude.process.js';
 import type { StreamEvent } from './claude.process.js';
 
 export class ClaudeChatAgent extends ChatAgent {
-  constructor(private readonly app: string) {
+  constructor(
+    private readonly app: string,
+    private readonly options: AgentOptions,
+  ) {
     super();
   }
 
@@ -24,7 +28,8 @@ export class ClaudeChatAgent extends ChatAgent {
     };
     const { result, session_id } = await runClaude(
       this.app,
-      options(turn),
+      this.options,
+      argsFor(turn),
       chatPrompt(turn),
       onStream,
       signal,
@@ -34,7 +39,7 @@ export class ClaudeChatAgent extends ChatAgent {
 }
 
 /** 앱 폴더 안을 읽는 도구만 줘요. */
-function options({ session }: ChatTurn): string[] {
+function argsFor({ session }: ChatTurn): string[] {
   return [
     '--tools',
     'Read,Glob,Grep',

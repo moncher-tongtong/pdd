@@ -1,4 +1,5 @@
-import { AGENTS } from '../features/agent/constants/agent.constant.js';
+import { AGENTS, EFFORTS, MODEL } from '../features/agent/constants/agent.constant.js';
+import type { AgentOptions } from '../features/agent/interfaces/agents.interface.js';
 import { HOST_APP, HOST_URL, KEY_ID, ORG } from '../features/release/constants/release.constant.js';
 import { areTexts, isCommit, isText, isUuid, like, listOf, optional, shaped } from '../utils/check.util.js';
 import type { Check, Checks } from '../utils/check.util.js';
@@ -6,6 +7,11 @@ import { id, isObject, shapeErrors } from '../utils/shape.util.js';
 import type { Call, CallKind, Calls } from './runner.contract.js';
 
 const isAgent: Check = (value) => AGENTS.some((agent) => agent === value);
+const areOptions = shaped<AgentOptions>({
+  model: optional(like(MODEL)),
+  effort: optional((value) => EFFORTS.some((effort) => effort === value)),
+  guides: areTexts,
+});
 
 /** 요청의 id예요. 사본의 폴더와 브랜치의 이름이 돼요. */
 export const isRequest = like(/^[0-9a-f]{8}$/);
@@ -28,11 +34,12 @@ const isRule: Check = (value) => !shapeErrors({ rule: value }, { ask: { rule: id
  * `git diff --output=<파일>`은 파일을 쓰고 `claude --resume`은 빈 값도 받아서, 옵션처럼 생긴 값이 섞이면 시키지 않은 일을 해요.
  */
 const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
-  'agent.blocked': { agent: isAgent },
-  'idea.write': { agent: isAgent, source: isObject, schema: isObject },
-  'prd.write': { agent: isAgent, source: isObject, schema: isObject },
+  'agent.offer': { agent: isAgent },
+  'idea.write': { agent: isAgent, options: areOptions, source: isObject, schema: isObject },
+  'prd.write': { agent: isAgent, options: areOptions, source: isObject, schema: isObject },
   'chat.reply': {
     agent: isAgent,
+    options: areOptions,
     turn: shaped<Calls['chat.reply']['ask']['turn']>({
       request: isObject,
       messages: Array.isArray,
@@ -44,6 +51,7 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
   },
   'build.build': {
     agent: isAgent,
+    options: areOptions,
     turn: shaped<Calls['build.build']['ask']['turn']>({
       request: isRequest,
       prd: isObject,

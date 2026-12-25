@@ -22,7 +22,7 @@ export const TABLE_TOPICS: Record<string, Topic | undefined> = {
   build_change: undefined,
   build_shot: undefined,
   scan: undefined,
-  agent_choice: 'team',
+  agent_setting: 'team',
   release: 'release',
   release_item: 'release',
   release_look: 'release',

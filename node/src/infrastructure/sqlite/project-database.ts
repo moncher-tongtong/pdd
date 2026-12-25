@@ -201,6 +201,21 @@ export const PROJECT_MIGRATIONS = [
   ALTER TABLE build ADD COLUMN person TEXT;
   ALTER TABLE build ADD COLUMN seat TEXT;
 `,
+  `
+  CREATE TABLE agent_setting (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    author TEXT NOT NULL,
+    job TEXT NOT NULL,
+    body TEXT NOT NULL
+  ) STRICT;
+  INSERT INTO agent_setting (created_at, author, job, body)
+    SELECT created_at, author, job.value, json_object('choice', json_object('agent', agent))
+    FROM agent_choice, json_each('["idea", "chat", "prd", "build"]') AS job ORDER BY agent_choice.id;
+  DROP TABLE agent_choice;
+  ALTER TABLE chat_session ADD COLUMN options TEXT NOT NULL DEFAULT '{"guides":[]}';
+  ALTER TABLE build ADD COLUMN assigned TEXT;
+`,
 ];
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

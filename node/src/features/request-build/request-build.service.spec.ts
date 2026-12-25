@@ -231,9 +231,10 @@ function started(): RequestBuildService {
         merge: async (_id, checked) => (merges.shift() ?? (() => checked))(),
       }),
     },
-    choosing(() => {
-      if (refusal) throw new Error(refusal);
-      return { id: chosen, build: building(chosen) };
+    choosing((again) => {
+      if (refusal && !again) throw new Error(refusal);
+      const agent = again ?? chosen;
+      return { agent, build: building(agent) };
     }),
     {
       ...NO_MAC,
@@ -893,6 +894,17 @@ describe('이은 Mac', () => {
     expect(turns).toHaveLength(3);
   });
 
+  it('놓친 사이에 다시 고르거나 운영자가 꺼도 하던 에이전트가 이어서 만들어요', async () => {
+    checks = [new LostCall()];
+    builds.start('a');
+    await asked(1);
+    chosen = 'codex';
+    refusal = '운영자가 껐어요';
+    turns[0].finish(MADE);
+    await asked(2);
+    expect(turns[1].agent).toBe('claude');
+  });
+
   it('켜지기를 기다리는 사이에 PRD가 바뀌면 옛 PRD로 만들지 않아요', async () => {
     clashes = [[]];
     builds.start('a');
@@ -939,8 +951,10 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
     await asked(1);
     turns[0].finish(MADE);
     await asked(2);
+    chosen = 'codex';
     link(PROJECT, 'new');
     await asked(3);
+    expect(turns.map(({ agent }) => agent)).toEqual(['claude', 'claude', 'codex']);
     expect(turns[2].turn.rework).toBeUndefined();
     expect(waiting.get('a')).toBeUndefined();
     turns[2].finish(MADE);
@@ -1044,6 +1058,53 @@ describe('시킨 사람의 Mac', () => {
     decide('d', { note: '버튼을 더 크게요' });
     await asked(2);
     expect(askers).toEqual(['minji', 'minji']);
+  });
+
+  it('만든 사람이 Mac을 바꾸면 PR에서 이어받고, 그때 고른 에이전트가 맡아요', async () => {
+    link('minji', 'hers');
+    settled.next('d');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    merges = [() => null];
+    clashes = [['Hello.swift']];
+    builds.merge('d', { head: 'd' });
+    await asked(2);
+    chosen = 'codex';
+    link('minji', 'new');
+    await asked(3);
+    expect(turns.map(({ agent }) => agent)).toEqual(['claude', 'claude', 'codex']);
+    expect(builds.steps('d').map(({ text }) => text)).toContain(
+      '다른 Mac에서 GitHub에 푸시한 코드를 넘겨받고 있어요.',
+    );
+  });
+
+  it('Mac을 모두 끊은 뒤에 합치라고 해도 만든 사람의 일로 남아요', async () => {
+    link('minji', 'hers');
+    settled.next('d');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    macs = {};
+    builds.merge('d', { head: 'd' });
+    await vi.waitFor(() => expect(state('d')).toBe('merged'));
+    expect(builds.lander()).toBe('minji');
+  });
+
+  it('모두 프로젝트의 Mac에서 하면 마지막에 시킨 사람의 일로 하고, 다시 확정하면 올린 사람의 일로 해요', async () => {
+    isOnGitHub = false;
+    settled.next('d');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    decide('d', { note: '버튼을 더 크게요' });
+    await asked(2);
+    turns[1].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    prds.add('d', SEEN);
+    settled.next('d');
+    await asked(3);
+    expect(askers).toEqual(['minji', MANAGER, 'minji']);
   });
 
   it('PR에 올리기 전에 멈춘 것은 이어받을 수 없어서 새 Mac이 처음부터 만들어요', async () => {

@@ -165,8 +165,8 @@ export class RequestPrdService implements OnModuleDestroy {
     this.writings.set(id, writing);
     this.requestPrdRepository.beginWriting(id);
     try {
-      const writer = this.agentService.chosen(person).prd;
-      const prd = checked(tidied(await writer.write(source, SCHEMA, this.closed.signal)));
+      const { worker } = this.agentService.chosen('prd', person);
+      const prd = checked(tidied(await worker.write(source, SCHEMA, this.closed.signal)));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);
       this.requestPrdRepository.endWriting(id);

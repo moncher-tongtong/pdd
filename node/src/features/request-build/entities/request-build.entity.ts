@@ -1,4 +1,5 @@
 import type { ServerPlan } from '../../../utils/server-plan.util.js';
+import type { Assignment } from '../../agent/interfaces/agents.interface.js';
 import type { BuildAsk } from '../../request-prd/entities/request-prd.entity.js';
 import type { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 
@@ -14,6 +15,8 @@ export interface Build {
   person?: string;
   /** 만들던 사본이 있는 Mac이에요. 사본을 열어야 생겨요. */
   seat?: string;
+  /** 만들기 시작한 에이전트예요. 하다가 끊기면 그사이 설정을 바꿨어도 그대로 이어서 만들어요. */
+  assigned?: Assignment;
   /** 사람이 만든 것을 보고 합치라고 했는지예요. */
   merges: boolean;
   /** 시작한 때예요. 1970년부터 센 초예요. */

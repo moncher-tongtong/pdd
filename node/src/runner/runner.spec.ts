@@ -228,6 +228,7 @@ describe('러너', () => {
     vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow('ESRCH'), PATIENCE);
   const chat = (session?: string): Calls['chat.reply']['ask'] => ({
     agent: 'claude',
+    options: { guides: [] },
     turn: {
       request: {
         id: REQUEST,
@@ -242,16 +243,19 @@ describe('러너', () => {
   });
   const idea = (): Calls['idea.write']['ask'] => ({
     agent: 'claude',
+    options: { guides: [] },
     source: { label: '공유', body: '사진을 보내요.' },
     schema: {},
   });
   const prd = (): Calls['prd.write']['ask'] => ({
     agent: 'codex',
+    options: { guides: [] },
     source: { ...chat().turn, lines: [], products: [], rules: [] },
     schema: {},
   });
   const build = (): Calls['build.build']['ask'] => ({
     agent: 'claude',
+    options: { guides: [] },
     turn: {
       request: REQUEST,
       prd: {} as Calls['build.build']['ask']['turn']['prd'],
@@ -316,14 +320,34 @@ describe('러너', () => {
     });
   });
 
+  it.each(['claude', 'codex'] as const)('일마다 고른 모델과 적은 글을 %s에게 전해요', async (agent) => {
+    install(agent, '#!/bin/sh\n{ echo "$*"; cat; } > "$HOME/heard"\n');
+    order();
+    await open();
+    const asks = {
+      'idea.write': idea(),
+      // Codex의 대화는 app-server와 주고받아서 `codex-chat.agent.spec.ts`에서 봐요.
+      ...(agent === 'claude' && { 'chat.reply': chat() }),
+      'prd.write': prd(),
+      'build.build': build(),
+    };
+    for (const [kind, ask] of Object.entries(asks)) {
+      const options = { model: kind, effort: 'high', guides: [`${kind}에만 알려요.`] };
+      await server.end(server.give(kind as CallKind, { ...ask, agent, options } as never));
+      const heard = readFileSync(join(home, 'heard'), 'utf8');
+      expect(heard).toMatch(agent === 'claude' ? `--model ${kind} --effort high` : `model="${kind}"`);
+      expect(heard).toMatch(new RegExp(`${kind}에만 알려요\\.$`));
+    }
+  });
+
   it('에이전트마다 쓸 수 있는지 답해요', async () => {
     install('claude', '#!/bin/sh\nexit 1\n');
     install('codex', '#!/bin/sh\nexit 0\n');
     order();
-    expect(await server.answered('agent.blocked', { agent: 'claude' })).toContain(
-      'claude를 실행해 로그인해 주세요.',
-    );
-    expect(await server.answered('agent.blocked', { agent: 'codex' })).toBe(null);
+    expect(await server.answered('agent.offer', { agent: 'claude' })).toMatchObject({
+      blocked: expect.stringContaining('claude를 실행해 로그인해 주세요.'),
+    });
+    expect(await server.answered('agent.offer', { agent: 'codex' })).toEqual({ efforts: [], models: [] });
   });
 
   it('앱에 이어 둔 원격에서 플래그와 물은 이벤트의 지표를 읽어 답해요', async () => {
@@ -356,7 +380,10 @@ describe('러너', () => {
     const wrong: [string, unknown][] = [
       ['shell.run', { command: `touch ${path}` }],
       ['constructor', {}],
-      ['agent.blocked', { agent: 'toString' }],
+      ['agent.offer', { agent: 'toString' }],
+      ['prd.write', { ...prd(), options: undefined }],
+      ['prd.write', { ...prd(), options: { model: '--dangerously-skip-permissions', guides: [] } }],
+      ['prd.write', { ...prd(), options: { effort: 'ultra', guides: [] } }],
       ['chat.reply', chat('')],
       ['chat.reply', chat('--dangerously-skip-permissions')],
       ['build.build', { ...build(), turn: { ...build().turn, request: '../../Shop' } }],

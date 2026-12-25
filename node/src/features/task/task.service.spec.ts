@@ -80,7 +80,11 @@ beforeEach(async () => {
       answer = () => resolve({ text: '네', session: 's' });
       stop = () => reject(new Error('한도를 다 썼어요'));
     });
-  const agents = choosing(() => ({ id: 'claude', chat: { reply }, prd: { write: async () => next() } }));
+  const agents = choosing(() => ({
+    agent: 'claude',
+    chat: { reply },
+    prd: { write: async () => next() },
+  }));
   const prds = new RequestPrdService(
     requests,
     new ProductDefinitionService(new SqliteProductDefinitionRepository(database)),

@@ -5,5 +5,8 @@ const ANSWER_MS = 10 * 60_000;
 export const answering = (signal?: AbortSignal): AbortSignal =>
   AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ANSWER_MS)]);
 
+/** 고를 수 있는 모델을 기다리는 시간이에요. */
+export const LIST_MS = 20_000;
+
 /** 만들기 한 번을 기다리는 시간이에요. */
 export const BUILD_MS = 90 * 60_000;

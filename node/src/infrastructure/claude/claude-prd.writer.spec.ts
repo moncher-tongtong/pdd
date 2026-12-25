@@ -29,11 +29,13 @@ describe('Claude가 옮겨 적는 PRD', () => {
       session_id: 's',
       structured_output: { open: [] },
     });
-    expect(await new ClaudePrdWriter('/app').write(SOURCE, { type: 'object' })).toEqual({ open: [] });
-    const [app, options, prompt] = vi.mocked(runClaude).mock.lastCall!;
+    expect(await new ClaudePrdWriter('/app', { guides: [] }).write(SOURCE, { type: 'object' })).toEqual({
+      open: [],
+    });
+    const [app, , args, prompt] = vi.mocked(runClaude).mock.lastCall!;
     expect(app).toBe('/app');
-    expect(options.slice(0, 2)).toEqual(['--tools', '']);
-    expect(options.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
+    expect(args.slice(0, 2)).toEqual(['--tools', '']);
+    expect(args.slice(-2)).toEqual(['--json-schema', '{"type":"object"}']);
     for (const told of [
       '사진을 보내고 싶어요.',
       '친구요',

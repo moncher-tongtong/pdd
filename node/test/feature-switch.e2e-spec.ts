@@ -148,9 +148,10 @@ const CASES: Record<
   },
 
   codex: async () => {
-    const mac = macIn(on, url, { script: { 'agent.blocked': () => null } });
+    const mac = macIn(on, url, { script: { 'agent.offer': () => ({ efforts: [], models: [] }) } });
     mac.on();
-    const choose = (agent: string): request.Test => ask(minji, 'put', `${minji.at}/api/agent`, { agent });
+    const choose = (agent: string): request.Test =>
+      ask(minji, 'put', `${minji.at}/api/agent`, { job: 'chat', choice: { agent } });
     await vi.waitFor(() => choose('codex').expect(200));
     await raised(on);
     const chat = '/api/requests/share/chat';
@@ -159,7 +160,10 @@ const CASES: Record<
     return {
       refuses: async (off) => {
         const agents = [{ id: 'claude' }, { id: 'codex', blocked: off }];
-        expect(await read(minji, '/api/agent')).toMatchObject({ chosen: 'codex', agents });
+        expect(await read(minji, '/api/agent')).toMatchObject({
+          jobs: [{}, { id: 'chat', project: { choice: { agent: 'codex' } } }, {}, {}],
+          agents,
+        });
         await say();
         await until(minji, chat, { state: 'stopped', problem: off });
         await choose('claude').expect(200);
