@@ -127,6 +127,8 @@ describe('프로젝트를 여럿 맡은 서버', () => {
   it('들어간 프로젝트에서 바뀐 것만 알리고, 팀에서 빠지면 목록이 바뀐 것만 알려요', async () => {
     const [cafe, Owner] = [on.register('Cafe'), await signedIn(on, 'minji')];
     const Cookie = await joined(await invited(on.at, Owner));
+    // 초대하면서 바뀐 소식이 뒤늦게 오면 팀에서 빠진 뒤의 소식과 섞여요.
+    await setTimeout(TOPIC_MILLISECONDS);
     const url = await listening(on);
     const live = told(await fetch(`${url}/api/live`, { headers: { Cookie } }));
     for (const at of [cafe, on.at]) await scanned(on, at, split().structure);
