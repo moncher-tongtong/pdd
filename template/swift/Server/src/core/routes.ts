@@ -22,3 +22,15 @@ export const json = <Schema extends z.ZodType>(
   content: { 'application/json': { schema } },
   description,
 });
+
+/** 한 번 답하고 끝나지 않고 바뀔 때마다 이어서 보내는 답이에요. `live`로 답해요. */
+export const liveJson = <Schema extends z.ZodType>(
+  schema: Schema,
+  description: string,
+): {
+  content: { 'text/event-stream': { schema: Schema } };
+  description: string;
+} => ({
+  content: { 'text/event-stream': { schema } },
+  description,
+});

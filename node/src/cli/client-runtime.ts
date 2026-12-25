@@ -34,7 +34,14 @@ public struct ApiClient: Sendable {
 
   public init(server: URL, session: URLSession = .shared) {
     self.server = server
-    self.session = session
+    let configuration = session.configuration
+    // 이어서 받는 요청이 저마다 연결을 하나씩 차지해서, 보통 요청이 쓸 연결이 모자라지 않게 늘려요.
+    configuration.httpMaximumConnectionsPerHost = 100
+    self.session = URLSession(
+      configuration: configuration,
+      delegate: session.delegate,
+      delegateQueue: nil,
+    )
   }
 
   func send<Answer: Decodable>(_ request: ApiRequest) async throws(ApiError) -> Answer {
@@ -43,6 +50,22 @@ public struct ApiClient: Sendable {
 
   func send(_ request: ApiRequest) async throws(ApiError) {
     try await exchange(request) { _ in }
+  }
+
+  /// 서버가 이어서 보내는 것을 하나씩 내놓아요. 받는 쪽이 그만두면 연결을 끊고, 연결이 끊기면 던져요.
+  func stream<Answer: Decodable & Sendable>(
+    _ request: ApiRequest
+  ) -> AsyncThrowingStream<Answer, any Error> {
+    AsyncThrowingStream { continuation in
+      let receiving = Task {
+        do {
+          try await receive(request) { continuation.yield($0) }
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+      continuation.onTermination = { _ in receiving.cancel() }
+    }
   }
 
   /// 서식은 OS에 따라 밀리초 아래를 버리거나 반올림해요. .004로 받은 시각이 .003으로 나가지 않게 밀리초에 맞추고
@@ -56,44 +79,87 @@ public struct ApiClient: Sendable {
     _ request: ApiRequest,
     read: (Data) throws -> Answer,
   ) async throws(ApiError) -> Answer {
-    guard let sent = try? urlRequest(request) else {
-      throw ApiError(status: nil, message: "요청을 만들지 못했어요.")
-    }
+    let sent = try urlRequest(request)
     guard
       let (data, response) = try? await session.data(for: sent),
       let status = (response as? HTTPURLResponse)?.statusCode
-    else {
-      guard !Task.isCancelled else { throw .cancelled }
-      throw ApiError(status: nil, message: "서버에 닿지 못했어요. 연결을 확인하고 다시 해요.")
-    }
-    guard 200..<300 ~= status else {
-      let refusal = try? Self.decoder.decode(Refusal.self, from: data)
-      let message = refusal?.message ?? "서버가 요청을 처리하지 못했어요. (\(status))"
-      throw ApiError(status: status, message: message)
-    }
+    else { throw unreached }
+    guard 200..<300 ~= status else { throw refusal(status, data) }
     do {
       return try read(data)
     } catch {
-      let place = "\(request.method) /\(request.path.joined(separator: "/"))"
-      Logger(subsystem: "Api", category: "ApiClient")
-        .error("\(place, privacy: .public)의 답을 읽지 못했어요: \(error, privacy: .public)")
-      throw ApiError(status: status, message: "서버가 보낸 것을 읽지 못했어요.")
+      throw unreadable(request, status, error)
     }
   }
 
-  private func urlRequest(_ request: ApiRequest) throws -> URLRequest? {
+  private func receive<Answer: Decodable>(
+    _ request: ApiRequest,
+    _ take: (Answer) -> Void,
+  ) async throws(ApiError) {
+    let sent = try urlRequest(request)
+    guard
+      let (bytes, response) = try? await session.bytes(for: sent),
+      let status = (response as? HTTPURLResponse)?.statusCode
+    else { throw unreached }
+    guard 200..<300 ~= status else {
+      let data = try? await bytes.reduce(into: Data()) { $0.append($1) }
+      throw refusal(status, data ?? Data())
+    }
+    do {
+      // bytes.lines는 글 속의 U+2028에서도 줄을 나눠요.
+      var line = Data()
+      for try await byte in bytes {
+        if byte != UInt8(ascii: "\n") {
+          line.append(byte)
+        } else {
+          if line.starts(with: Self.event) {
+            try take(Self.decoder.decode(Answer.self, from: line.dropFirst(Self.event.count)))
+          }
+          line.removeAll()
+        }
+      }
+    } catch let error as DecodingError {
+      throw unreadable(request, status, error)
+    } catch {
+      throw unreached
+    }
+    throw unreached
+  }
+
+  private var unreached: ApiError {
+    Task.isCancelled
+      ? .cancelled
+      : ApiError(status: nil, message: "서버에 닿지 못했어요. 연결을 확인하고 다시 해요.")
+  }
+
+  private func refusal(_ status: Int, _ data: Data) -> ApiError {
+    let refusal = try? Self.decoder.decode(Refusal.self, from: data)
+    let message = refusal?.message ?? "서버가 요청을 처리하지 못했어요. (\(status))"
+    return ApiError(status: status, message: message)
+  }
+
+  private func unreadable(_ request: ApiRequest, _ status: Int, _ error: any Error) -> ApiError {
+    let place = "\(request.method) /\(request.path.joined(separator: "/"))"
+    Logger(subsystem: "Api", category: "ApiClient")
+      .error("\(place, privacy: .public)의 답을 읽지 못했어요: \(error, privacy: .public)")
+    return ApiError(status: status, message: "서버가 보낸 것을 읽지 못했어요.")
+  }
+
+  private func urlRequest(_ request: ApiRequest) throws(ApiError) -> URLRequest {
+    let unmade = ApiError(status: nil, message: "요청을 만들지 못했어요.")
     let base = server.path(percentEncoded: true)
     let path = request.path.map { "/" + escaped($0) }.joined()
     let query = request.query.compactMap { name, value in value.map { "\(name)=\(escaped($0))" } }
     var components = URLComponents(url: server, resolvingAgainstBaseURL: true)
     components?.percentEncodedPath = (base.hasSuffix("/") ? String(base.dropLast()) : base) + path
     components?.percentEncodedQuery = query.isEmpty ? nil : query.joined(separator: "&")
-    guard let url = components?.url else { return nil }
+    guard let url = components?.url else { throw unmade }
     var sent = URLRequest(url: url)
     sent.httpMethod = request.method
     if let body = request.body {
       sent.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      sent.httpBody = try Self.encoder.encode(body)
+      guard let encoded = try? Self.encoder.encode(body) else { throw unmade }
+      sent.httpBody = encoded
     }
     return sent
   }
@@ -107,6 +173,7 @@ public struct ApiClient: Sendable {
     let message: String
   }
 
+  private static let event = Data("data: ".utf8)
   private static let unreserved = CharacterSet.alphanumerics.union(.init(charactersIn: "-._~"))
   private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
@@ -175,6 +242,45 @@ public final class ApiLoad<Value> {
       problem.text = reason
     }
     settledLoad = thisLoad
+  }
+}
+`;
+
+export const API_LIVE = String.raw`public import Observation
+
+/// 서버가 바뀔 때마다 보내 주는 값이에요. 끊기면 다시 이어 보고, 이어지지 않으면 까닭을 들고 있어요. 서버는 이을 때마다 지금의
+/// 것부터 보내서 끊긴 동안 바뀐 것도 빠지지 않아요.
+@MainActor
+@Observable
+public final class ApiLive<Value: Sendable> {
+  /// 아직 받지 못했으면 nil이에요.
+  public private(set) var value: Value?
+  /// 지금 이어져 있지 않은 까닭이에요. ProblemText로 보여 줘요. 다시 받으면 비워요.
+  public let problem = ApiProblem(isClearedOnLeave: false)
+
+  public init() {}
+
+  /// 태스크가 취소될 때까지 이어서 받아요. 뷰의 .task에서 불러요. open에는 이어서 보내는 요청을 넘겨요. 서버가 거절하면 다시 잇지
+  /// 않아요.
+  public func follow(_ open: @MainActor () -> AsyncThrowingStream<Value, any Error>) async {
+    while !Task.isCancelled {
+      var isConnected = false
+      do {
+        for try await value in open() {
+          self.value = value
+          problem.text = nil
+          isConnected = true
+        }
+      } catch {
+        if !isConnected {
+          problem.text = ApiError.problem(from: error)
+        }
+        if let status = (error as? ApiError)?.status, 400..<500 ~= status {
+          return
+        }
+      }
+      try? await Task.sleep(for: .seconds(1))
+    }
   }
 }
 `;

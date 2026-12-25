@@ -18,6 +18,7 @@ description: 앱 저장소의 `Server/`에서 요청을 더하거나 고치고, 
 - 시각은 `core.now()`로만 읽어요. 테스트가 `clock.now`를 바꿔요.
 - 여러 요청이 동시에 와요. 읽고 판단해서 쓰거나 여러 번 쓰는 일은 `core/database.ts`의 `transaction`으로 묶고, 그 안에서는 넘겨받은 `client`로만 읽고 써요. 부딪히면 처음부터 다시 돌아서 데이터베이스 밖을 바꾸는 일은 넣지 않아요.
 - 테이블은 `migrations`에 다음 번호의 파일로 더해요. Postgres의 SQL로 적고, 값의 범위와 유일해야 하는 것은 SQL의 제약으로 막아요. 새 서버가 뜨지 않으면 앞의 서버가 새 테이블을 써서, 앞의 서버가 쓰던 열은 없애거나 이름을 바꾸지 않아요. 저절로 매긴 `id`는 건너뛸 수 있어서 개수나 차례로 쓰지 않아요.
+- 다른 사람이 바꾼 것이 화면에 바로 보여야 하면 답을 `liveJson`으로 적고 핸들러에서 `live(watchMessages, () => store.messages())`처럼 라우트와 읽는 함수를 넘겨요. 저장한 것이 달라지면 저절로 다시 보내서 알리는 코드는 쓰지 않아요. 테스트에서는 `call.live('/messages')`로 이어 `next()`로 받아 봐요.
 - 새 npm 패키지는 더하지 않아요. Node와 이미 있는 것으로 써요.
 - 응답의 이름은 `.openapi('Note')`로, 요청은 `tags`와 `operationId`로 정해요. 앱의 `NotesApi.addNote`가 여기서 나와요.
 - 앱의 코드로 옮길 수 있게 적어요. 이름 붙인 응답이 없을 수 있으면 `z.union([Note, z.null()])`로, 쿼리에서 고르는 값은 `z.enum(['…']).openapi('Kind')`로 적고, 요청 본문의 한 칸에 `.nullable()`과 `.optional()`을 함께 붙이지 않아요.

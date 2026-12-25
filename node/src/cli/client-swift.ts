@@ -1,5 +1,5 @@
 import type { Contract, Enum, Field, Request, Struct } from './client-contract.js';
-import { API_ACTION, API_CLIENT, API_LOAD, API_PROBLEM, PROBLEM_TEXT } from './client-runtime.js';
+import { API_ACTION, API_CLIENT, API_LIVE, API_LOAD, API_PROBLEM, PROBLEM_TEXT } from './client-runtime.js';
 
 /** 만든 파일은 모두 이렇게 시작해요. 다른 버전이 만든 파일도 알아보게 바꾸지 않아요. */
 export const MARK = '// `pdd client`';
@@ -42,6 +42,7 @@ export function swiftFiles({ structs, enums, requests }: Contract): Map<string, 
   const files = new Map([
     ['Sources/ApiAction.swift', `${HEADER}\n\n${API_ACTION}`],
     ['Sources/ApiClient.swift', `${HEADER}\n\n${API_CLIENT}`],
+    ['Sources/ApiLive.swift', `${HEADER}\n\n${API_LIVE}`],
     ['Sources/ApiLoad.swift', `${HEADER}\n\n${API_LOAD}`],
     ['Sources/ApiProblem.swift', `${HEADER}\n\n${API_PROBLEM}`],
     ['Sources/ProblemText.swift', `${HEADER}\n\n${PROBLEM_TEXT}`],
@@ -110,10 +111,14 @@ const inputs = ({ parameters, query, body }: Request): Field[] => [
 const answer = ({ answer }: Request): string =>
   answer ? `${answer.name}${answer.isNullable ? '?' : ''}` : '';
 
-const signature = (request: Request): string => {
-  const returns = answer(request) && ` -> ${answer(request)}`;
-  return `func ${named(request.id)}(${inputs(request).map(declared).join(', ')}) async throws(ApiError)${returns}`;
-};
+/** `async`부터 돌려주는 타입까지예요. `thrown`은 던지는 타입이에요. */
+const effects = (request: Request, thrown: string): string =>
+  request.isLive
+    ? `-> AsyncThrowingStream<${answer(request)}, any Error>`
+    : `async throws${thrown}${answer(request) && ` -> ${answer(request)}`}`;
+
+const signature = (request: Request): string =>
+  `func ${named(request.id)}(${inputs(request).map(declared).join(', ')}) ${effects(request, '(ApiError)')}`;
 
 const contract = (tag: string, requests: Request[]): string =>
   block(`@MainActor\npublic protocol ${tag}Api`, requests.map(signature).join('\n'));
@@ -153,7 +158,8 @@ function sent(request: Request): string {
   if (query.length)
     lines.push(`query: [${query.map((field) => `"${field.name}": ${asText(field)}`).join(', ')}]`);
   if (body) lines.push(`body: ${bodyName(request)}(${body.fields.map(passed).join(', ')})`);
-  return `try await self.client.send(ApiRequest(\n${indented(lines.join(',\n'))}\n))`;
+  const send = request.isLive ? 'self.client.stream' : 'try await self.client.send';
+  return `${send}(ApiRequest(\n${indented(lines.join(',\n'))}\n))`;
 }
 
 /** 경로와 쿼리에 넣을 글자로 바꾸는 식이에요. */
@@ -182,22 +188,25 @@ function fake(tag: string, requests: Request[]): string {
         const on = `on${capitalized(request.id)}`;
         const labels = inputs(request).map((field) => `_ ${declared(field)}`);
         const ignored = labels.length ? ` ${labels.map(() => '_').join(', ')} in` : '';
+        const problem = `ApiError(status: nil, message: "테스트가 정하지 않은 함수를 불렀어요: ${name}.${on}")`;
+        const returned = request.isLive || request.answer ? effects(request, '') : 'async throws -> Void';
         return [
-          `public var ${on}: @MainActor (${labels.join(', ')}) async throws -> ${answer(request) || 'Void'} = {${ignored}`,
-          `  throw ApiError(status: nil, message: "테스트가 정하지 않은 함수를 불렀어요: ${name}.${on}")`,
+          `public var ${on}: @MainActor (${labels.join(', ')}) ${returned} = {${ignored}`,
+          `  ${request.isLive ? `AsyncThrowingStream { $0.finish(throwing: ${problem}) }` : `throw ${problem}`}`,
           '}',
         ].join('\n');
       }),
       'public init() {}',
       ...requests.map((request) => {
-        const call = `try await on${capitalized(request.id)}(${inputs(request)
+        const call = `on${capitalized(request.id)}(${inputs(request)
           .map(({ name }) => named(name))
           .join(', ')})`;
+        if (request.isLive) return block(`public ${signature(request)}`, call);
         return block(
           `public ${signature(request)}`,
           [
             'do {',
-            `  ${request.answer ? 'return ' : ''}${call}`,
+            `  ${request.answer ? 'return ' : ''}try await ${call}`,
             '} catch {',
             '  throw error as? ApiError ?? ApiError(status: nil, message: "\\(error)")',
             '}',

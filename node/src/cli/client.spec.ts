@@ -30,6 +30,10 @@ const object = (required: object, optional: object = {}): object => ({
   required: Object.keys(required),
 });
 const json = (schema: object): object => ({ description: '', content: { 'application/json': { schema } } });
+const events = (schema: object): object => ({
+  description: '',
+  content: { 'text/event-stream': { schema } },
+});
 const NOTHING = { responses: { 204: { description: '' } } };
 
 const operation = (operationId: string, rest: object): object => ({
@@ -97,6 +101,12 @@ const NOTES = openapi(
       get: operation('readNote', { parameters: [ID], responses: { 200: json(ref('Note')) } }),
       delete: operation('removeNote', { parameters: [ID] }),
     },
+    '/notes/{id}/readers': {
+      get: operation('watchReaders', {
+        parameters: [ID],
+        responses: { 200: events({ type: 'array', items: ref('Author') }) },
+      }),
+    },
     '/notes/{id}/editors/{index}': {
       get: operation('import', {
         // z.coerce.number().int()
@@ -137,6 +147,7 @@ describe('client', () => {
     expect(swiftIn(into)).toEqual([
       'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
+      'Sources/ApiLive.swift',
       'Sources/ApiLoad.swift',
       'Sources/ApiProblem.swift',
       'Sources/NotesApi.swift',
@@ -151,6 +162,7 @@ describe('client', () => {
     expect(swiftIn(into)).toEqual([
       'Sources/ApiAction.swift',
       'Sources/ApiClient.swift',
+      'Sources/ApiLive.swift',
       'Sources/ApiLoad.swift',
       'Sources/ApiProblem.swift',
       'Sources/ProblemText.swift',
@@ -424,7 +436,22 @@ describe('client', () => {
         let nowhere = HTTPNotesApi(client: ApiClient(server: URL(string: "http://127.0.0.1:9")!))
         print(await failure { try await nowhere.removeNote(id: "1") })
 
+        let readers = Task {
+          for try await names in notes.watchReaders(id: "1") { print(names.map(\.name)) }
+        }
+        print(await failure { try await readers.value })
+        print(await failure { for try await _ in notes.watchReaders(id: "gone") {} })
+        print(await failure { for try await _ in notes.watchReaders(id: "odd") {} })
+        let silent = (1...8).map { _ in Task { for try await _ in notes.watchReaders(id: "silent") {} } }
+        try await Task.sleep(for: .milliseconds(200))
+        try await notes.removeNote(id: "그사이")
+        for one in silent {
+          one.cancel()
+          try await one.value
+        }
+
         let fake = FakeNotesApi()
+        print(await failure { for try await _ in fake.watchReaders(id: "1") {} })
         print(await failure { _ = try await fake.readNote(id: "1") })
         fake.onReadNote = { _ in throw ApiError(status: 404, message: "없어요.") }
         print(await failure { _ = try await fake.readNote(id: "1") })
@@ -437,6 +464,12 @@ describe('client', () => {
       );
 
       const received: unknown[] = [];
+      const minji = [{ id: 'a', name: '민\u2028지' }];
+      const feeds: Record<string, string> = {
+        '/v1/notes/1/readers': `: 이어짐\n\ndata: []\n\ndata: ${JSON.stringify(minji)}\n\n`,
+        '/v1/notes/odd/readers': 'data: {}\n\n',
+      };
+      let following = 0;
       const replies: Record<string, [number, string]> = {
         'GET /v1/notes': [200, JSON.stringify([NOTE])],
         'POST /v1/notes': [201, JSON.stringify(NOTE)],
@@ -444,6 +477,7 @@ describe('client', () => {
         'GET /v1/notes/gone': [404, '{"message":"없는 메모예요."}'],
         'GET /v1/notes/broken': [502, 'Bad Gateway'],
         'GET /v1/notes/odd': [200, '{}'],
+        'GET /v1/notes/gone/readers': [404, '{"message":"없는 메모예요."}'],
       };
       const server = createServer((request, response) => {
         void text(request).then((body) => {
@@ -453,6 +487,12 @@ describe('client', () => {
           if (body) received.push(JSON.parse(body));
           if (request.method === 'DELETE') received.push(pathname.split('/').map(decodeURIComponent));
           if (at.endsWith('/slow')) return;
+          if (feeds[pathname]) return response.end(feeds[pathname]);
+          if (at.endsWith('/silent/readers')) {
+            following += 1;
+            response.write(': 이어짐\n\n');
+            return response.on('close', () => (following -= 1));
+          }
           const [status, reply] = replies[at] ?? (request.method === 'DELETE' ? [204, ''] : [200, body]);
           response.writeHead(status).end(reply);
         });
@@ -461,6 +501,7 @@ describe('client', () => {
       const { port } = server.address() as AddressInfo;
       // 주소 끝의 빗금은 경로에 겹쳐 붙지 않아야 해요.
       const { stdout } = await promisify(execFile)(main, [`http://127.0.0.1:${port}/v1/`]);
+      expect(following).toBe(0);
       server.closeAllConnections();
       server.close();
 
@@ -470,6 +511,7 @@ describe('client', () => {
         { ...sent, replies: [sent] },
         { client: 'a', dueAt: null },
         ['', 'v1', 'notes', '가/나+다 &?#%'],
+        ['', 'v1', 'notes', '그사이'],
       ]);
       expect(stdout.trim().split('\n')).toEqual([
         'true true true [Optional(0.5), nil]',
@@ -481,9 +523,58 @@ describe('client', () => {
         '200 서버가 보낸 것을 읽지 못했어요.',
         'nil 요청을 취소했어요.',
         'nil 서버에 닿지 못했어요. 연결을 확인하고 다시 해요.',
+        '[]',
+        '["민\u2028지"]',
+        'nil 서버에 닿지 못했어요. 연결을 확인하고 다시 해요.',
+        '404 없는 메모예요.',
+        '200 서버가 보낸 것을 읽지 못했어요.',
+        'nil 테스트가 정하지 않은 함수를 불렀어요: FakeNotesApi.onWatchReaders',
         'nil 테스트가 정하지 않은 함수를 불렀어요: FakeNotesApi.onReadNote',
         '404 없어요.',
         '7',
+      ]);
+    },
+    60_000,
+  );
+
+  it.skipIf(process.platform !== 'darwin')(
+    '이어서 받다가 끊기면 다시 잇고, 이어지지 않으면 까닭을 들고 있고, 서버가 거절하면 그만둬요',
+    async () => {
+      const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+      await client([openapiFile(NOTES), into]);
+      const main = built(
+        into,
+        String.raw`
+        @testable import Api
+
+        let count = ApiLive<Int>()
+        var opened = 0
+        await count.follow {
+          opened += 1
+          print("이음", opened, count.value ?? -1, count.problem.text ?? "nil")
+          return AsyncThrowingStream { continuation in
+            if opened == 1 { continuation.yield(10) }
+            continuation.finish(throwing: ApiError(status: opened < 3 ? nil : 404, message: "끊김 \(opened)"))
+          }
+        }
+        print(count.value ?? -1, count.problem.text ?? "nil")
+
+        let watching = Task { await count.follow { AsyncThrowingStream { $0.yield(7) } } }
+        while count.value != 7 { await Task.yield() }
+        print(count.problem.text ?? "nil")
+        watching.cancel()
+        await watching.value
+        print("그만둠", count.problem.text ?? "nil")
+        `,
+      );
+      const { stdout } = await promisify(execFile)(main);
+      expect(stdout.trim().split('\n')).toEqual([
+        '이음 1 -1 nil',
+        '이음 2 10 nil',
+        '이음 3 10 끊김 2',
+        '10 끊김 3',
+        'nil',
+        '그만둠 nil',
       ]);
     },
     60_000,

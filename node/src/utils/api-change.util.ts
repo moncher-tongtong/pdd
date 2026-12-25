@@ -79,9 +79,12 @@ class Comparison {
     });
     const [sent, taken] = [was.requestBody, now.requestBody].map(jsonOf);
     if (taken) problems.push(...this.fits('sent', `${at} 본문`, sent ?? { type: 'object' }, taken));
-    const [read, answered] = [was, now].map(({ responses }) =>
-      jsonOf(Object.entries(responses).find(([status]) => status.startsWith('2'))?.[1]),
+    const [wasAnswer, nowAnswer] = [was, now].map(
+      ({ responses }) => Object.entries(responses).find(([status]) => status.startsWith('2'))?.[1],
     );
+    const [read, answered] = [wasAnswer, nowAnswer].map(jsonOf);
+    if (read && isLive(wasAnswer) !== isLive(nowAnswer))
+      return [...problems, `${at} 응답: 예전 앱은 한 번 답하는 것과 이어서 보내는 것을 바꿔 읽지 못해요`];
     if (read) problems.push(...this.fits('read', `${at} 응답`, answered ?? { type: 'null' }, read));
     return problems;
   }
@@ -157,7 +160,11 @@ const merged = (shape: Shape, part: Shape): Shape => ({
   required: [...(shape.required ?? []), ...(part.required ?? [])],
 });
 
-const jsonOf = (message?: Message): Schema | undefined => message?.content?.['application/json']?.schema;
+const jsonOf = ({ content }: Message = {}): Schema | undefined =>
+  (content?.['application/json'] ?? content?.['text/event-stream'])?.schema;
+
+/** 이어진 동안 바뀔 때마다 보내는 답이에요. */
+const isLive = (message?: Message): boolean => 'text/event-stream' in (message?.content ?? {});
 
 const LABELS: Record<string, string> = {
   string: '글자',

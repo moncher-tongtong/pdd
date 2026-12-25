@@ -48,6 +48,17 @@ describe('이미 나간 앱에서 깨지는 곳', () => {
     expect(brokenCalls(query(false), query(true))).toHaveLength(1);
   });
 
+  it('이어서 보내는 답도 한 번 답하는 것처럼 보고, 둘을 바꾸면 알려요', () => {
+    const live = (schema: Schema): OpenApi =>
+      server({ responses: { 200: { content: { 'text/event-stream': { schema } } } } });
+    const once = server({ responses: { 200: json(object({ id: TEXT })) } });
+    expect(brokenCalls(live(object({ id: TEXT })), live(object({ id: TEXT, color: TEXT })))).toEqual([]);
+    expect(brokenCalls(live(object({ id: TEXT })), live(object({})))).toHaveLength(1);
+    expect(brokenCalls(once, live(object({ id: TEXT })))).toEqual([
+      'POST /notes 응답: 예전 앱은 한 번 답하는 것과 이어서 보내는 것을 바꿔 읽지 못해요',
+    ]);
+  });
+
   it('받는 것에는 칸을 더할 수 있지만, 있던 칸을 빼거나 비울 수 없어요', () => {
     const was = object({ id: TEXT });
     expect(reading(was, object({ id: TEXT, color: TEXT }))).toEqual([]);

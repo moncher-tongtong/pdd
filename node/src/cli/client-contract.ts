@@ -32,6 +32,8 @@ export interface Request {
   /** `name`이 없으면 이 요청에서만 쓰는 본문이에요. */
   body?: { name?: string; fields: Field[] };
   answer?: Type;
+  /** 한 번 답하지 않고, 이어진 동안 `answer`를 바뀔 때마다 보내요. */
+  isLive: boolean;
 }
 
 export interface Contract {
@@ -42,7 +44,7 @@ export interface Contract {
 
 /** 만든 코드가 쓰거나, 앱의 다른 코드에서 가려지면 컴파일되지 않는 이름이에요. */
 const TAKEN = new Set(
-  'ApiAction ApiClient ApiError ApiLoad ApiProblem ApiRequest Bool Data Date Double Error Int Observation ProblemText Self String Task Text URL View'.split(
+  'ApiAction ApiClient ApiError ApiLive ApiLoad ApiProblem ApiRequest Bool Data Date Double Error Int Observation ProblemText Self String Task Text URL View'.split(
     ' ',
   ),
 );
@@ -238,7 +240,7 @@ export class ContractReader {
       const why = '경로, 쿼리, 본문의 칸이 한 함수의 매개변수가 돼요';
       this.refuse(`${at} ${name}`, `이름이 같은 칸이 둘 이상이에요. ${why}. 하나의 이름을 바꿔요`);
     }
-    return { id, tag, method, path, parameters, query, body, answer: this.answer(at, operation) };
+    return { id, tag, method, path, parameters, query, body, ...this.answer(at, operation) };
   }
 
   private parameters(at: string, place: string, operation: Operation, structs: Struct[]): Field[] {
@@ -283,18 +285,21 @@ export class ContractReader {
     return { name, fields };
   }
 
-  private answer(at: string, { responses }: Operation): Type | undefined {
+  private answer(at: string, { responses }: Operation): Pick<Request, 'answer' | 'isLive'> {
+    const nothing = { isLive: false };
     const successes = Object.entries(responses).filter(([status]) => status.startsWith('2'));
     if (successes.length !== 1) {
       this.refuse(at, 'responses에 성공(2xx)을 하나만 적어요');
-      return undefined;
+      return nothing;
     }
     const [[status, { content }]] = successes;
-    if (status === '204' || !content) return undefined;
-    const json = content['application/json'];
-    if (json) return this.type(`${at} 응답`, json.schema);
-    this.refuse(`${at} 응답`, 'application/json만 읽어요. json(…)으로 적고 context.json으로 답해요');
-    return undefined;
+    if (status === '204' || !content) return nothing;
+    const live = content['text/event-stream'];
+    const found = live ?? content['application/json'];
+    if (found) return { answer: this.type(`${at} 응답`, found.schema), isLive: found === live };
+    const instead = 'json(…)으로 적고 context.json으로 답하거나, liveJson(…)으로 적고 live(…)로 답해요';
+    this.refuse(`${at} 응답`, `application/json과 text/event-stream만 읽어요. ${instead}`);
+    return nothing;
   }
 }
 

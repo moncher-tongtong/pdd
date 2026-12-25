@@ -14,6 +14,14 @@ api.onDeleteNote = { id in
 
 - 받은 `id`를 버리지 않아요. 목록에 둘 이상 두고 첫째가 아닌 것을 눌러야 다른 것을 지우는 잘못이 드러나요.
 
+- 서버가 바뀔 때마다 보내 주는 답은 흐름을 하나 만들어 테스트가 원하는 때에 보내요.
+
+```swift
+let (messages, server) = AsyncThrowingStream<[Message], any Error>.makeStream()
+api.onWatchMessages = { messages }
+server.yield([Message(id: 1, text: "거기 있어요?")])
+```
+
 ## 직접 만드는 가짜
 
 ```swift
