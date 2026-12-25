@@ -850,7 +850,7 @@ mise run hosted
 
 ## 새 버전 배포하기
 
-1. GitHub 저장소의 변수 `PDD_SERVER_URL`에 맥앱이 접속할 서버의 `https://` 주소를 적어요. 한 번 적으면 다음부터는 그대로 써요.
+1. 맥앱도 내보내려면 GitHub 저장소의 변수 `PDD_SERVER_URL`에 맥앱이 접속할 서버의 `https://` 주소를 적어요. 한 번 적으면 다음부터는 그대로 써요. 적지 않으면 맥앱을 빼고 내보내요.
 
    ```sh
    gh variable set PDD_SERVER_URL --body https://pdd.example.com
@@ -864,4 +864,4 @@ mise run hosted
    git push origin v0.1.0
    ```
 
-태그를 푸시하면 `.github/workflows/release.yml`이 `pdd`와 스캐너의 묶음, 맥앱을 만들고, 모두 성공하면 GitHub Release에 올려요. 태그와 `version`이 다르거나 `PDD_SERVER_URL`이 `https://` 주소가 아니면 올리지 않아요.
+태그를 푸시하면 `.github/workflows/release.yml`이 `pdd`와 스캐너의 묶음, 맥앱을 만들고, 모두 성공하면 GitHub Release에 올려요. 태그와 `version`이 다르거나 `PDD_SERVER_URL`에 적은 것이 `https://` 주소가 아니면 올리지 않아요.
