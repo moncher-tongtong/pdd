@@ -46,7 +46,6 @@ describe('pdd crash', () => {
     `ASI found [${library}] (sensitive) '${reason}'`,
   ];
   const died = (thread: number, result: string, app = '우리 앱/Shop'): [number, string][] => [
-    [thread, `Formulating fatal 309 report for corpse[12] ${app.slice(app.indexOf('/') + 1)}`],
     // Mac은 폴더의 이름을 자모로 풀어 적어요.
     [
       thread,
@@ -76,12 +75,15 @@ describe('pdd crash', () => {
     log(
       started(1),
       asi(1, 'dyld config: …', 'dyld'),
+      asi(1, 'CoreSymbolication - …', 'CoreSymbolicationDT'),
       asi(1, "height (9000) greater than\n'8192'.\n", 'Metal'),
       ...died(1, report()),
     );
     expect(await run()).toBe(0);
     expect(shown).toEqual([`앱이 꺼졌어요. height (9000) greater than\n'8192'.\n  ${PLACE}`]);
-    expect(readFileSync(join(folder, 'asked'), 'utf8')).toContain(`--start @${SINCE} `);
+    expect(readFileSync(join(folder, 'asked'), 'utf8')).toContain(
+      `--start @${SINCE} --predicate process BEGINSWITH "ReportCrash"`,
+    );
   });
 
   it('까닭을 남기지 않으면 어떻게 꺼졌는지를, 앱의 코드가 없으면 하던 일을 보여요', async () => {

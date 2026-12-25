@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { usage } from './usage.js';
@@ -28,14 +28,16 @@ interface Line {
 
 const FRAMES = 12;
 
-/** Mac이 앱의 꺼진 까닭을 살피면서 로그에 남기는 말이에요. 앱 하나를 한 스레드가 차례로 살펴요. */
+/**
+ * Mac이 앱의 꺼진 까닭을 살피면서 로그에 남기는 말이에요. 앱 하나를 한 스레드가 차례로 살펴요. macOS 27에서는
+ * `ReportCrashService`가 남기고 앱의 이름을 가려서, 이름은 앱의 폴더로 가려요.
+ */
 const STARTED = 'Parsing corpse';
 const REASON = /^ASI found \[(.+?)\] \(.*?\) '(.*)'$/s;
-const NAME = /^Formulating .* \S+\[\d+\] (.*)$/;
 const PATH = /^loadStoreInfo .* from (file:.*)$/;
 const DONE = /^client log create type \S+ result (?:success: (.*)|FAILED.*)$/;
 /** 까닭이 아니라 앱을 띄운 환경을 적는 곳이에요. */
-const RUNTIMES = ['dyld', 'dyld_sim', 'libsystem_sim_platform.dylib'];
+const RUNTIMES = ['dyld', 'dyld_sim', 'libsystem_sim_platform.dylib', 'CoreSymbolicationDT'];
 
 const NO_REASON = '까닭을 남기지 않았어요. 정수가 넘치거나 잘못된 메모리를 읽으면 그래요.';
 const NO_PLACES = '  꺼진 자리는 남아 있지 않아요. Mac은 앱마다 하루에 25개까지만 적어 둬요.';
@@ -58,25 +60,25 @@ export async function crashes({ name, folder }: App, since: Date): Promise<Crash
   const place = `${resolve(folder).normalize()}/`;
   const { stdout } = await promisify(execFile)(
     'log',
-    ['show', '--style', 'ndjson', '--start', start, '--predicate', 'process == "ReportCrash"'],
+    ['show', '--style', 'ndjson', '--start', start, '--predicate', 'process BEGINSWITH "ReportCrash"'],
     { maxBuffer: Infinity },
   );
   const found: Crash[] = [];
-  const looking = new Map<number, { name: string; path: string; words: string[] }>();
+  const looking = new Map<number, { path: string; words: string[] }>();
   for (const line of stdout.split('\n')) {
     if (!line.includes('"eventMessage"')) continue;
     const { threadID, eventMessage } = JSON.parse(line) as Line;
-    if (eventMessage.startsWith(STARTED)) looking.set(threadID, { name: '', path: '', words: [] });
+    if (eventMessage.startsWith(STARTED)) looking.set(threadID, { path: '', words: [] });
     const now = looking.get(threadID);
     if (!now) continue;
     const [, library, reason] = REASON.exec(eventMessage) ?? [];
     if (reason && !RUNTIMES.includes(library)) now.words.push(reason.trim());
-    now.name ||= NAME.exec(eventMessage)?.[1] ?? '';
     const url = PATH.exec(eventMessage)?.[1];
     // Mac은 한글로 된 폴더의 이름을 자모로 풀어 적어요.
     if (url) now.path = fileURLToPath(url).normalize();
+    const isOurs = now.path.startsWith(place) && basename(now.path) === `${name}.app`;
     const done = DONE.exec(eventMessage);
-    if (done && now.name === name && now.path.startsWith(place)) found.push(crashOf(now.words, done[1]));
+    if (done && isOurs) found.push(crashOf(now.words, done[1]));
   }
   return found;
 }
