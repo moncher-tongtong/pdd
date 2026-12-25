@@ -449,6 +449,8 @@ describe('client', () => {
           one.cancel()
           try await one.value
         }
+        // 끊은 것을 서버가 알아채기 전에 끝나면, 앱이 끊었는지 프로그램이 꺼져서 끊겼는지 알 수 없어요.
+        try await Task.sleep(for: .milliseconds(200))
 
         let fake = FakeNotesApi()
         print(await failure { for try await _ in fake.watchReaders(id: "1") {} })
