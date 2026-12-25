@@ -25,7 +25,7 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 2. mise로 `pdd`와 `pdd`가 쓰는 Node를 설치해요. 버전은 [GitHub Release](https://github.com/moncher-tongtong/pdd/releases)에서 골라요.
 
    ```sh
-   mise use -g node@24 'http:pdd[url=https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz]@0.0.5'
+   mise use -g node@24 'http:pdd[url=https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz]@0.0.6'
    ```
 
 3. 앱을 둘 빈 폴더에서 템플릿을 깔아요.
@@ -84,12 +84,12 @@ PDD를 설치하고 빈 폴더에서 `pdd init`을 돌리면 PDD로 만드는 �
 
 ### 명령
 
-앱 저장소의 `mise.toml`에 적으면 mise가 받아 `pdd`와 스캐너 `codemap`을 쓸 수 있게 해요. 지금은 Apple silicon용만 있어요.
+앱 저장소의 `mise.toml`에 적으면 mise가 받아 `pdd`와 스캐너 `codemap`을 쓸 수 있게 해요. `node`보다 먼저 적어요. 나중에 적으면 0.0.4까지 npm으로 설치하던 옛 `pdd`가 실행될 수 있어요. 지금은 Apple silicon용만 있어요.
 
 ```toml
 [tools]
+"http:pdd" = { version = "0.0.6", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 node = "24.24.0"
-"http:pdd" = { version = "0.0.5", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 ```
 
 | 명령 | 하는 일 |
@@ -348,7 +348,7 @@ DESTINATION = "platform=iOS Simulator,name=iPhone 18 Pro"
 4. `.gitignore`에 `mise.local.toml`을 추가해요.
 5. [App Store에 배포하려면](#app-store에-배포하기) 같은 `mise.toml.tmpl`에서 `archive` 태스크를 옮겨 적고, 버전을 빌드 설정에서 읽게 해요. 템플릿의 [`Settings.swift`](template/swift/Tuist/ProjectDescriptionHelpers/Settings.swift)에 있는 `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`, [`Modules.swift`](template/swift/Tuist/ProjectDescriptionHelpers/Modules.swift)에 있는 `versions`와 그것을 쓰는 줄을 옮기면 돼요.
    앱의 서버도 배포하려면 [`AppTarget.swift`](template/swift/Tuist/ProjectDescriptionHelpers/AppTarget.swift)의 `ServerURL`과 `Settings.swift`의 `SERVER_URL`도 템플릿처럼 바꾸고, `lint` 태스크에서 `pdd compatible`을 실행하는 줄을 옮겨요.
-6. `.claude/settings.json`에서 마켓플레이스 `pdd`의 `ref`를 `v0.0.5`처럼 지금 쓰는 `pdd`의 태그로 바꿔요. 구현할 때 쓰는 스킬을 여기서 받아요.
+6. `.claude/settings.json`에서 마켓플레이스 `pdd`의 `ref`를 `v0.0.6`처럼 지금 쓰는 `pdd`의 태그로 바꿔요. 구현할 때 쓰는 스킬을 여기서 받아요.
 
 ## App Store에 배포하기
 

@@ -45,15 +45,16 @@ TUIST_FEATURES = "{{ exec(command='echo Features/*/*') }}"
 # FIREBASE_PROJECT_ID, GA4_PROPERTY_ID를 적어요. 그러면 Nod가 Firebase를 읽어요. 방법은 connect-remote 스킬에 있어요.
 
 [tools]
+# 맵을 검사하는 `pdd`와 Swift 코드에서 맵의 구조를 읽는 `codemap`이 함께 들어 있어요. 먼저 적은 도구가 먼저 잡혀요.
+# node를 먼저 적으면 0.0.4까지 npm으로 깔던 `pdd`가 남은 Mac에서 옛것이 돌아요.
+# mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
+"http:pdd" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 tuist = "4.214.0"
 xcsift = "1.7.5"
 node = "24.24.0"
 swiftformat = { version = "0.64.8", no_app = true, rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
 periphery = "3.8.0"
-# 맵을 검사하는 `pdd`와 Swift 코드에서 맵의 구조를 읽는 `codemap`이 함께 들어 있어요. `pdd`는 위의 node로 돌아요.
-# mise의 github 백엔드는 GitHub API를 써서 토큰이 없으면 횟수 제한에 걸려요. 그래서 파일 주소로 받아요.
-"http:pdd" = { version = "__PDD_VERSION__", url = "https://github.com/moncher-tongtong/pdd/releases/download/v{{ version }}/pdd-{{ version }}-macos-arm64.tar.gz" }
 
 # ---------------------------------------------------------------------------------------------------
 # 빌드, 테스트, lint는 아래 태스크로만 실행해요. 목록은 `mise tasks`, 실행은 `mise run <task>`예요.

@@ -40,6 +40,11 @@ describe('init', () => {
     expect(readFileSync(join(into, 'mise.toml'), 'utf8')).toContain('"http:pdd" = { version = "1.2.3"');
   });
 
+  it('npm으로 깔았던 옛 `pdd`가 먼저 잡히지 않게 node보다 앞에 적어요', () => {
+    const tools = readFileSync(join(TEMPLATE, 'mise.toml.tmpl'), 'utf8').split('\n[tools]\n')[1];
+    expect(tools?.match(/^("http:pdd"|node) =/gm)).toEqual(['"http:pdd" =', 'node =']);
+  });
+
   it.each([
     ['mac', 'platform=macOS,arch=arm64', '[.mac]'],
     ['ios', 'platform=iOS Simulator,name=iPhone 17e', '[.iPhone, .iPad]'],
