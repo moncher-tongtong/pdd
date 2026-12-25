@@ -605,7 +605,7 @@ PR을 열거나 main에 푸시하면 GitHub Actions가 Linux 러너에서 같은
 |---|---|---|---|
 | 진입 | `hooks/session-start.md` | 어느 작업 흐름으로 시작할지 | 세션이 열릴 때 |
 | 작업 흐름 | `add-feature`, `change-code`, `connect-remote` | 하는 순서와 단계마다 부를 지식 스킬 | 그 일을 시작할 때 |
-| 지식 | `product-map`, `structure`, `swift`, `swiftui`, `testing`, `slop` | 주제 하나의 규칙 | 작업 흐름의 그 단계에 왔을 때 |
+| 지식 | `product-map`, `structure`, `swift`, `swiftui`, `testing`, `scenario`, `server`, `slop` | 주제 하나의 규칙 | 작업 흐름의 그 단계에 왔을 때 |
 | 참고 | 스킬의 `references/` | 일부 작업에만 필요한 방법과 예제 | 스킬이 적어 둔 상황일 때 |
 
 참조는 위에서 아래로만 가고 같은 규칙은 한 곳에만 적어요. 스킬을 새로 만들면 `plugins/tests/test_skill_layers.py`의 층 목록에 추가해요. 이 테스트가 층을 거스르는 참조, 끊긴 링크, 어디에서도 참조하지 않는 파일, 너무 긴 스킬을 잡아요.
@@ -658,6 +658,7 @@ node/src/
 │   │   └── product-map-<역할>.ts        NestJS를 모르는 계산 (merge, validate, abstract, details, view)
 │   ├── remote-flag/                   GET /api/flags       코드에 있는 플래그의 값을 FlagSource 포트로 읽어요
 │   ├── idea/                          /api/ideas  아이디어를 IdeaWriter 포트로 요약해 의견을 모으고, 올린 사람이 컨펌한 것만 PRD로 넘겨요
+│   ├── work/                          에이전트와 서버가 지금 하고 있는 작업을 한데 모아요
 │   ├── feature-request/               컨펌한 아이디어와 바로 시작한 작업을 PRD를 쓸 요청으로 쌓아 둬요
 │   ├── request-intake/                /api/requests/direct  아이디어 없이 작업을 바로 시작하고, 시작한 것을 지워요
 │   ├── request-chat/                  /api/requests/:id/chat  PRD에 적을 것을 ChatAgent 포트로 에이전트와 대화하며 구체화해요
