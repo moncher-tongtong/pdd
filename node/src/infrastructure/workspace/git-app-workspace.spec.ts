@@ -290,6 +290,53 @@ describe('앱 저장소의 사본', () => {
     expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('share');
   });
 
+  it('앱 폴더를 새 Mac으로 옮겨 앞의 Mac에 있던 사본의 자리만 남았어도 만들던 브랜치에서 열고, 지우면 새로 시작해요', async () => {
+    await open();
+    put('Feature.swift', 'share');
+    await workspace.commit('a', '공유 만듦', signal);
+    rmSync(dirname(copy), { recursive: true });
+    workspace = new GitAppWorkspace(app, join(home, 'new builds'));
+    copy = join(home, 'new builds/a');
+    await open();
+    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('share');
+    rmSync(dirname(copy), { recursive: true });
+    workspace = new GitAppWorkspace(app, join(home, 'builds'));
+    copy = join(home, 'builds/a');
+    await open({ createdAt: 20, removedAt: 15 });
+    expect(existsSync(join(copy, 'Feature.swift'))).toBe(false);
+  });
+
+  it('사람이 요청의 브랜치를 보던 워크트리는 폴더가 보이지 않아도 git의 목록에 그대로 둬요', async () => {
+    const disk = join(home, 'disk');
+    git('worktree', 'add', '--quiet', '-b', branchOf('a'), disk);
+    renameSync(disk, join(home, 'unplugged'));
+    await expect(open()).rejects.toThrow(disk);
+    renameSync(join(home, 'unplugged'), disk);
+    expect(git('-C', disk, 'branch', '--show-current').trim()).toBe(branchOf('a'));
+  });
+
+  it('사본을 만들다 꺼졌으면 없는 파일을 지운 것으로 커밋하지 않고 새로 만들어요', async () => {
+    git('config', 'worktree.useRelativePaths', 'true');
+    commit('App.swift', 'app');
+    await open();
+    writeFileSync(join(app, '.git/worktrees/a/locked'), 'initializing');
+    rmSync(join(copy, 'App.swift'));
+    await open();
+    expect(readFileSync(join(copy, 'App.swift'), 'utf8')).toBe('app');
+    expect(git('log', '--format=%s', branchOf('a'))).toBe('App.swift\n.gitignore\n');
+  });
+
+  it('앱의 훅이 사본을 만들 때마다 실패해도, 다시 컨펌한 요청은 두 번째부터 이어서 만들어요', async () => {
+    await open();
+    writeFileSync(join(app, '.git/hooks/post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const again = { createdAt: 20, removedAt: 15 };
+    await expect(open(again)).rejects.toThrow('git worktree add');
+    await open(again);
+    put('Feature.swift', '다시 만든 것');
+    await open(again);
+    expect(readFileSync(join(copy, 'Feature.swift'), 'utf8')).toBe('다시 만든 것');
+  });
+
   it.each(['사본이', '브랜치만', '커밋하지 않은 것이'])(
     '지운 요청의 %s 남아 있어도 다시 컨펌한 요청은 main에서 새로 만들고, 그 뒤로는 이어서 만들어요',
     async (left) => {
@@ -460,6 +507,17 @@ describe('앱 저장소의 사본', () => {
     );
   });
 
+  it('만들다 취소한 것은 다른 폴더를 이어 다시 만들었다가 돌아와도 남아 있어요', async () => {
+    await open();
+    execFileSync('cp', ['-R', app, join(home, 'second')]);
+    put('Half.swift', 'half');
+    const second = new GitAppWorkspace(join(home, 'second'), join(home, 'builds'));
+    await second.open({ request: 'a', createdAt: 10, prd: PRD, agent: 'codex' }, signal);
+    expect(existsSync(join(copy, 'Half.swift'))).toBe(false);
+    await open();
+    expect(readFileSync(join(copy, 'Half.swift'), 'utf8')).toBe('half');
+  });
+
   it('앱 폴더를 복사해서 따로 이어도 앞의 앱의 사본과 사람이 만든 워크트리는 그대로 둬요', async () => {
     commit('product/map.json', '{}');
     await open();
@@ -541,6 +599,7 @@ describe('앱 저장소의 사본', () => {
       await merge();
       writeFileSync(join(copy, 'mise.local.toml'), '[env]');
       expect(await workspace.isAhead('a')).toBe(false);
+      git('config', 'status.showUntrackedFiles', 'no');
       put('Half.swift', 'half');
       expect(await workspace.isAhead('a')).toBe(true);
       await workspace.commit('a', '더 만듦', signal);

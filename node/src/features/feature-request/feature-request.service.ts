@@ -32,7 +32,9 @@ export class FeatureRequestService {
   }
 
   open(request: Omit<FeatureRequest, 'createdAt' | 'deployNow'>): FeatureRequest {
-    const opened = { ...request, deployNow: false, createdAt: Date.now() / 1000 };
+    // 서버의 시계가 뒤로 가면 다시 컨펌한 요청이 지운 때보다 먼저 받은 것이 돼서, Mac이 열 때마다 만든 것을 지워요.
+    const createdAt = Math.max(Date.now() / 1000, this.removedAt(request.id) ?? 0);
+    const opened = { ...request, deployNow: false, createdAt };
     this.featureRequestRepository.save(opened);
     return opened;
   }

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import {
   AppWorkspace,
@@ -18,7 +18,7 @@ import {
 } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { MappedCopy, Opening } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
-import { must, run } from './command.js';
+import { must, run, UNHOOKED } from './command.js';
 import { fileChanges } from './file-changes.js';
 import { lockedIn } from './locked.js';
 import { miseEnv } from './mise-env.js';
@@ -75,11 +75,12 @@ export class GitAppWorkspace extends AppWorkspace {
   async open(opening: Opening, signal: AbortSignal): Promise<string[]> {
     const { request: requestId, createdAt, removedAt, prd, agent, checked } = opening;
     const copy = this.copy(requestId);
+    await this.leave(requestId, signal);
     if (removedAt !== undefined && !(await this.isSince(requestId, removedAt))) await this.discard(requestId);
     const resumed = await this.follows(copy, signal);
-    let clashed: string[] = [];
-    if (resumed) clashed = await this.update(requestId, signal);
-    else await this.create(requestId, createdAt, signal);
+    if (!resumed) await this.create(requestId, createdAt, signal);
+    writeFileSync(join(placeOf(copy), BORN), String(bornAt(copy)));
+    const clashed = resumed ? await this.update(requestId, signal) : [];
     const holds = ['git', 'merge-base', '--is-ancestor'];
     if (checked && !(await run([...holds, checked, 'HEAD'], copy, signal)).ok) throw new Error(ELSEWHERE);
     const written = join(PRDS, `${requestId}.json`);
@@ -107,7 +108,7 @@ export class GitAppWorkspace extends AppWorkspace {
     const copy = this.copy(requestId);
     const locked = await lockedIn(this.app, signal);
     const changed = await filesIn(locked, ['diff', '--name-only'], copy, signal);
-    if (changed.length) await must(['git', 'checkout', '--quiet', '--', ...changed], copy, signal);
+    if (changed.length) await must([...UNHOOKED, 'checkout', '--quiet', '--', ...changed], copy, signal);
     // 에이전트가 안쪽 폴더에 더한 `.gitignore`가 다른 파일을 숨기지 못하게, 앱의 것만 따라요.
     const added = await filesIn(locked, ['ls-files', '--others', '--exclude-from=.gitignore'], copy, signal);
     for (const path of added) rmSync(join(copy, path));
@@ -201,19 +202,32 @@ export class GitAppWorkspace extends AppWorkspace {
     const unmerged = ['git', 'branch', '--no-merged', MAIN, '--list', branchOf(requestId)];
     if (await must(unmerged, this.app, signal)) return true;
     if (!(await this.follows(copy, signal))) return existsSync(join(copy, '.git'));
-    const changed = ['git', 'status', '--porcelain', '--', '.', `:(exclude)${LOCAL_SETTINGS}`];
-    return (await must(changed, copy, signal)) !== '';
+    // 새 파일을 보이지 않게 해 둔 사람의 git 설정을 따르면 남은 것을 놓쳐요.
+    const changed = ['git', 'status', '--porcelain', '--untracked-files=normal'];
+    return (await must([...changed, '--', '.', `:(exclude)${LOCAL_SETTINGS}`], copy, signal)) !== '';
   }
 
   /** 사본과 거기서 만들던 것을 지워요. 앱 폴더에서 그 브랜치를 보고 있으면 브랜치는 남아요. */
   async discard(requestId: string): Promise<void> {
     const { signal } = new AbortController();
-    await this.clear(this.copy(requestId), signal);
+    await this.clear(requestId, signal);
     await run(['git', 'branch', '--quiet', '-D', branchOf(requestId)], this.app, signal);
   }
 
   private copy(requestId: string): string {
     return join(this.root, requestId);
+  }
+
+  /**
+   * 다른 앱 폴더를 이었으면 사본을 지우고 새로 만들어요. 앞의 폴더를 다시 이으면 이어 쓰게, 커밋하지 않은 것을 그 저장소의
+   * 브랜치에 남겨요.
+   */
+  private async leave(requestId: string, signal: AbortSignal): Promise<void> {
+    const copy = this.copy(requestId);
+    if (!isWhole(copy)) return;
+    const its = await repositoryOf(copy, signal);
+    if (its && its !== (await repositoryOf(this.app, signal)))
+      await this.commit(requestId, '만들다 멈춘 것을 남겨 둠', signal);
   }
 
   /**
@@ -223,18 +237,16 @@ export class GitAppWorkspace extends AppWorkspace {
    * 이 사본만 고쳐요.
    */
   private async follows(copy: string, signal: AbortSignal): Promise<boolean> {
-    const link = join(copy, '.git');
-    // 폴더만 남은 사본에서 git을 부르면 위쪽 폴더의 저장소를 찾아 거기서 사람이 고치던 것을 커밋해요.
-    if (!existsSync(link)) return false;
+    if (!isWhole(copy)) return false;
     const own = await repositoryOf(this.app, signal);
     const its = await repositoryOf(copy, signal);
     if (its) return its === own;
     if (!own) return false;
     // 다른 저장소에서 새로 만든 사본인데 그 저장소가 없어졌을 수도 있어요. 그때도 `place`는 남아 있어서 만든 때까지 봐요.
-    const place = join(own, 'worktrees', basename(readFileSync(link, 'utf8').trim()));
+    const place = join(own, 'worktrees', basename(placeOf(copy)));
     const born = join(place, BORN);
     if (!existsSync(born) || readFileSync(born, 'utf8') !== String(bornAt(copy))) return false;
-    writeFileSync(link, `gitdir: ${place}\n`);
+    writeFileSync(join(copy, '.git'), `${LINK}${place}\n`);
     return true;
   }
 
@@ -284,21 +296,31 @@ export class GitAppWorkspace extends AppWorkspace {
       this.app,
       signal,
     );
-    const copy = this.copy(requestId);
-    await this.clear(copy, signal);
-    const from = left ? [copy, branch] : ['-b', branch, copy, MAIN];
-    await must(['git', 'worktree', 'add', ...from], this.app, signal);
-    const place = (await must(['git', 'rev-parse', '--absolute-git-dir'], copy, signal)).trim();
-    writeFileSync(join(place, BORN), String(bornAt(copy)));
-    await must(['git', 'config', createdKey(requestId), String(createdAt)], this.app, signal);
+    await this.clear(requestId, signal);
+    // 앱의 훅이 실패하면 git은 사본을 다 만들고도 실패해서, 언제 받은 요청인지는 사본보다 먼저 적어요.
+    if (!left) {
+      await must(['git', 'branch', branch, MAIN], this.app, signal);
+      await must(['git', 'config', createdKey(requestId), String(createdAt)], this.app, signal);
+    }
+    await must(['git', 'worktree', 'add', this.copy(requestId), branch], this.app, signal);
   }
 
-  /** 폴더만 남았거나 git의 목록에만 남은 사본도 지워요. 목록에 없으면 git이 실패하지만 지울 것도 없어요. */
-  private async clear(copy: string, signal: AbortSignal): Promise<void> {
+  /**
+   * 폴더만 남았거나 git의 목록에만 남은 사본도 지워요. 앱 폴더를 새 Mac으로 옮겼으면 목록에는 앞의 Mac에서 쓰던 자리가
+   * 있어요. 목록에 없으면 git이 실패하지만 지울 것도 없어요.
+   */
+  private async clear(requestId: string, signal: AbortSignal): Promise<void> {
+    const copy = this.copy(requestId);
     // 지우다 꺼져서 반만 남은 사본을 만들던 것으로 보지 않게 `.git`부터 지워요.
     await rm(join(copy, '.git'), { recursive: true, force: true });
     await rm(copy, { recursive: true, force: true });
-    await run(['git', 'worktree', 'remove', '--force', copy], this.app, signal);
+    const listed = ['git', 'for-each-ref', '--format=%(worktreepath)', `refs/heads/${branchOf(requestId)}`];
+    const before = (await must(listed, this.app, signal)).trim();
+    // 사본의 폴더는 이름이 요청의 id예요. 사람이 이 브랜치를 보려고 만든 워크트리는 그대로 둬요.
+    const gone = [copy, before].filter((path) => basename(path) === requestId && !existsSync(path));
+    // 만들다 꺼진 사본은 git이 잠가 둬서 `--force`를 두 번 줘야 지워요.
+    for (const path of gone)
+      await run(['git', 'worktree', 'remove', '--force', '--force', path], this.app, signal);
   }
 
   private async merging(copy: string, signal: AbortSignal): Promise<boolean> {
@@ -342,11 +364,25 @@ export class GitAppWorkspace extends AppWorkspace {
     }
     const locked = await lockedIn(this.app, signal);
     const moved = await filesIn(locked, ['diff', '--name-only', '--no-renames', MAIN], copy, signal);
-    const reset = ['git', 'restore', '--source', MAIN, '--staged', '--worktree', '--', ...moved];
+    const reset = [...UNHOOKED, 'restore', '--source', MAIN, '--staged', '--worktree', '--', ...moved];
     if (moved.length) await must(reset, copy, signal);
     return this.clashed(copy, signal);
   }
 }
+
+/** 사본의 `.git` 파일에서 git이 앱 저장소에 둔 폴더의 자리 앞에 적는 글이에요. */
+const LINK = 'gitdir: ';
+
+/** git이 앱 저장소에 이 사본의 것을 두는 폴더예요. 앱 폴더를 옮겼으면 앞의 자리예요. git 설정에 따라 사본에서 본 자리로도 적어요. */
+const placeOf = (copy: string): string =>
+  resolve(copy, readFileSync(join(copy, '.git'), 'utf8').trim().slice(LINK.length));
+
+/**
+ * git이 다 만든 사본인지예요. 폴더만 남은 사본에서 git을 부르면 위쪽 폴더의 저장소를 찾아 거기서 사람이 고치던 것을
+ * 커밋해요. git은 사본을 만드는 동안 `locked`를 둬서, 만들다 꺼진 것에는 그 파일이 남아 있어요.
+ */
+const isWhole = (copy: string): boolean =>
+  existsSync(join(copy, '.git')) && !existsSync(join(placeOf(copy), 'locked'));
 
 /** 사본의 폴더를 만든 때를 1970년부터 센 밀리초예요. */
 const bornAt = (copy: string): number => statSync(copy).birthtimeMs;

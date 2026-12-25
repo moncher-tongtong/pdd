@@ -2,6 +2,12 @@ import { spawnGroup } from '../process/group.process.js';
 
 const TIMEOUT_MS = 60 * 60_000;
 
+/**
+ * 앱의 훅을 돌리지 않는 git이에요. 훅은 `.env` 같은 것을 새 사본에 옮겨 두기도 하고, 훅이 실패하면 파일을 다 되돌린 git도
+ * 실패한 것으로 끝나요.
+ */
+export const UNHOOKED = ['git', '-c', 'core.hooksPath=/dev/null'];
+
 /** 까닭으로 보여 줄 만큼만 남기는 출력의 끝부분이에요. 앱의 검사는 여러 가지가 한꺼번에 걸려서 4000자로는 앞의 것이 잘려요. */
 const TAIL = 12_000;
 

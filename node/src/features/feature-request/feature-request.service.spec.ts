@@ -47,4 +47,14 @@ describe('기능 요청', () => {
       expect(started().removed(['a', 'unknown'])).toEqual([{ request: 'a', removedAt }]);
     }
   });
+
+  it('지운 뒤에 서버의 시계가 뒤로 가도 다시 받은 요청은 지운 때보다 먼저 받은 것이 되지 않아요', () => {
+    vi.useFakeTimers({ now: 5000 });
+    const service = started();
+    const share = { id: 'a', label: '공유', idea: '사진을 보내고 싶어요.', ...FROM_IDEA };
+    service.open(share);
+    service.remove('a');
+    vi.setSystemTime(3000);
+    expect(service.open(share).createdAt).toBe(5);
+  });
 });

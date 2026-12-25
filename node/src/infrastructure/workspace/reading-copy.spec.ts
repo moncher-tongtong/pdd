@@ -67,6 +67,15 @@ describe('에이전트가 읽는 앱의 main', () => {
     expect(readFileSync(join(copy, 'App.swift'), 'utf8')).toBe('둘');
   });
 
+  it('사본을 만들다 꺼져서 잠긴 채여도 새로 꺼내요', async () => {
+    commit('App.swift', 'main');
+    await refresh();
+    for (const left of ['locked', 'index.lock']) writeFileSync(join(app, '.git/worktrees/main', left), '');
+    rmSync(join(copy, 'App.swift'));
+    await refresh();
+    expect(files()).toEqual(['.git', 'App.swift']);
+  });
+
   it('앱 저장소를 옮겨도 새 자리의 것을 읽어요', async () => {
     commit('App.swift', '하나');
     await refresh();
