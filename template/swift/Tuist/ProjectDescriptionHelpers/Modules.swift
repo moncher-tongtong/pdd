@@ -65,6 +65,19 @@ extension [Target] {
         in: "Tests/Sources",
         dependencies: [name, "Core", "Api", "ApiTesting"] + parts + fakes(features),
       ),
+      // ios {
+      .target(
+        name: "\(name)QA",
+        destinations: destinations,
+        product: .uiTests,
+        bundleId: "\(bundlePrefix).qa",
+        deploymentTargets: deployment,
+        infoPlist: .default,
+        sources: ["Tests/Sources/Card.swift"],
+        buildableFolders: ["QA/Sources"],
+        dependencies: [.target(name: name), .target(name: "Api")],
+      ),
+      // }
     ] + extensions.map(versioned)
   }
 

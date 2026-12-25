@@ -34,12 +34,12 @@ struct TestNameTests {
     ])
   }
 
-  /// 앱을 직접 움직이는 테스트는 XCTest로만 쓸 수 있어서 `UITests`는 빼요.
+  /// 앱을 밖에서 다루는 시나리오는 XCTest로만 쓸 수 있어서 `QA`는 빼요.
   @Test
   func `테스트는 Swift Testing으로 쓰고 이름은 한국어예요`() throws {
     for file in Repository.swiftFiles() {
       let path = Repository.relativePath(of: file)
-      guard !path.hasPrefix("UITests/") else { continue }
+      guard !path.hasPrefix("QA/") else { continue }
       for problem in try Self.problems(in: String(contentsOf: file, encoding: .utf8)) {
         Issue.record("\(path): \(problem)")
       }

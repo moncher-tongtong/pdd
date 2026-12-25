@@ -4,8 +4,13 @@ import SwiftSyntax
 final class TypeCollector: SyntaxVisitor {
   private(set) var types: [String: Facts.TypeFacts] = [:]
   private(set) var order: [String] = []
-  /// `@Test`가 붙은 함수를 `타입/이름`으로 모아요. 이름에서 백틱은 떼요.
-  private(set) var tests: [String] = []
+  private var testFunctions: [(type: String, name: String, isMarked: Bool)] = []
+
+  /// `@Test`가 붙은 함수와 XCTest의 `test`로 시작하는 메서드예요. `타입/이름`으로 적고 이름에서 백틱은 떼요.
+  var tests: [String] {
+    testFunctions.filter { $0.isMarked || types[$0.type]?.kind == "class" }
+      .map { "\($0.type)/\($0.name)" }
+  }
 
   init() {
     super.init(viewMode: .sourceAccurate)
@@ -65,11 +70,13 @@ final class TypeCollector: SyntaxVisitor {
 
   private func add(_ decl: DeclSyntax, to name: String) {
     if let function = decl.as(FunctionDeclSyntax.self), let body = function.body {
-      let isTest = function.attributes.contains {
+      let isMarked = function.attributes.contains {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Test"
       }
-      if isTest {
-        tests.append("\(name)/\(function.name.text.filter { $0 != "`" })")
+      let hasTestName = function.name.text.hasPrefix("test")
+        && function.signature.parameterClause.parameters.isEmpty
+      if isMarked || hasTestName {
+        testFunctions.append((name, function.name.text.filter { $0 != "`" }, isMarked))
       }
       types[name]?.members.append(scan(function.name.text, body))
     } else if let initializer = decl.as(InitializerDeclSyntax.self), let body = initializer.body {

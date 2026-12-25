@@ -21,6 +21,9 @@ public let settings: SettingsDictionary = [
     "ImmutableWeakCaptures",
     "-enable-actor-data-race-checks",
     "-warn-implicit-overrides",
+    // Apple의 헤더끼리 부르는 옛 이름까지 오류가 되면 `StoreKitTest`를 가져오지 못해요. Swift 코드의 옛 이름은 그대로 막아요.
+    "-Xcc",
+    "-Wno-deprecated-declarations",
   ]),
   "MTL_TREAT_WARNINGS_AS_ERRORS": "YES",
   "ENABLE_USER_SCRIPT_SANDBOXING": "YES",

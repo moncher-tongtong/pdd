@@ -125,6 +125,22 @@ custom_rules:
     excluded_match_kinds: *not_code
     message: "`withCheckedContinuation`이나 `withCheckedThrowingContinuation`을 써요. 두 번 재개하거나 재개하지 않으면 알려 줘요."
 
+  # ios {
+  # 시나리오
+  scenario_hidden_failure:
+    included: '/QA/Sources/'
+    excluded: &tools '/QA/Sources/Phone(?:\+Date)?(?:\.ios)?\.swift$'
+    regex: '\btry\?|\bcatch\b|\bXCT(?:Skip|ExpectFailure)\b'
+    excluded_match_kinds: *not_code
+    message: "시나리오의 실패를 숨기지 않아요. 앱을 고치거나, 시나리오가 틀렸으면 시나리오를 고쳐요."
+  scenario_timed_wait:
+    included: '/QA/Sources/'
+    excluded: *tools
+    regex: '\bTask\.sleep\b|\bwaitForExistence\b|\bexpectation\('
+    excluded_match_kinds: *not_code
+    message: "정한 시간만큼 기다리지 않아요. `phone.shows`와 `phone.hides`가 그렇게 될 때까지 기다려요. 5초보다 오래 걸리는 일이면 `within`을 줘요."
+  # }
+
   # SwiftUI
   any_view:
     regex: '\bAnyView\b'

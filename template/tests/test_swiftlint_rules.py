@@ -12,7 +12,11 @@ CONFIG = REPOSITORY / "template/swift/dot-swiftlint.yml"
 EXAMPLE = re.compile(r"^ *```swift\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
 
 # 어느 폴더에 있는지까지 보는 규칙의 조각을 둘 자리예요. 나머지는 폴더를 가리지 않아요.
-PLACES = {"adapter_without_outside": "Sources/Adapters"}
+PLACES = {
+    "adapter_without_outside": "Sources/Adapters",
+    "scenario_hidden_failure": "QA/Sources",
+    "scenario_timed_wait": "QA/Sources",
+}
 
 CAUGHT = {
     "adapter_without_outside": [
@@ -53,6 +57,12 @@ CAUGHT = {
     "thread_blocking_wait": ["let a = DispatchSemaphore(value: 0)", "Thread.sleep(forTimeInterval: 1)", "sleep(1)"],
     "unchecked_sendable": ["final class A: @unchecked Sendable {}"],
     "unsafe_continuation": ["await withUnsafeContinuation { $0.resume() }"],
+    "scenario_hidden_failure": [
+        'if (try? await phone.shows("저장했어요")) == nil { a() }',
+        'do { try await phone.press("저장") } catch { a() }',
+        "throw XCTSkip()",
+    ],
+    "scenario_timed_wait": ["try await Task.sleep(for: .seconds(1))", "_ = alert.waitForExistence(timeout: 3)"],
     "any_view": ["let a = AnyView(b)"],
     "conditional_row_in_lazy_container": [
         "let a = List {\n  ForEach(photos) { photo in\n    if photo.isSaved { Text(photo.title) }\n  }\n}",
@@ -108,6 +118,8 @@ ALLOWED = {
     "thread_blocking_wait": ["try await Task.sleep(for: .seconds(1))", "clock.sleep(1)"],
     "unchecked_sendable": ["struct A: Sendable {}"],
     "unsafe_continuation": ["await withCheckedContinuation { $0.resume() }"],
+    "scenario_hidden_failure": ['try await phone.press("저장")'],
+    "scenario_timed_wait": ['try await phone.shows("저장했어요", within: .seconds(15))'],
     "any_view": ["/// AnyView를 쓰지 않아요.\nlet a = 1"],
     "conditional_row_in_lazy_container": [
         "let a = List(photos) { photo in\n  PhotoRow(photo: photo)\n}",
@@ -130,22 +142,27 @@ ALLOWED = {
 }
 
 
-def caught_rules(samples):
-    """`(규칙, 코드 조각)`마다 걸린 규칙의 이름을 차례로 돌려줘요."""
+def violations(files):
+    """`(경로, 코드)`마다 걸린 규칙을 `(파일의 이름, 규칙)`으로 돌려줘요."""
     with tempfile.TemporaryDirectory() as folder:
-        for index, (rule, sample) in enumerate(samples):
-            place = Path(folder, PLACES.get(rule, ""))
-            place.mkdir(parents=True, exist_ok=True)
-            Path(place, f"{index}.swift").write_text(sample + "\n", encoding="utf-8")
+        for path, code in files:
+            Path(folder, path).parent.mkdir(parents=True, exist_ok=True)
+            Path(folder, path).write_text(code + "\n", encoding="utf-8")
         done = subprocess.run(
             ["swiftlint", "lint", "--quiet", "--no-cache", "--reporter", "json", "--config", CONFIG, folder],
             capture_output=True, text=True,
         )
     if done.stderr:
         raise AssertionError(done.stderr)
+    return [(Path(one["file"]).stem, one["rule_id"]) for one in json.loads(done.stdout)]
+
+
+def caught_rules(samples):
+    """`(규칙, 코드 조각)`마다 걸린 규칙의 이름을 차례로 돌려줘요."""
     rules = [set() for _ in samples]
-    for violation in json.loads(done.stdout):
-        rules[int(Path(violation["file"]).stem)].add(violation["rule_id"])
+    files = [(f"{PLACES.get(rule, '.')}/{index}.swift", code) for index, (rule, code) in enumerate(samples)]
+    for name, rule in violations(files):
+        rules[int(name)].add(rule)
     return rules
 
 
@@ -167,6 +184,11 @@ class SwiftLintRulesTests(unittest.TestCase):
         for (rule, code), caught in zip(samples, caught_rules(samples)):
             with self.subTest(rule=rule, code=code):
                 self.assertNotIn(rule, caught)
+
+    def test_시나리오_규칙은_도구에만_보지_않아요(self):
+        names = ["Phone", "Phone+Date", "PhoneNumberQA"]
+        files = [(f"QA/Sources/{name}.swift", "try await Task.sleep(for: .seconds(1))") for name in names]
+        self.assertEqual(violations(files), [("PhoneNumberQA", "scenario_timed_wait")])
 
     def test_스킬의_예제는_규칙을_지켜요(self):
         skills = (REPOSITORY / "plugins/swift/skills").rglob("*.md")

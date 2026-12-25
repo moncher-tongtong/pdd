@@ -31,5 +31,6 @@ description: 제품 맵에 새 기능을 더할 때 써요. 기능 모듈, 뷰�
 | 5 | 모델을 보여 주는 뷰를 써요 | `pdd-swift:swiftui` |
 | 6 | 기능을 원격으로 끌 플래그와 가설을 확인할 이벤트를 이어요 | `pdd-swift:structure` |
 | 7 | App이 구현을 만들어 화면의 모델에 넣고 화면에 뷰를 놓아요 | `pdd-swift:structure` |
-| 8 | 이번 변경 전체를 슬롭 목록과 대조해요 | `pdd-swift:slop` |
-| 9 | `mise run map`이 통과할 때까지 노드의 설명과 규칙의 테스트를 적어요 | `pdd-swift:product-map` |
+| 8 | `QA` 폴더가 있으면 앱을 진짜 서버와 이어 눌러 봐요 | `pdd-swift:scenario` |
+| 9 | 이번 변경 전체를 슬롭 목록과 대조해요 | `pdd-swift:slop` |
+| 10 | `mise run map`이 통과할 때까지 노드의 설명과 규칙의 테스트를 적어요 | `pdd-swift:product-map` |

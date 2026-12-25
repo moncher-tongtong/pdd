@@ -5,6 +5,7 @@ import { compatible } from './cli/compatible.js';
 import { docs } from './cli/docs.js';
 import { init } from './cli/init.js';
 import { openapi } from './cli/openapi.js';
+import { qa } from './cli/qa.js';
 import { untested } from './cli/untested.js';
 import { usage } from './cli/usage.js';
 
@@ -16,6 +17,7 @@ const commands: Record<string, (args: string[]) => Promise<number>> = {
   compatible,
   docs,
   untested,
+  qa,
 };
 
 async function run(name: string, args: string[]): Promise<number> {

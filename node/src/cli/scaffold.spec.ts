@@ -63,6 +63,15 @@ describe('init', () => {
     expect(await screen('ios')).toContain('import UIKit');
   });
 
+  it.each(['mac', 'ios'] as const)('기기에 묶인 줄은 %s 앱에 맞는 것만 적어요', async (platform) => {
+    const into = mkdtempSync(join(tmpdir(), 'pdd-'));
+    const { written } = await init(TEMPLATE, into, { ...NAMES, platform });
+    const texts = written.map((path) => readFileSync(join(into, path), 'utf8'));
+    expect(texts.filter((text) => /^\s*(#|\/\/) (mac|ios) \{$/m.test(text))).toEqual([]);
+    expect(texts.some((text) => text.includes('[tasks.qa]'))).toBe(platform === 'ios');
+    expect(written.includes('QA/Sources/Phone.swift')).toBe(platform === 'ios');
+  });
+
   it('git 훅은 실행할 수 있게 적어요', async () => {
     const into = mkdtempSync(join(tmpdir(), 'pdd-'));
     await init(TEMPLATE, into, NAMES);

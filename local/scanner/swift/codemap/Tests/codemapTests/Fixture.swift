@@ -160,5 +160,15 @@ enum Fixture {
 
       func helper() {}
     }
+
+    extension StoreQA {
+      func test_refunds_one() async throws {}
+    }
+
+    final class StoreQA: Scenario {
+      func test_buys_one() async throws {}
+
+      func helper() {}
+    }
     """
 }

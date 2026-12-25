@@ -138,6 +138,11 @@ struct ReaderTests {
 
   @Test
   func `Swift와 서버의 테스트를 스위트와 이름으로 함께 찾아요`() {
-    #expect(structure.tests == ["StoreTests/keeps order", "StoreServerTests/순서를 지켜요"])
+    #expect(structure.tests == [
+      "StoreTests/keeps order",
+      "StoreQA/test_refunds_one",
+      "StoreQA/test_buys_one",
+      "StoreServerTests/순서를 지켜요",
+    ])
   }
 }

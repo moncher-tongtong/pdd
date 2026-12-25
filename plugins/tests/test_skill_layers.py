@@ -12,7 +12,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parents[1] / "swift"
 
 WORKFLOWS = {"add-feature", "change-code", "connect-remote"}
-KNOWLEDGE = {"product-map", "server", "slop", "structure", "swift", "swiftui", "testing"}
+KNOWLEDGE = {"product-map", "scenario", "server", "slop", "structure", "swift", "swiftui", "testing"}
 
 ENTRY_LAYER, WORKFLOW_LAYER, KNOWLEDGE_LAYER, REFERENCE_LAYER = range(4)
 SKILL_LAYERS = {

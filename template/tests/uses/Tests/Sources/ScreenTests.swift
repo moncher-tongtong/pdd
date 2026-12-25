@@ -113,6 +113,84 @@ struct ScreenTests {
   }
 
   @Test
+  func `다른 카드에만 있으면 없다고 해요`() async throws {
+    let screen = Screen(ScrollView {
+      ForEach(["우유", "빵", "과자"], id: \.self) { name in
+        VStack(alignment: .leading) {
+          Text(name)
+          Text("설명이에요.")
+          if name != "우유" {
+            Button("담기") { log.done.append(name) }
+          }
+          if name == "빵" {
+            Button("맛보기") { log.done.append(name) }
+          }
+        }
+        .padding()
+      }
+      HStack(alignment: .top, spacing: 40) {
+        ForEach(["귤", "감"], id: \.self) { name in
+          VStack {
+            Text(name)
+            Text(name == "감" ? "새로 옴" : "곧 떨어짐")
+            if name == "감" {
+              Button("사기") { log.done.append(name) }
+            }
+          }
+        }
+      }
+    })
+    for (button, place) in [("담기", "우유"), ("맛보기", "우유"), ("사기", "귤")] {
+      await #expect(throws: Screen.Problem.self) { try await screen.press(button, in: place) }
+    }
+    for (button, place) in [("담기", "빵"), ("담기", "과자"), ("맛보기", "빵"), ("사기", "감")] {
+      try await screen.press(button, in: place)
+      #expect(log.done.last == place)
+    }
+  }
+
+  @Test
+  func `한 카드나 줄 안에서 묶음이 나뉘어도 같은 것이에요`() async throws {
+    let screen = Screen(ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading) {
+          Text("우유")
+          Text("오늘 짠 우유예요.")
+        }
+        VStack(alignment: .leading) {
+          Text("3,000원")
+          Text("3개 남음")
+        }
+        Button("담기") { log.done.append("우유") }
+      }
+      .padding(.bottom, 40)
+      ForEach(["빵", "과자"], id: \.self) { name in
+        HStack(alignment: .top) {
+          VStack(alignment: .leading) {
+            Text(name)
+            Text("설명이에요.")
+          }
+          Spacer()
+          VStack(alignment: .trailing) {
+            Text("\(name) 값")
+            Text("남음")
+            Button("사기") { log.done.append(name) }
+          }
+        }
+      }
+      HStack {
+        Text("귤")
+        Text("2개")
+        Button("빼기") { log.done.append("귤") }
+      }
+    })
+    for (button, place) in [("담기", "우유"), ("사기", "빵"), ("사기", "과자"), ("빼기", "귤")] {
+      try await screen.press(button, in: place)
+      #expect(log.done.last == place)
+    }
+  }
+
+  @Test
   func `목록에서는 같은 줄의 단추와 칸을 써요`() async throws {
     let screen = Screen(NavigationStack {
       List(["바다", "산"], id: \.self) { name in

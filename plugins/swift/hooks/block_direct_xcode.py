@@ -63,7 +63,7 @@ def main():
         return 0
     print(
         "xcodebuild와 simctl은 직접 부르지 않고 mise 태스크로 돌려요. 빌드는 `mise run build`, 테스트는 "
-        "`mise run test`, 일부 테스트는 `mise run test --only <타깃>/<스위트>`예요. 다른 태스크는 `mise tasks`로 봐요.",
+        "`mise run test`, 일부 테스트는 `mise run test --only <타깃>/<스위트>`, `QA` 폴더가 있으면 시뮬레이터에서 앱을 눌러 보는 일은 `mise run qa`예요. 다른 태스크는 `mise tasks`로 봐요.",
         file=sys.stderr,
     )
     return 2

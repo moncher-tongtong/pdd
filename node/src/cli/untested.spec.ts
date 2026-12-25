@@ -146,6 +146,14 @@ struct Notifier {
   }
 }
 `;
+/** 시나리오가 돌린 척하는 어댑터예요. 돌지 않은 갈래가 남아 있어요. */
+const USED_ADAPTER = `struct Clock {
+  func read(_ isBroken: Bool) -> Int {
+    if isBroken { return 0 }
+    return 1
+  }
+}
+`;
 const TESTS = `import SwiftUI
 import Testing
 @testable import Shelf
@@ -161,6 +169,7 @@ struct ShelfTests {
     #expect(counter.label(nil).isEmpty)
     #expect(counter.read("3") == 3)
     #expect(counter.look() == "새것")
+    #expect(Clock().read(false) == 1)
     counter.log([])
     _ = Worker()
   }
@@ -195,6 +204,7 @@ describe.skipIf(process.platform !== 'darwin')('untested', () => {
       '책장/Counter.swift': COUNTER,
       '책장/ShelfApp.swift': APP,
       '책장/Adapters/Notifier.swift': ADAPTER,
+      '책장/Adapters/Clock.swift': USED_ADAPTER,
       'ShelfTests/ShelfTests.swift': TESTS,
     };
     for (const [path, text] of Object.entries(files)) {
@@ -222,6 +232,15 @@ describe.skipIf(process.platform !== 'darwin')('untested', () => {
       ...marked('Shelf.swift', SHELF),
     ]);
     expect(said.join('\n')).toContain('Button("닫기") ⟪{ isAdding = false }⟫');
+  });
+
+  it('시나리오까지 돌렸으면 앱을 켜는 파일도 보고, OS에 넘기는 파일은 한 번은 돌았는지 봐요', async () => {
+    const { status, said } = await run('--qa', code);
+    expect(status).toBe(1);
+    expect(said.slice(1).filter((line) => /ShelfApp|Adapters/.test(line))).toEqual([
+      expect.stringContaining('Adapters/Notifier.swift: ⟪파일 전체⟫'),
+      expect.stringContaining('ShelfApp.swift:5 '),
+    ]);
   });
 
   it('한글이 든 경로를 자모로 풀어 적어도 같은 파일로 봐요', async () => {

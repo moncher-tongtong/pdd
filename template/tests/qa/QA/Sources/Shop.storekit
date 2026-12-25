@@ -1,0 +1,5 @@
+{
+  "identifier" : "7A1B2C3D", "nonRenewingSubscriptions" : [], "settings" : {}, "subscriptionGroups" : [],
+  "products" : [ { "displayPrice" : "1.99", "familyShareable" : false, "internalID" : "6A1B2C3D", "localizations" : [ { "description" : "모두 열어요", "displayName" : "전부 쓰기", "locale" : "ko" } ], "productID" : "shop.pro", "referenceName" : "Pro", "type" : "NonConsumable" } ],
+  "version" : { "major" : 4, "minor" : 0 }
+}

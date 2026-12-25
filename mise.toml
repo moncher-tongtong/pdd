@@ -94,6 +94,20 @@ mise run generate
 mise run check
 """
 
+[tasks.template-qa]
+description = "깔린 iPhone 앱에 시나리오가 다룰 수 있어야 하는 화면을 모두 더하고 앱의 `qa`를 그대로 돌려요. 묶은 뒤에 macOS에서 돌려요."
+env = { MISE_CEILING_PATHS = "{{config_root}}/.template" }
+run = """
+set -e
+mise run template ios
+cp -R template/tests/qa/ .template/ios/Shop
+cd .template/ios/Shop
+mise trust --quiet
+mise install
+mise run lint
+mise run qa
+"""
+
 [tasks.check]
 description = "서버, 운영자 화면, 스캐너의 포맷, 린트, 타입, 테스트와 맥앱의 포맷, 린트, 편집 훅, 플러그인, 앱 템플릿의 테스트를 돌려요. PR과 main 푸시에서 CI가 돌려요."
 run = [

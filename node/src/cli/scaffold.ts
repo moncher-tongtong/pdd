@@ -18,6 +18,9 @@ const PLATFORMS = {
   },
 };
 
+/** `# ios {`와 `# }` 사이의 줄은 그 기기의 앱에만 적어요. Swift에서는 `// ios {`로 적어요. */
+const ONLY_FOR = /^[ \t]*(#|\/\/) (mac|ios) \{\n([\s\S]*?)^[ \t]*\1 \}\n/gm;
+
 type Platform = keyof typeof PLATFORMS;
 
 export const isPlatform = (name: string): name is Platform => Object.hasOwn(PLATFORMS, name);
@@ -61,7 +64,10 @@ export async function init(template: string, into: string, names: Names): Promis
     ...PLATFORMS[names.platform],
   });
   const fill = (text: string): string =>
-    blanks.reduce((filled, [blank, value]) => filled.replaceAll(blank, value), text);
+    blanks.reduce(
+      (filled, [blank, value]) => filled.replaceAll(blank, value),
+      text.replace(ONLY_FOR, (_, _mark, platform, lines) => (platform === names.platform ? lines : '')),
+    );
   const scaffold: Scaffold = { written: [], kept: [] };
   const entries = await readdir(template, { recursive: true, withFileTypes: true });
   for (const entry of entries.filter((entry) => entry.isFile())) {

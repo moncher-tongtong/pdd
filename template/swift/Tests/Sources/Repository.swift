@@ -9,7 +9,7 @@ enum Repository {
 
   /// 사람과 에이전트가 쓰는 코드예요. `Api`는 만든 코드라 빼요.
   static func swiftFiles() -> [URL] {
-    ["App", "Core", "Features", "Tests", "Tuist"].flatMap { folder in
+    ["App", "Core", "Features", "QA", "Tests", "Tuist"].flatMap { folder in
       let enumerator = FileManager.default.enumerator(
         at: root.appending(path: folder),
         includingPropertiesForKeys: nil,

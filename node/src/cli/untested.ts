@@ -5,17 +5,25 @@ import { parseArgs } from 'node:util';
 import { type LlvmFunction, unrun } from './untested-code.js';
 import { usage } from './usage.js';
 
-/** 테스트는 앱을 켜는 코드를 돌릴 수 없어요. 앱이 켜질 때 조립하는 일만 하는 파일이에요. */
+/** 테스트는 앱을 켜는 코드를 돌릴 수 없어요. 앱이 켜질 때 조립하는 일만 하는 파일이에요. 시나리오는 앱을 켜서 이 코드도 돌려요. */
 const ENTRY = /^@main\b/m;
 
-/** OS나 밖의 SDK에 넘기기만 하는 코드가 있는 폴더예요. 테스트에서 돌리면 허락을 묻는 창이 뜨거나 앱이 꺼져요. */
+/**
+ * OS나 밖의 SDK에 넘기기만 하는 코드가 있는 폴더예요. 테스트에서 돌리면 허락을 묻는 창이 뜨거나 앱이 꺼져요. 시나리오가 돌려도
+ * 기기의 고장처럼 일부러 일으킬 수 없는 갈래가 있어서, 파일마다 한 번은 돌았는지만 봐요.
+ */
 const ADAPTERS = '/Adapters/';
 
 export async function untested(args: string[]): Promise<number> {
-  const [derivedData, ...folders] = parseArgs({ args, allowPositionals: true }).positionals;
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { qa: { type: 'boolean' } },
+  });
+  const [derivedData, ...folders] = positionals;
   if (!folders.length) return usage();
   const sources = globSync(folders.map((folder) => `${folder}/**/*.swift`))
-    .filter((path) => !path.includes(ADAPTERS))
+    .filter((path) => values.qa || !path.includes(ADAPTERS))
     .map(resolved)
     .toSorted();
   const files = new Map(sources.map((path): [string, LlvmFunction[]] => [path, []]));
@@ -33,15 +41,20 @@ export async function untested(args: string[]): Promise<number> {
 
   const places = [...files].flatMap(([path, functions]) => {
     const source = readFileSync(path);
-    if (ENTRY.test(source.toString())) return [];
-    return unrun(functions, source).map((place) => `${relative(resolved('.'), path)}:${place}`);
+    const name = relative(resolved('.'), path);
+    if (path.includes(ADAPTERS)) {
+      const isUnused = functions.length > 0 && functions.every(({ regions: [[, , , , count]] }) => !count);
+      return isUnused ? [`${name}: ⟪파일 전체⟫`] : [];
+    }
+    if (!values.qa && ENTRY.test(source.toString())) return [];
+    return unrun(functions, source).map((place) => `${name}:${place}`);
   });
   if (!places.length) {
     console.log('테스트가 모든 코드를 한 번은 돌렸어요');
     return 0;
   }
   console.error(
-    `테스트가 한 번도 돌리지 않은 코드 ${places.length}곳이에요. ⟪ ⟫ 안이 돌지 않았어요. 돌려 보는 테스트를 쓰고, 일어날 수 없는 일이면 그 코드를 지워요. OS나 밖의 SDK에 넘기기만 하는 코드면 \`Sources/Adapters\`로 옮겨요.`,
+    `${values.qa ? '테스트도 시나리오도' : '테스트가'} 한 번도 돌리지 않은 코드 ${places.length}곳이에요. ⟪ ⟫ 안이 돌지 않았어요. 돌려 보는 ${values.qa ? '테스트나 시나리오를' : '테스트를'} 쓰고, 일어날 수 없는 일이면 그 코드를 지워요. OS나 밖의 SDK에 넘기기만 하는 코드면 \`Sources/Adapters\`로 옮겨요.`,
   );
   for (const place of places) console.error(`  ${place}`);
   return 1;

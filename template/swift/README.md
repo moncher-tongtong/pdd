@@ -23,7 +23,12 @@
    mise run start
    ```
 
+# mac {
 5. 변경을 마치면 lint, 맵 검사, 빌드, 테스트, 테스트가 돌리지 않은 코드, 안 쓰는 코드 검사를 한 번에 돌려요. 푸시할 때도 git 훅이 같은 검사를 돌려요.
+# }
+# ios {
+5. 변경을 마치면 lint, 맵 검사, 빌드, 테스트, 진짜 앱을 켜 보는 시나리오, 한 번도 돌지 않은 코드, 안 쓰는 코드 검사를 한 번에 돌려요. 푸시할 때도 git 훅이 같은 검사를 돌려요.
+# }
 
    ```sh
    mise run check
@@ -35,6 +40,14 @@
 mise run serve
 ```
 
+# ios {
+시나리오는 시뮬레이터에 앱을 깔고, 따로 띄운 빈 서버에 이어 사용자처럼 다뤄 봐요. `QA/Sources`에 있어요.
+
+```sh
+mise run qa
+```
+
+# }
 다른 태스크는 `mise tasks`로 확인해요.
 
 ## 맵 보기
@@ -43,7 +56,14 @@ mise run serve
 
 ## 처음 들어 있는 것
 
-`Features/Hello`와 `Server/src/features/hello`는 앱과 서버, 테스트, 화면 이미지, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들 때 지워요. 지울 때는 `Server/src/app.ts`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `Tests/Sources/Shots.swift`, `Tests/Sources/FirstScreenTests.swift`, `product/map.json`에서도 함께 빼요. `Tests/Sources/HelloTests.swift`도 지우고 `Server/migrations`의 파일은 남겨 둬요.
+`Features/Hello`와 `Server/src/features/hello`는 앱과 서버, 테스트, 화면 이미지, 맵의 모양을 보여 주는 예시 기능이에요. 첫 기능을 만들 때 지워요. 지울 때는 `Server/src/app.ts`, `Core/Sources/Flag.swift`, `Core/Sources/Event.swift`, `App/Sources`, `Tests/Sources/Shots.swift`, `Tests/Sources/FirstScreenTests.swift`, `product/map.json`에서도 함께 빼요.
+
+# mac {
+`Tests/Sources/HelloTests.swift`도 지워요. `Server/migrations`의 파일은 남겨 둬요.
+# }
+# ios {
+`Tests/Sources/HelloTests.swift`와 `QA/Sources/HelloQA.swift`도 지워요. `Server/migrations`의 파일은 남겨 둬요.
+# }
 
 첫 기능이 서버를 쓰지 않으면 `App/Sources/URL+Server.swift`도 지워요.
 
