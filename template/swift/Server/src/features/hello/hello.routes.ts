@@ -18,5 +18,5 @@ const sayHello = createRoute({
 
 export function helloRoutes(core: Core): OpenAPIHono {
   const store = new HelloStore(core);
-  return routes().openapi(sayHello, (context) => context.json(store.greet(), 200));
+  return routes().openapi(sayHello, async (context) => context.json(await store.greet(), 200));
 }

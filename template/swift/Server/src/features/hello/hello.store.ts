@@ -1,4 +1,5 @@
 import type { Core } from '../../core/core.ts';
+import { transaction } from '../../core/database.ts';
 import type { Greeting } from './hello.routes.ts';
 
 export class HelloStore {
@@ -8,11 +9,14 @@ export class HelloStore {
     this.#core = core;
   }
 
-  greet(): Greeting {
+  greet(): Promise<Greeting> {
     const { database, now } = this.#core;
-    const { lastInsertRowid } = database
-      .prepare('INSERT INTO hello (said_at) VALUES (?)')
-      .run(now().toISOString());
-    return { text: 'Hello!', count: Number(lastInsertRowid) };
+    return transaction(database, async (client) => {
+      await client.query('INSERT INTO hello (said_at) VALUES ($1)', [now()]);
+      const { rows } = await client.query<{ count: number }>(
+        'SELECT count(*)::integer AS count FROM hello',
+      );
+      return { text: 'Hello!', count: rows[0]?.count ?? 0 };
+    });
   }
 }

@@ -1,1 +1,4 @@
-CREATE TABLE hello (id INTEGER PRIMARY KEY, said_at TEXT NOT NULL) STRICT;
+CREATE TABLE hello (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  said_at timestamptz NOT NULL
+);
