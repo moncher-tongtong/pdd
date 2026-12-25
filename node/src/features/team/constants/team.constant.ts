@@ -1,22 +1,41 @@
 import { id, list, text } from '../../../utils/shape.util.js';
 import type { Field, Specs } from '../../../utils/shape.util.js';
+import type { Policy } from '../entities/team.entity.js';
 
-/** 앱의 서버 구성도 이 결정을 맡은 역할이 확정해요. */
-export const TECH = 'tech';
+/** 새 프로젝트에 있는 역할이에요. */
+export const FIRST_ROLES = [
+  { id: 'ceo', label: 'CEO' },
+  { id: 'cto', label: 'CTO' },
+  { id: 'cfo', label: 'CFO' },
+] as const;
+
+const TECH = 'tech';
+const FINANCE = 'finance';
+
+/** 앱의 서버 구성은 다달이 돈이 나가서, 이 결정들을 맡은 역할이 함께 확정해요. */
+export const HOSTING_TOPICS = [TECH, FINANCE];
 
 /** 처음부터 역할에게 넘기는 결정이에요. `when`은 에이전트가 읽고 넘길지 정해요. */
-export const FIRST_POLICIES = [
+export const FIRST_POLICIES: Policy[] = [
   {
     id: 'business',
     label: '비즈니스',
-    when: '돈을 받거나 쓰는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것',
+    when: '제품이 누구를 위한 것인지 바꾸는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것',
+    needs: [{ role: 'ceo', count: 1 }],
   },
   {
     id: TECH,
     label: '기술',
     when: '나중에 되돌리기 어려운 저장 방식이나 구조, 새로 들이는 바깥 서비스, 보안과 개인 정보',
+    needs: [{ role: 'cto', count: 1 }],
   },
-] as const;
+  {
+    id: FINANCE,
+    label: '재무',
+    when: '사용자에게 돈을 받을지와 그 값, 다달이 나가거나 한 번에 크게 쓰는 돈',
+    needs: [{ role: 'cfo', count: 1 }],
+  },
+];
 
 /**
  * 새로 초대한 사람이 무엇이 되는지예요.

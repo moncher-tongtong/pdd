@@ -13,7 +13,7 @@ import type { Person } from '../account/entities/account.entity.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import type { Workspace } from '../directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
-import { FIRST_POLICIES, TEAM_SPECS } from './constants/team.constant.js';
+import { FIRST_POLICIES, FIRST_ROLES, TEAM_SPECS } from './constants/team.constant.js';
 import type { Member, Newcomer, Policy, Role, Team } from './entities/team.entity.js';
 import type {
   NewMemberResponse,
@@ -218,11 +218,10 @@ export class TeamService {
 
 /** 새 프로젝트의 팀이에요. 만든 사람이 혼자 모두 결정해요. */
 export function foundedBy(founder: Person): Team {
-  const role = { id: 'planner', label: '기획' };
   return {
-    roles: [role],
-    members: [{ ...founder, roles: [role.id], manages: true }],
-    policies: FIRST_POLICIES.map((policy) => ({ ...policy, needs: [{ role: role.id, count: 1 }] })),
+    roles: [...FIRST_ROLES],
+    members: [{ ...founder, roles: FIRST_ROLES.map(({ id }) => id), manages: true }],
+    policies: FIRST_POLICIES,
     ideaQuorum: 1,
   };
 }

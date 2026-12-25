@@ -21,23 +21,25 @@ const seatOf = ({ roles, manages }: Member): Pick<Member, 'roles' | 'manages'> =
 describe('팀', () => {
   afterEach(() => void vi.useRealTimers());
 
-  it('처음에는 만든 사람이 모두 결정해요', () => {
+  it('처음에는 만든 사람이 CEO, CTO, CFO를 모두 맡아요', () => {
     const { me, members, roles, policies } = started().find();
-    expect(members).toMatchObject([{ id: me, roles: [roles[0].id] }]);
+    expect(members).toMatchObject([{ id: me, roles: roles.map(({ id }) => id) }]);
+    expect(roles.map(({ label }) => label)).toEqual(['CEO', 'CTO', 'CFO']);
     expect(policies.map(({ label, needs }) => [label, needs])).toEqual([
       ['비즈니스', [{ role: roles[0].id, count: 1 }]],
-      ['기술', [{ role: roles[0].id, count: 1 }]],
+      ['기술', [{ role: roles[1].id, count: 1 }]],
+      ['재무', [{ role: roles[2].id, count: 1 }]],
     ]);
   });
 
   it('역할을 만들어 맡기고 여럿이 함께 결정하게 해요. 서버를 다시 띄워도 남아요', () => {
     const team = started();
-    const [planner, developer] = team.addRole({ label: ' 개발 ' }).roles;
+    const [ceo, , , developer] = team.addRole({ label: ' 개발 ' }).roles;
     expect(developer).toMatchObject({ label: '개발', holders: [] });
     const { roles } = team.addMember({ name: '민지', roles: [developer.id], manages: false }).team;
-    expect(roles.map(({ holders }) => holders)).toEqual([['나'], ['민지']]);
+    expect(roles.map(({ holders }) => holders)).toEqual([['나'], ['나'], ['나'], ['민지']]);
     const needs = [
-      { role: planner.id, count: 1 },
+      { role: ceo.id, count: 1 },
       { role: developer.id, count: 1 },
     ];
     const policy = { label: '값', when: '돈을 받는 것', needs };
@@ -74,8 +76,8 @@ describe('팀', () => {
 
   it('결정할 사람이 모자라도 사람을 빼고, 모자란 곳을 하나씩 채우게 해요', () => {
     const team = started();
-    const developer = team.addRole({ label: '개발' }).roles[1].id;
-    const legal = team.addRole({ label: '법무' }).roles[2].id;
+    const developer = team.addRole({ label: '개발' }).roles[3].id;
+    const legal = team.addRole({ label: '법무' }).roles[4].id;
     const minji = team.addMember({ name: '민지', roles: [developer, legal], manages: false }).id;
     for (const role of [developer, legal]) {
       team.addPolicy({ label: role, when: '언제나', needs: [{ role, count: 1 }] });
@@ -92,11 +94,11 @@ describe('팀', () => {
   it('결정할 사람이 모자라게 바꾸지 않아요', () => {
     const team = started();
     const { me, roles } = team.find();
-    const short = '기획 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
+    const short = 'CEO 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
     expect(() => team.editMember(me, { roles: [], manages: true })).toThrow(short);
     expect(() =>
       team.addPolicy({ label: '디자인', when: '색', needs: [{ role: roles[0].id, count: 2 }] }),
-    ).toThrow('기획 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
+    ).toThrow('CEO 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
     expect(() => team.removeRole(roles[0].id)).toThrow('결정을 맡고 있는 역할은 지울 수 없어요.');
     expect(() => team.addPolicy({ label: '디자인', when: '색', needs: [] })).toThrow(
       '디자인 결정을 맡을 역할이 하나는 있어야 해요.',
@@ -106,7 +108,7 @@ describe('팀', () => {
 
   it('헷갈리는 이름이나 없는 역할은 받지 않아요', () => {
     const team = started();
-    expect(() => team.addRole({ label: '기획' })).toThrow('이름이 같은 역할');
+    expect(() => team.addRole({ label: 'CEO' })).toThrow('이름이 같은 역할');
     expect(() => team.addMember({ name: '지민', roles: ['none'], manages: false })).toThrow('없는 역할');
     expect(() => team.addMember({ name: ' ', roles: [], manages: false })).toThrow(BadRequestException);
   });
@@ -183,7 +185,7 @@ describe('팀', () => {
 
   it('역할을 지우면 맡은 사람에게서도 빠져요', () => {
     const team = started();
-    const { id } = team.addRole({ label: '개발' }).roles[1];
+    const { id } = team.addRole({ label: '개발' }).roles[3];
     team.addMember({ name: '민지', roles: [id], manages: false });
     expect(team.removeRole(id).members[1].roles).toEqual([]);
   });

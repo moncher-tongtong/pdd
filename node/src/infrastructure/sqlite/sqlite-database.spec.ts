@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PROJECT_MIGRATIONS, ProjectDatabase } from './project-database.js';
-import { SHARED_MIGRATIONS } from './shared-database.js';
+import { foundedBy } from '../../features/team/team.service.js';
+import { SHARED_MIGRATIONS, SharedDatabase } from './shared-database.js';
 import { migrate } from './sqlite-database.js';
+import { SqliteTeamRepository } from './sqlite-team.repository.js';
 
 let root: string;
 let path: string;
@@ -27,6 +29,7 @@ it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
   // 표를 고칠 때는 SQL을 뒤에 더하고 그 해시도 여기에 더해요. 있던 해시는 바꾸지 않아요.
   expect(hashed(SHARED_MIGRATIONS)).toEqual([
     'a520d15933fb535218dddb2c0bdc7a7708124e7181d5a1439e7ed5f7281ea790',
+    'a95b8310216c229253a8550ec7c2848397d37586d2103344b0f319fb8c9b410a',
   ]);
   expect(hashed(PROJECT_MIGRATIONS)).toEqual([
     '89a7ecc175b6f62bcfe8b421889c9d388866636e01cdb74cc3358ffa06928bf5',
@@ -46,6 +49,54 @@ it('앞의 서버가 만든 파일은 적힌 것을 두고 아직 하지 않은 
   expect(at((connection) => connection.prepare('SELECT * FROM note').all())).toEqual([
     { text: '남겨요', author: '민지' },
   ]);
+});
+
+it('역할과 결정을 처음 그대로 둔 팀만 CEO, CTO, CFO를 두고, 기획을 맡던 사람에게 셋을 모두 맡겨요', () => {
+  const needs = [{ role: 'planner', count: 1 }];
+  const untouched = {
+    roles: [{ id: 'planner', label: '기획' }],
+    policies: [
+      {
+        id: 'business',
+        label: '비즈니스',
+        when: '돈을 받거나 쓰는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것',
+        needs,
+      },
+      {
+        id: 'tech',
+        label: '기술',
+        when: '나중에 되돌리기 어려운 저장 방식이나 구조, 새로 들이는 바깥 서비스, 보안과 개인 정보',
+        needs,
+      },
+    ],
+    ideaQuorum: 1,
+    members: [
+      { id: 'na', roles: ['planner'], manages: true },
+      { id: 'minji', roles: [], manages: false },
+    ],
+  };
+  const touched = { ...untouched, roles: [{ id: 'planner', label: '대표' }] };
+  at((connection) => {
+    migrate(connection, SHARED_MIGRATIONS.slice(0, 1));
+    connection.exec(`
+      INSERT INTO person (id, created_at, name) VALUES ('na', 1, '나'), ('minji', 1, '민지');
+      INSERT INTO organization (id, created_at, name) VALUES ('o', 1, '조직');
+      INSERT INTO workspace (id, organization_id, created_at, name) VALUES ('w', 'o', 1, '팀');
+      INSERT INTO project (id, workspace_id, created_at, name, private)
+        VALUES ('untouched', 'w', 1, '가', 0), ('touched', 'w', 1, '나', 0);
+    `);
+    const add = connection.prepare(
+      "INSERT INTO team (project_id, created_at, author, body) VALUES (?, 1, 'na', ?)",
+    );
+    add.run('untouched', JSON.stringify(untouched));
+    add.run('touched', JSON.stringify(untouched));
+    add.run('touched', JSON.stringify(touched));
+  });
+  const teams = new SqliteTeamRepository(new SharedDatabase(path));
+  const founded = foundedBy({ id: 'na', name: '나' });
+  const minji = { id: 'minji', name: '민지', roles: [], manages: false };
+  expect(teams.latest('untouched')).toEqual({ ...founded, members: [...founded.members, minji] });
+  expect(teams.latest('touched')).toMatchObject(touched);
 });
 
 it('하다가 실패한 것은 처음부터 다시 해요', () => {

@@ -16,7 +16,7 @@ import { RequestChatService } from '../request-chat/request-chat.service.js';
 import type { BuildAsk, PrdVersion } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdService, screenRules } from '../request-prd/request-prd.service.js';
 import type { Member, Team } from '../team/entities/team.entity.js';
-import { TECH } from '../team/constants/team.constant.js';
+import { HOSTING_TOPICS } from '../team/constants/team.constant.js';
 import { heldBy, TeamService } from '../team/team.service.js';
 import type {
   BuildDecision,
@@ -279,10 +279,12 @@ export class TaskService {
    */
   private seats(task: Task, team: Team): Seat[] {
     const { members, roles, policies } = team;
-    const topic = task.kind === 'hosting' ? TECH : task.ask?.topic;
-    const policy = policies.find(({ id }) => id === topic);
-    if (policy) {
-      return policy.needs.map(({ role, count }) => ({
+    const topics = task.kind === 'hosting' ? HOSTING_TOPICS : [task.ask?.topic];
+    const needs = policies.filter(({ id }) => topics.includes(id)).flatMap((policy) => policy.needs);
+    if (needs.length) {
+      const counts = new Map<string, number>();
+      for (const { role, count } of needs) counts.set(role, Math.max(count, counts.get(role) ?? 0));
+      return [...counts].map(([role, count]) => ({
         label: roles.find(({ id }) => id === role)!.label,
         count,
         by: 'role',

@@ -3,7 +3,7 @@
  * - `ask`: 맡은 역할이나 참여자가 물음 하나에 답해요.
  * - `merge`: 참여자 한 명이 만든 것을 보고 합쳐요.
  * - `build`: 참여자 한 명이 멈춘 구현을 이어서 만들게 해요.
- * - `hosting`: 기술 결정을 맡은 역할이 앱의 서버 구성과 비용을 확정해요.
+ * - `hosting`: 기술과 재무 결정을 맡은 역할이 앱의 서버 구성과 비용을 함께 확정해요.
  */
 export const TASK_KINDS = ['prd', 'ask', 'merge', 'build', 'hosting'] as const;
 

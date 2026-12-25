@@ -174,7 +174,7 @@ describe('PRD 확정', () => {
     expect(tasks.decide(first().id, { approve: true })).toMatchObject({
       state: 'approved',
       mine: false,
-      votes: [{ member: MANAGER, name: me(), roles: ['기획'], approve: true }],
+      votes: [{ member: MANAGER, name: me(), roles: ['CEO', 'CTO', 'CFO'], approve: true }],
     });
     expect(() => tasks.decide(first().id, { approve: true })).toThrow(ConflictException);
   });
@@ -352,7 +352,7 @@ describe('역할에게 넘긴 물음', () => {
         topic: '비즈니스 결정',
         ask: ASK,
         state: 'waiting',
-        needs: [{ label: '기획' }],
+        needs: [{ label: 'CEO' }],
         mine: true,
       },
     ]);
@@ -384,7 +384,7 @@ describe('역할에게 넘긴 물음', () => {
   });
 
   it('맡은 역할만 답해요. 맡던 결정이 지워지면 참여자가 답해요', () => {
-    const dev = team.addRole({ label: '개발' }).roles[1].id;
+    const dev = team.addRole({ label: '개발' }).roles[3].id;
     minji([dev]);
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: dev, count: 1 }] });
     const blocked = '개발 역할을 맡은 사람만 결정할 수 있어요.';
@@ -398,7 +398,7 @@ describe('역할에게 넘긴 물음', () => {
   });
 
   it('답이 이미 다 모였으면 한 번 더 눌러 끝낼 수 있는 역할을 기다려요', () => {
-    const dev = team.addRole({ label: '개발' }).roles[1].id;
+    const dev = team.addRole({ label: '개발' }).roles[3].id;
     const member = minji([dev]);
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: dev, count: 1 }] });
     votes(member, '무료요');
@@ -409,7 +409,7 @@ describe('역할에게 넘긴 물음', () => {
     const { roles } = team.find();
     const member = minji([roles[0].id]);
     team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: roles[0].id, count: 2 }] });
-    expect(first()).toMatchObject({ waited: '기획', progress: 0, proposed: ASK.suggestion });
+    expect(first()).toMatchObject({ waited: 'CEO', progress: 0, proposed: ASK.suggestion });
     expect(turnedAt(first(), MANAGER)).toBe(first().createdAt);
     tasks.decide(first().id, { approve: true, note: '무료요' });
     expect(first()).toMatchObject({ state: 'waiting', mine: false, needs: [{ done: 1 }] });
@@ -580,24 +580,26 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(() => tasks.decide(asked, { approve: true })).toThrow(ConflictException);
   });
 
-  it('서버 구성은 기술 결정을 맡은 역할이 비용과 바뀐 것을 보고 모두 모여야 확정해요', () => {
-    const cto = team.addRole({ label: 'CTO' }).roles[1].id;
-    const member = minji([cto]);
-    team.addMember({ name: '준', roles: [cto], manages: false });
-    team.editPolicy('tech', { label: '기술', when: '언제나', needs: [{ role: cto, count: 2 }] });
+  it('서버 구성은 CTO와 CFO가 비용과 바뀐 것을 보고 모두 모여야 확정해요', () => {
+    const member = minji(['cto', 'cfo']);
+    team.editMember(MANAGER, { roles: ['ceo'], manages: true });
     const hosting = { plan: { ...PLAN, machines: 2 }, before: PLAN };
     const { id: asked } = tasks.askToResume(id, { kind: 'hosting', hosting });
     expect(tasks.askToResume(id, { kind: 'hosting', hosting }).id).toBe(asked);
     expect(first()).toMatchObject({
       topic: '서버 구성 확정',
-      needs: [{ label: 'CTO', count: 2, done: 0 }],
-      blocked: 'CTO 역할을 맡은 사람만 결정할 수 있어요.',
+      needs: [
+        { label: 'CTO', count: 1, done: 0 },
+        { label: 'CFO', count: 1, done: 0 },
+      ],
+      blocked: 'CTO, CFO 역할을 맡은 사람만 결정할 수 있어요.',
       serverPlan: { monthly: '월 약 $13.70', monthlyBefore: '월 약 $8.87' },
     });
     expect(first()).not.toHaveProperty('hosting');
     expect(() => tasks.decide(asked, { approve: true })).toThrow(ForbiddenException);
-    team.editMember(MANAGER, { roles: [...team.find().members[0].roles, cto], manages: true });
-    expect(tasks.decide(asked, { approve: true }).state).toBe('waiting');
+    team.editMember(MANAGER, { roles: ['ceo', 'cto'], manages: true });
+    team.editMember(member, { roles: ['cfo'], manages: false });
+    expect(tasks.decide(asked, { approve: true })).toMatchObject({ state: 'waiting', waited: 'CFO' });
     expect(resumed).toEqual([]);
     expect(tasks.isConfirmed(id, hosting.plan)).toBe(false);
     votes(member);
@@ -605,5 +607,13 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(resumed).toEqual([{ requestId: id, kind: 'hosting', note: undefined }]);
     expect(tasks.isConfirmed(id, { ...hosting.plan, why: '다르게 적었어요.' })).toBe(true);
     expect(tasks.isConfirmed(id, PLAN)).toBe(false);
+  });
+
+  it('기술과 재무를 한 역할이 맡으면 서버 구성에서 그 역할을 한 번만, 더 많은 쪽의 사람 수로 불러요', () => {
+    minji(['ceo']);
+    team.editPolicy('tech', { label: '기술', when: '언제나', needs: [{ role: 'ceo', count: 1 }] });
+    team.editPolicy('finance', { label: '재무', when: '언제나', needs: [{ role: 'ceo', count: 2 }] });
+    tasks.askToResume(id, { kind: 'hosting', hosting: { plan: PLAN } });
+    expect(first().needs).toEqual([{ label: 'CEO', count: 2, done: 0 }]);
   });
 });

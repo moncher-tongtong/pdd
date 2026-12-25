@@ -14,6 +14,8 @@ import { migrate, SqliteDatabase } from './sqlite-database.js';
  * `audit`은 운영자가 바꾼 일이에요. 지운 것도 남아서 다른 표를 가리키지 않아요.
  *
  * `feature_switch`는 운영자가 끄고 켠 기능이에요. 조직이 비어 있는 줄은 따로 정하지 않은 모든 조직의 것이에요.
+ *
+ * 둘째는 역할과 결정을 처음 그대로 둔 팀에 CEO, CTO, CFO를 두고, 기획을 맡던 사람에게 셋을 모두 맡겨요.
  */
 export const SHARED_MIGRATIONS = [
   `
@@ -139,6 +141,27 @@ export const SHARED_MIGRATIONS = [
   CREATE INDEX workspace_member_person ON workspace_member (person);
   CREATE INDEX project_member_person ON project_member (person);
   CREATE INDEX organization_manager_person ON organization_manager (person);
+`,
+  `
+  INSERT INTO team (project_id, created_at, author, body)
+  SELECT project_id, unixepoch('subsec'), author, json_set(
+    body,
+    '$.roles', json('[{"id":"ceo","label":"CEO"},{"id":"cto","label":"CTO"},{"id":"cfo","label":"CFO"}]'),
+    '$.policies', json('[
+      {"id":"business","label":"비즈니스","when":"제품이 누구를 위한 것인지 바꾸는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것","needs":[{"role":"ceo","count":1}]},
+      {"id":"tech","label":"기술","when":"나중에 되돌리기 어려운 저장 방식이나 구조, 새로 들이는 바깥 서비스, 보안과 개인 정보","needs":[{"role":"cto","count":1}]},
+      {"id":"finance","label":"재무","when":"사용자에게 돈을 받을지와 그 값, 다달이 나가거나 한 번에 크게 쓰는 돈","needs":[{"role":"cfo","count":1}]}
+    ]'),
+    '$.members', json((
+      SELECT json_group_array(json_set(
+        value, '$.roles', json(iif(value -> '$.roles' = '[]', '[]', '["ceo","cto","cfo"]'))
+      )) FROM json_each(body, '$.members')
+    ))
+  )
+  FROM team
+  WHERE id IN (SELECT MAX(id) FROM team GROUP BY project_id)
+    AND body -> '$.roles' = '[{"id":"planner","label":"기획"}]'
+    AND body -> '$.policies' = '[{"id":"business","label":"비즈니스","when":"돈을 받거나 쓰는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것","needs":[{"role":"planner","count":1}]},{"id":"tech","label":"기술","when":"나중에 되돌리기 어려운 저장 방식이나 구조, 새로 들이는 바깥 서비스, 보안과 개인 정보","needs":[{"role":"planner","count":1}]}]';
 `,
 ];
 
