@@ -137,11 +137,14 @@ class Session {
     await this.phone?.restore();
   }
 
-  private async fresh({ simulator, bundle }: Asked['/fresh']): Promise<{ server: string }> {
+  private async fresh({
+    simulator,
+    bundle,
+  }: Asked['/fresh']): Promise<{ server: string; serverAsUser: string }> {
     this.phone ??= await QaPhone.found(simulator, bundle, this.derivedData, this.backend.doorAddress);
     await Promise.all([this.phone.reset(), this.backend.restart()]);
     this.checked.push(false);
-    return { server: this.backend.address };
+    return { server: this.backend.address, serverAsUser: this.backend.userAddress };
   }
 }
 

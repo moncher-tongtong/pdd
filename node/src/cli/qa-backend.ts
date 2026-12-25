@@ -27,6 +27,19 @@ export class Backend {
   private underway = 0;
   private readonly sockets = new Set<Socket>();
   private readonly door = http.createServer((request, response) => this.pass(request, response));
+  /** 앱이 보낸 머리글이에요. 이름마다 마지막 것만 남겨서, 사용자를 알리지 않는 이미지 요청이 섞여도 사라지지 않아요. */
+  private worn: http.IncomingHttpHeaders = {};
+  private readonly userDoor = http.createServer((request, response) => {
+    // 쿠키는 포트를 가리지 않아서, 시험이 다른 사람으로 받은 쿠키가 여기에도 붙어 와요.
+    delete request.headers.cookie;
+    if (!Object.keys(this.worn).length) {
+      const message =
+        '앱이 아직 서버를 부르지 않아서 누구인지 몰라요. 서버에서 받은 것이 화면에 보인 다음에 불러요.';
+      response.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ message }));
+      return;
+    }
+    this.forward(request, response, { ...this.worn, ...request.headers });
+  });
 
   constructor(private readonly folder: string) {
     this.door.on('connection', (socket: Socket) => this.watch(socket));
@@ -50,14 +63,21 @@ export class Backend {
     return `http://${HOST}:${(this.door.address() as AddressInfo).port}`;
   }
 
+  /** 시험이 앱과 같은 사람으로 부를 주소예요. 앱의 연결을 끊어도 닿고, 앱이 보낸 것으로 세지 않아요. */
+  get userAddress(): string {
+    return `http://${HOST}:${(this.userDoor.address() as AddressInfo).port}`;
+  }
+
   async open(): Promise<void> {
-    await new Promise<void>((resolve) => this.door.listen(0, HOST, resolve));
+    for (const door of [this.door, this.userDoor])
+      await new Promise<void>((resolve) => door.listen(0, HOST, resolve));
   }
 
   /** 서버를 빈 데이터로 새로 띄우고 지금까지 센 것을 지워요. */
   async restart(): Promise<void> {
     this.stop();
     this.sent = [];
+    this.worn = {};
     this.complaints = '';
     this.isCutUnnoticed = false;
     this.isOn = true;
@@ -92,6 +112,8 @@ export class Backend {
   close(): void {
     this.stop();
     this.door.close();
+    this.userDoor.close();
+    this.userDoor.closeAllConnections();
   }
 
   private stop(): void {
@@ -108,9 +130,24 @@ export class Backend {
   private pass(request: http.IncomingMessage, response: http.ServerResponse): void {
     const sent = this.record(request, response);
     if (!sent) return;
-    const { method, url: path, headers } = request;
+    // 본문, 캐시, 받을 범위를 알리는 머리글은 그 요청에만 맞아요.
+    const worn = Object.entries(request.headers).filter(
+      ([name]) => !/^(content-|transfer-|if-|range$)/.test(name),
+    );
+    Object.assign(this.worn, Object.fromEntries(worn));
+    this.forward(request, response, request.headers, sent);
+  }
+
+  private forward(
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    headers: http.IncomingHttpHeaders,
+    sent?: Sent,
+  ): void {
+    const { method, url: path } = request;
     const onward = http.request({ host: HOST, port: this.port, method, path, headers }, (answer) => {
-      sent.status = answer.statusCode;
+      if (sent) sent.status = answer.statusCode;
+      else delete answer.headers['set-cookie'];
       response.writeHead(answer.statusCode!, answer.headers);
       // 이어서 흘려보내는 답은 머리말을 먼저 보내야 앱이 이어진 것을 알아요.
       response.flushHeaders();

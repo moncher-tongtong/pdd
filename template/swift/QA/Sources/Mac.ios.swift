@@ -6,8 +6,15 @@ struct Mac {
     let description: String
   }
 
+  struct Addresses {
+    let server: URL
+    /// 앱과 같은 사람으로 부르는 서버예요.
+    let serverAsUser: URL
+  }
+
   private struct Answer: Decodable {
     let server: URL?
+    let serverAsUser: URL?
     let text: String?
     let problem: String?
   }
@@ -27,12 +34,12 @@ struct Mac {
     self.simulator = simulator
   }
 
-  /// 앱과 서버를 처음 깐 때로 되돌리고 서버의 주소를 돌려줘요.
-  func fresh(_ bundle: String) async throws -> URL {
-    let body = ["simulator": simulator, "bundle": bundle]
-    guard let server = try await ask("fresh", body).server
+  /// 앱과 서버를 처음 깐 때로 되돌려요.
+  func fresh(_ bundle: String) async throws -> Addresses {
+    let answer = try await ask("fresh", ["simulator": simulator, "bundle": bundle])
+    guard let server = answer.server, let serverAsUser = answer.serverAsUser
     else { throw Problem(description: "`pdd qa`가 서버의 주소를 알려 주지 않았어요.") }
-    return server
+    return Addresses(server: server, serverAsUser: serverAsUser)
   }
 
   /// 앱을 지웠다 다시 깔아요.

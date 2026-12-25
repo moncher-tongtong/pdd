@@ -30,6 +30,8 @@ final class Phone {
   /// 앱이 쓰는 진짜 서버예요. 앱을 켜기 전에 데이터를 넣거나 다른 사용자가 되어 부를 때 `ApiClient(server: phone.server)`로
   /// 써요. `disconnect`한 동안에도 닿아요.
   let server: URL
+  /// 앱과 같은 사람으로 부르는 `server`예요. 앱이 보낸 머리글을 붙이니 서버에서 받은 것이 화면에 보인 다음에 써요.
+  let serverAsUser: URL
   private unowned let test: Scenario
   private let name: String
   private let mac: Mac
@@ -53,7 +55,9 @@ final class Phone {
       window.buttons.firstMatch.tap()
     }
     let runner = Bundle.main.bundleIdentifier ?? ""
-    server = try await mac.fresh(runner.replacing(".qa.xctrunner", with: ""))
+    let addresses = try await mac.fresh(runner.replacing(".qa.xctrunner", with: ""))
+    server = addresses.server
+    serverAsUser = addresses.serverAsUser
     // 두면 Xcode가 창에 아무 단추나 눌러 답하고 하던 일을 이어서 해요.
     test.addUIInterruptionMonitor(withDescription: "허락을 묻는 창") { [weak self] _ in
       if let self, let question {

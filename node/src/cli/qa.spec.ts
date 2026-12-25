@@ -29,6 +29,7 @@ const server = http.createServer((request, response) => {
   if (request.url === '/abort') process.abort();
   if (request.url === '/refuse') response.statusCode = 413;
   if (request.url === '/live') return void response.write('data: 1\\n\\n');
+  if (request.url === '/headers') return void response.end(JSON.stringify(request.headers));
   if (request.url === '/host') return void response.end(server.address().address);
   response.end(request.url === '/data' ? process.env.DATABASE_FOLDER : '안녕');
 });
@@ -65,6 +66,7 @@ const until = (done: () => unknown): Promise<unknown> => vi.waitUntil(done, 30_0
 
 interface Answer {
   server?: string;
+  serverAsUser?: string;
   text?: string;
   problem?: string;
 }
@@ -196,6 +198,29 @@ describe('pdd qa', () => {
     expect((await fetch(door())).status).toBe(200);
     expect(await ask('finish')).toEqual({});
     expect((await ask('story')).text).toBe('GET /live 200, GET / 200');
+    await end();
+  });
+
+  it('앱과 같은 사람으로 부르면 앱이 보낸 머리글을 붙이고, 앱이 보낸 것으로 세지 않아요', async () => {
+    start();
+    const started = { simulator: SIMULATOR, bundle: BUNDLE };
+    const { server, serverAsUser: user } = await ask('fresh', started);
+    const heard = async (address?: string, headers = {}): Promise<Record<string, string>> =>
+      (await (await fetch(`${address}/headers`, { headers })).json()) as Record<string, string>;
+    expect((await heard(user)).message).toContain('아직 서버를 부르지 않아서');
+    const signed = { 'device-key': 'A1', cookie: 'user=1', 'if-none-match': 'W/1', range: 'bytes=0-1' };
+    await fetch(`${door()}/`, { method: 'POST', headers: signed, body: '안녕' });
+    await fetch(`${door()}/`);
+    await ask('network', { isOn: false });
+    const asUser = await heard(user, { accept: 'text/plain', cookie: 'user=2' });
+    expect(asUser).toMatchObject({ 'device-key': 'A1', cookie: 'user=1', accept: 'text/plain' });
+    for (const name of ['content-length', 'content-type', 'if-none-match', 'range'])
+      expect(asUser).not.toHaveProperty(name);
+    expect(await heard(server)).not.toHaveProperty('device-key');
+    expect((await ask('story')).text).toBe('POST / 200, GET / 200');
+    const { serverAsUser: next } = await ask('fresh', started);
+    await fetch(`${door()}/`);
+    expect(await heard(next)).not.toHaveProperty('device-key');
     await end();
   });
 
