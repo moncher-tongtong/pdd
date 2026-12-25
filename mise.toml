@@ -69,6 +69,7 @@ tar -czf ".build/pdd-$(node -p 'require("./node/package.json").version')-macos-a
 """
 
 # `.build` 안에 깔면 Periphery가 앱의 코드를 빌드 산출물로 보고 하나도 읽지 않은 채 통과해요.
+# mise는 받지 않게 한 도구도 잠그려고 내려받아서, 아직 배포하지 않은 버전의 `pdd`를 찾다가 실패해요. 그래서 잠그지 않아요.
 [tasks.template]
 description = "앱 템플릿을 .template에 깔아요. 깔린 앱은 `pdd`를 받지 않고 여기서 묶은 것을 써요."
 usage = 'arg "[platform]" help="mac이나 ios예요." default="mac"'
@@ -82,7 +83,7 @@ cd "$app"
 git init --quiet -b main
 git clean -fdq
 node "$root/node/dist/main.js" init --template "$root/template/swift" --no-install --platform "$usage_platform" > /dev/null
-printf '[settings]\\ndisable_tools = ["http:pdd"]\\n[env]\\n_.path = ["%s"]\\n' "$root/.build/pdd/bin" > mise.local.toml
+printf '[settings]\\nlockfile = false\\ndisable_tools = ["http:pdd"]\\n[env]\\n_.path = ["%s"]\\n' "$root/.build/pdd/bin" > mise.local.toml
 """
 
 [tasks.template-server]
