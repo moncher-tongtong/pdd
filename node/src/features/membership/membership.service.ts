@@ -23,6 +23,7 @@ import type {
 } from './interfaces/membership-response.interface.js';
 
 const ORGANIZATION_KEPT = '조직의 관리자예요. 조직 설정에서 먼저 바꿔요.';
+const CHIEF_KEPT = '조직의 CEO, CTO, CFO는 내보낼 수 없어요. 조직 설정에서 먼저 다른 사람에게 맡겨요.';
 const SELF_KEPT = '내 자리는 다른 관리자가 바꿔요.';
 
 /** 워크스페이스의 사람을 정해요. 사람과 프로젝트는 부른 사람이 있는 줄 알아도 되는 것만 보여 줘요. */
@@ -64,11 +65,12 @@ export class MembershipService {
     };
   }
 
-  /** 조직의 관리자가 모두 관리자로 들어가요. */
+  /** 조직의 관리자가 모두 관리자로, CEO, CTO, CFO가 구성원으로 들어가요. */
   create(form: unknown): MembershipResponse {
     const { organization, name } = shaped<{ organization: string; name: string }>(form, 'newWorkspace');
-    const { managers } = this.directoryService.managedOrganization(organization, actor());
-    const members = managers.map((person) => ({ id: person, manages: true }));
+    const { managers, chiefs } = this.directoryService.managedOrganization(organization, actor());
+    const people = new Set([...managers, ...chiefs.map(({ person }) => person)]);
+    const members = [...people].map((person) => ({ id: person, manages: managers.includes(person) }));
     const id = newId();
     this.directoryRepository.addWorkspace({ id, organization, name, members });
     return this.find(id);
@@ -104,6 +106,8 @@ export class MembershipService {
   remove(id: string, person: string): MembershipResponse {
     const workspace = this.managed(id);
     this.assertMovable(workspace, person);
+    const { chiefs } = this.directoryRepository.organization(workspace.organization)!;
+    if (chiefs.some((chief) => chief.person === person)) throw new ConflictException(CHIEF_KEPT);
     this.directoryService.remove(person, [workspace], actor());
     return this.find(id);
   }

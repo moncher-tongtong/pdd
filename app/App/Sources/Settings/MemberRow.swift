@@ -10,6 +10,11 @@ struct MemberRow: View {
   @State private var isRemoving = false
   private let leave: PlaceLeaver = .init()
 
+  /// 조직이 정하는 역할은 여기서 맡길 수 없어서, 이미 맡은 사람에게만 보여요.
+  private var roles: [Role] {
+    team.roles.filter { !$0.byOrganization || person.roles.contains($0.id) }
+  }
+
   private var isMe: Bool {
     person.id == team.me
   }
@@ -33,9 +38,10 @@ struct MemberRow: View {
           question: "관리자에서 내려올까요?",
           losses: "사람과 역할, 누가 결정하는지를 바꿀 수 없게 돼요.",
         ) { edit { $0.manages.toggle() } }
-        ForEach(team.roles, id: \.id) { role in
+        ForEach(roles, id: \.id) { role in
           Button(role.label) { edit { $0.toggle(role.id) } }
             .buttonStyle(.pill(isSelected: person.roles.contains(role.id)))
+            .disabled(role.byOrganization)
         }
       }
       .disabled(isLocked)

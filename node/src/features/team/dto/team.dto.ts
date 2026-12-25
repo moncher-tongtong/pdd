@@ -17,6 +17,8 @@ export class RoleFormDto {
 export class RoleDto extends RoleFormDto implements Pick<RoleResponse, keyof RoleDto> {
   @ApiProperty() id!: string;
   @ApiProperty({ type: [String], description: '맡은 사람의 이름이에요.' }) holders!: string[];
+  @ApiProperty({ description: '조직이 맡을 사람을 정해서 프로젝트에서는 바꿀 수 없는 역할인지예요.' })
+  byOrganization!: boolean;
 }
 
 export class SeatFormDto {

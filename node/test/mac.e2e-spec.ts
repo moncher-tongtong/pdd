@@ -109,6 +109,18 @@ async function left(mac: ScriptedMac): Promise<string[]> {
   return mac.projects[0].copies;
 }
 
+/** 이 사람에게 조직의 역할을 넘기고 프로젝트에서 빠져요. */
+async function leftTo(Heir: string): Promise<void> {
+  const { me } = await read<{ me: { id: string } }>('/api/session', Heir);
+  const { organizations } = await read<{ organizations: { id: string }[] }>('/api/directory');
+  for (const role of ['ceo', 'cto', 'cfo']) {
+    const people = `/api/organizations/${organizations[0].id}/roles/${role}/people`;
+    await ask('put', `${people}/${me.id}`).expect(200);
+    await ask('delete', `${people}/${on.person}`).expect(200);
+  }
+  await ask('delete', `${on.at}/api/team/members/${on.person}`, undefined, Heir).expect(200);
+}
+
 const say = (id = 'share'): request.Test =>
   ask('post', `${chat(id)}/messages`, { text: '링크로 보내요.' }).expect(201);
 
@@ -284,7 +296,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await building();
     const { id: made } = await again.take('build.build');
     const Jimin = await joined({ manages: true });
-    await ask('delete', `${on.at}/api/team/members/${on.person}`, undefined, Jimin).expect(200);
+    await leftTo(Jimin);
     expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
     expect(await again.report(made, { end: { answer: MADE } })).toBe(410);
     expect((await shop(Jimin)).mac).toBeUndefined();
@@ -415,7 +427,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
     const theirs = macIn(on, url, { person: me.id, script: { ...COPIES, 'build.build': () => MADE } });
     theirs.on();
-    await ask('delete', `${on.at}/api/team/members/${on.person}`, undefined, Jimin).expect(200);
+    await leftTo(Jimin);
     await ask('put', link, { runner: on.macOf(me.id) }, Jimin).expect(200);
     await vi.waitFor(async () => expect(await read(build(), Jimin)).toMatchObject({ state: 'merged' }), 5000);
     expect(theirs.given.map(({ kind }) => kind).slice(0, 2)).toEqual(['workspace.open', 'build.build']);

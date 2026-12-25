@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { teamIn } from '../../../test/base.js';
+import { LEADING, led, MANAGER, teamIn } from '../../../test/base.js';
 import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { acting } from '../account/account.service.js';
@@ -93,17 +93,38 @@ describe('팀', () => {
 
   it('결정할 사람이 모자라게 바꾸지 않아요', () => {
     const team = started();
-    const { me, roles } = team.find();
-    const short = 'CEO 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
-    expect(() => team.editMember(me, { roles: [], manages: true })).toThrow(short);
+    const developer = team.addRole({ label: '개발' }).roles[3].id;
+    const minji = team.addMember({ name: '민지', roles: [developer], manages: false }).id;
+    const color = { label: '디자인', when: '색' };
+    const { roles } = team.addPolicy({ ...color, needs: [{ role: developer, count: 1 }] });
+    const short = '개발 역할은 1명이 결정해야 하는데 맡은 사람이 0명이에요.';
+    expect(() => team.editMember(minji, { roles: [], manages: true })).toThrow(short);
     expect(() =>
-      team.addPolicy({ label: '디자인', when: '색', needs: [{ role: roles[0].id, count: 2 }] }),
+      team.addPolicy({ label: '글꼴', when: '글꼴', needs: [{ role: roles[0].id, count: 2 }] }),
     ).toThrow('CEO 역할은 2명이 결정해야 하는데 맡은 사람이 1명이에요.');
-    expect(() => team.removeRole(roles[0].id)).toThrow('결정을 맡고 있는 역할은 지울 수 없어요.');
-    expect(() => team.addPolicy({ label: '디자인', when: '색', needs: [] })).toThrow(
-      '디자인 결정을 맡을 역할이 하나는 있어야 해요.',
+    expect(() => team.removeRole(developer)).toThrow('결정을 맡고 있는 역할은 지울 수 없어요.');
+    expect(() => team.addPolicy({ label: '글꼴', when: '글꼴', needs: [] })).toThrow(
+      '글꼴 결정을 맡을 역할이 하나는 있어야 해요.',
     );
     expect(team.find().roles).toEqual(roles);
+  });
+
+  it('CEO, CTO, CFO와 맡은 사람은 프로젝트에서 바꾸지 못하고, 다른 역할은 함께 맡길 수 있어요', () => {
+    const team = started();
+    const developer = team.addRole({ label: '개발' }).roles[3].id;
+    const minji = team.addMember({ name: '민지', roles: [], manages: true }).id;
+    const chiefs = ['ceo', 'cto', 'cfo'];
+    const changes = [
+      () => team.editRole('ceo', { label: '대표' }),
+      () => team.editMember(minji, { roles: ['cto'], manages: true }),
+      () => team.editMember(MANAGER, { roles: ['ceo'], manages: true }),
+      () => team.addMember({ name: '하린', roles: ['cfo'], manages: false }),
+      () => team.removeMember(MANAGER),
+    ];
+    for (const change of changes) expect(change).toThrow('조직의 관리자가 조직 설정에서 바꿔요.');
+    const { roles, members } = team.editMember(MANAGER, { roles: [...chiefs, developer], manages: false });
+    expect(members[0].roles).toEqual([...chiefs, developer]);
+    expect(roles.map(({ byOrganization }) => byOrganization)).toEqual([true, true, true, false]);
   });
 
   it('헷갈리는 이름이나 없는 역할은 받지 않아요', () => {
@@ -191,15 +212,20 @@ describe('팀', () => {
   });
 
   it('관리자를 여럿 두고, 마지막 관리자는 나가거나 내려오지 못해요', () => {
-    const team = started();
-    const { me, roles } = team.find();
+    const database = new SharedDatabase(join(root, 'pdd.db'));
+    const team = teamIn(database);
+    const { me } = team.find();
     const [mine] = team.find().members;
     const only = '하나뿐인 관리자예요. 다른 관리자를 먼저 정해요.';
     expect(team.people().people[0].kept).toBe(only);
     expect(() => team.removeMember(me)).toThrow(only);
     expect(() => team.editMember(me, { ...seatOf(mine), manages: false })).toThrow(only);
 
-    const minji = team.addMember({ name: '민지', roles: [roles[0].id], manages: true }).id;
+    const minji = team.addMember({ name: '민지', roles: [], manages: true }).id;
+    led(
+      database,
+      LEADING.map((chief) => ({ ...chief, person: minji })),
+    );
     acting.run({ member: minji }, () => {
       expect(team.find().locked).toBeUndefined();
       expect(team.removeMember(me).members).toMatchObject([{ id: minji }]);

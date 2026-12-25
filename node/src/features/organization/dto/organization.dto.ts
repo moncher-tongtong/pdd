@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { AccountDto, PersonDto } from '../../account/dto/account.dto.js';
 import { RANKS } from '../../membership/constants/membership.constant.js';
+import type { Role } from '../../team/entities/team.entity.js';
 import type { Rank } from '../../membership/interfaces/membership-response.interface.js';
 import type {
   NewOrganizationResponse,
@@ -30,6 +31,11 @@ export class OrganizationSeatDto implements Pick<OrganizationSeatResponse, keyof
   projects!: string[];
 }
 
+export class OrganizationRoleDto implements Pick<Role, keyof OrganizationRoleDto> {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+}
+
 export class OrganizationPersonDto
   extends IntersectionType(PersonDto, AccountDto)
   implements Pick<OrganizationPersonResponse, keyof OrganizationPersonDto>
@@ -38,6 +44,11 @@ export class OrganizationPersonDto
     description: '조직의 관리자인지예요. 조직의 모든 워크스페이스에서도 관리자예요.',
   })
   manages!: boolean;
+  @ApiProperty({
+    type: [String],
+    description: '조직에서 맡은 역할의 id예요. 모든 프로젝트에서 그 역할의 결정을 해요.',
+  })
+  roles!: string[];
   @ApiProperty({ type: [OrganizationSeatDto], description: '들어가 있는 워크스페이스예요.' })
   workspaces!: OrganizationSeatDto[];
   @ApiPropertyOptional({ description: '이 사람을 내보내거나 관리자에서 내릴 수 없는 까닭이에요.' })
@@ -48,6 +59,8 @@ export class OrganizationDto implements Pick<OrganizationResponse, keyof Organiz
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ description: '지금 쓰고 있는 사람의 id예요.' }) me!: string;
+  @ApiProperty({ type: [OrganizationRoleDto], description: '조직이 맡을 사람을 정하는 역할이에요.' })
+  roles!: OrganizationRoleDto[];
   @ApiProperty({
     type: [OrganizationPersonDto],
     description: '모든 워크스페이스의 사람이에요. 초대받은 프로젝트만 보는 손님까지 있어요.',
@@ -60,6 +73,7 @@ type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true :
 export const COVERED: [
   Covers<NewOrganizationDto, NewOrganizationResponse>,
   Covers<OrganizationSeatDto, OrganizationSeatResponse>,
+  Covers<OrganizationRoleDto, Role>,
   Covers<OrganizationPersonDto, OrganizationPersonResponse>,
   Covers<OrganizationDto, OrganizationResponse>,
-] = [true, true, true, true];
+] = [true, true, true, true, true];

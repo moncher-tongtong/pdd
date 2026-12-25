@@ -4,6 +4,7 @@ import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-acco
 import { SqliteAdminRepository } from '../../infrastructure/sqlite/sqlite-admin.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteMuteRepository } from '../../infrastructure/sqlite/sqlite-mute.repository.js';
+import { SqliteRunnerRepository } from '../../infrastructure/sqlite/sqlite-runner.repository.js';
 import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import { AccountService, acting } from '../account/account.service.js';
 import { DirectoryService } from '../directory/directory.service.js';
@@ -12,6 +13,7 @@ import type { WorkspaceResponse } from '../directory/interfaces/directory-respon
 import { MembershipService } from '../membership/membership.service.js';
 import { OrganizationService } from './organization.service.js';
 
+const RUNNER = { person: MANAGER, id: 'mac', name: 'Mac' };
 const NEEDS = [{ role: 'planner', count: 1 }];
 
 let accountRepository: SqliteAccountRepository;
@@ -38,6 +40,8 @@ beforeEach(() => {
   membership = new MembershipService(repository, accountRepository, accounts, directory);
   organizations = new OrganizationService(repository, teams, accountRepository, accounts, directory);
   const apps = founded(database);
+  accountRepository.addSession({ hash: 'session', person: MANAGER, expiresAt: Infinity });
+  new SqliteRunnerRepository(database).keep(RUNNER, { token: 'token', session: 'session' });
   id = apps.organization;
   [shop, cafe] = ['Shop', 'Cafe'].map((name) => projectIn(database, apps.id, name));
   lab = membership.create({ organization: id, name: '연구소' }).id;
@@ -53,6 +57,14 @@ const workspacesOf = (person: string): WorkspaceResponse[] =>
 const open = (person: string): void => {
   const { name } = accountRepository.person(person)!;
   accountRepository.keep({ id: person, name, login: person }, person.length);
+};
+
+/** CEO, CTO, CFO를 모두 이 사람에게 넘겨요. */
+const handOver = (person: string): void => {
+  for (const role of ['ceo', 'cto', 'cfo']) {
+    organizations.appoint(id, role, person);
+    organizations.dismiss(id, role, MANAGER);
+  }
 };
 
 /** 첫 워크스페이스의 구성원이고, 두 프로젝트에서 기획을 맡은 사람이에요. */
@@ -145,6 +157,8 @@ describe('조직', () => {
         () => organizations.regrade(id, minji, { manages: true }),
         () => organizations.remove(id, MANAGER),
         () => organizations.invite(id, minji),
+        () => organizations.appoint(id, 'ceo', minji),
+        () => organizations.dismiss(id, 'ceo', MANAGER),
       ])
         expect(call).toThrow('조직의 관리자만 할 수 있어요.');
     });
@@ -170,6 +184,57 @@ describe('조직', () => {
     expect(() => organizations.regrade(id, 'none', { manages: true })).toThrow('이미 내보냈어요.');
   });
 
+  it('CEO, CTO, CFO는 보관한 것과 새로 만든 것까지 조직의 모든 프로젝트에 들어가서 그 역할을 맡아요', () => {
+    const { id: minji } = membership.add(shop.workspace, { name: '민지' });
+    directory.archive(cafe.id, MANAGER);
+    const { roles, people } = organizations.appoint(id, 'cfo', minji);
+    expect(roles.map(({ label }) => label)).toEqual(['CEO', 'CTO', 'CFO']);
+    expect(people.map((person) => person.roles)).toEqual([['ceo', 'cto', 'cfo'], ['cfo']]);
+    organizations.dismiss(id, 'cfo', MANAGER);
+    const studio = membership.create({ organization: id, name: '작업실' }).id;
+    const { id: made } = directory.create(studio, 'New', RUNNER);
+    for (const project of [shop.id, cafe.id, made])
+      expect(teams.latest(project).members).toMatchObject([
+        { id: MANAGER, roles: ['ceo', 'cto'], manages: true },
+        { id: minji, name: '민지', roles: ['cfo'], manages: false },
+      ]);
+    expect(workspacesOf(minji).map(({ guest }) => guest)).toEqual([false, false, false]);
+
+    organizations.appoint(id, 'cfo', MANAGER);
+    organizations.dismiss(id, 'cfo', minji);
+    expect(teams.latest(made).members[1]).toMatchObject({ id: minji, roles: [] });
+  });
+
+  it('맡은 사람이 없게 하거나, 맡은 채로 내보내지 못해요', () => {
+    const { id: minji } = membership.add(shop.workspace, { name: '민지' });
+    const refused = 'CFO 역할을 맡은 사람이 없게 돼요.';
+    expect(() => organizations.dismiss(id, 'cfo', MANAGER)).toThrow(refused);
+    organizations.appoint(id, 'cfo', minji);
+    organizations.dismiss(id, 'cfo', MANAGER);
+    expect(() => organizations.remove(id, minji)).toThrow(refused);
+    expect(() => membership.remove(shop.workspace, minji)).toThrow('조직 설정에서 먼저 다른 사람에게');
+    expect(() => organizations.appoint(id, 'coo', minji)).toThrow('없는 역할이에요.');
+    expect(() => organizations.appoint(id, 'cfo', 'none')).toThrow('이미 내보냈어요.');
+    organizations.appoint(id, 'cfo', MANAGER);
+    expect(organizations.remove(id, minji).people).toHaveLength(1);
+  });
+
+  it('CEO, CTO, CFO의 자리는 조직의 관리자만 초대해요. 초대받은 사람이 그 역할까지 이어받아요', () => {
+    const { id: empty } = membership.add(shop.workspace, { name: '새 사람' });
+    organizations.appoint(id, 'cto', empty);
+    const { id: harin } = membership.add(shop.workspace, { name: '하린' });
+    for (const workspace of [shop.workspace, lab]) {
+      if (workspace === lab) directory.seat(repository.workspace(lab)!, harin, true);
+      else membership.regrade(workspace, harin, { manages: true });
+    }
+    expect(() => as(harin, () => membership.invite(shop.workspace, empty))).toThrow('모든 곳의 관리자만');
+    const { code } = organizations.invite(id, empty);
+    accountRepository.keep({ id: 'jimin', name: '지민', login: 'jimin' }, 7);
+    accounts.accept({ code }, 'jimin');
+    expect(repository.organization(id)!.chiefs).toContainEqual({ role: 'cto', person: 'jimin' });
+    expect(teams.latest(cafe.id).members).toMatchObject([{ id: MANAGER }, { id: 'jimin', roles: ['cto'] }]);
+  });
+
   it('조직의 마지막 관리자는 그만둘 수 없어요', () => {
     const minji = planner();
     open(MANAGER);
@@ -185,6 +250,7 @@ describe('조직', () => {
     expect(organizations.find(id).people.map(({ kept }) => kept !== undefined)).toEqual([true, false]);
 
     open(minji);
+    handOver(minji);
     expect(leaving[0]().people[0]).toMatchObject({ id: MANAGER, manages: false });
     expect(() => organizations.find(id)).toThrow('조직의 관리자만 할 수 있어요.');
     as(minji, () => {

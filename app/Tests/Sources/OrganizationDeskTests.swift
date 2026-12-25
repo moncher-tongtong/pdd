@@ -48,6 +48,21 @@ struct OrganizationDeskTests {
   }
 
   @Test
+  func `맡지 않은 역할은 맡기고, 맡은 역할은 내려놓게 해요. 받지 않으면 까닭을 그 사람의 줄에 남겨요`() async throws {
+    let cfo = Organization.crowded.roles[2]
+    var appointed = Organization.crowded
+    appointed.people[2].roles = ["cfo"]
+    try fake.answer("putOrganizationChief", with: appointed)
+    await desk.toggle(cfo, of: harin)
+    #expect(desk.organization.value == appointed)
+    let last = "CFO 역할을 맡은 사람이 없게 돼요. 다른 사람에게 먼저 맡겨요."
+    try fake.refuse("deleteOrganizationChief", status: 409, because: last)
+    await desk.toggle(cfo, of: appointed.people[2])
+    #expect(desk.organization.value == appointed)
+    #expect(desk.errands.refusals == [.person("b"): last])
+  }
+
+  @Test
   func `초대하면 그 사람에게 보낼 코드를 보여 줘요`() async throws {
     let invite = Components.Schemas.InviteDto(code: "code", expiresAt: 0)
     try fake.answer("postOrganizationInvite", status: 201, with: invite)

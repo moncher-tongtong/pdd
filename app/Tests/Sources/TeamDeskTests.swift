@@ -9,8 +9,8 @@ struct TeamDeskTests {
   private let fake: FakeServer = .init()
   private let team: Team = .init(
     roles: [
-      .init(label: "기획", id: "planner", holders: ["도윤"]),
-      .init(label: "디자인", id: "designer", holders: []),
+      .init(label: "기획", id: "planner", holders: ["도윤"], byOrganization: false),
+      .init(label: "디자인", id: "designer", holders: [], byOrganization: false),
     ],
     members: [.init(id: "doyun", name: "도윤", roles: ["planner"], manages: false)],
     policies: [.init(

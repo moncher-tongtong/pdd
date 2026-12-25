@@ -125,7 +125,7 @@ describe('둘째 워크스페이스', () => {
   it('새 워크스페이스에는 조직의 관리자가 모두 들어가요', () => {
     const [minji, jimin] = [added('민지'), added('지민')];
     for (const person of [minji, jimin]) membership.regrade(id, person, { manages: true });
-    repository.keepOrganization({ id: organization, name: '메이커', managers: [MANAGER, jimin] });
+    repository.keepOrganization({ id: organization, name: '메이커', managers: [MANAGER, jimin], chiefs: [] });
     const lab = as(jimin, () => membership.create({ organization, name: ' 연구소 ' }));
     expect(lab).toMatchObject({ name: '연구소', projects: [] });
     expect(lab.people.map(({ id: person, rank }) => [person, rank])).toEqual([

@@ -75,7 +75,7 @@ describe('계정', () => {
 
   it('초대받은 자리에는 로그인한 계정으로 들어가고, 코드는 한 번만 쓸 수 있어요', () => {
     const { id } = signIn(jimin);
-    const developer = team.addRole({ label: '개발' }).roles[1].id;
+    const developer = team.addRole({ label: '개발' }).roles[3].id;
     const { id: empty, code } = seat('새 사람');
     team.editMember(empty, { roles: [developer], manages: true });
     expect(accounts.accept({ code }, id)).toEqual({ project: 'shop' });
@@ -100,7 +100,7 @@ describe('계정', () => {
 
   it('초대 코드로 들어온 사람은 그 자리만 이어받아요', () => {
     const { id } = signIn(jimin);
-    directory.addOrganization({ id: 'studio', name: '작업실', managers: [id] });
+    directory.addOrganization({ id: 'studio', name: '작업실', managers: [id], chiefs: [] });
     const design = { id: 'design', organization: 'studio', name: '디자인', members: [{ id, manages: true }] };
     directory.addWorkspace(design);
     accounts.accept({ code: seat('지민').code }, id);
@@ -118,7 +118,7 @@ describe('계정', () => {
     const apps = directory.workspaceOf('shop');
     const members = [...apps.members, { id: empty, manages: true }, { id, manages: false }];
     directory.keepWorkspace({ ...apps, members });
-    directory.keepOrganization({ id: 'maker', name: '메이커', managers: [MANAGER, empty] });
+    directory.keepOrganization({ id: 'maker', name: '메이커', managers: [MANAGER, empty], chiefs: [] });
     accounts.accept({ code }, id);
     expect(directory.workspaceOf('shop').members).toEqual([
       { id: MANAGER, manages: true },
@@ -135,7 +135,7 @@ describe('계정', () => {
     const members = [id, harin].map((person) => ({ id: person, manages: true }));
     directory.keepWorkspace({ ...apps, members: [{ id: MANAGER, manages: true }, ...members] });
     expect(accounts.find(id, harin).blocked).toBeUndefined();
-    directory.keepOrganization({ id: 'maker', name: '메이커', managers: [MANAGER, id] });
+    directory.keepOrganization({ id: 'maker', name: '메이커', managers: [MANAGER, id], chiefs: [] });
     expect(() => accounts.invite(id, harin)).toThrow('이 사람이 들어간 모든 곳의 관리자만');
     expect(accounts.find(id, MANAGER).blocked).toBeUndefined();
   });

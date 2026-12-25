@@ -1,9 +1,10 @@
 import PDDServerApi
 import SwiftUI
 
-/// 조직의 한 사람이에요. 관리자인지는 누르면 바뀌고, 들어간 워크스페이스마다 무엇인지와 들어간 프로젝트를 보여 줘요. 내 줄에서는 나가요.
+/// 조직의 한 사람이에요. 관리자인지와 맡은 역할은 누르면 바뀌고, 들어간 워크스페이스마다 무엇인지와 들어간 프로젝트를 보여 줘요. 내 줄에서는 나가요.
 struct OrganizationPersonRow: View {
   let person: OrganizationPerson
+  let roles: [OrganizationRole]
   let isMe: Bool
   let desk: OrganizationDesk
   @State private var isRemoving = false
@@ -27,13 +28,19 @@ struct OrganizationPersonRow: View {
       invite: { Task { await desk.invite(person) } },
     ) {
       VStack(alignment: .leading, spacing: 8) {
-        ManagerToggle(
-          isOn: person.manages,
-          isMe: isMe,
-          isKept: person.kept != nil,
-          question: "조직의 관리자에서 내려올까요?",
-          losses: "조직의 이름과 사람을 바꾸고 워크스페이스를 만들 수 없게 돼요.",
-        ) { Task { await desk.regrade(person, manages: !person.manages) } }
+        WrapLayout {
+          ManagerToggle(
+            isOn: person.manages,
+            isMe: isMe,
+            isKept: person.kept != nil,
+            question: "조직의 관리자에서 내려올까요?",
+            losses: "조직의 이름과 사람을 바꾸고 워크스페이스를 만들 수 없게 돼요.",
+          ) { Task { await desk.regrade(person, manages: !person.manages) } }
+          ForEach(roles, id: \.id) { role in
+            Button(role.label) { Task { await desk.toggle(role, of: person) } }
+              .buttonStyle(.pill(isSelected: person.roles.contains(role.id)))
+          }
+        }
         VStack(alignment: .leading, spacing: 6) {
           ForEach(person.workspaces, id: \.id) { seat in
             VStack(alignment: .leading, spacing: 1) {

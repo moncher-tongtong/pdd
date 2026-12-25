@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
   ConflictException,
@@ -18,7 +19,7 @@ import { MuteRepository } from '../notice/interfaces/mute-repository.interface.j
 import type { Runner } from '../runner/entities/runner.entity.js';
 import { Mac } from '../runner/interfaces/mac.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
-import { foundedBy } from '../team/team.service.js';
+import { foundedBy, withChiefs } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
 import { entersAs, knows, links, moves, settles, standingOf } from './directory-standing.js';
 import type { KnownProject, Organization, Project, Workspace } from './entities/directory.entity.js';
@@ -229,6 +230,25 @@ export class DirectoryService {
     this.directoryRepository.keepWorkspace({ ...workspace, members });
   }
 
+  /** 조직의 CEO, CTO, CFO를 모든 워크스페이스와 프로젝트에 들여요. 되살려도 맞게 보관한 프로젝트에도 들여요. */
+  seatChiefs({ id, chiefs }: Organization, author: string): void {
+    const people = new Set(chiefs.map(({ person }) => person));
+    for (const workspace of this.directoryRepository.workspacesIn(id)) {
+      const missing = [...people].filter(
+        (person) => !workspace.members.some((member) => member.id === person),
+      );
+      if (missing.length) {
+        const members = [...workspace.members, ...missing.map((person) => ({ id: person, manages: false }))];
+        this.directoryRepository.keepWorkspace({ ...workspace, members });
+      }
+      for (const project of this.directoryRepository.projectsIn(workspace.id)) {
+        const team = this.teamRepository.latest(project.id);
+        const next = withChiefs(team, chiefs);
+        if (!isDeepStrictEqual(team, next)) this.teamRepository.add(project.id, next, author);
+      }
+    }
+  }
+
   /** 이 워크스페이스들과 그 안의 모든 프로젝트에서 내보내요. 되살렸을 때 돌아오지 않게 보관한 프로젝트에서도 빼요. */
   remove(person: string, workspaces: Workspace[], author: string): void {
     const isLeft = (member: { id: string }): boolean => member.id !== person;
@@ -257,7 +277,8 @@ export class DirectoryService {
     const project = { id: newId(), workspace, name, private: true, runner: { person, id } };
     this.directoryRepository.atomically(() => {
       this.directoryRepository.addProject(project);
-      this.teamRepository.add(project.id, foundedBy(this.accountRepository.person(person)!), person);
+      const { chiefs } = this.directoryRepository.organization(place.organization)!;
+      this.teamRepository.add(project.id, foundedBy(this.accountRepository.person(person)!, chiefs), person);
     });
     return this.one(project.id, person);
   }

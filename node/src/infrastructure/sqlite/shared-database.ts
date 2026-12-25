@@ -16,6 +16,8 @@ import { migrate, SqliteDatabase } from './sqlite-database.js';
  * `feature_switch`는 운영자가 끄고 켠 기능이에요. 조직이 비어 있는 줄은 따로 정하지 않은 모든 조직의 것이에요.
  *
  * 둘째는 역할과 결정을 처음 그대로 둔 팀에 CEO, CTO, CFO를 두고, 기획을 맡던 사람에게 셋을 모두 맡겨요.
+ *
+ * 셋째는 CEO, CTO, CFO를 조직의 것으로 옮겨요. 조직의 첫 관리자에게 셋을 모두 맡기고 조직의 모든 프로젝트에 들여요.
  */
 export const SHARED_MIGRATIONS = [
   `
@@ -162,6 +164,52 @@ export const SHARED_MIGRATIONS = [
   WHERE id IN (SELECT MAX(id) FROM team GROUP BY project_id)
     AND body -> '$.roles' = '[{"id":"planner","label":"기획"}]'
     AND body -> '$.policies' = '[{"id":"business","label":"비즈니스","when":"돈을 받거나 쓰는 것, 계약이나 법에 걸리는 것, 이미 쓰는 사람에게 한 약속을 바꾸는 것","needs":[{"role":"planner","count":1}]},{"id":"tech","label":"기술","when":"나중에 되돌리기 어려운 저장 방식이나 구조, 새로 들이는 바깥 서비스, 보안과 개인 정보","needs":[{"role":"planner","count":1}]}]';
+`,
+  `
+  CREATE TABLE organization_chief (
+    organization_id TEXT NOT NULL REFERENCES organization (id),
+    role TEXT NOT NULL,
+    person TEXT NOT NULL REFERENCES person (id),
+    PRIMARY KEY (organization_id, role, person)
+  ) STRICT;
+  CREATE INDEX organization_chief_person ON organization_chief (person);
+  INSERT INTO organization_chief (organization_id, role, person)
+    SELECT organization_id, value, person FROM organization_manager JOIN json_each('["ceo","cto","cfo"]')
+      WHERE organization_manager.rowid IN (SELECT MIN(rowid) FROM organization_manager GROUP BY organization_id);
+  INSERT INTO team (project_id, created_at, author, body)
+  SELECT project_id, unixepoch('subsec'), chief.person, json_set(
+    body,
+    '$.roles', json((
+      SELECT json_group_array(json(role)) FROM (
+        SELECT value AS role FROM json_each('[{"id":"ceo","label":"CEO"},{"id":"cto","label":"CTO"},{"id":"cfo","label":"CFO"}]')
+        UNION ALL
+        SELECT value FROM json_each(body, '$.roles') WHERE value ->> '$.id' NOT IN ('ceo', 'cto', 'cfo')
+      )
+    )),
+    '$.members', json((
+      SELECT json_group_array(json(member)) FROM (
+        SELECT json_set(value, '$.roles', json((
+          SELECT json_group_array(id) FROM (
+            SELECT value AS id FROM json_each('["ceo","cto","cfo"]') WHERE seat.value ->> '$.id' = chief.person
+            UNION ALL
+            SELECT value FROM json_each(seat.value, '$.roles') WHERE value NOT IN ('ceo', 'cto', 'cfo')
+          )
+        ))) AS member FROM json_each(body, '$.members') AS seat
+        UNION ALL
+        SELECT json_object('id', chief.person, 'roles', json('["ceo","cto","cfo"]'), 'manages', json('false'))
+          WHERE NOT EXISTS (SELECT 1 FROM json_each(body, '$.members') WHERE value ->> '$.id' = chief.person)
+      )
+    ))
+  )
+  FROM team
+  JOIN project ON project.id = project_id
+  JOIN workspace ON workspace.id = workspace_id
+  JOIN organization_chief AS chief ON chief.organization_id = workspace.organization_id AND chief.role = 'ceo'
+  WHERE team.id IN (SELECT MAX(id) FROM team GROUP BY project_id);
+  INSERT OR IGNORE INTO project_member (project_id, person)
+    SELECT project.id, person FROM project
+      JOIN workspace ON workspace.id = workspace_id
+      JOIN organization_chief USING (organization_id);
 `,
 ];
 

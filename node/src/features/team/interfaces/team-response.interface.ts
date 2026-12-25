@@ -5,6 +5,8 @@ import type { Member, Newcomer, Role, Team } from '../entities/team.entity.js';
 export interface RoleResponse extends Role {
   /** 맡은 사람의 이름이에요. */
   holders: string[];
+  /** 조직이 맡을 사람을 정해서 프로젝트에서는 바꿀 수 없는 역할인지예요. */
+  byOrganization: boolean;
 }
 
 export interface TeamResponse extends Team {

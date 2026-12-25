@@ -495,6 +495,7 @@ struct ServerWindowTests {
     try fake.answer("getDirectory", with: Directory(organizations: [guild]))
     try await leave(from: OrganizationPersonRow(
       person: Organization.crowded.people[1],
+      roles: Organization.crowded.roles,
       isMe: true,
       desk: OrganizationDesk("maker", of: session),
     ))

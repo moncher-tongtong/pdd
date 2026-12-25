@@ -3,7 +3,17 @@ import PDDServerApi
 
 extension Organization {
   static func fixture(_ people: [OrganizationPerson]) -> Self {
-    .init(id: "maker", name: "메이커", me: "a", people: people)
+    .init(
+      id: "maker",
+      name: "메이커",
+      me: "a",
+      roles: [
+        .init(id: "ceo", label: "CEO"),
+        .init(id: "cto", label: "CTO"),
+        .init(id: "cfo", label: "CFO"),
+      ],
+      people: people,
+    )
   }
 
   /// 하나뿐인 관리자와 이미 들어온 구성원, 두 워크스페이스에 초대했지만 아직 들어오지 않은 손님이 있어요.
@@ -14,6 +24,7 @@ extension Organization {
       login: "minji",
       opened: true,
       manages: true,
+      roles: ["ceo", "cto"],
       workspaces: [
         .init(
           id: "a",
@@ -32,6 +43,7 @@ extension Organization {
       blocked: "이미 들어온 사람이에요.",
       suspended: true,
       manages: false,
+      roles: ["cfo"],
       workspaces: [.init(id: "b", title: "연구소", rank: .init(value1: .member), projects: [])],
     ),
     .init(
@@ -40,6 +52,7 @@ extension Organization {
       opened: false,
       invitedUntil: 0,
       manages: false,
+      roles: [],
       workspaces: [
         .init(
           id: "a",

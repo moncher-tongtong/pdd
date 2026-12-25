@@ -73,6 +73,34 @@ export class OrganizationController {
     return this.organizationService.remove(id, person);
   }
 
+  @Put(':id/roles/:role/people/:person')
+  @ApiOperation({
+    operationId: 'putOrganizationChief',
+    summary: 'CEO, CTO, CFO를 맡겨요. 조직의 모든 프로젝트에 들어가서 그 역할의 결정을 해요.',
+  })
+  @ApiOkResponse({ type: OrganizationDto })
+  putOrganizationChief(
+    @Param('id') id: string,
+    @Param('role') role: string,
+    @Param('person') person: string,
+  ): OrganizationResponse {
+    return this.organizationService.appoint(id, role, person);
+  }
+
+  @Delete(':id/roles/:role/people/:person')
+  @ApiOperation({
+    operationId: 'deleteOrganizationChief',
+    summary: '맡은 역할을 내려놓게 해요. 들어간 프로젝트에는 그대로 있어요. 마지막 사람은 내려놓지 못해요.',
+  })
+  @ApiOkResponse({ type: OrganizationDto })
+  deleteOrganizationChief(
+    @Param('id') id: string,
+    @Param('role') role: string,
+    @Param('person') person: string,
+  ): OrganizationResponse {
+    return this.organizationService.dismiss(id, role, person);
+  }
+
   @Post(':id/people/:person/invite')
   @ApiOperation({
     operationId: 'postOrganizationInvite',

@@ -2,8 +2,8 @@ import { id, list, text } from '../../../utils/shape.util.js';
 import type { Field, Specs } from '../../../utils/shape.util.js';
 import type { Policy } from '../entities/team.entity.js';
 
-/** 새 프로젝트에 있는 역할이에요. */
-export const FIRST_ROLES = [
+/** 조직이 맡을 사람을 정하고, 조직의 모든 프로젝트에 있는 역할이에요. */
+export const CHIEFS = [
   { id: 'ceo', label: 'CEO' },
   { id: 'cto', label: 'CTO' },
   { id: 'cfo', label: 'CFO' },

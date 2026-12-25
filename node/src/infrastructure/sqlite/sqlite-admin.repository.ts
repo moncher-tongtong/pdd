@@ -135,7 +135,7 @@ export class SqliteAdminRepository extends AdminRepository {
         this.database.run(`DELETE FROM ${table} WHERE project_id IN (${projects})`, target);
       for (const table of ['project', 'workspace_member'])
         this.database.run(`DELETE FROM ${table} WHERE workspace_id IN (${workspaces})`, target);
-      for (const table of ['workspace', 'organization_manager', 'feature_switch'])
+      for (const table of ['workspace', 'organization_manager', 'organization_chief', 'feature_switch'])
         this.database.run(`DELETE FROM ${table} WHERE organization_id = ?`, target);
       this.database.run('DELETE FROM organization WHERE id = ?', target);
       this.forgetUnseated();

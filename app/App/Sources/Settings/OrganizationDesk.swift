@@ -2,6 +2,8 @@ import Observation
 import PDDServerApi
 
 typealias Organization = Components.Schemas.OrganizationDto
+/// 조직이 맡을 사람을 정하는 CEO, CTO, CFO예요.
+typealias OrganizationRole = Components.Schemas.OrganizationRoleDto
 typealias OrganizationPerson = Components.Schemas.OrganizationPersonDto
 
 /// 조직의 이름과 관리자를 바꾸고, 모든 워크스페이스에 있는 사람을 초대하거나 내보내요.
@@ -56,6 +58,23 @@ final class OrganizationDesk {
       )
       .ok.body.json
       organization.replace(with: regraded)
+    }
+  }
+
+  /// 맡은 역할이면 내려놓게 하고, 아니면 맡겨요.
+  func toggle(_ role: OrganizationRole, of person: OrganizationPerson) async {
+    await errands.run(.person(person.id)) { [self] in
+      let isHeld = person.roles.contains(role.id)
+      let changed = isHeld
+        ? try await client.deleteOrganizationChief(
+          path: .init(id: id, role: role.id, person: person.id)
+        )
+        .ok.body.json
+        : try await client.putOrganizationChief(
+          path: .init(id: id, role: role.id, person: person.id)
+        )
+        .ok.body.json
+      organization.replace(with: changed)
     }
   }
 

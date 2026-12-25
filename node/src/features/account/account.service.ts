@@ -160,9 +160,10 @@ export class AccountService {
     const isManaged = ({ members }: { members: { id: string; manages: boolean }[] }): boolean =>
       members.some(({ id, manages }) => id === inviter && manages);
     const isEverywhereManaged =
-      this.directoryRepository
-        .organizationsOf(person)
-        .every(({ managers }) => !managers.includes(person) || managers.includes(inviter)) &&
+      this.directoryRepository.organizationsOf(person).every(({ managers, chiefs }) => {
+        const isLeading = managers.includes(person) || chiefs.some((chief) => chief.person === person);
+        return !isLeading || managers.includes(inviter);
+      }) &&
       this.directoryRepository.workspacesOf(person).every(isManaged) &&
       this.directoryRepository
         .projectsOf(person)

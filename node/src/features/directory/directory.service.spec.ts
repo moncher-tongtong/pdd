@@ -180,7 +180,7 @@ describe('내가 들어간 곳', () => {
   it('조직마다 거기서 갈 수 있는 곳만 보여 주고, 다른 조직은 있는지도 알리지 않아요', () => {
     invite(created('Shop'));
     accounts.add({ id: 'harin', name: '하린' });
-    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'] });
+    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'], chiefs: [] });
     const members = [
       { id: 'harin', manages: true },
       { id: 'jimin', manages: false },
@@ -217,7 +217,7 @@ describe('내가 들어간 곳', () => {
     expect(told).toEqual(['jimin', 'jimin']);
     accounts.rename(MANAGER, '나');
     expect(told).toEqual(['jimin', 'jimin']);
-    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'] });
+    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['harin'], chiefs: [] });
     expect(told).toEqual(['jimin', 'jimin', 'harin']);
   });
 
@@ -288,7 +288,7 @@ describe('이용이 멈춘 조직', () => {
   it('거기 있는 사람에게만 멈췄다고 알리고, 바로 열 프로젝트를 고를 때는 세지 않아요', () => {
     const shop = created('Shop');
     invite(shop);
-    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['jimin'] });
+    repository.addOrganization({ id: 'studio', name: '작업실', managers: ['jimin'], chiefs: [] });
     const members = [{ id: 'jimin', manages: true }];
     repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
     expect(directory.find('jimin').only).toBeUndefined();
@@ -414,7 +414,7 @@ describe('보관한 프로젝트', () => {
 describe('다른 워크스페이스로 옮긴 프로젝트', () => {
   it('두 조직을 모두 관리해도 다른 조직으로는 옮기지 못해요', () => {
     const shop = created('Shop');
-    repository.addOrganization({ id: 'studio', name: '작업실', managers: [MANAGER] });
+    repository.addOrganization({ id: 'studio', name: '작업실', managers: [MANAGER], chiefs: [] });
     const members = [{ id: MANAGER, manages: true }];
     repository.addWorkspace({ id: 'design', organization: 'studio', name: '디자인', members });
     expect(workspacesOf(MANAGER)[0].projects).toMatchObject([{ destinations: [] }]);

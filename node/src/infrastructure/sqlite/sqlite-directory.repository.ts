@@ -1,5 +1,10 @@
 import type { Observable } from 'rxjs';
-import type { Organization, Project, Workspace } from '../../features/directory/entities/directory.entity.js';
+import type {
+  Chief,
+  Organization,
+  Project,
+  Workspace,
+} from '../../features/directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../../features/directory/interfaces/directory-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 import { SqliteTeamRepository } from './sqlite-team.repository.js';
@@ -58,6 +63,13 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         from,
       );
       this.database.run('DELETE FROM organization_manager WHERE person = ?', from);
+      this.database.run(
+        `INSERT OR IGNORE INTO organization_chief (organization_id, role, person)
+           SELECT organization_id, role, ? FROM organization_chief WHERE person = ?`,
+        to,
+        from,
+      );
+      this.database.run('DELETE FROM organization_chief WHERE person = ?', from);
       this.database.run('DELETE FROM invite WHERE person = ?', from);
     });
     for (const organization of organizations) this.database.changes.next(organization);
@@ -72,6 +84,9 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
         managers: this.database
           .all('SELECT person FROM organization_manager WHERE organization_id = ? ORDER BY rowid', id)
           .map(({ person }) => person as string),
+        chiefs: this.database
+          .all('SELECT role, person FROM organization_chief WHERE organization_id = ? ORDER BY rowid', id)
+          .map(({ role, person }) => ({ role, person }) as Chief),
       }
     );
   }
@@ -85,19 +100,20 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
     return this.database.organizationsOf(person).map((id) => this.organization(id)!);
   }
 
-  addOrganization({ id, name, managers }: Organization): void {
+  addOrganization({ id, name, ...people }: Organization): void {
     this.atomically(() => {
       this.database.run('INSERT INTO organization (id, created_at, name) VALUES (?, ?, ?)', id, now(), name);
-      this.appoint(id, managers);
+      this.appoint(id, people);
     });
     this.database.changes.next(id);
   }
 
-  keepOrganization({ id, name, managers }: Organization): void {
+  keepOrganization({ id, name, ...people }: Organization): void {
     this.atomically(() => {
       this.database.run('UPDATE organization SET name = ? WHERE id = ?', name, id);
       this.database.run('DELETE FROM organization_manager WHERE organization_id = ?', id);
-      this.appoint(id, managers);
+      this.database.run('DELETE FROM organization_chief WHERE organization_id = ?', id);
+      this.appoint(id, people);
     });
     this.database.changes.next(id);
   }
@@ -184,11 +200,21 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
     this.database.tellOrganizationOf(project.id);
   }
 
-  private appoint(organization: string, managers: string[]): void {
+  private appoint(
+    organization: string,
+    { managers, chiefs }: Pick<Organization, 'managers' | 'chiefs'>,
+  ): void {
     for (const person of managers)
       this.database.run(
         'INSERT INTO organization_manager (organization_id, person) VALUES (?, ?)',
         organization,
+        person,
+      );
+    for (const { role, person } of chiefs)
+      this.database.run(
+        'INSERT INTO organization_chief (organization_id, role, person) VALUES (?, ?, ?)',
+        organization,
+        role,
         person,
       );
   }

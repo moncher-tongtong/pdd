@@ -5,8 +5,9 @@ import { AccountService, actor } from '../account/account.service.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
 import { AccountRepository } from '../account/interfaces/account-repository.interface.js';
 import { DirectoryService } from '../directory/directory.service.js';
-import type { Organization } from '../directory/entities/directory.entity.js';
+import type { Chief, Organization } from '../directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
+import { CHIEFS } from '../team/constants/team.constant.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { ORGANIZATION_SPECS } from './constants/organization.constant.js';
 import type {
@@ -33,7 +34,12 @@ export class OrganizationService {
     const { name } = shaped<{ name: string }>(form, 'organization');
     const [id, workspace, me] = [newId(), newId(), actor()];
     this.directoryRepository.atomically(() => {
-      this.directoryRepository.addOrganization({ id, name, managers: [me] });
+      this.directoryRepository.addOrganization({
+        id,
+        name,
+        managers: [me],
+        chiefs: CHIEFS.map(({ id: role }) => ({ role, person: me })),
+      });
       const members = [{ id: me, manages: true }];
       this.directoryRepository.addWorkspace({ id: workspace, organization: id, name, members });
     });
@@ -66,12 +72,30 @@ export class OrganizationService {
     return this.told(next);
   }
 
+  /** 맡으면 조직의 모든 프로젝트에 들어가요. */
+  appoint(id: string, role: string, person: string): OrganizationResponse {
+    const organization = this.managed(id);
+    this.person(organization, person);
+    const chief = { role: chiefRole(role), person };
+    return this.lead({ ...organization, chiefs: [...withoutChief(organization.chiefs, chief), chief] });
+  }
+
+  /** 맡은 사람이 없으면 결정이 모두 멈춰서, 마지막 사람은 내려놓지 못해요. */
+  dismiss(id: string, role: string, person: string): OrganizationResponse {
+    const organization = this.managed(id);
+    const chiefs = withoutChief(organization.chiefs, { role: chiefRole(role), person });
+    assertLed(chiefs);
+    return this.lead({ ...organization, chiefs });
+  }
+
   /** 받아 둔 초대 코드도 거둬요. 남겨 두면 다시 더했을 때 옛 코드로 들어올 수 있어요. */
   remove(id: string, person: string): OrganizationResponse {
     const organization = this.managed(id);
     const { kept } = this.person(organization, person);
     if (kept) throw new ConflictException(kept);
-    const next = { ...organization, managers: without(organization.managers, person) };
+    const chiefs = organization.chiefs.filter((chief) => chief.person !== person);
+    assertLed(chiefs);
+    const next = { ...organization, managers: without(organization.managers, person), chiefs };
     this.directoryRepository.atomically(() => {
       this.directoryRepository.keepOrganization(next);
       this.directoryService.remove(person, this.directoryRepository.workspacesIn(id), actor());
@@ -82,6 +106,14 @@ export class OrganizationService {
 
   invite(id: string, person: string): InviteResponse {
     return this.accountService.invite(this.person(this.managed(id), person).id, actor());
+  }
+
+  private lead(organization: Organization): OrganizationResponse {
+    this.directoryRepository.atomically(() => {
+      this.directoryRepository.keepOrganization(organization);
+      this.directoryService.seatChiefs(organization, actor());
+    });
+    return this.told(organization);
   }
 
   private managed(id: string): Organization {
@@ -95,7 +127,7 @@ export class OrganizationService {
   }
 
   /** 스스로 관리자를 그만두거나 나간 사람에게도 바뀐 것을 답하게, 볼 수 있는지는 부르는 쪽이 먼저 봐요. */
-  private told({ id, name, managers }: Organization): OrganizationResponse {
+  private told({ id, name, managers, chiefs }: Organization): OrganizationResponse {
     const me = actor();
     const workspaces = this.directoryRepository.workspacesIn(id).map((workspace) => ({
       ...workspace,
@@ -127,10 +159,12 @@ export class OrganizationService {
       id,
       name,
       me,
+      roles: [...CHIEFS],
       people: [...new Set(people)].map((person): OrganizationPersonResponse => ({
         ...this.accountService.person(person),
         ...this.accountService.find(person, me),
         manages: managers.includes(person),
+        roles: chiefs.filter((chief) => chief.person === person).map(({ role }) => role),
         workspaces: seats(person),
         kept: isLast(person) ? LAST_MANAGER : undefined,
       })),
@@ -139,6 +173,23 @@ export class OrganizationService {
 }
 
 const without = (people: string[], person: string): string[] => people.filter((id) => id !== person);
+
+const withoutChief = (chiefs: Chief[], { role, person }: Chief): Chief[] =>
+  chiefs.filter((chief) => chief.role !== role || chief.person !== person);
+
+function chiefRole(id: string): Chief['role'] {
+  const role = CHIEFS.find((chief) => chief.id === id);
+  if (!role) throw new NotFoundException('없는 역할이에요.');
+  return role.id;
+}
+
+function assertLed(chiefs: Chief[]): void {
+  const empty = CHIEFS.filter(({ id }) => !chiefs.some(({ role }) => role === id));
+  if (empty.length) {
+    const labels = empty.map(({ label }) => label).join(', ');
+    throw new ConflictException(`${labels} 역할을 맡은 사람이 없게 돼요. 다른 사람에게 먼저 맡겨요.`);
+  }
+}
 
 function shaped<Form>(form: unknown, name: string): Form {
   const filled = tidied(form);

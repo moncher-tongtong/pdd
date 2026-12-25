@@ -11,10 +11,11 @@ import { abstract } from '../src/features/product-map/product-map-abstract.js';
 import type { FeatureMap } from '../src/features/product-map/entities/feature-map.entity.js';
 import { validate } from '../src/features/product-map/product-map-validate.js';
 import type { Checked } from '../src/features/product-map/product-map-validate.js';
-import type { Project, Workspace } from '../src/features/directory/entities/directory.entity.js';
+import type { Chief, Project, Workspace } from '../src/features/directory/entities/directory.entity.js';
 import type { FeatureSwitchService } from '../src/features/feature-switch/feature-switch.service.js';
 import type { Mac } from '../src/features/runner/interfaces/mac.interface.js';
-import { foundedBy, TeamService } from '../src/features/team/team.service.js';
+import { CHIEFS } from '../src/features/team/constants/team.constant.js';
+import { foundedBy, TeamService, withChiefs } from '../src/features/team/team.service.js';
 import type { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../src/infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../src/infrastructure/sqlite/sqlite-directory.repository.js';
@@ -181,11 +182,14 @@ export const act = (target: string): Act => ({
   reason: '약관을 어겼어요',
 });
 
+/** 관리자가 CEO, CTO, CFO를 모두 맡아요. */
+export const LEADING: Chief[] = CHIEFS.map(({ id: role }) => ({ role, person: MANAGER }));
+
 /** 관리자가 혼자 있는 조직과, 아직 프로젝트가 없는 그 워크스페이스예요. */
 export function founded(database: SharedDatabase): Workspace {
   new SqliteAccountRepository(database).add({ id: MANAGER, name: '나' });
   const directory = new SqliteDirectoryRepository(database);
-  directory.addOrganization({ id: 'maker', name: '메이커', managers: [MANAGER] });
+  directory.addOrganization({ id: 'maker', name: '메이커', managers: [MANAGER], chiefs: LEADING });
   const members = [{ id: MANAGER, manages: true }];
   const workspace = { id: 'apps', organization: 'maker', name: '앱 팀', members };
   directory.addWorkspace(workspace);
@@ -196,8 +200,16 @@ export function founded(database: SharedDatabase): Workspace {
 export function projectIn(database: SharedDatabase, workspace: string, name: string, id = newId()): Project {
   const project = { id, workspace, name, private: true };
   new SqliteDirectoryRepository(database).addProject(project);
-  new SqliteTeamRepository(database).add(id, foundedBy({ id: MANAGER, name: '나' }), MANAGER);
+  new SqliteTeamRepository(database).add(id, foundedBy({ id: MANAGER, name: '나' }, LEADING), MANAGER);
   return project;
+}
+
+/** `teamIn`의 조직에서 CEO, CTO, CFO를 맡은 사람을 바꿔요. */
+export function led(database: SharedDatabase, chiefs: Chief[]): void {
+  const directory = new SqliteDirectoryRepository(database);
+  const teams = new SqliteTeamRepository(database);
+  directory.keepOrganization({ ...directory.organization('maker')!, chiefs });
+  teams.add('shop', withChiefs(teams.latest('shop'), chiefs), MANAGER);
 }
 
 /** 관리자가 혼자 든 프로젝트의 팀이에요. 같은 파일로 다시 부르면 그 팀을 이어서 써요. */

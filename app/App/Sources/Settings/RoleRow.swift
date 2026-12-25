@@ -10,12 +10,17 @@ struct RoleRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        SavedField(title: "역할 이름", value: role.label) { await desk.rename(role, to: $0) }
-          .fontWeight(.medium)
-          .padding(.leading, -6)
-        SavingMark(isSaving: desk.errands.isRunning(.role(role.id)))
-        AvatarStack(names: role.holders)
-        RemoveButton(title: "\(role.label) 지우기") { isRemoving = true }
+        if role.byOrganization {
+          Text(role.label).fontWeight(.medium).frame(maxWidth: .infinity, alignment: .leading)
+          AvatarStack(names: role.holders)
+        } else {
+          SavedField(title: "역할 이름", value: role.label) { await desk.rename(role, to: $0) }
+            .fontWeight(.medium)
+            .padding(.leading, -6)
+          SavingMark(isSaving: desk.errands.isRunning(.role(role.id)))
+          AvatarStack(names: role.holders)
+          RemoveButton(title: "\(role.label) 지우기") { isRemoving = true }
+        }
       }
       RefusalLabel(reason: desk.errands.refusals[.role(role.id)])
     }

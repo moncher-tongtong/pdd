@@ -8,13 +8,18 @@ struct EveryoneSettings: View {
 
   var body: some View {
     Text(
-      "조직의 관리자는 모든 워크스페이스의 관리자가 돼요. 프로젝트에만 초대한 손님까지 모두 있어요. 새 사람은 워크스페이스의 ‘구성원’이나 프로젝트의 ‘사람’에서 더해요."
+      "조직의 관리자는 모든 워크스페이스의 관리자가 돼요. CEO, CTO, CFO를 맡기면 모든 프로젝트에 들어가서 그 역할의 결정을 맡아요. 프로젝트에만 초대한 손님까지 모두 있어요. 새 사람은 워크스페이스의 ‘구성원’이나 프로젝트의 ‘사람’에서 더해요."
     )
     .foregroundStyle(.secondary)
     .sheet(item: $desk.invitation) { InviteSheet(invitation: $0) }
     SettingsCard {
       ForEach(organization.people, id: \.id) { person in
-        OrganizationPersonRow(person: person, isMe: person.id == organization.me, desk: desk)
+        OrganizationPersonRow(
+          person: person,
+          roles: organization.roles,
+          isMe: person.id == organization.me,
+          desk: desk,
+        )
       }
     }
   }

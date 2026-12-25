@@ -187,7 +187,7 @@ struct NarrowWindowTests {
       map: .init(value1: .fixture(features: ["a", "b"])),
     ))
     try fake.answer("getTeam", with: Team(
-      roles: [.init(label: "디자인", id: "design", holders: ["민지"])],
+      roles: [.init(label: "디자인", id: "design", holders: ["민지"], byOrganization: false)],
       members: [.init(
         id: "a",
         name: "민지",

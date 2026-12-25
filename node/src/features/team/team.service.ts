@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
   ConflictException,
@@ -11,9 +12,9 @@ import { shapeErrors } from '../../utils/shape.util.js';
 import { AccountService, actor } from '../account/account.service.js';
 import type { Person } from '../account/entities/account.entity.js';
 import type { InviteResponse } from '../account/interfaces/account-response.interface.js';
-import type { Workspace } from '../directory/entities/directory.entity.js';
+import type { Chief, Workspace } from '../directory/entities/directory.entity.js';
 import { DirectoryRepository } from '../directory/interfaces/directory-repository.interface.js';
-import { FIRST_POLICIES, FIRST_ROLES, TEAM_SPECS } from './constants/team.constant.js';
+import { CHIEFS, FIRST_POLICIES, TEAM_SPECS } from './constants/team.constant.js';
 import type { Member, Newcomer, Policy, Role, Team } from './entities/team.entity.js';
 import type {
   NewMemberResponse,
@@ -42,6 +43,7 @@ export class TeamService {
       roles: team.roles.map((role) => ({
         ...role,
         holders: holdersOf(role.id, team).map(({ name }) => name),
+        byOrganization: isChief(role.id),
       })),
       me,
       locked: notManager({ ...team, me }, '바꿀'),
@@ -151,7 +153,9 @@ export class TeamService {
   removeMember(id: string): TeamResponse {
     if (id !== actor()) this.assertManager();
     const team = this.team();
-    this.keep({ ...team, members: without(team.members, id) }, team);
+    const next = { ...team, members: without(team.members, id) };
+    assertSound(team, next);
+    this.keep(next);
     return this.find();
   }
 
@@ -178,9 +182,10 @@ export class TeamService {
     this.assertManager();
     const team = this.team();
     const next = change(team);
+    assertSound(team, next);
     const shorter = shorterThan(team, next);
     if (shorter) throw new ConflictException(shorter);
-    this.keep(next, team);
+    this.keep(next);
     return this.find();
   }
 
@@ -208,22 +213,59 @@ export class TeamService {
     return others.some((project) => !project.private) ? 'choice' : 'member';
   }
 
-  private keep(next: Team, before: Team): void {
-    const isLast = managersIn(before).length > 0 && managersIn(next).length === 0;
-    const problem = isLast ? NO_MANAGER : conflictIn(next);
-    if (problem) throw new ConflictException(problem);
+  private keep(next: Team): void {
     this.teamRepository.add(this.place.id, next, actor());
   }
 }
 
-/** 새 프로젝트의 팀이에요. 만든 사람이 혼자 모두 결정해요. */
-export function foundedBy(founder: Person): Team {
+/** 새 프로젝트의 팀이에요. 조직의 CEO, CTO, CFO가 함께 들어가요. */
+export const foundedBy = (founder: Person, chiefs: Chief[]): Team =>
+  withChiefs(
+    {
+      roles: [...CHIEFS],
+      members: [{ ...founder, roles: [], manages: true }],
+      policies: FIRST_POLICIES,
+      ideaQuorum: 1,
+    },
+    chiefs,
+  );
+
+const isChief = (role: string): boolean => CHIEFS.some(({ id }) => id === role);
+
+/** 조직이 정한 사람만 CEO, CTO, CFO로 둬요. 없던 사람은 더하고, 역할을 내려놓은 사람은 팀에 남겨요. */
+export function withChiefs(team: Team, chiefs: Chief[]): Team {
+  const rolesOf = (person: string): string[] =>
+    chiefs.filter((chief) => chief.person === person).map(({ role }) => role);
+  const missing = [...new Set(chiefs.map(({ person }) => person))].filter(
+    (person) => !team.members.some(({ id }) => id === person),
+  );
   return {
-    roles: [...FIRST_ROLES],
-    members: [{ ...founder, roles: FIRST_ROLES.map(({ id }) => id), manages: true }],
-    policies: FIRST_POLICIES,
-    ideaQuorum: 1,
+    ...team,
+    members: [
+      ...team.members.map((member) => ({
+        ...member,
+        roles: [...rolesOf(member.id), ...member.roles.filter((role) => !isChief(role))],
+      })),
+      ...missing.map((id) => ({ id, name: '', roles: rolesOf(id), manages: false })),
+    ],
   };
+}
+
+function assertSound(before: Team, next: Team): void {
+  const isLast = managersIn(before).length > 0 && managersIn(next).length === 0;
+  const problem = isLast ? NO_MANAGER : (chiefConflict(before, next) ?? conflictIn(next));
+  if (problem) throw new ConflictException(problem);
+}
+
+function chiefConflict(before: Team, next: Team): string | undefined {
+  const told = ({ roles, members }: Team): string[] =>
+    [
+      ...roles.filter(({ id }) => isChief(id)).map(({ id, label }) => `${id} ${label}`),
+      ...members.flatMap(({ id, roles }) => roles.filter(isChief).map((role) => `${id} ${role}`)),
+    ].toSorted();
+  return isDeepStrictEqual(told(before), told(next))
+    ? undefined
+    : 'CEO, CTO, CFO와 맡은 사람은 조직의 관리자가 조직 설정에서 바꿔요.';
 }
 
 /** 양식에 적힌 것을 다듬어요. 빈 칸은 적지 않은 것으로 봐요. */

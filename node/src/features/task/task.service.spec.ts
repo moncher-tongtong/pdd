@@ -15,7 +15,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { ALL_ON, choosing, FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
+import { ALL_ON, choosing, FROM_IDEA, LEADING, led, MANAGER, teamIn } from '../../../test/base.js';
 import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
@@ -61,6 +61,7 @@ let answer: () => void;
 let stop: () => void;
 let team: TeamService;
 let database: ProjectDatabase;
+let shared: SharedDatabase;
 let repository: SqliteTaskRepository;
 let chat: RequestChatService;
 let tasks: TaskService;
@@ -72,7 +73,8 @@ beforeEach(async () => {
   database = new ProjectDatabase(join(root, 'pdd.db'));
   const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
   const chats = new SqliteRequestChatRepository(database);
-  team = teamIn(new SharedDatabase(join(root, 'shared.db')));
+  shared = new SharedDatabase(join(root, 'shared.db'));
+  team = teamIn(shared);
   const reply = () =>
     new Promise<{ text: string; session: string }>((resolve, reject) => {
       answer = () => resolve({ text: '네', session: 's' });
@@ -444,9 +446,9 @@ describe('역할에게 넘긴 물음', () => {
   });
 
   it('함께 정하는 물음은 같은 답에 모여야 끝나고, 다른 답이 나오면 그때 다시 내 차례가 돼요', () => {
-    const { roles } = team.find();
-    const member = minji([roles[0].id]);
-    team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: roles[0].id, count: 2 }] });
+    const member = minji();
+    led(shared, [...LEADING, { role: 'ceo', person: member }]);
+    team.editPolicy('business', { label: '비즈니스', when: '돈', needs: [{ role: 'ceo', count: 2 }] });
     expect(first()).toMatchObject({ waited: 'CEO', progress: 0, proposed: ASK.suggestion });
     expect(turnedAt(first(), MANAGER)).toBe(first().createdAt);
     tasks.decide(first().id, { approve: true, note: '무료요' });
@@ -619,8 +621,9 @@ describe('쉬고 있는 구현의 결정', () => {
   });
 
   it('서버 구성은 CTO와 CFO가 비용과 바뀐 것을 보고 모두 모여야 확정해요', () => {
-    const member = minji(['cto', 'cfo']);
-    team.editMember(MANAGER, { roles: ['ceo'], manages: true });
+    const member = minji();
+    const [ceo, cto, cfo] = LEADING;
+    led(shared, [ceo, { ...cto, person: member }, { ...cfo, person: member }]);
     const hosting = { plan: { ...PLAN, machines: 2 }, before: PLAN };
     const { id: asked } = tasks.askToResume(id, { kind: 'hosting', hosting });
     expect(tasks.askToResume(id, { kind: 'hosting', hosting }).id).toBe(asked);
@@ -635,8 +638,7 @@ describe('쉬고 있는 구현의 결정', () => {
     });
     expect(first()).not.toHaveProperty('hosting');
     expect(() => tasks.decide(asked, { approve: true })).toThrow(ForbiddenException);
-    team.editMember(MANAGER, { roles: ['ceo', 'cto'], manages: true });
-    team.editMember(member, { roles: ['cfo'], manages: false });
+    led(shared, [ceo, cto, { ...cfo, person: member }]);
     expect(tasks.decide(asked, { approve: true })).toMatchObject({ state: 'waiting', waited: 'CFO' });
     expect(resumed).toEqual([]);
     expect(tasks.isConfirmed(id, hosting.plan)).toBe(false);
@@ -648,7 +650,7 @@ describe('쉬고 있는 구현의 결정', () => {
   });
 
   it('기술과 재무를 한 역할이 맡으면 서버 구성에서 그 역할을 한 번만, 더 많은 쪽의 사람 수로 불러요', () => {
-    minji(['ceo']);
+    led(shared, [...LEADING, { role: 'ceo', person: minji() }]);
     team.editPolicy('tech', { label: '기술', when: '언제나', needs: [{ role: 'ceo', count: 1 }] });
     team.editPolicy('finance', { label: '재무', when: '언제나', needs: [{ role: 'ceo', count: 2 }] });
     tasks.askToResume(id, { kind: 'hosting', hosting: { plan: PLAN } });
