@@ -100,14 +100,23 @@ export class TaskService {
     if (!canDecide(seats, me)) throw new ForbiddenException(blocked);
     if (blocked) throw new ConflictException(blocked);
 
-    const roles = team.roles.filter((role) => me.roles.includes(role.id)).map(({ label }) => label);
-    const vote: Vote = { member: me.id, roles, approve, note, createdAt: now() };
+    const vote: Vote = {
+      member: me.id,
+      roles: this.teamService.roles(me.id),
+      approve,
+      note,
+      createdAt: now(),
+    };
     const votes = [...task.votes.filter(({ member }) => member !== me.id), vote];
+    const replaced = [
+      ...task.replaced,
+      ...task.votes.filter((last) => last.member === me.id && last.note !== note),
+    ];
     const done = isFull({ ...task, votes }, seats);
     const state: TaskState = !approve ? 'returned' : done ? 'approved' : 'waiting';
     // 대화를 이어 가지 못하면 끝난 것으로 적지 않게 먼저 말해요.
     if (state !== 'waiting') this.tell(task, vote, team);
-    const closed: Task = { ...task, votes, state };
+    const closed: Task = { ...task, votes, replaced, state };
     this.taskRepository.save(closed);
     const { kind, requestId } = task;
     if (isAboutBuild(kind) && state !== 'waiting') this.resumed.next({ requestId, kind, note });
@@ -226,7 +235,15 @@ export class TaskService {
     prdVersion: number,
   ): Task {
     const id = randomUUID().slice(0, 8);
-    const task: Task = { ...asked, id, prdVersion, createdAt: now(), state: 'waiting', votes: [] };
+    const task: Task = {
+      ...asked,
+      id,
+      prdVersion,
+      createdAt: now(),
+      state: 'waiting',
+      votes: [],
+      replaced: [],
+    };
     this.taskRepository.save(task);
     return task;
   }
@@ -242,7 +259,7 @@ export class TaskService {
     const team = this.teamService.find();
     const topic = topicOf(task, team);
     const votes = task.votes.map((vote) => ({ ...vote, name: this.teamService.name(vote.member) }));
-    const { hosting, ...rest } = task;
+    const { hosting, replaced: _, ...rest } = task;
     const serverPlan = hosting && serverPlanSheet(hosting);
     if (task.state !== 'waiting') {
       const doing = this.isMoving(task) ? this.doing(task) : undefined;
@@ -385,17 +402,19 @@ function topicOf({ kind, ask }: Pick<Task, 'kind' | 'ask'>, { policies }: Team):
   return `${policy?.label ?? (ask?.fromBuild ? '구현 중' : '담당자')} 결정`;
 }
 
-const closedAt = ({ votes }: Task): number => votes.at(-1)?.createdAt ?? 0;
+type Turn = Pick<Task, 'state' | 'createdAt' | 'votes'>;
+
+const closedAt = ({ votes }: Turn): number => votes.at(-1)?.createdAt ?? 0;
 
 /** 기다리는 것은 먼저 올라온 것부터, 끝난 것은 나중에 끝난 것부터 그 뒤에 이어요. */
-export function byTurn(a: Task, b: Task): number {
+export function byTurn(a: Turn, b: Turn): number {
   const [isWaiting, isNextWaiting] = [a, b].map(({ state }) => state === 'waiting');
   if (isWaiting !== isNextWaiting) return isWaiting ? -1 : 1;
   return isWaiting ? a.createdAt - b.createdAt : closedAt(b) - closedAt(a);
 }
 
 /** 이 사람의 차례가 된 때예요. 앞서 낸 답과 다른 답이 나왔으면 그때 다시 차례가 돼요. */
-export function turnedAt({ createdAt, votes }: Task, member: string): number {
+export function turnedAt({ createdAt, votes }: Turn, member: string): number {
   const own = votes.find((vote) => vote.member === member);
   if (!own) return createdAt;
   const agreed = votes.findLastIndex(({ note }) => note === own.note);

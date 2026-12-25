@@ -36,6 +36,8 @@ export interface IdeaSummary {
 export interface Confirmation {
   /** 컨펌한 사람의 id예요. */
   member: string;
+  /** 컨펌할 때 맡고 있던 역할의 이름이에요. */
+  roles: string[];
   createdAt: number;
 }
 

@@ -1,5 +1,6 @@
 import type {
   AppServer,
+  Press,
   Release,
   ReleaseItem,
   ReleaseLane,
@@ -41,14 +42,25 @@ export class SqliteReleaseRepository extends ReleaseRepository {
     return row && (JSON.parse(row.body as string) as StoreLook);
   }
 
-  enqueue({ build, requestId }: Item, author?: string): void {
+  enqueue({ build, requestId }: Item, press?: Pick<Press, 'member' | 'roles'>): void {
     this.database.run(
-      'INSERT INTO release_item (build_id, request_id, created_at, author) VALUES (?, ?, ?, ?)',
+      'INSERT INTO release_item (build_id, request_id, created_at, author, roles) VALUES (?, ?, ?, ?, ?)',
       build,
       requestId,
       Date.now() / 1000,
-      author ?? null,
+      press?.member ?? null,
+      JSON.stringify(press?.roles ?? []),
     );
+  }
+
+  presses(requestId: string): Press[] {
+    return this.database
+      .all('SELECT * FROM release_item WHERE request_id = ? AND author IS NOT NULL', requestId)
+      .map((row) => ({
+        member: row.author as string,
+        roles: JSON.parse(row.roles as string) as string[],
+        createdAt: row.created_at as number,
+      }));
   }
 
   dequeue(build: number): void {

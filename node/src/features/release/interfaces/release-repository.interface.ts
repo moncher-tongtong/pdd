@@ -1,5 +1,6 @@
 import type {
   AppServer,
+  Press,
   Release,
   ReleaseItem,
   ReleaseLane,
@@ -17,8 +18,13 @@ export abstract class ReleaseRepository {
   abstract setting(): ReleaseSetting | undefined;
   abstract keepLook(look: StoreLook): void;
   abstract look(): StoreLook | undefined;
-  /** 다음 배포를 기다리는 것에 더해요. 누른 사람이 없으면 `author`를 비워요. */
-  abstract enqueue(item: Pick<ReleaseItem, 'build' | 'requestId'>, author?: string): void;
+  /** 다음 배포를 기다리는 것에 더해요. 누른 사람이 없으면 `press`를 비워요. */
+  abstract enqueue(
+    item: Pick<ReleaseItem, 'build' | 'requestId'>,
+    press?: Pick<Press, 'member' | 'roles'>,
+  ): void;
+  /** 이 요청의 배포를 누른 사람이에요. 합치자마자 스스로 나간 것은 없어요. */
+  abstract presses(requestId: string): Press[];
   abstract dequeue(build: number): void;
   /** 어느 배포에도 들지 않은 것이에요. 먼저 누른 것부터예요. */
   abstract queue(): ReleaseItem[];

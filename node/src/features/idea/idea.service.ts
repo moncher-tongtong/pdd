@@ -139,7 +139,11 @@ export class IdeaService implements OnModuleDestroy {
     const { label, figma, author, participants } = idea;
     const brief = this.brief(idea);
     this.featureRequestService.open({ id, label, figma, idea: brief, author, participants, direct: false });
-    this.ideaRepository.confirm(id, { member: team.me, createdAt: now() });
+    this.ideaRepository.confirm(id, {
+      member: team.me,
+      roles: this.teamService.roles(team.me),
+      createdAt: now(),
+    });
     this.requestChatService.ask(id);
     return this.one(id);
   }

@@ -147,7 +147,7 @@ export async function raised(
   prds.add(id, prd);
   const { version: prdVersion } = prds.latest(id)!;
   const asked = { id, kind: 'prd', requestId: id, prdVersion, createdAt: 0 } as const;
-  app.get<TaskRepository>(TaskRepository).save({ ...asked, state: 'waiting', votes: [] });
+  app.get<TaskRepository>(TaskRepository).save({ ...asked, state: 'waiting', votes: [], replaced: [] });
   return app;
 }
 

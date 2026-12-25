@@ -112,6 +112,7 @@ describe('아이디어', () => {
     ]);
     expect(() => ideas.dropOpinion(id, 99, true)).toThrow(NotFoundException);
     ideas.confirm(id);
+    expect(repository.findAll()[0].confirmation?.roles).toEqual(['CEO', 'CTO', 'CFO']);
     const { idea } = requests.find(id);
     for (const kept of ['친구에게만요', '하루에 한 번만요']) expect(idea).toContain(kept);
     expect(idea).not.toContain('유료로 해요');

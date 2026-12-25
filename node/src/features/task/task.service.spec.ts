@@ -464,6 +464,9 @@ describe('역할에게 넘긴 물음', () => {
     expect(first()).toMatchObject({ mine: true, needs: [{ done: 1 }], progress: 0.5, proposed: '유료요' });
     expect(turnedAt(first(), MANAGER)).toBe(9e9);
     expect(tasks.decide(first().id, { approve: true, note: '유료요' }).state).toBe('approved');
+    expect(repository.of(id).flatMap(({ replaced }) => replaced)).toMatchObject([
+      { member: MANAGER, note: '무료요' },
+    ]);
   });
 });
 

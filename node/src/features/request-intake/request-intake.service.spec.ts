@@ -114,7 +114,7 @@ describe('PRD 지우기', () => {
 
   it('아이디어에서 나왔으면 컨펌하기 전으로 돌아가요', () => {
     ideas.add({ ...WORK, id: 'a', author: MANAGER, createdAt: 1 });
-    ideas.confirm('a', { member: MANAGER, createdAt: 1 });
+    ideas.confirm('a', { member: MANAGER, roles: [], createdAt: 1 });
     requests.open({ id: 'a', label: WORK.label, idea: WORK.body, ...FROM_IDEA });
     intake.remove('a');
     expect(ideas.findAll()).toMatchObject([{ id: 'a', body: WORK.body }]);

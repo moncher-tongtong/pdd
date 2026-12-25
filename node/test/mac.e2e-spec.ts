@@ -97,9 +97,16 @@ async function building(id = 'share', prd: Prd = PRD): Promise<void> {
 
 async function confirmed(requestId: string, prdVersion = 1): Promise<void> {
   const id = `${requestId}-${prdVersion}`;
-  (await projectAt(on, on.at))
-    .get<TaskRepository>(TaskRepository)
-    .save({ id, requestId, prdVersion, createdAt: 0, votes: [], kind: 'prd', state: 'waiting' });
+  (await projectAt(on, on.at)).get<TaskRepository>(TaskRepository).save({
+    id,
+    requestId,
+    prdVersion,
+    createdAt: 0,
+    votes: [],
+    replaced: [],
+    kind: 'prd',
+    state: 'waiting',
+  });
   await ask('post', `${on.at}/api/tasks/${id}/votes`, { approve: true }).expect(201);
 }
 

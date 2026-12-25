@@ -8,7 +8,7 @@ export interface VoteResponse extends Vote {
   name: string;
 }
 
-export interface TaskResponse extends Omit<Task, 'hosting'> {
+export interface TaskResponse extends Omit<Task, 'hosting' | 'replaced'> {
   votes: VoteResponse[];
   /** 어느 요청의 결정인지예요. */
   label: string;

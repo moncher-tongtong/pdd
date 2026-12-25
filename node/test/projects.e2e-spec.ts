@@ -189,6 +189,7 @@ describe('여러 프로젝트에서 모은 것', () => {
       createdAt: Date.now() / 1000,
       state: 'waiting',
       votes: [],
+      replaced: [],
     });
   }
 

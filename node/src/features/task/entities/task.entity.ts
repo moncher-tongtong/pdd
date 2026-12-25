@@ -25,6 +25,8 @@ export interface Task {
   createdAt: number;
   state: TaskState;
   votes: Vote[];
+  /** 같은 사람이 나중에 다르게 결정해서 `votes`에서 빠진 것이에요. */
+  replaced: Vote[];
 }
 
 /** 쉬고 있는 구현을 이어 가려고 물을 것이에요. */

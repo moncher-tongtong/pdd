@@ -216,6 +216,11 @@ export const PROJECT_MIGRATIONS = [
   ALTER TABLE chat_session ADD COLUMN options TEXT NOT NULL DEFAULT '{"guides":[]}';
   ALTER TABLE build ADD COLUMN assigned TEXT;
 `,
+  `
+  ALTER TABLE task ADD COLUMN replaced TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE idea ADD COLUMN confirmed_roles TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE release_item ADD COLUMN roles TEXT NOT NULL DEFAULT '[]';
+`,
 ];
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

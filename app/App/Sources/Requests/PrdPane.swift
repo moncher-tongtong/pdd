@@ -24,6 +24,8 @@ struct PrdPane: View {
             WaitingDecisions(decisions: desk.decisions.value ?? [], window: window)
             PrdReader(prd: prd, request: request, desk: desk, project: project)
               .textSelection(.enabled)
+            RequestRecords(records: desk.records.value ?? [])
+              .textSelection(.enabled)
           }
         }
         .readingColumn()

@@ -12,6 +12,7 @@ enum PrdPart {
   case decided
   case answered
   case left
+  case records
 
   var title: String {
     switch self {
@@ -25,6 +26,7 @@ enum PrdPart {
     case .decided: "그 밖에 정한 것"
     case .answered: "결정할 일에서 답한 것"
     case .left: "아직 정하지 않은 것"
+    case .records: "결정 기록"
     }
   }
 
@@ -40,6 +42,7 @@ enum PrdPart {
     case .decided: "checkmark.bubble"
     case .answered: "person.2"
     case .left: "questionmark.bubble"
+    case .records: "clock.arrow.circlepath"
     }
   }
 }

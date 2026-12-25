@@ -36,6 +36,7 @@ import {
   WATCH_MILLISECONDS,
 } from './constants/release.constant.js';
 import type {
+  Press,
   Release,
   ReleaseItem,
   ReleaseLane,
@@ -195,7 +196,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!standing.offered)
       throw new ConflictException('이미 배포를 눌렀거나 다른 기능과 함께 배포된 기능이에요.');
     if (standing.blocked) throw new ConflictException(standing.blocked);
-    this.enqueue(requestId, actor());
+    this.enqueue(requestId, { member: actor(), roles: this.teamService.roles(actor()) });
     return this.find();
   }
 
@@ -328,9 +329,9 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     return filled as Form;
   }
 
-  private enqueue(requestId: string, author?: string): void {
+  private enqueue(requestId: string, press?: Pick<Press, 'member' | 'roles'>): void {
     const made = this.requestBuildRepository.landed().findLast((landed) => landed.requestId === requestId)!;
-    this.releaseRepository.enqueue(made, author);
+    this.releaseRepository.enqueue(made, press);
     const lane = laneOf(made);
     const release = this.releaseRepository.current(lane);
     // 멈춘 까닭을 고친 기능일 수 있어서, 멈춘 배포와 묶어 바로 다시 내요.

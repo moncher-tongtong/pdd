@@ -71,7 +71,11 @@ export class SqliteIdeaRepository extends IdeaRepository {
         .filter(({ idea_id }) => idea_id === row.id)
         .map(({ member }) => member as string),
       ...(row.confirmed_by !== null && {
-        confirmation: { member: row.confirmed_by as string, createdAt: row.confirmed_at as number },
+        confirmation: {
+          member: row.confirmed_by as string,
+          roles: JSON.parse(row.confirmed_roles as string) as string[],
+          createdAt: row.confirmed_at as number,
+        },
       }),
     }));
   }
@@ -103,10 +107,11 @@ export class SqliteIdeaRepository extends IdeaRepository {
     this.database.run('DELETE FROM idea_participant WHERE idea_id = ? AND member = ?', id, member);
   }
 
-  confirm(id: string, { member, createdAt }: Confirmation): void {
+  confirm(id: string, { member, roles, createdAt }: Confirmation): void {
     this.database.run(
-      'UPDATE idea SET confirmed_by = ?, confirmed_at = ? WHERE id = ?',
+      'UPDATE idea SET confirmed_by = ?, confirmed_roles = ?, confirmed_at = ? WHERE id = ?',
       member,
+      JSON.stringify(roles),
       createdAt,
       id,
     );

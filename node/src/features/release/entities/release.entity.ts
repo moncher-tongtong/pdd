@@ -33,6 +33,15 @@ export interface ReleaseItem {
   at: number;
 }
 
+/** 사람이 배포를 누른 것이에요. */
+export interface Press {
+  member: string;
+  /** 누를 때 맡고 있던 역할의 이름이에요. */
+  roles: string[];
+  /** 1970년부터 센 초예요. */
+  createdAt: number;
+}
+
 export interface StoreApp {
   id: string;
   name: string;

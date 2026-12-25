@@ -61,7 +61,16 @@ async function filled({ organization, workspace, person, at }: Party, id: string
   requests.open({ ...text, id: direct, idea: id, participants: [person], direct: true });
   app.get<RequestPrdRepository>(RequestPrdRepository).add(id, PRD);
   const tasks = app.get<TaskRepository>(TaskRepository);
-  tasks.save({ id, kind: 'prd', requestId: id, prdVersion: 1, createdAt: 0, state: 'waiting', votes: [] });
+  tasks.save({
+    id,
+    kind: 'prd',
+    requestId: id,
+    prdVersion: 1,
+    createdAt: 0,
+    state: 'waiting',
+    votes: [],
+    replaced: [],
+  });
 
   const builds = app.get<RequestBuildRepository>(RequestBuildRepository);
   builds.wait({ requestId: id, prdVersion: 1, merges: false });

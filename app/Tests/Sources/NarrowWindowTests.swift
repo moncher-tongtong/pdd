@@ -35,7 +35,7 @@ struct NarrowWindowTests {
     Scene("아이디어 목록") { $0.go(to: .ideas) },
     Scene("아이디어") { $0.open("a", on: .ideas) },
     Scene("PRD 목록") { $0.go(to: .requests) },
-    Scene("PRD", asks: ["getPrd"]) { $0.openRequest("a", showing: .prd) },
+    Scene("PRD", asks: ["getPrd", "getRecords"]) { $0.openRequest("a", showing: .prd) },
     Scene("PRD 고치기", asks: ["getPrd"]) {
       $0.project.requestDesk.prd(of: "a").editing = PrdEditing(prd)
       $0.openRequest("a", showing: .prd)
@@ -93,6 +93,29 @@ struct NarrowWindowTests {
       problem: "App Store Connect에 연결하지 못했어요.",
     )),
   )
+
+  private nonisolated static let records: [RequestRecord] = [
+    .init(name: "민지", roles: [], deed: "아이디어를 컨펌했어요", createdAt: 0),
+    .init(
+      name: "디자인을 맡은 하린",
+      roles: ["CEO", "CTO", "CFO"],
+      deed: "질문에 답했어요",
+      createdAt: 60,
+      question: "글자 크기를 바꾸는 기능을 무료로 줄까요, 유료 사용자에게만 줄까요?",
+      note: "유료 사용자에게만 줘요.",
+      outdated: "나중에 결정을 바꿨어요.",
+    ),
+    .init(
+      name: "디자인을 맡은 하린",
+      roles: ["CEO", "CTO", "CFO"],
+      deed: "질문에 답했어요",
+      createdAt: 120,
+      question: "글자 크기를 바꾸는 기능을 무료로 줄까요, 유료 사용자에게만 줄까요?",
+      note: "모두에게 무료로 줘요.",
+    ),
+    .init(name: "민지", roles: ["기획"], deed: "PRD를 확정했어요", createdAt: 180),
+    .init(name: "민지", roles: ["기획"], deed: "main에 합치기로 했어요", createdAt: 240),
+  ]
 
   private nonisolated static let prd: RequestPrd = .init(
     state: .init(value1: .open),
@@ -268,6 +291,7 @@ struct NarrowWindowTests {
     var waiting = Components.Schemas.TaskDto.fixture()
     waiting.waited = "디자인, 개인정보를 맡은 사람"
     try fake.answer("getTasks", with: [waiting])
+    try fake.answer("getRecords", with: Self.records)
     try fake.answer("getBuild", with: RequestBuild(
       state: .init(value1: .built),
       cancelable: false,

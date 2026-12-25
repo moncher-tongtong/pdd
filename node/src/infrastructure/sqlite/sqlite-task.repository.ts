@@ -7,11 +7,24 @@ export class SqliteTaskRepository extends TaskRepository {
     super();
   }
 
-  save({ id, kind, requestId, ask, reason, hosting, prdVersion, createdAt, state, votes }: Task): void {
+  save({
+    id,
+    kind,
+    requestId,
+    ask,
+    reason,
+    hosting,
+    prdVersion,
+    createdAt,
+    state,
+    votes,
+    replaced,
+  }: Task): void {
     this.database.run(
-      `INSERT INTO task (id, kind, request_id, ask, reason, hosting, prd_id, created_at, state, votes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET prd_id = excluded.prd_id, state = excluded.state, votes = excluded.votes`,
+      `INSERT INTO task (id, kind, request_id, ask, reason, hosting, prd_id, created_at, state, votes, replaced)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET prd_id = excluded.prd_id, state = excluded.state, votes = excluded.votes,
+         replaced = excluded.replaced`,
       id,
       kind,
       requestId,
@@ -22,6 +35,7 @@ export class SqliteTaskRepository extends TaskRepository {
       createdAt,
       state,
       JSON.stringify(votes),
+      JSON.stringify(replaced),
     );
   }
 
@@ -45,4 +59,5 @@ const taskIn = (row: ReturnType<ProjectDatabase['all']>[number]): Task => ({
   createdAt: row.created_at as number,
   state: row.state as TaskState,
   votes: JSON.parse(row.votes as string) as Task['votes'],
+  replaced: JSON.parse(row.replaced as string) as Task['replaced'],
 });

@@ -65,6 +65,12 @@ export class TeamService {
     return this.accountService.person(id).name;
   }
 
+  /** 이 사람이 지금 맡은 역할의 이름이에요. */
+  roles(id: string): string[] {
+    const { roles } = this.team();
+    return roles.filter((role) => this.member(id)?.roles.includes(role.id)).map(({ label }) => label);
+  }
+
   /** 사람이 한 말마다 그 사람의 지금 이름을 붙여요. */
   named<Said extends { member?: string }>(messages: Said[]): (Said & { name?: string })[] {
     return messages.map((said) => ({ ...said, name: said.member && this.name(said.member) }));

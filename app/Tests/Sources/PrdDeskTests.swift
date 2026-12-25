@@ -1,3 +1,4 @@
+import Observation
 import PDDApi
 import Testing
 @testable import PDD
@@ -152,5 +153,26 @@ struct PrdDeskTests {
     #expect(editing.draft.hypothesis == "서버가 다듬었어요.")
     #expect(editing.version == 2)
     #expect(editing.isChanged)
+  }
+
+  @Test(.timeLimit(.minutes(1)), arguments: [Topic.idea, .task, .release])
+  func `누가 결정하면 연 요청의 결정 기록을 다시 받아요`(topic: Topic) async throws {
+    let live = Live(server: fake.server)
+    let desk = project.requestDesk.prd(of: "a")
+    try fake.answer("getRecords", with: [RequestRecord]())
+    async let _: Void = live.run()
+    async let _: Void = project.requestDesk.follow(
+      "a",
+      on: ProjectLive(live: live, project: FakeServer.project),
+    )
+    for await records in Observations({ desk.records.value }) where records != nil {
+      break
+    }
+    let made = RequestRecord(name: "민지", roles: ["CEO"], deed: "PRD를 확정했어요", createdAt: 1)
+    try fake.answer("getRecords", with: [made])
+    fake.tell(topic)
+    for await records in Observations({ desk.records.value }) where records == [made] {
+      break
+    }
   }
 }
