@@ -30,13 +30,26 @@ struct Facts {
     var writes: [[String]] = []
     var views: [ViewUse] = []
     var lifecycle: [Lifecycle] = []
-    var calls: [Call] = []
+    var references: [Reference] = []
+    /// 이 멤버가 참이면 함께 참인 이름 사슬이에요.
+    var requirements: [[String]] = []
   }
 
-  /// 메서드를 부른 곳이에요.
-  struct Call {
+  /// 이름 사슬을 쓴 곳이에요.
+  struct Reference {
     let chain: [String]
     let gates: [[String]]
+    let spot: Spot
+  }
+
+  /// 뷰나 헬퍼를 놓은 자리예요.
+  enum Spot {
+    /// `sheet`나 `navigationDestination`이 띄우는 것이에요. 값은 그 노드의 종류예요.
+    case opened(String)
+    /// 멤버의 본문 전체예요. 멤버를 띄우면 이것을 띄우는 거예요.
+    case whole
+    /// 다른 뷰와 나란히 놓거나 목록과 수정자에 넣은 조각이에요.
+    case piece
   }
 
   /// `Button(...)`처럼 대문자 이름을 불러 값을 만든 곳이에요.
@@ -48,10 +61,13 @@ struct Facts {
     let actions: [[String]]
     /// 이 값을 보여 줄지 정하는 `if` 조건과 `disabled` 인자 안의 이름 사슬이에요.
     let reads: [[String]]
-    /// 이 자리를 보려면 참이어야 하는 `if` 조건 안의 이름 사슬이에요.
+    /// 이 자리를 보려면 참이어야 하는 이름 사슬이에요.
     let gates: [[String]]
-    /// `sheet`나 `navigationDestination`이 띄우면 그 노드의 종류예요. 그 자리에 바로 놓았으면 `nil`이에요.
-    let opensAs: String?
+    var spot: Spot
+    /// 따로 띄우면 그 노드의 종류예요.
+    var opensAs: String? {
+      if case .opened(let kind) = spot { kind } else { nil }
+    }
   }
 
   /// 버튼 없이 메서드를 부르는 수정자나 `Binding`의 `set`이에요.

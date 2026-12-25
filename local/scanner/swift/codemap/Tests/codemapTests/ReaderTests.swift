@@ -46,6 +46,20 @@ struct ReaderTests {
     #expect(kinds["ErrorView>Button(Settings)"] == nil)
   }
 
+  @Test(arguments: [
+    (#"count == 0 ? "Add" : count > 9 ? "Full" : "Add more""#, "Add/Full/Add more"),
+    (#"isNew ? "Make" : name"#, "Button"),
+    (#"isNew ? "\(count)" : "\(name)""#, "Button"),
+  ])
+  func `라벨이 갈라지는 버튼은 라벨을 모두 이름으로 써요`(label: String, name: String) {
+    let source = """
+      @main struct A: App { var body: some Scene { WindowGroup { Home() } } }
+      struct Home: View { var body: some View { Button(\(label)) {} } }
+      """
+    let structure = Reader.structure(sources: [("App/Sources/A.swift", source)], tests: [])
+    #expect(structure.nodes.last?.name == name)
+  }
+
   @Test
   func `위젯도 앱처럼 들어오는 곳이고 위젯이 만드는 뷰가 화면이에요`() {
     #expect(kinds["ShopWidget"] == "entry")

@@ -3,38 +3,74 @@ import SwiftSyntax
 /// 멤버 본문 하나를 훑어 ``Facts/Member``를 채워요.
 final class MemberScanner: SyntaxVisitor {
   /// 버튼 없이 사용자가 시키는 일이에요.
-  private static let gestures = ["onDelete": "지우면", "onMove": "끌어 옮기면", "onSubmit": "입력을 마치면"]
+  private static let gestures = [
+    "onDelete": "지우면",
+    "onMove": "끌어 옮기면",
+    "onSubmit": "입력을 마치면",
+    "refreshable": "당겨서 새로 고치면",
+  ]
   /// 뷰를 따로 띄우는 수정자와 그 뷰가 되는 노드의 종류예요.
-  private static let openers = ["navigationDestination": "screen", "sheet": "overlay"]
+  private static let openers = [
+    "fullScreenCover": "overlay",
+    "navigationDestination": "screen",
+    "popover": "overlay",
+    "sheet": "overlay",
+  ]
+
+  /// 뷰 하나를 통째로 감싸는 것이에요.
+  private static let wrappers: Set<String> = ["Group", "NavigationStack", "ScrollView", "map"]
 
   private(set) var member: Facts.Member
+  private let bound: Set<String>
 
-  init(name: String) {
+  /// - Parameter bound: 멤버의 인자나 지역 변수가 가린 이름이에요. 프로퍼티로 읽지 않아요.
+  init(name: String, bound: Set<String>) {
     member = Facts.Member(name: name)
+    self.bound = bound
     super.init(viewMode: .sourceAccurate)
   }
 
   override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
     if let chain = ExprSyntax(node).chain {
       member.uses.append(chain)
+      addReference(node, to: chain)
+    }
+    // `sheet(item: $photo, content: PhotoView.init)`처럼 이름만 넘긴 뷰예요.
+    if
+      node.declName.baseName.text == "init",
+      node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != node.id,
+      let name = node.base?.typeName
+    {
+      member.views.append(Facts.ViewUse(
+        type: name,
+        label: nil,
+        actions: [],
+        reads: [],
+        gates: gates(node),
+        spot: spot(node),
+      ))
+    }
+    return .visitChildren
+  }
+
+  override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+    if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id {
+      addReference(node, to: [node.baseName.text])
     }
     return .visitChildren
   }
 
   override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-    if let chain = node.calledExpression.chain {
-      member.calls.append(Facts.Call(chain: chain, gates: node.gates))
-    }
     if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
       let name = reference.baseName.text
       member.uses.append([name])
-      if name.first?.isUppercase == true {
-        member.views.append(viewUse(node, type: name))
-      }
       if name == "Binding", let set = node.closure("set") {
         let get = node.closure("get") ?? node.trailingClosure
         addChange(node, of: get?.statements.trimmedDescription, uses: set.chains)
       }
+    }
+    if let name = node.calledExpression.typeName {
+      member.views.append(viewUse(node, type: name))
     }
     if let modifier = node.modifier {
       if modifier == "onChange" {
@@ -46,7 +82,7 @@ final class MemberScanner: SyntaxVisitor {
         )
       } else if let when = Self.gestures[modifier] {
         let uses = node.trailingClosure?.chains ?? node.arguments.last?.expression.chains ?? []
-        member.lifecycle.append(Facts.Lifecycle(when: when, uses: uses, gates: node.gates))
+        member.lifecycle.append(Facts.Lifecycle(when: when, uses: uses, gates: gates(node)))
       }
     }
     return .visitChildren
@@ -72,9 +108,15 @@ final class MemberScanner: SyntaxVisitor {
     return .visitChildren
   }
 
+  private func addReference(_ node: some SyntaxProtocol, to chain: [String]) {
+    member.references.append(
+      Facts.Reference(chain: chain, gates: gates(node), spot: spot(node))
+    )
+  }
+
   private func addChange(_ call: FunctionCallExprSyntax, of subject: String?, uses: [[String]]) {
     let when = "\(subject ?? "") 값이 바뀌면"
-    member.lifecycle.append(Facts.Lifecycle(when: when, uses: uses, gates: call.gates))
+    member.lifecycle.append(Facts.Lifecycle(when: when, uses: uses, gates: gates(call)))
   }
 
   private func viewUse(_ call: FunctionCallExprSyntax, type: String) -> Facts.ViewUse {
@@ -103,23 +145,46 @@ final class MemberScanner: SyntaxVisitor {
       label: label,
       actions: actions,
       reads: reads + call.conditions.flatMap(\.chains),
-      gates: call.gates,
-      opensAs: opening(call),
+      gates: gates(call),
+      spot: spot(call),
     )
   }
 
-  private func opening(_ call: FunctionCallExprSyntax) -> String? {
-    for inner in sequence(first: Syntax(call), next: \.parent) {
-      if
+  private func gates(_ node: some SyntaxProtocol) -> [[String]] {
+    unbound(node.gates)
+  }
+
+  func unbound(_ chains: [[String]]) -> [[String]] {
+    chains.filter { !bound.contains($0[0]) }
+  }
+
+  private func spot(_ node: some SyntaxProtocol) -> Facts.Spot {
+    for inner in sequence(first: Syntax(node), next: \.parent) {
+      if let items = inner.as(CodeBlockItemListSyntax.self), items.count(where: \.isValue) > 1 {
+        return .piece
+      }
+      guard
         let outer = inner.parent?.as(FunctionCallExprSyntax.self),
         // 수정자가 붙은 뷰는 띄우는 뷰가 아니라 띄우는 자리예요.
-        inner.id != Syntax(outer.calledExpression).id,
-        let kind = outer.modifier.flatMap({ Self.openers[$0] })
-      {
-        return kind
+        inner.id != Syntax(outer.calledExpression).id
+      else { continue }
+      if let kind = outer.modifier.flatMap({ Self.openers[$0] }) {
+        return .opened(kind)
+      }
+      if outer.isLink(to: node) {
+        return .opened("screen")
+      }
+      if !Self.wrappers.contains(outer.calledExpression.typeName ?? outer.modifier ?? "") {
+        return .piece
       }
     }
-    return nil
+    return .whole
+  }
+}
+
+extension CodeBlockItemSyntax {
+  fileprivate var isValue: Bool {
+    !item.is(DeclSyntax.self)
   }
 }
 
@@ -135,21 +200,13 @@ extension FunctionCallExprSyntax {
       .flatMap { $0.as(IfExprSyntax.self).map { Array($0.conditions) } ?? [] }
   }
 
-  /// 이 자리를 보려면 참이어야 하는 조건 안의 이름 사슬이에요. `else`에 있거나 `!`나 `||`가 있는 조건은 거짓이어도 보일 수
-  /// 있어서 빼요.
-  fileprivate var gates: [[String]] {
-    sequence(first: Syntax(self), next: \.parent)
-      .flatMap { inner -> [ConditionElementSyntax] in
-        guard
-          let branch = inner.parent?.as(IfExprSyntax.self),
-          inner.id == Syntax(branch.body).id
-        else { return [] }
-        return Array(branch.conditions)
-      }
-      .filter { condition in
-        !condition.tokens(viewMode: .sourceAccurate).contains { ["!", "||"].contains($0.text) }
-      }
-      .flatMap(\.chains)
+  /// 이것이 `NavigationLink`이고 `node`가 눌러 들어가는 쪽에 있는지예요. 나머지는 링크의 라벨이에요.
+  fileprivate func isLink(to node: some SyntaxProtocol) -> Bool {
+    guard calledExpression.trimmedDescription == "NavigationLink" else { return false }
+    let destination = arguments.first { $0.label?.text == "destination" }.map(Syntax.init)
+    let isValue = arguments.contains { $0.label?.text == "value" }
+    let opened = destination ?? (isValue ? nil : trailingClosure.map(Syntax.init))
+    return sequence(first: Syntax(node), next: \.parent).contains { $0.id == opened?.id }
   }
 
   /// 인자나 이름 붙은 후행 클로저로 준 클로저예요.
@@ -159,9 +216,46 @@ extension FunctionCallExprSyntax {
   }
 }
 
+extension SyntaxProtocol {
+  /// 이 자리를 보려면 참이어야 하는 이름 사슬이에요. `else`에 있으면 그 `if`는 빼요.
+  fileprivate var gates: [[String]] {
+    sequence(first: Syntax(self), next: \.parent)
+      .flatMap { inner -> [[String]] in
+        guard
+          let branch = inner.parent?.as(IfExprSyntax.self),
+          inner.id == Syntax(branch.body).id
+        else { return [] }
+        return branch.conditions.flatMap(\.requirements)
+      }
+  }
+}
+
 extension ExprSyntax {
+  /// `Card`, `Card<Text>`, `HomeView.Card`, `Card.init`처럼 값을 만드는 타입의 이름이에요.
+  fileprivate var typeName: String? {
+    if let access = self.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "init" {
+      return access.base?.typeName
+    }
+    let name = self.as(DeclReferenceExprSyntax.self) ?? self.as(MemberAccessExprSyntax.self)?
+      .declName
+    if let text = name?.baseName.text {
+      return text.first?.isUppercase == true ? text : nil
+    }
+    return self.as(GenericSpecializationExprSyntax.self)?.expression.typeName
+  }
+
+  /// `isNew ? "만들기" : "저장"`처럼 갈라지면 `만들기/저장`이에요.
   var stringLiteral: String? {
-    self.as(StringLiteralExprSyntax.self)?.segments
+    if let elements = self.as(SequenceExprSyntax.self)?.elements {
+      let choices = elements.compactMap { $0.as(UnresolvedTernaryExprSyntax.self)?.thenExpression }
+      guard
+        elements.dropLast().last?.is(UnresolvedTernaryExprSyntax.self) == true,
+        let last = elements.last
+      else { return nil }
+      let texts = (choices + [last]).compactMap(\.stringLiteral).filter { !$0.isEmpty }
+      return texts.count > choices.count ? texts.joined(separator: "/") : nil
+    }
+    return self.as(StringLiteralExprSyntax.self)?.segments
       .compactMap { $0.as(StringSegmentSyntax.self)?.content.text }
       .joined()
   }

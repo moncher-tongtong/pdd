@@ -1,7 +1,7 @@
 import Testing
 @testable import codemap
 
-/// 시트와 `navigationDestination`으로 따로 띄우는 뷰와 그 뷰로 가는 길을 읽어요.
+/// 시트나 `navigationDestination`처럼 따로 띄우는 뷰와 그 뷰로 가는 길을 읽어요.
 struct OpenedViewTests {
   private static let app = """
     @main
@@ -42,6 +42,7 @@ struct OpenedViewTests {
             .onMove { from, place in Task { await model.move(from: from, to: place) } }
             .onDelete(perform: model.remove)
         }
+        .refreshable { await model.reload() }
         .navigationDestination(for: Int.self) { id in NotePage(model: model.page) }
         TextField("Find", text: $model.query).onSubmit { model.find() }
         Button("Find") { model.find() }
@@ -123,6 +124,7 @@ struct OpenedViewTests {
       func find() {}
       func move(from: IndexSet, to: Int) async {}
       func remove(at: IndexSet) {}
+      func reload() async {}
     }
 
     final class NotePageModel {
@@ -187,9 +189,90 @@ struct OpenedViewTests {
   }
 
   @Test
-  func `버튼 없이 끌거나 지워서 부르는 메서드도 처리예요`() {
+  func `버튼 없이 끌거나 지우거나 당겨서 부르는 메서드도 처리예요`() {
     #expect(ways(to: "DiaryModel.move") == ["DiaryView>NoteList 끌어 옮기면"])
     #expect(ways(to: "DiaryModel.remove") == ["DiaryView>NoteList 지우면"])
+    #expect(ways(to: "DiaryModel.reload") == ["DiaryView>NoteList 당겨서 새로 고치면"])
+  }
+
+  @Test(arguments: [
+    (#"Text("a").fullScreenCover(isPresented: $isOpen) { Page() }"#, "overlay"),
+    (#"Text("a").popover(isPresented: $isOpen) { Page() }"#, "overlay"),
+    (#"NavigationLink("a") { Page() }"#, "screen"),
+    (#"NavigationLink { Page() } label: { Text("a") }"#, "screen"),
+    (#"NavigationLink("a", destination: Page())"#, "screen"),
+    (#"NavigationLink { Text("a") } label: { Page() }"#, "element"),
+    (#"NavigationLink(value: 1) { Page() }"#, "element"),
+    (#"NavigationLink(destination: Text("a")) { Page() }"#, "element"),
+    (#"NavigationLink(destination: Text("a"), label: { Page() })"#, "element"),
+    (#"Text("a").sheet(isPresented: $isOpen, content: Page.init)"#, "overlay"),
+    (#"Text("a").sheet(isPresented: $isOpen) { Text("b").toolbar { Page() } }"#, "element"),
+  ])
+  func `뷰를 띄우는 방법마다 화면, 위에 뜨는 화면, 요소로 나눠요`(home: String, kind: String) {
+    #expect(pageKind(home) == kind)
+  }
+
+  @Test(arguments: [
+    (#"Text("a").sheet(isPresented: $isOpen) { page }"#, "overlay"),
+    (#"Text("a").navigationDestination(for: Int.self) { id in page }"#, "screen"),
+    (#"VStack { page; Text("a").sheet(isPresented: $isOpen) { page } }"#, "element"),
+    (#"Text("a").sheet(isPresented: $isOpen) { VStack { page; Text("b") } }"#, "element"),
+    (#"Text("a").sheet(isPresented: $isOpen) { List(names) { name in page } }"#, "element"),
+  ])
+  func `헬퍼에 담은 뷰는 헬퍼를 띄우는 자리를 따라 나눠요`(home: String, kind: String) {
+    #expect(pageKind(home, "var page: some View { NavigationStack { Page() } }") == kind)
+  }
+
+  @Test
+  func `서로 부르는 헬퍼에 담은 뷰도 띄우는 자리를 따라 나눠요`() {
+    let kind = pageKind(#"Text("a").sheet(isPresented: $isOpen) { page }"#, """
+      var page: some View { Group { if isDeep { next } else { Page() } } }
+      var next: some View { NavigationStack { page } }
+      """)
+    #expect(kind == "overlay")
+  }
+
+  @Test
+  func `띄우는 헬퍼에 나란히 담은 뷰는 저마다 화면이 되지 않아요`() {
+    let kind = pageKind(
+      #"Text("a").sheet(isPresented: $isOpen) { form }"#,
+      #"var form: some View { NavigationStack { Page(); Button("Send") {} } }"#,
+    )
+    #expect(kind == "element")
+  }
+
+  @Test
+  func `바깥 노드와 이름이 같은 화면이 있으면 바깥 노드를 만들지 않아요`() {
+    #expect(outsideKinds("struct Settings: View { var body: some View { Text(b) } }") == ["screen"])
+    #expect(outsideKinds("struct Settings: Codable {}") == ["external"])
+  }
+
+  private func outsideKinds(_ settings: String) -> [String] {
+    let source = """
+      @main struct A: App { var body: some Scene { WindowGroup { Home() } } }
+      struct Home: View {
+        var body: some View {
+          Button("Open") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+            .navigationDestination(for: Int.self) { id in Settings() }
+        }
+      }
+      \(settings)
+      """
+    return Reader.structure(sources: [("App/Sources/A.swift", source)], tests: [])
+      .nodes.filter { $0.name == "Settings" }.map(\.kind)
+  }
+
+  private func pageKind(_ home: String, _ helper: String = "") -> String? {
+    let source = """
+      @main struct A: App { var body: some Scene { WindowGroup { Home() } } }
+      struct Home: View {
+        var body: some View { \(home) }
+        \(helper)
+      }
+      struct Page: View { var body: some View { Text("b") } }
+      """
+    return Reader.structure(sources: [("App/Sources/A.swift", source)], tests: [])
+      .nodes.first { $0.name == "Page" }?.kind
   }
 
   @Test

@@ -35,8 +35,10 @@ extension Deriver {
     }
     let place = Place(view: screen)
     addTriggers(from: screen, in: [place])
-    for view in members(of: screen).flatMap(\.views) {
-      addElement(view, on: screen, in: place, among: screens)
+    for (place, member) in members(in: place) {
+      for view in member.views {
+        addElement(view, on: screen, in: place, among: screens)
+      }
     }
   }
 
@@ -52,7 +54,11 @@ extension Deriver {
     fill(view.type, among: screens)
   }
 
-  private func isEntry(_ name: String) -> Bool {
+  private func isProperty(_ hit: Hit) -> Bool {
+    types[hit.type]?.properties.contains { $0.name == hit.member } == true
+  }
+
+  func isEntry(_ name: String) -> Bool {
     guard let type = types[name] else { return false }
     return type.inherits.contains("Widget")
       || type.attributes.contains("main") && type.inherits.contains("App")
@@ -67,17 +73,17 @@ extension Deriver {
     if Self.controls.contains(view.type) {
       let name = view.label.flatMap { $0.isEmpty ? nil : $0 } ?? view.type
       let anchor = "\(screen)>\(view.type)(\(name))"
-      addElement(anchor, name, on: screen, view, holding: [(place, view)])
+      addElement(anchor, name, in: place, view, holding: [(place, view)])
     } else if isView(view.type), let kind = view.opensAs {
       open(view, as: kind, in: place, from: screen, among: screens)
     } else if isView(view.type), !screens.contains(view.type) {
       let anchor = "\(screen)>\(view.type)"
       let places = places(in: Place(view: view.type))
-      let views = places.flatMap { place in
-        members(of: place.view).flatMap(\.views).map { (place, $0) }
+      let views = places.flatMap(members).flatMap { place, member in
+        member.views.map { (place, $0) }
       }
       let controls = views.filter { Self.controls.contains($0.1.type) }
-      addElement(anchor, view.type, on: screen, view, holding: controls)
+      addElement(anchor, view.type, in: place, view, holding: controls)
       addTriggers(from: anchor, in: places)
       for (place, opened) in views where isView(opened.type) {
         if let kind = opened.opensAs {
@@ -92,18 +98,18 @@ extension Deriver {
   private func addElement(
     _ anchor: String,
     _ name: String,
-    on screen: String,
+    in place: Place,
     _ view: Facts.ViewUse,
     holding controls: [Placed<Facts.ViewUse>],
   ) {
-    addNode(anchor, "element", name, parent: screen)
-    let hits = Set(follow(screen, view.reads).compactMap { resolve($0.owner, $0.chain) })
+    addNode(anchor, "element", name, parent: place.view)
+    let hits = Set(follow(place.view, view.reads).compactMap { resolve($0.owner, $0.chain) })
     if let index = reads.firstIndex(where: { $0.anchor == anchor }) {
       reads[index].hits = hits
     } else {
       reads.append((anchor, hits))
     }
-    let own = gates(Place(view: screen), view.gates)
+    let own = gates(place, view.gates)
     flags[anchor] = flags[anchor]?.intersection(own) ?? own
     for (place, control) in controls {
       events[anchor, default: []].formUnion(cases(of: Structure.eventType, in: control.actions))
@@ -111,7 +117,7 @@ extension Deriver {
       addTriggers(from: anchor, place, control.actions, when: "누르면", gates: gates)
       let read = follow(place.view, control.reads).map(\.chain) + control.actions
       let opensSettings = read.contains { $0.contains("openSettingsURLString") }
-      if control.actions.contains(["openURL"]), opensSettings {
+      if control.actions.contains(["openURL"]), opensSettings, !isView(Self.settings) {
         addNode(Self.settings, "external", Self.settings)
         addLink(anchor, Self.settings, "navigate", when: "누르면")
       }
@@ -119,17 +125,17 @@ extension Deriver {
   }
 
   private func addTriggers(from source: String, in places: [Place]) {
-    for place in places {
-      for member in members(of: place.view) {
-        for change in member.lifecycle {
-          let gates = gates(place, change.gates)
-          addTriggers(from: source, place, change.uses, when: change.when, gates: gates)
-        }
-        for call in member.calls {
-          let gates = gates(place, call.gates)
-          viewCalls += calls(place.view, [call.chain])
-            .map { ViewCall(source: source, hit: $0, gates: gates) }
-        }
+    followed.formUnion(places.map(\.view))
+    for (place, member) in places.flatMap(members) {
+      for change in member.lifecycle {
+        let gates = gates(place, change.gates)
+        addTriggers(from: source, place, change.uses, when: change.when, gates: gates)
+      }
+      for reference in member.references {
+        let gates = gates(place, reference.gates)
+        viewCalls += calls(place.view, [reference.chain])
+          .filter { !isProperty($0) }
+          .map { ViewCall(source: source, hit: $0, gates: gates) }
       }
     }
   }
@@ -142,21 +148,23 @@ extension Deriver {
     gates: Set<String>,
   ) {
     triggers += calls(place.view, chains)
+      .filter { !isProperty($0) }
       .map { Trigger(source: source, hit: $0, when: when, gates: gates) }
   }
 
-  private func gates(_ place: Place, _ conditions: [[String]]) -> Set<String> {
-    place.gates
-      .union(cases(of: Structure.flagType, in: follow(place.view, conditions).map(\.chain)))
+  func gates(_ place: Place, _ conditions: [[String]]) -> Set<String> {
+    place.gates.union(cases(of: Structure.flagType, in: required(place.view, conditions)))
   }
 
   /// 이 뷰와 그 안에 바로 놓은 이 저장소의 뷰예요. 따로 띄우는 뷰는 그 뷰가 화면이라 빼요.
   private func places(in place: Place, under holders: Set<String> = []) -> [Place] {
     let holders = holders.union([place.view])
-    let inner = members(of: place.view).flatMap(\.views)
-      .filter { isView($0.type) && !holders.contains($0.type) && $0.opensAs == nil }
-    return [place] + inner.flatMap { view in
-      places(in: Place(view: view.type, gates: gates(place, view.gates)), under: holders)
+    return [place] + members(in: place).flatMap { place, member in
+      member.views
+        .filter { isView($0.type) && !holders.contains($0.type) && $0.opensAs == nil }
+        .flatMap { view in
+          places(in: Place(view: view.type, gates: gates(place, view.gates)), under: holders)
+        }
     }
   }
 }

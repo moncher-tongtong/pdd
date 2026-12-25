@@ -21,11 +21,13 @@ extension Deriver {
         ? [call.hit]
         : reach(from: call.hit, among: processes).met
       for process in met {
-        addWay(call.source, process.anchor, gates: call.gates)
+        ways.add(call.source, process.anchor, gates: call.gates)
       }
     }
+    var reached = Set(viewCalls.flatMap { reach(from: $0.hit, among: processes).hits })
     for start in processes {
-      let (members, met) = reach(from: start, among: processes)
+      let (hits, members, met) = reach(from: start, among: processes)
+      reached.formUnion(hits)
       for process in met {
         addLink(start.anchor, process.anchor, "trigger")
       }
@@ -41,18 +43,19 @@ extension Deriver {
           addLink(start.anchor, anchor, "trigger", when: "\(property.member) 값이 바뀌면")
         }
       }
-      for outside in uses.compactMap({ Self.outsideData[$0[0]] }) {
+      for outside in uses.compactMap({ Self.outsideData[$0[0]] }) where !isView(outside) {
         addNode(outside, "external", outside)
         addLink(start.anchor, outside, "data")
       }
     }
+    addUnfollowedWays(reached: reached)
   }
 
   /// 메서드가 부르는 메서드를 따라가 닿는 본문을 모아요. 다른 처리를 만나면 멈추고 그 처리만 따로 모아요.
   private func reach(
     from start: Hit,
     among processes: [Hit],
-  ) -> (members: [(owner: String, value: Facts.Member)], met: [Hit]) {
+  ) -> (hits: [Hit], members: [(owner: String, value: Facts.Member)], met: [Hit]) {
     var reached = [Hit]()
     var met = [Hit]()
     var queue = [start]
@@ -70,6 +73,6 @@ extension Deriver {
         }
       }
     }
-    return (reached.flatMap { hit in bodies(of: hit).map { (hit.type, $0) } }, met)
+    return (reached, reached.flatMap { hit in bodies(of: hit).map { (hit.type, $0) } }, met)
   }
 }

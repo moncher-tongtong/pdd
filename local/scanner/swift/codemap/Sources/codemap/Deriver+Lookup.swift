@@ -26,6 +26,15 @@ extension Deriver {
 
   /// 타입 이름으로 풀어요. 프로토콜이고 따르는 타입이 하나뿐이면 그 타입이에요.
   private func stored(_ text: String) -> String? {
+    if let known = storedNames[text] {
+      return known
+    }
+    let name = findStored(text)
+    storedNames[text] = name
+    return name
+  }
+
+  private func findStored(_ text: String) -> String? {
     guard let match = text.prefixMatch(of: /(?:(?:any|some)\s+)?([A-Za-z_][A-Za-z0-9_]*)/)
     else { return nil }
     let name = String(match.output.1)
@@ -33,22 +42,17 @@ extension Deriver {
     return only.count == 1 ? only[0] : name
   }
 
-  private func fields(_ type: String) -> Set<String> {
-    guard let item = types[type] else { return [] }
-    return Set(item.properties.map(\.name)).union(item.members.map(\.name))
-  }
-
   /// 이름 사슬을 프로퍼티의 타입을 따라가며 풀어 마지막 이름이 어느 타입의 멤버인지 찾아요. `ApiLoad`와 `ApiAction`은 그것을 든
   /// 프로퍼티까지만 따라가요.
   func resolve(_ owner: String, _ chain: [String]) -> Hit? {
     var names = chain.first == "self" ? Array(chain.dropFirst()) : chain
     var current = owner
-    if let first = names.first, types[first] != nil, !fields(owner).contains(first) {
+    if let first = names.first, types[first] != nil, fields[owner]?.contains(first) != true {
       current = first
       names.removeFirst()
     }
     for (index, name) in names.enumerated() {
-      guard fields(current).contains(name) else { return nil }
+      guard fields[current]?.contains(name) == true else { return nil }
       if index == names.count - 1 {
         return Hit(type: current, member: name)
       }
@@ -88,6 +92,44 @@ extension Deriver {
 
   /// 이름 사슬이 가리키는 멤버의 본문이 쓰는 이름 사슬까지 이어서 모아요.
   func follow(_ owner: String, _ chains: [[String]]) -> [(owner: String, chain: [String])] {
+    follow(owner, chains) { hit in
+      isView(hit.type) ? [] : bodies(of: hit).flatMap(\.uses)
+    }
+  }
+
+  /// 이름 사슬이 모두 참이면 함께 참인 이름 사슬까지 이어서 모아요. 이름이 같은 본문이 여럿이면 어느 것인지 몰라서 따라가지 않아요.
+  func required(_ owner: String, _ chains: [[String]]) -> [[String]] {
+    follow(owner, chains) { hit in
+      let bodies = bodies(of: hit)
+      return bodies.count == 1 ? bodies[0].requirements : []
+    }.map(\.chain)
+  }
+
+  /// 풀지 못한 이름 사슬이 `type`의 메서드를 부르는 것일 수 있는지예요. 인자나 지역 변수, 타입을 적지 않은 프로퍼티로 부르면 알 수
+  /// 없어요.
+  func mayCall(_ type: String, _ owner: String, _ chain: [String]) -> Bool {
+    let names = chain.first == "self" ? Array(chain.dropFirst()) : chain
+    for count in names.indices.dropFirst() {
+      if let hit = resolve(owner, Array(names.prefix(count))) {
+        let property = types[hit.type]?.properties.last { $0.name == hit.member }
+        guard let next = property?.type.flatMap(stored) else { return true }
+        if types[next] == nil {
+          return conforming[next]?.contains(type) == true
+        }
+      } else if count > 1 || names[0].first?.isUppercase == false {
+        return true
+      } else if types[names[0]] == nil {
+        return false
+      }
+    }
+    return false
+  }
+
+  private func follow(
+    _ owner: String,
+    _ chains: [[String]],
+    into next: (Hit) -> [[String]],
+  ) -> [(owner: String, chain: [String])] {
     var seen = [(owner: String, chain: [String])]()
     var queue = chains.map { (owner: owner, chain: $0) }
     while !queue.isEmpty {
@@ -96,8 +138,8 @@ extension Deriver {
         continue
       }
       seen.append(item)
-      if let hit = resolve(item.owner, item.chain), !isView(hit.type) {
-        queue += bodies(of: hit).flatMap(\.uses).map { (owner: hit.type, chain: $0) }
+      if let hit = resolve(item.owner, item.chain) {
+        queue += next(hit).map { (owner: hit.type, chain: $0) }
       }
     }
     return seen
@@ -106,7 +148,7 @@ extension Deriver {
   /// 이름 사슬에서 `Flag.이름`이나 `Event.이름`처럼 그 enum의 case를 쓴 것만 골라 이름을 모아요.
   func cases(of type: String, in chains: [[String]]) -> Set<String> {
     guard types[type]?.kind == "enum" else { return [] }
-    let own = fields(type)
+    let own = fields[type, default: []].union(["allCases"])
     return Set(
       chains.filter { $0.count > 1 && $0[0] == type && !own.contains($0[1]) }
         .map { $0[1] }

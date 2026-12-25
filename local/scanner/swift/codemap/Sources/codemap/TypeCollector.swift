@@ -78,9 +78,11 @@ final class TypeCollector: SyntaxVisitor {
       if isMarked || hasTestName {
         testFunctions.append((name, function.name.text.filter { $0 != "`" }, isMarked))
       }
-      types[name]?.members.append(scan(function.name.text, body))
+      types[name]?.members.append(
+        scan(function.name.text, body, in: function, returning: body.statements)
+      )
     } else if let initializer = decl.as(InitializerDeclSyntax.self), let body = initializer.body {
-      types[name]?.members.append(scan("init", body))
+      types[name]?.members.append(scan("init", body, in: initializer))
     } else if let variable = decl.as(VariableDeclSyntax.self) {
       for binding in variable.bindings {
         guard let property = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
@@ -90,15 +92,41 @@ final class TypeCollector: SyntaxVisitor {
           .as(DeclReferenceExprSyntax.self)?.baseName.text
         types[name]?.properties.append(Facts.Property(name: property, type: type))
         if let accessors = binding.accessorBlock {
-          types[name]?.members.append(scan(property, accessors))
+          types[name]?.members.append(
+            scan(property, accessors, in: accessors, returning: accessors.getter)
+          )
         }
+      }
+    } else if let choice = decl.as(IfConfigDeclSyntax.self) {
+      for item in choice.clauses.compactMap({ $0.elements?.as(MemberBlockItemListSyntax.self) })
+        .joined()
+      {
+        add(item.decl, to: name)
       }
     }
   }
 
-  private func scan(_ name: String, _ body: some SyntaxProtocol) -> Facts.Member {
-    let scanner = MemberScanner(name: name)
+  private func scan(
+    _ name: String,
+    _ body: some SyntaxProtocol,
+    in decl: some SyntaxProtocol,
+    returning statements: CodeBlockItemListSyntax? = nil,
+  ) -> Facts.Member {
+    let scanner = MemberScanner(name: name, bound: decl.boundNames)
     scanner.walk(body)
-    return scanner.member
+    var member = scanner.member
+    member.requirements = scanner.unbound(statements?.requirements ?? [])
+    return member
+  }
+}
+
+extension AccessorBlockSyntax {
+  fileprivate var getter: CodeBlockItemListSyntax? {
+    switch accessors {
+    case .getter(let statements):
+      statements
+    case .accessors(let accessors):
+      accessors.first { $0.accessorSpecifier.tokenKind == .keyword(.get) }?.body?.statements
+    }
   }
 }
