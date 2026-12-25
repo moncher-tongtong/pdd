@@ -54,14 +54,14 @@ extension Phone {
     guard part.type == .button else { return try await pick(part.frame) }
     finger(point).tap()
     let edge = "PopoverDismissRegion"
-    try await retry {
+    try await retry { [self] in
       guard try look().items.contains(where: { $0.identifier == edge })
       else { throw Sight.Miss(reason: "날짜나 시각을 고를 것이 뜨지 않았어요.") }
     }
     let screen = try await still().screen
     try await pick(screen)
     finger(CGPoint(x: screen.minX + 2, y: screen.midY)).tap()
-    try await retry {
+    try await retry { [self] in
       guard try !look().items.contains(where: { $0.identifier == edge })
       else { throw Sight.Miss(reason: "날짜나 시각을 고르던 것이 닫히지 않았어요.") }
     }
@@ -97,7 +97,7 @@ extension Phone {
     }
     guard isCalendar else { return }
     try await press("DatePicker.Hide", within: area)
-    try await retry {
+    try await retry { [self] in
       let items = try look().items.filter { area.contains($0.frame.center) }
       let number = items.first { $0.type == .staticText && $0.label.filter(\.isNumber) == "\(day)" }
       guard let number else { throw Sight.Miss(reason: "달력에 없는 날이에요: \(day).") }

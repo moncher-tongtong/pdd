@@ -1,4 +1,5 @@
 import CoreLocation
+import Synchronization
 import XCTest
 
 /// 시뮬레이터에 깔린 진짜 앱을 사용자처럼 다뤄요. 앱은 진짜 서버에 이어져 있어요.
@@ -29,19 +30,19 @@ final class Phone {
   /// 앱이 쓰는 진짜 서버예요. 앱을 켜기 전에 데이터를 넣거나 다른 사용자가 되어 부를 때 `ApiClient(server: phone.server)`로
   /// 써요. `disconnect`한 동안에도 닿아요.
   let server: URL
-  private unowned let test: XCTestCase
+  private unowned let test: Scenario
   private let name: String
   private let mac: Mac
   private let app: XCUIApplication = .init()
   private let system: XCUIApplication = .init(bundleIdentifier: "com.apple.springboard")
   /// 지금 하는 일을 시킨 시나리오의 줄이에요.
-  private var line = 0
+  private var line: Int { test.line.withLock(\.self) }
   /// 마지막으로 한 일 다음에 화면을 확인했어요.
   private var isChecked = false
   /// 스스로 끄지 않았으면 떠 있어야 해요.
   private var isOpen = false
 
-  init(for test: XCTestCase) async throws {
+  init(for test: Scenario) async throws {
     Self.shortenIdleWaits
     self.test = test
     name = test.name.filter { !"-[]".contains($0) }.replacing(" ", with: "-")
@@ -112,7 +113,7 @@ extension Phone {
   func leave(line: Int = #line) async throws {
     try begin(line)
     XCUIDevice.shared.press(.home)
-    try await retry {
+    try await retry { [self] in
       guard app.state != .runningForeground else { throw Sight.Miss(reason: "앱이 아직 앞에 있어요.") }
     }
   }
@@ -133,7 +134,7 @@ extension Phone {
   }
 
   private func comesFront() async throws {
-    try await retry(for: .seconds(15)) {
+    try await retry(for: .seconds(15)) { [self] in
       guard app.state == .runningForeground else { throw Sight.Miss(reason: "앱이 앞에 나오지 않았어요.") }
     }
     isOpen = true
@@ -265,7 +266,7 @@ extension Phone {
   /// 화면을 끌어내려 새로 고쳐요.
   func pullDown(line: Int = #line) async throws {
     try begin(line)
-    try await retry {
+    try await retry { [self] in
       guard let list = try look().list else { throw Sight.Miss(reason: "끌어내릴 목록이 없어요.") }
       drag(in: list, by: list.height * 0.8)
     }
@@ -318,7 +319,7 @@ extension Phone {
       guard focused.exists else { throw Sight.Miss(reason: "칸을 눌러도 적을 수 없어요: \(label).") }
     }
     let (_, sight) = try await settled { try $0.field(label, in: row) }
-    try await retry {
+    try await retry { [self] in
       let value = focused.value as? String ?? ""
       guard !value.isEmpty, value != focused.placeholderValue else { return }
       app.typeKey("a", modifierFlags: .command)
@@ -327,7 +328,7 @@ extension Phone {
     }
     app.typeText(text)
     // Xcode가 적으면 키보드가 잠깐 내려가요. 그동안에는 키보드에 가리는 단추도 눌려요.
-    try await retry {
+    try await retry { [self] in
       let isBack = try !sight.hasKeyboard || !focused.exists || look().hasKeyboard
       guard isBack else { throw Sight.Miss(reason: "적고 나서 키보드가 다시 올라오지 않아요: \(label).") }
     }
@@ -346,7 +347,7 @@ extension Phone {
     line: Int = #line,
   ) async throws {
     try note(line)
-    try await retry(for: limit) {
+    try await retry(for: limit) { [self] in
       let sight = try look()
       let named = sight.items.filter { $0.isNamed(text) && !$0.isDecoration }
       guard !named.isEmpty else { throw Sight.Miss(reason: "‘\(text)’ 글자가 보이지 않아요.\(sight.hint)") }
@@ -367,7 +368,7 @@ extension Phone {
     line: Int = #line,
   ) async throws {
     try note(line)
-    try await retry(for: limit) {
+    try await retry(for: limit) { [self] in
       guard try !look().texts.contains(where: { $0.contains(text) })
       else { throw Sight.Miss(reason: "‘\(text)’ 글자가 사라지지 않았어요.") }
     }
@@ -377,7 +378,7 @@ extension Phone {
   /// `text`가 `other`보다 위에 나올 때까지 기다려요. 목록의 차례를 볼 때 써요.
   func shows(_ text: String, above other: String, line: Int = #line) async throws {
     try note(line)
-    try await retry {
+    try await retry { [self] in
       let sight = try look()
       guard try sight.find(text, in: nil).frame.midY < sight.find(other, in: nil).frame.midY
       else { throw Sight.Miss(reason: "‘\(text)’보다 ‘\(other)’ 쪽이 위에 있어요.") }
@@ -393,7 +394,7 @@ extension Phone {
     line: Int = #line,
   ) async throws {
     try note(line)
-    try await retry {
+    try await retry { [self] in
       guard try look().find(label, in: row).isOn == isOn
       else { throw Sight.Miss(reason: isOn ? "켜져 있지 않아요: \(label)." : "꺼져 있지 않아요: \(label).") }
     }
@@ -403,7 +404,7 @@ extension Phone {
   /// 버튼이나 칸이 있지만 꺼져 있을 때까지 기다려요.
   func disables(_ label: String, in row: String? = nil, line: Int = #line) async throws {
     try note(line)
-    try await retry {
+    try await retry { [self] in
       guard try !look().find(label, in: row).isEnabled
       else { throw Sight.Miss(reason: "켜져 있어요: \(label).") }
     }
@@ -444,7 +445,7 @@ extension Phone {
 
   private func answer(
     _ line: Int,
-    _ choice: ([XCUIElement]) -> XCUIElement,
+    _ choice: @escaping @MainActor ([XCUIElement]) -> XCUIElement,
   ) async throws {
     try begin(line)
     let alert = system.alerts.firstMatch
@@ -582,7 +583,7 @@ extension Phone {
   private func note(_ line: Int) throws {
     // Xcode의 함수는 실패를 던지지 않고 적기만 해요.
     guard test.testRun?.totalFailureCount == 0 else { throw Stopped() }
-    self.line = line
+    test.line.withLock { $0 = line }
   }
 
   /// 켜 둔 앱이 스스로 꺼졌어요.
@@ -595,27 +596,37 @@ extension Phone {
   }
 
   /// 될 때까지 되풀이하고 시간이 다 되면 마지막 까닭을 던져요.
-  func retry<Answer>(
+  func retry<Answer: Sendable>(
     for limit: Duration = .seconds(5),
-    _ attempt: () throws -> Answer,
+    _ attempt: @escaping @MainActor () throws -> Answer,
   ) async throws -> Answer {
     let deadline = ContinuousClock.now + limit
     while true {
-      do {
-        return try attempt()
-      } catch let miss as Sight.Miss {
+      switch await unseen(attempt) {
+      case .success(let answer): return answer
+      case .failure(let error):
+        guard let miss = error as? Sight.Miss else { throw error }
         guard ContinuousClock.now < deadline, !hasDied else { throw await problem(miss.reason) }
         try await Task.sleep(for: .milliseconds(100))
       }
     }
   }
 
+  /// 던져도 넘어갈 일을 XCTest가 보지 못하는 태스크에서 해요. XCTest는 `throws(ApiError)`로 던진 것을 놓쳐요. 그 앞에 본 오류가 있으면
+  /// 그것을 떨어진 까닭으로 적어요.
+  private func unseen<Answer: Sendable>(
+    _ work: @escaping @MainActor () throws -> Answer
+  ) async -> Result<Answer, any Error> {
+    // swiftlint:disable:next task_detached - 관찰하던 태스크를 물려받으면 XCTest가 봐요.
+    await Task.detached { @MainActor in Result(catching: work) }.value
+  }
+
   /// 찾은 것이 멈춰 있을 때까지 기다려요. 움직이는 동안 누르면 빈 곳을 눌러요.
   func settled(
-    _ find: (Sight) throws -> Sight.Item
+    _ find: @escaping @MainActor (Sight) throws -> Sight.Item
   ) async throws -> (Sight.Item, Sight) {
     var last = [CGRect]()
-    return try await retry {
+    return try await retry { [self] in
       let sight = try look()
       let item = try find(sight)
       // 키보드가 올라오고 있으면 찾은 것은 그대로여도 곧 가려져요.
@@ -628,7 +639,7 @@ extension Phone {
 
   func still() async throws -> Sight {
     var last: [CGRect]?
-    return try await retry {
+    return try await retry { [self] in
       let sight = try look()
       let frames = sight.items.map(\.frame)
       defer { last = frames }
@@ -645,7 +656,7 @@ extension Phone {
   func reach(
     _ label: String,
     isWhole: Bool = false,
-    _ find: (Sight) throws -> Sight.Item,
+    _ find: @escaping @MainActor (Sight) throws -> Sight.Item,
   ) async throws -> (Sight.Item, CGPoint) {
     var last: CGPoint?
     while true {
@@ -729,12 +740,13 @@ extension Phone {
 
   /// 줄을 옆으로 밀어 나온 단추를 눌러요. 밀지 않아도 있거나 밀어도 없으면 하지 않아요.
   private func opensSwipe(_ label: String, in row: String) async throws -> Bool {
-    let find = { (sight: Sight) in
+    let find = { @MainActor (sight: Sight) in
       let named = sight.items.filter { $0.isNamed(row) && $0.row != nil }
       return try named.first ?? sight.find(row, in: nil)
     }
     let (item, sight) = try await settled(find)
-    guard item.row != nil, (try? sight.find(label, in: row)) == nil else { return false }
+    guard item.row != nil, case .failure = await unseen({ try sight.find(label, in: row) })
+    else { return false }
     for (start, end) in [(0.7, 0.35), (0.3, 0.65)] {
       guard let cell = try await reach(row, find).0.row else { return false }
       slip(
