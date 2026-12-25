@@ -187,7 +187,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
   keepProject(project: Project): void {
     this.database.run(
       `UPDATE project SET workspace_id = ?, name = ?, private = ?, archived_at = ?, runner_person = ?, runner_id = ?,
-         unlinked_at = ?, repository = ? WHERE id = ?`,
+         unlinked_at = ?, repository = ?, map_synced_at = ? WHERE id = ?`,
       project.workspace,
       project.name,
       Number(project.private),
@@ -196,6 +196,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
       project.runner?.id ?? null,
       project.unlinkedAt ?? null,
       project.repository ?? null,
+      project.mapSyncedAt ?? null,
       project.id,
     );
     this.database.tellOrganizationOf(project.id);
@@ -259,6 +260,7 @@ export class SqliteDirectoryRepository extends DirectoryRepository {
             : { person: row.runner_person as string, id: row.runner_id as string },
         unlinkedAt: (row.unlinked_at as number | null) ?? undefined,
         repository: (row.repository as string | null) ?? undefined,
+        mapSyncedAt: (row.map_synced_at as number | null) ?? undefined,
       }));
   }
 }

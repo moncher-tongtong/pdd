@@ -98,6 +98,7 @@ extension Components.Schemas.ProjectDto {
     mac: Components.Schemas.ProjectMacDto? = .fixture(),
     individual: Bool = false,
     myMac: Components.Schemas.ProjectMacDto? = nil,
+    mapSync: Components.Schemas.MapSyncDto = .init(syncedAt: 0),
   ) -> Self {
     .init(
       name: name,
@@ -110,6 +111,7 @@ extension Components.Schemas.ProjectDto {
       mac: mac.map(Components.Schemas.ProjectDto.MacPayload.init),
       individual: individual,
       myMac: (individual ? myMac : mac).map(Components.Schemas.ProjectDto.MyMacPayload.init),
+      mapSync: .init(value1: mapSync),
     )
   }
 }
@@ -132,4 +134,12 @@ extension Components.Schemas.ProjectMacDto {
       problem: problem,
     )
   }
+}
+
+extension Components.Schemas.MapSyncDto {
+  /// 앱은 GitHub에 있지만 CI가 맵을 보낸 적이 없어요.
+  static let unlinked: Self = .init(
+    problem: "기능 맵을 업데이트할 CI가 연결되어 있지 않아요.",
+    workflow: .init(value1: .init(path: ".github/workflows/nod-map.yml", text: "name: nod-map")),
+  )
 }

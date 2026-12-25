@@ -259,17 +259,9 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const { me } = await read<{ me: { id: string } }>('/api/session', Harin);
     const { body } = await ask('post', '/api/organizations', { name: '작업실' }, Harin).expect(201);
     const harin = { person: me.id, workspace: (body as { workspace: string }).workspace };
-    const room = on.register('Room', harin);
-    const other = macIn(on, url, { person: harin.person, ats: [on.at, room] });
+    const other = macIn(on, url, { person: harin.person, ats: [on.at, on.register('Room', harin)] });
     const end = { answer: MADE };
     expect([await other.report(id, { end }), await mac.report('none', { end })]).toEqual([410, 410]);
-    for (const [part, sent] of Object.entries(split())) {
-      const put = (by: ScriptedMac, at: string): Promise<Response> =>
-        by.send('PUT', `${at.slice(1)}/${part}`, sent);
-      const answers = await Promise.all([put(other, on.at), put(other, '/projects/none'), put(other, room)]);
-      expect(answers.map(({ status }) => status)).toEqual([404, 404, 204]);
-      expect(await answers[0].text()).toBe(await answers[1].text());
-    }
     other.on();
     await vi.waitFor(async () => expect(await shop()).toMatchObject({ mac: { online: true } }));
     expect(other.given).toEqual([]);
@@ -277,7 +269,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const stranger = new ScriptedMac(url, 'none', []);
     await expect(stranger.turn()).rejects.toThrow('401');
     for (const wrong of [{}, { projects: [{ id: 1, copies: [] }], holding: [] }])
-      expect((await mac.send('POST', 'turns', wrong)).status).toBe(400);
+      expect((await mac.send('turns', wrong)).status).toBe(400);
     await mac.report(id, { end: { answer: { outcome: {}, session: '--last' } } });
     await until(build(), { state: 'stopped', problem: expect.stringContaining('형식이 맞지 않아요.') });
   });
@@ -312,13 +304,11 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const { id: made } = await again.take('build.build');
     const Jimin = await joined({ manages: true });
     await leftTo(Jimin);
-    expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
     expect(await again.report(made, { end: { answer: MADE } })).toBe(410);
     expect((await shop(Jimin)).mac).toBeUndefined();
 
     await ask('post', `/api${on.at}/join`).expect(201);
     expect((await shop(Jimin)).mac).toBeUndefined();
-    expect((await again.send('PUT', `${on.at.slice(1)}/definition`, {})).status).toBe(404);
     await ask('put', `/api${on.at}/runner`, { runner: id }).expect(200);
     expect(await shop(Jimin)).toMatchObject({ mac: { id } });
   });
@@ -368,7 +358,7 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await ask('post', '/api/projects', form).expect(409);
   });
 
-  it('앱이 GitHub에 있으면 사람마다 자기 Mac을 이어서 시킨 일을 하고, 마지막으로 합친 Mac이 읽은 맵만 받아요', async () => {
+  it('앱이 GitHub에 있으면 사람마다 자기 Mac을 이어서 시킨 일을 해요', async () => {
     const Jimin = await joined({ manages: false });
     const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
     const own = `/api${on.at}/runner/mine`;
@@ -390,17 +380,6 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await vi.waitFor(async () =>
       expect(await shop(Jimin)).toMatchObject({ mac: { mine: false }, myMac: { mine: true, online: true } }),
     );
-    const define = async (by: ScriptedMac, title: string): Promise<void> => {
-      const sent = { ...split().definition, title };
-      expect((await by.send('PUT', `${on.at.slice(1)}/definition`, sent)).status).toBe(204);
-    };
-    const title = async (): Promise<string> =>
-      (await read<{ map: { title: string } }>(`${on.at}/api/map`)).map.title;
-    await scanned(on, on.at, split().structure);
-    await define(mac, '프로젝트의 Mac');
-    await define(theirs, '지민의 Mac');
-    expect(await title()).toBe('프로젝트의 Mac');
-
     const app = await projectAt(on, on.at);
     const text = { label: '공유', idea: '보내고 싶어요.', direct: false };
     app.get(FeatureRequestService).open({ ...text, id: 'share', author: me.id, participants: [on.person] });
@@ -409,11 +388,6 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await until(build(), { state: 'merged' });
     expect(theirs.given[0].kind).toBe('workspace.open');
     expect(mac.given).toEqual([]);
-    await scanned(on, on.at, split().structure);
-    await define(theirs, '지민의 Mac');
-    await define(mac, '프로젝트의 Mac');
-    expect(await title()).toBe('지민의 Mac');
-
     await ask('delete', own, undefined, Jimin).expect(204);
     expect((await shop(Jimin)).myMac).toBeUndefined();
   });
@@ -686,22 +660,19 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     const app = (version: string): request.Test => ask('get', '/api/session').set('PDD-Version', version);
     const { body } = await app('0.0.3').expect(426);
     expect(body).toEqual({ message: 'Nod 버전이 오래됐어요. 최신 버전으로 업데이트해 주세요.' });
-    expect((await mac.send('POST', 'turns', report, '0.0.3')).status).toBe(426);
+    expect((await mac.send('turns', report, '0.0.3')).status).toBe(426);
     for (const version of ['0.0.4', '1.0']) {
       await app(version).expect(200);
-      expect((await mac.send('POST', 'turns', report, version)).status).toBe(200);
+      expect((await mac.send('turns', report, version)).status).toBe(200);
     }
   });
 
-  it('큰 구조도 이은 Mac이 보낸 것만 읽어요', async () => {
-    const structure = {
-      ...split().structure,
-      tests: Array.from({ length: 100_000 }, (_, at) => `Tests/${at}번째`),
-    };
-    const path = `${on.at.slice(1)}/structure`;
-    expect((await macIn(on, url).send('PUT', path, structure)).status).toBe(204);
-    expect((await new ScriptedMac(url, 'none', []).send('PUT', path, structure)).status).toBe(401);
-    await ask('put', `/api${on.at}`, structure).expect(413);
+  it('큰 글도 이은 Mac이 보낸 것만 읽어요', async () => {
+    const big = 'a'.repeat(2_000_000);
+    const report = { from: 0, told: [big] };
+    expect((await macIn(on, url).send('calls/none', report)).status).toBe(410);
+    expect((await new ScriptedMac(url, 'none', []).send('calls/none', report)).status).toBe(401);
+    await ask('put', `/api${on.at}`, { name: big }).expect(413);
   });
 });
 

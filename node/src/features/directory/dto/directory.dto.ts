@@ -4,6 +4,7 @@ import type {
   DestinationResponse,
   DirectoryOrganizationResponse,
   DirectoryResponse,
+  MapSyncResponse,
   ProjectMacResponse,
   ProjectResponse,
   WorkspaceResponse,
@@ -33,9 +34,27 @@ export class ProjectMacDto implements Pick<ProjectMacResponse, keyof ProjectMacD
   @ApiProperty({ description: '내 Mac인지예요.' }) mine!: boolean;
   @ApiProperty({ description: 'Nod가 켜져 있어서 지금 일할 수 있는지예요.' }) online!: boolean;
   @ApiPropertyOptional({
-    description: '켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요.',
+    description: '켜져 있지만 이 프로젝트의 일을 하지 못하는 까닭이에요.',
   })
   problem?: string;
+}
+
+export class MapWorkflowDto implements Pick<NonNullable<MapSyncResponse['workflow']>, keyof MapWorkflowDto> {
+  @ApiProperty({ description: '저장소에서 이 파일을 둘 자리예요.' }) path!: string;
+  @ApiProperty() text!: string;
+}
+
+export class MapSyncDto implements Pick<MapSyncResponse, keyof MapSyncDto> {
+  @ApiPropertyOptional({
+    description: '마지막으로 받은 때예요. 1970년부터 센 초예요. 연결하지 않았으면 없어요.',
+  })
+  syncedAt?: number;
+  @ApiPropertyOptional({ description: '연결되지 않았으면 그렇다는 것과 어떻게 연결하는지예요.' })
+  problem?: string;
+  @ApiPropertyOptional({
+    description: '연결하려고 저장소에 넣을 파일이에요. 앱이 GitHub에 없으면 넣을 곳이 없어서 없어요.',
+  })
+  workflow?: MapWorkflowDto;
 }
 
 export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, keyof ProjectDto> {
@@ -64,6 +83,7 @@ export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, 
       '내가 시킨 일을 하는 Mac이에요. 앱이 GitHub에 있으면 내가 이은 내 Mac이고, 아니면 프로젝트의 Mac이에요.',
   })
   myMac?: ProjectMacDto;
+  @ApiProperty({ description: '앱 저장소의 CI가 기능 맵을 보내는지예요.' }) mapSync!: MapSyncDto;
 }
 
 export class ArchivedProjectDto
@@ -124,9 +144,11 @@ type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true :
 export const COVERED: [
   Covers<DestinationDto, DestinationResponse>,
   Covers<ProjectMacDto, ProjectMacResponse>,
+  Covers<MapWorkflowDto, NonNullable<MapSyncResponse['workflow']>>,
+  Covers<MapSyncDto, MapSyncResponse>,
   Covers<ProjectDto, ProjectResponse>,
   Covers<ArchivedProjectDto, ArchivedProjectResponse>,
   Covers<WorkspaceDto, WorkspaceResponse>,
   Covers<DirectoryOrganizationDto, DirectoryOrganizationResponse>,
   Covers<DirectoryDto, DirectoryResponse>,
-] = [true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true];

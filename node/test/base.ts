@@ -178,7 +178,7 @@ export const settingsIn = (data: string): Settings =>
   new Settings(
     data,
     'http://127.0.0.1',
-    { id: '', secret: '', web: '', api: '' },
+    { id: '', secret: '', web: '', api: '', actions: 'http://nowhere.invalid' },
     { url: 'http://127.0.0.1', operators: [] },
   );
 

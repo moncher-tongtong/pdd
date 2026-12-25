@@ -1046,7 +1046,6 @@ describe('시킨 사람의 Mac', () => {
     await vi.waitFor(() => expect(state('d')).toBe('merged'));
     expect(askers).toEqual(['minji', MANAGER]);
     expect(turns).toHaveLength(1);
-    expect(builds.lander()).toBe(MANAGER);
   });
 
   it('만든 사람의 Mac이 켜져 있으면 다른 사람이 돌려보내도 거기서 이어서 고쳐요', async () => {
@@ -1088,7 +1087,7 @@ describe('시킨 사람의 Mac', () => {
     macs = {};
     builds.merge('d', { head: 'd' });
     await vi.waitFor(() => expect(state('d')).toBe('merged'));
-    expect(builds.lander()).toBe('minji');
+    expect(new SqliteRequestBuildRepository(database).latest('d')!.person).toBe('minji');
   });
 
   it('모두 프로젝트의 Mac에서 하면 마지막에 시킨 사람의 일로 하고, 다시 확정하면 올린 사람의 일로 해요', async () => {

@@ -1,8 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { text } from 'node:stream/consumers';
 import { crc32 } from 'node:zlib';
+import { SignJWT } from 'jose';
 import { challengeOf } from '../features/sign-in/sign-in.service.js';
 
 interface FakeUser {
@@ -15,7 +16,24 @@ interface FakeUser {
 /** 이 이름으로 처음 로그인한 사람의 GitHub id예요. 다시 띄워도 같은 사람이게 이름에서 만들어요. */
 export const fakeId = (login: string): number => crc32(login);
 
+/** Actions의 토큰에 서명하는 키예요. */
+const KEYS = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const KEY_ID = 'fake';
+
 const PEOPLE = { minji: '민지', harin: '하린', jimin: '지민' };
+
+/** `audience`에 보내라고 `repository`의 CI에 내주는 토큰이에요. */
+export const actionsToken = (
+  issuer: string,
+  audience: string,
+  { repository, ref = 'refs/heads/main' }: { repository: string; ref?: string },
+): Promise<string> =>
+  new SignJWT({ repository, ref })
+    .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setExpirationTime('5m')
+    .sign(KEYS.privateKey);
 
 /**
  * 개발할 때와 테스트에서 GitHub 대신 답해요.
@@ -47,6 +65,16 @@ export class FakeGitHub {
       case 'POST /login/oauth/access_token':
         // 진짜처럼 받지 않을 때도 200으로 답해요.
         json(200, this.exchanged(new URLSearchParams(await text(request))));
+        return;
+      case 'GET /.well-known/jwks':
+        json(200, { keys: [{ ...KEYS.publicKey.export({ format: 'jwk' }), kid: KEY_ID, alg: 'RS256' }] });
+        return;
+      case 'GET /actions/token':
+        json(200, {
+          value: await actionsToken(`http://${request.headers.host}`, asked.get('audience')!, {
+            repository: asked.get('repository')!,
+          }),
+        });
         return;
       case 'GET /user': {
         const user = this.tokens.get(request.headers.authorization?.replace('Bearer ', '') ?? '');

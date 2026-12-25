@@ -14,8 +14,18 @@ export interface ProjectMacResponse {
   mine: boolean;
   /** Nod가 켜져 있어서 지금 일할 수 있는지예요. */
   online: boolean;
-  /** 켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요. */
+  /** 켜져 있지만 이 프로젝트의 일을 하지 못하는 까닭이에요. */
   problem?: string;
+}
+
+/** 앱 저장소의 CI가 기능 맵을 보내는지예요. */
+export interface MapSyncResponse {
+  /** 마지막으로 받은 때예요. 1970년부터 센 초예요. 연결하지 않았으면 없어요. */
+  syncedAt?: number;
+  /** 연결되지 않았으면 그렇다는 것과 어떻게 연결하는지예요. */
+  problem?: string;
+  /** 연결하려고 저장소에 넣을 파일이에요. 앱이 GitHub에 없으면 넣을 곳이 없어서 없어요. */
+  workflow?: { path: string; text: string };
 }
 
 export interface ProjectResponse {
@@ -39,6 +49,7 @@ export interface ProjectResponse {
   individual: boolean;
   /** 내가 시킨 일을 하는 Mac이에요. 앱이 GitHub에 있으면 내가 이은 내 Mac이고, 아니면 프로젝트의 Mac이에요. */
   myMac?: ProjectMacResponse;
+  mapSync: MapSyncResponse;
 }
 
 export type ArchivedProjectResponse = Pick<Project, 'id' | 'name'>;

@@ -245,11 +245,6 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return ids.filter((id) => this.now(id).state === 'merged');
   }
 
-  /** 마지막으로 합친 일을 시킨 사람이에요. */
-  lander(): string | undefined {
-    return this.requestBuildRepository.lander();
-  }
-
   onModuleDestroy(): void {
     this.watching.unsubscribe();
     for (const { abort } of this.running.values()) abort.abort();

@@ -25,15 +25,10 @@ export class ServerLink {
     private readonly token: string,
   ) {}
 
-  async send(
-    method: 'POST' | 'PUT',
-    path: string,
-    body: string | Buffer,
-    signal: AbortSignal,
-  ): Promise<Answered> {
+  async send(path: string, body: string, signal: AbortSignal): Promise<Answered> {
     const limit = AbortSignal.timeout(PATIENCE_MS + Math.ceil(Buffer.byteLength(body) / BYTES_PER_MS));
     const response = await fetch(new URL(path, this.url), {
-      method,
+      method: 'POST',
       headers: {
         authorization: `Bearer ${this.token}`,
         'content-type': 'application/json',

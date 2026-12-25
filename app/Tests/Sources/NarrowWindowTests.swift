@@ -424,10 +424,12 @@ struct NarrowWindowTests {
     for await isStopped in Observations({ runner.problem != nil }) where isStopped {
       break
     }
+    let unsynced = Components.Schemas.ProjectDto.fixture(mapSync: .unlinked)
     let screens: [(name: String, view: any View)] = [
       ("새 프로젝트로 연결하기", LinkSheet(app: Self.app, target: .new(workspace)) { _ in }),
       ("다른 Mac에서 옮겨 연결하기", LinkSheet(app: Self.app, target: .existing(away)) { _ in }),
       ("Mac이 꺼졌다고 알리기", MacNotice(project: away, window: window)),
+      ("CI를 연결하지 않았다고 알리기", MapSyncNotice(project: unsynced, window: window)),
       ("이 Mac의 설정", settings(.mac)),
     ]
     for (name, view) in screens {

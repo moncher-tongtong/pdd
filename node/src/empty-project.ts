@@ -21,7 +21,7 @@ export async function askEmpty<Answer>(
   const settings = new Settings(
     folder,
     NOWHERE,
-    { id: '', secret: '', web: NOWHERE, api: NOWHERE },
+    { id: '', secret: '', web: NOWHERE, api: NOWHERE, actions: NOWHERE },
     { url: NOWHERE, operators: [] },
   );
   const server = await NestFactory.create(serverAt(settings), { logger: false });

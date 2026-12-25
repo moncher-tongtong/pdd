@@ -6,7 +6,6 @@ import {
   HttpCode,
   Param,
   Post,
-  Put,
 } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
@@ -39,18 +38,6 @@ export class RunnerTurnController {
   @HttpCode(204)
   postCall(@Caller() runner: Runner, @Param('id') id: string, @Body() body: unknown): void {
     this.runnerService.report(runner, id, checked<CallReport>(body, isCallReport));
-  }
-
-  @Put('projects/:id/definition')
-  @HttpCode(204)
-  putDefinition(@Caller() runner: Runner, @Param('id') id: string, @Body() body: unknown): Promise<void> {
-    return this.runnerService.receiveDefinition(runner, id, body);
-  }
-
-  @Put('projects/:id/structure')
-  @HttpCode(204)
-  putStructure(@Caller() runner: Runner, @Param('id') id: string, @Body() body: unknown): Promise<void> {
-    return this.runnerService.receiveStructure(runner, id, body);
   }
 }
 

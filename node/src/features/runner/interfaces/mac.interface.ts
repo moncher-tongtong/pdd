@@ -5,7 +5,7 @@ import type { Runner } from '../entities/runner.entity.js';
 export interface LinkedMac extends Runner {
   /** 지금 일을 받을 수 있게 켜져 있는지예요. */
   online: boolean;
-  /** 켜져 있지만 이 프로젝트의 일을 하거나 맵을 보내지 못하는 까닭이에요. */
+  /** 켜져 있지만 이 프로젝트의 일을 하지 못하는 까닭이에요. */
   problem?: string;
 }
 

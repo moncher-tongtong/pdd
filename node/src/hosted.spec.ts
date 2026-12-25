@@ -29,6 +29,7 @@ describe('올려서 띄우는 서버', () => {
           secret: 'dummy-secret',
           web: 'https://github.com',
           api: 'https://api.github.com',
+          actions: 'https://token.actions.githubusercontent.com',
         },
         admin: { url: 'https://pdd.example:8443', operators: [1234567, 22] },
       },

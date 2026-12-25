@@ -210,13 +210,6 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       }));
   }
 
-  lander(): string | undefined {
-    const [row] = this.database.all(
-      'SELECT person FROM build WHERE merged_at IS NOT NULL ORDER BY merged_at DESC, id DESC LIMIT 1',
-    );
-    return (row?.person as string | null | undefined) ?? undefined;
-  }
-
   hosting(): Build['hosting'] {
     const [row] = this.database.all(
       `SELECT hosting FROM build WHERE merged_at IS NOT NULL AND hosting IS NOT NULL

@@ -81,9 +81,9 @@ export class ScriptedMac {
     private readonly script: Script = {},
   ) {}
 
-  send(method: 'POST' | 'PUT', path: string, body: unknown, version = '0.0.4'): Promise<Response> {
+  send(path: string, body: unknown, version = '0.0.4'): Promise<Response> {
     return fetch(`${this.url}/runner/${path}`, {
-      method,
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${this.token}`,
         'Content-Type': 'application/json',
@@ -96,7 +96,7 @@ export class ScriptedMac {
 
   /** 할 일이 있는지 한 번 묻고, 지우라는 사본은 지워요. 알릴 것이 없으면 서버가 답을 붙잡고 있어요. */
   async turn(): Promise<Turn> {
-    const response = await this.send('POST', 'turns', { projects: this.projects, holding: this.holding });
+    const response = await this.send('turns', { projects: this.projects, holding: this.holding });
     if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
     const turn = (await response.json()) as Turn;
     for (const call of turn.start)
@@ -116,7 +116,7 @@ export class ScriptedMac {
 
   /** 맡은 일을 알리고 서버가 답한 상태 코드를 돌려줘요. */
   async report(id: string, report: Partial<CallReport>): Promise<number> {
-    const { status } = await this.send('POST', `calls/${id}`, { from: 0, told: [], ...report });
+    const { status } = await this.send(`calls/${id}`, { from: 0, told: [], ...report });
     if (report.end) this.holding = this.holding.filter((held) => held !== id);
     return status;
   }

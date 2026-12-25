@@ -156,6 +156,7 @@ describe('내가 들어간 곳', () => {
       destinations: [],
       muted: false,
       individual: false,
+      mapSync: { problem: expect.stringContaining('GitHub에 올리면') },
     };
     expect(directory.find(MANAGER)).toEqual({
       organizations: [

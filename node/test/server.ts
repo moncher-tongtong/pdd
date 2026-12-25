@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
-import { FakeGitHub, fakeId } from '../src/dev/fake-github.js';
+import { actionsToken, FakeGitHub, fakeId } from '../src/dev/fake-github.js';
 import { admitted, seeded } from './seed.js';
 import type { Seed } from './seed.js';
 import { CodeStructureService } from '../src/features/code-structure/code-structure.service.js';
@@ -67,7 +67,7 @@ export async function served({ url = 'http://127.0.0.1' }: { url?: string } = {}
   const settings = new Settings(
     join(root, 'home'),
     url,
-    { id: 'pdd', secret: 'secret', web, api: web },
+    { id: 'pdd', secret: 'secret', web, api: web, actions: web },
     { url: 'http://127.0.0.1', operators: [fakeId('operator')] },
   );
   const app = await prepared(settings);
@@ -154,6 +154,33 @@ export async function raised(
 /** `at`의 프로젝트가 이은 Mac에서 코드의 구조를 받은 것으로 해요. */
 export async function scanned(on: Served, at: string, structure: CodeStructure): Promise<void> {
   expect((await projectAt(on, at)).get(CodeStructureService).receive(structure)).toEqual([]);
+}
+
+/** 첫 프로젝트의 Mac이 알린 앱의 저장소예요. */
+export const REPOSITORY = 'team/shop';
+
+/** `at`의 프로젝트에 앱의 저장소가 GitHub에 있다고 알려요. */
+export function hosted(on: Served, at = on.at, repository = REPOSITORY): void {
+  const runner = { person: on.person, id: on.macOf(on.person), name: 'Mac' };
+  on.app.get(DirectoryService).settleRepository(at.slice('/projects/'.length), runner, repository);
+}
+
+/** 앱 저장소의 CI가 `at`의 프로젝트에 맵을 보내요. `by`는 토큰에 적힌 것이에요. */
+export async function sentByCi(
+  on: Served,
+  map: object,
+  {
+    at = on.at,
+    issuer = on.settings.github.actions,
+    audience = on.settings.url,
+    ...by
+  }: { at?: string; issuer?: string; audience?: string; repository?: string; ref?: string } = {},
+): Promise<request.Response> {
+  const token = await actionsToken(issuer, audience, { repository: REPOSITORY, ...by });
+  return request(on.server)
+    .put(`/ci${at}/map`)
+    .set({ Authorization: `Bearer ${token}` })
+    .send(map);
 }
 
 /** `served`의 서버를 빈 포트에서 띄우고 그 주소를 돌려줘요. */

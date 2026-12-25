@@ -240,6 +240,7 @@ export const SHARED_MIGRATIONS = [
     PRIMARY KEY (project_id, person, job)
   ) STRICT;
 `,
+  'ALTER TABLE project ADD COLUMN map_synced_at REAL;',
 ];
 
 /** 이 서버를 쓰는 사람과, 조직부터 프로젝트까지 누가 어디에 들어가는지를 두는 파일이에요. */

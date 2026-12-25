@@ -31,11 +31,10 @@ const REQUEST = '0123abcd';
 const SESSION = '01234567-89ab-cdef-0123-456789abcdef';
 const PATIENCE = { timeout: 10_000 };
 
-/** 부른 것을 적어 두고, 검사는 `go` 파일이 생겨야 마쳐요. 스캐너는 `codemap`이 하라는 대로 해요. */
+/** 부른 것을 적어 두고, 검사는 `go` 파일이 생겨야 마쳐요. */
 const mise = (env: object): string => `#!/bin/sh
 echo "mise $1" >> "$HOME/calls"
 case "$*" in
-  *codemap*) for to; do :; done; export to; exec "$HOME/bin/codemap" ;;
   'env --json') echo '${JSON.stringify(env)}' ;;
   'run check') while [ ! -f "$HOME/go" ]; do sleep 0.05; done; mkdir -p shots; printf PNG > shots/on-top.png ;;
   'run --quiet structure') echo '{"nodes":[],"links":[],"tests":[]}' ;;
@@ -62,7 +61,6 @@ const RESULT = { type: 'result', is_error: false, session_id: SESSION };
 /** 러너가 부르는 서버예요. 진짜처럼, 하고 있다고 할 때까지 같은 일을 다시 시켜요. */
 class FakeServer {
   readonly turns: (TurnReport & { token?: string; version?: string })[] = [];
-  readonly scans: { path?: string; token?: string; body: string }[] = [];
   /** 일마다 받은 진행이에요. 두 번 온 것은 한 번만 적어요. */
   readonly told: Record<string, unknown[]> = {};
   readonly ends: Record<string, CallReport['end']> = {};
@@ -123,8 +121,7 @@ class FakeServer {
       response.end(JSON.stringify(await this.turn(report)));
       return;
     }
-    if (request.method === 'PUT') this.scans.push({ path: url, token, body });
-    else this.receive(url.replace('/runner/calls/', ''), JSON.parse(body) as CallReport);
+    this.receive(url.replace('/runner/calls/', ''), JSON.parse(body) as CallReport);
     if (this.line === 'deaf') return void request.socket.destroy();
     response.writeHead(204).end();
   }
@@ -177,7 +174,6 @@ describe('러너', () => {
     mkdirSync(join(home, 'bin'));
     install('mise', mise({ SHOTS: 'shots' }));
     install('git', GIT);
-    install('codemap', WAITING);
     app = join(home, 'Shop');
     mkdirSync(app);
     git('init', '--quiet', '-b', 'main');
@@ -415,11 +411,10 @@ describe('러너', () => {
       const { problem } = (await server.end(id)) as { problem: string };
       expect(problem).toMatch(/^연결한 Mac의 Nod가 오래돼서|^서버가 요청한 작업의 형식이 맞지 않아서/);
     }
-    await pidOf('codemap');
-    // 스캐너를 띄우고 앱의 저장소를 알아본 것 말고는 아무 명령도 부르지 않았어요.
+    // 앱의 저장소를 알아본 것 말고는 아무 명령도 부르지 않았어요.
     const calls = readFileSync(join(home, 'calls'), 'utf8').trim().split('\n');
-    expect(new Set(calls)).toEqual(new Set(['mise exec', 'git config']));
-    expect(readdirSync(home).toSorted()).toEqual(['Shop', 'bin', 'calls', 'codemap-pid']);
+    expect(new Set(calls)).toEqual(new Set(['git config']));
+    expect(readdirSync(home).toSorted()).toEqual(['Shop', 'bin', 'calls']);
   });
 
   it('내 목록에 없는 프로젝트의 일은 하지 않아요', async () => {
@@ -589,53 +584,9 @@ describe('러너', () => {
     expect(await server.end(id)).toEqual({ problem: '작업 결과가 너무 커서 서버로 보내지 못했어요.' });
   });
 
-  it('스캐너가 보낸 것을 열쇠와 함께 서버에 넘기고, 주소에 열쇠가 없으면 받지 않아요', async () => {
-    const put = (part: string, body: string): string =>
-      `curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d '${body}' "$to/api/${part}"`;
-    install(
-      'codemap',
-      `#!/bin/sh\necho "$to" > "$HOME/to"\n${put('definition', '{"title":"맵"}')} && ${put('structure', '{"nodes":[]}')}\n${WAITING}`,
-    );
-    order();
-    await vi.waitFor(() => expect(server.scans).toHaveLength(2), PATIENCE);
-    expect(server.scans).toEqual([
-      { path: `/runner/projects/${PROJECT}/definition`, token: 'Bearer first', body: '{"title":"맵"}' },
-      { path: `/runner/projects/${PROJECT}/structure`, token: 'Bearer first', body: '{"nodes":[]}' },
-    ]);
-    const { origin } = new URL(readFileSync(join(home, 'to'), 'utf8').trim());
-    const guessed = await fetch(`${origin}/guess/${PROJECT}/api/structure`, { method: 'PUT', body: '{}' });
-    expect(guessed.status).toBe(404);
-    expect(server.scans).toHaveLength(2);
-  });
-
-  it('서버가 맵을 받지 않는 동안 그 까닭을 프로젝트의 까닭으로 알려요', async () => {
-    const put = `curl -s -o /dev/null -X PUT -d '{}' "$to/api/structure"`;
-    install('codemap', `#!/bin/sh\necho "$to" > "$HOME/to"\n${put}\n${WAITING}`);
-    server.refusal = (path) =>
-      path.startsWith('/runner/projects/') ? { status: 413, message: '앱이 너무 커요.' } : undefined;
-    order();
-    const problem = (): string | undefined => server.turns.at(-1)?.projects[0].problem;
-    await vi.waitFor(
-      () => expect(problem()).toBe('기능 맵을 서버에 보내지 못했어요. 앱이 너무 커요.'),
-      PATIENCE,
-    );
-    server.refusal = undefined;
-    const to = readFileSync(join(home, 'to'), 'utf8').trim();
-    await fetch(`${to}/api/structure`, { method: 'PUT', body: '{}' });
-    await vi.waitFor(() => expect(problem()).toBeUndefined(), PATIENCE);
-  });
-
-  it('스캐너가 멈추거나 폴더가 없어지면 그 프로젝트의 까닭으로 알리고, 폴더가 없는 동안은 일하지 않아요', async () => {
-    install('codemap', '#!/bin/sh\necho "코드를 읽지 못했어요" >&2\nexit 1\n');
+  it('폴더가 없어지면 그 프로젝트의 까닭으로 알리고, 그동안은 일하지 않아요', async () => {
     order();
     const problem = (): string | undefined => server.turns.at(-1)?.projects[0]?.problem;
-    await vi.waitFor(
-      () =>
-        expect(problem()).toBe(
-          '앱 코드 분석이 멈춰서 기능 맵을 업데이트하지 못하고 있어요. 코드를 읽지 못했어요',
-        ),
-      PATIENCE,
-    );
     renameSync(app, `${app}-옮김`);
     const missing = '폴더가 없어졌어요. 옮겼으면 프로젝트의 설정에서 폴더를 다시 골라 주세요.';
     expect(await server.end(server.give('workspace.check', { request: REQUEST }))).toEqual({
@@ -648,11 +599,11 @@ describe('러너', () => {
     install('claude', WAITING);
     order();
     server.give('chat.reply', chat());
-    const running = [await pidOf('claude'), await pidOf('codemap')];
+    const running = await pidOf('claude');
     server.refusal = () => ({ status: 401, message: '로그인해야 해요.' });
     server.hangUp();
     await vi.waitFor(() => expect(news).toContainEqual({ signedOut: true }), PATIENCE);
-    for (const pid of running) await ended(pid);
+    await ended(running);
     expect(news).toEqual([{ working: 1 }, { working: 0 }, { signedOut: true }]);
     const asked = server.turns.length;
     server.refusal = undefined;
@@ -672,9 +623,9 @@ describe('러너', () => {
     install('claude', WAITING);
     order();
     server.give('chat.reply', chat());
-    const running = [await pidOf('claude'), await pidOf('codemap')];
+    const running = await pidOf('claude');
     child.stdin.end();
     expect(await once(child, 'close')).toEqual([0, null]);
-    for (const pid of running) await ended(pid);
+    await ended(running);
   });
 });

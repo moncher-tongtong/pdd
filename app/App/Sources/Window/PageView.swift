@@ -14,6 +14,9 @@ struct PageView: View {
       .id(spot.page == .decisions ? nil : id)
       .safeAreaBar(edge: .top, spacing: 0) {
         MacNotice(project: worked.flatMap(window.workspace.project), window: window)
+        if spot.page == .map || spot.page == .features {
+          MapSyncNotice(project: worked.flatMap(window.workspace.project), window: window)
+        }
       }
   }
 

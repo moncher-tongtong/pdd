@@ -39,6 +39,7 @@ struct SettingsPane: View {
             if let shown {
               ProjectSettings(project: shown, session: session)
               ProjectMacSettings(project: shown)
+              MapSyncSettings(sync: shown.mapSync)
             }
             MuteSettings(mute: project.mute)
             if let shown {

@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { adminAt } from './admin.module.js';
+import { MapSyncMiddleware } from './features/map-sync/map-sync.middleware.js';
 import { refuseOutdated, RunnerMiddleware } from './features/runner/runner.middleware.js';
 import { SharedDatabase } from './infrastructure/sqlite/shared-database.js';
 import { ProjectApps } from './project-apps.js';
@@ -84,12 +85,15 @@ function protect(app: NestExpressApplication, url: string): void {
   app.use(refuseOutdated);
   const runners = app.get(RunnerMiddleware);
   app.use('/runner', runners.use.bind(runners));
-  // 기능이 많은 앱은 정의와 구조가 몇 MB예요. 열쇠를 확인한 Mac이 보낸 것만 크게 받아요.
+  const ci = app.get(MapSyncMiddleware);
+  app.use('/ci/projects/:id/map', ci.use.bind(ci));
+  // 기능이 많은 앱은 정의와 구조가 몇 MB예요. 누구인지 확인한 Mac과 CI가 보낸 것만 크게 받아요.
   app.useBodyParser('json', {
     limit: '20mb',
     type: (message) => {
       const request = message as Request;
-      return request.res!.locals.runner !== undefined && Boolean(request.is('json'));
+      const { runner, isFromCi } = request.res!.locals;
+      return (runner !== undefined || isFromCi === true) && Boolean(request.is('json'));
     },
   });
   app.useBodyParser('json', { limit: '1mb' });

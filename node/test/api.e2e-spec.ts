@@ -1,9 +1,13 @@
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { Test } from '@nestjs/testing';
 import type { TestingModuleBuilder } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { appAt } from '../src/app.module.js';
-import { admitted } from './seed.js';
 import { AccountService, acting } from '../src/features/account/account.service.js';
 import { DirectoryService } from '../src/features/directory/directory.service.js';
 import { ProductMapService } from '../src/features/product-map/product-map.service.js';
@@ -17,18 +21,17 @@ import { Mac } from '../src/features/runner/interfaces/mac.interface.js';
 import { SharedDatabase } from '../src/infrastructure/sqlite/shared-database.js';
 import { prepared } from '../src/prepared.js';
 import { macIn } from './mac.js';
-import { listening, projectAt, served, signedIn } from './server.js';
+import { hosted, listening, projectAt, REPOSITORY, sentByCi, served, signedIn } from './server.js';
+import type { MapSyncResponse } from '../src/features/directory/interfaces/directory-response.interface.js';
 import type { Served } from './server.js';
 
 describe('서버', () => {
   let on: Served;
   let Cookie: string;
-  /** 프로젝트에 이은 Mac의 열쇠예요. */
-  let token: string;
   beforeEach(async () => {
     on = await served();
     Cookie = await signedIn(on, 'minji');
-    token = admitted(on.app, on.person, on.macOf(on.person), 'Mac');
+    hosted(on);
   });
   afterEach(() => on.close());
 
@@ -37,12 +40,14 @@ describe('서버', () => {
       [method](on.at + path)
       .set({ Cookie });
 
-  /** 이은 Mac이 앱 저장소에서 읽은 것을 보내요. */
-  const send = (part: 'definition' | 'structure', value?: object): request.Test =>
-    request(on.server)
-      .put(`/runner${on.at}/${part}`)
-      .set({ Authorization: `Bearer ${token}` })
-      .send(value);
+  /** 앱 저장소의 CI가 읽은 것을 보내요. */
+  const send = async (map: object, by?: Parameters<typeof sentByCi>[2]): Promise<number> =>
+    (await sentByCi(on, map, by)).status;
+
+  const mapSync = async (): Promise<MapSyncResponse> => {
+    const { body } = await request(on.server).get('/api/directory').set({ Cookie }).expect(200);
+    return body.organizations[0].workspaces[0].projects[0].mapSync;
+  };
 
   it('받은 것이 없으면 무엇을 기다리는지 알려요', async () => {
     const { body } = await ask('get', '/api/map').expect(200);
@@ -51,9 +56,7 @@ describe('서버', () => {
   });
 
   it('정의와 구조를 받으면 맵을 내놓아요', async () => {
-    const { definition, structure } = split();
-    await send('definition', definition).expect(204);
-    await send('structure', structure).expect(204);
+    expect(await send(split())).toBe(204);
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map.features.map((feature: { id: string }) => feature.id)).toEqual(['shoot', 'style']);
     expect(body.problems).toEqual([
@@ -62,8 +65,7 @@ describe('서버', () => {
   });
 
   it('서버를 다시 띄워도 맵이 바로 나와요', async () => {
-    await send('definition', split().definition).expect(204);
-    await send('structure', split().structure).expect(204);
+    expect(await send(split())).toBe(204);
     const { body: before } = await ask('get', '/api/map').expect(200);
     const again = await prepared(on.settings);
     const read = request(again.getHttpServer()).get(`${on.at}/api/map`).set({ Cookie });
@@ -74,26 +76,77 @@ describe('서버', () => {
   });
 
   it('깨진 정의는 받아 두고 문제로 보여 줘요', async () => {
-    await send('definition', { title: '맵' }).expect(204);
-    await send('structure', split().structure).expect(204);
+    expect(await send({ ...split(), definition: { title: '맵' } })).toBe(204);
     const { body } = await ask('get', '/api/map').expect(200);
     expect(body.map).toBeUndefined();
     expect(body.problems).toContain('$.lines: 꼭 적어야 해요');
-    await send('definition').expect(204);
+    expect(await send({ structure: split().structure })).toBe(204);
     expect((await ask('get', '/api/map').expect(200)).body).toEqual({ problems: ['$: 객체여야 해요'] });
   });
 
   it('약속한 모양이 아닌 구조는 받지 않아요', async () => {
-    const { body } = await send('structure', { nodes: [] }).expect(400);
+    const { status, body } = await sentByCi(on, { ...split(), structure: { nodes: [] } });
+    expect(status).toBe(400);
     expect(body.message).toContain('$.links: 꼭 적어야 해요');
+    expect((await mapSync()).problem).toBeDefined();
   });
 
   it('새로 받을 때마다 열린 화면에 알려요', async () => {
     let told = 0;
     (await projectAt(on, on.at)).get(ProductMapService).changes.subscribe(() => (told += 1));
-    await send('definition', split().definition).expect(204);
-    await send('structure', split().structure).expect(204);
+    expect(await send(split())).toBe(204);
     expect(told).toBe(2);
+  });
+
+  it('프로젝트에 연결한 저장소의 main에서 이 서버로 보낸 것만 받아요', async () => {
+    const cafe = on.register('Cafe');
+    expect(await send(split(), { at: cafe })).toBe(403);
+    hosted(on, cafe, 'team/cafe');
+    expect(await send(split(), { at: cafe })).toBe(403);
+    expect(await send(split(), { at: '/projects/none' })).toBe(403);
+    expect(await send(split(), { ref: 'refs/heads/draft' })).toBe(403);
+    expect(await send(split(), { audience: 'https://other.example' })).toBe(401);
+    expect(await send(split(), { issuer: 'https://other.example' })).toBe(401);
+    await request(on.server).put(`/ci${on.at}/map`).set({ Cookie }).send(split()).expect(401);
+    expect((await ask('get', '/api/map').expect(200)).body.map).toBeUndefined();
+    expect(await send(split(), { repository: 'Team/Shop' })).toBe(204);
+  });
+
+  it('큰 맵도 CI가 보낸 것이면 읽어요', async () => {
+    const tests = Array.from({ length: 100_000 }, (_, at) => `Tests/${at}번째`);
+    const { definition, structure } = split();
+    expect(await send({ definition, structure: { ...structure, tests } })).toBe(204);
+  });
+
+  it('CI가 맵을 보내기 전에는 연결되지 않았다고 알리고, 저장소가 바뀌면 다시 연결하게 해요', async () => {
+    const { workflow, ...before } = await mapSync();
+    expect(before).toEqual({ problem: expect.stringContaining('연결되어 있지 않아요') });
+    expect(workflow!.text).toContain(`"${on.settings.url}/ci${on.at}/map"`);
+    expect(await send(split())).toBe(204);
+    const after = await mapSync();
+    expect(after.syncedAt).toBeCloseTo(Date.now() / 1000, -2);
+    expect(after.problem).toBeUndefined();
+    hosted(on, on.at, 'team/moved');
+    expect((await mapSync()).problem).toBe(before.problem);
+  });
+
+  it('설정에서 복사한 워크플로로 앱 폴더의 맵을 보내요', async () => {
+    const { text } = (await mapSync()).workflow!;
+    const script = text.split('run: |\n')[1].replaceAll(`${on.settings.url}/ci`, `${await listening(on)}/ci`);
+    const app = mkdtempSync(join(tmpdir(), 'pdd-ci-'));
+    on.closing.push(() => rmSync(app, { recursive: true }));
+    mkdirSync(join(app, 'product'));
+    writeFileSync(join(app, 'product/map.json'), JSON.stringify(split().definition));
+    writeFileSync(join(app, 'read.json'), JSON.stringify(split().structure));
+    writeFileSync(join(app, 'mise'), '#!/bin/sh\ncat read.json\n', { mode: 0o755 });
+    const env = {
+      PATH: `${app}:${process.env.PATH}`,
+      RUNNER_TEMP: app,
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'token',
+      ACTIONS_ID_TOKEN_REQUEST_URL: `${on.settings.github.actions}/actions/token?repository=${REPOSITORY}`,
+    };
+    await promisify(execFile)('bash', ['-c', script], { cwd: app, env });
+    expect((await ask('get', '/api/map').expect(200)).body.map).toBeDefined();
   });
 
   it('원격을 잇지 않았거나 Mac이 꺼져 있으면 플래그 상태를 모른다고 내놓아요', async () => {
@@ -101,7 +154,7 @@ describe('서버', () => {
       ...FOUND,
       flags: [{ name: 'hello', key: 'hello', uses: [{ file: 'A.swift', line: 1 }] }],
     };
-    await send('structure', structure).expect(204);
+    expect(await send({ ...split(), structure })).toBe(204);
     const { body: off } = await ask('get', '/api/flags').expect(200);
     expect(off.notes).toEqual([expect.stringContaining('연결한 Mac의 Nod가 꺼져 있거나 로그아웃돼 있어요.')]);
     const mac = macIn(on, await listening(on), {

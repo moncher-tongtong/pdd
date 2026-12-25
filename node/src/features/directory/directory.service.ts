@@ -23,11 +23,13 @@ import { TeamRepository } from '../team/interfaces/team-repository.interface.js'
 import { foundedBy, withChiefs } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
 import { entersAs, knows, links, moves, settles, standingOf } from './directory-standing.js';
+import { WORKFLOW_PATH, workflowFor } from './directory-workflow.js';
 import type { KnownProject, Organization, Project, Workspace } from './entities/directory.entity.js';
 import { DirectoryRepository } from './interfaces/directory-repository.interface.js';
 import type {
   DirectoryOrganizationResponse,
   DirectoryResponse,
+  MapSyncResponse,
   ProjectMacResponse,
   ProjectResponse,
   WorkspaceResponse,
@@ -308,8 +310,18 @@ export class DirectoryService {
     const project = this.directoryRepository.project(id)!;
     if (project.repository === repository) return false;
     if (project.runner?.person !== by.person || project.runner.id !== by.id) return false;
-    this.directoryRepository.keepProject({ ...project, repository });
+    this.directoryRepository.keepProject({ ...project, repository, mapSyncedAt: undefined });
     return true;
+  }
+
+  /** 지금 열 수 있는 프로젝트의 앱이 있는 GitHub 저장소예요. */
+  repositoryOf(id: string): string | undefined {
+    return this.place(id) && this.directoryRepository.project(id)!.repository;
+  }
+
+  mapSynced(id: string): void {
+    const project = this.directoryRepository.project(id)!;
+    this.directoryRepository.keepProject({ ...project, mapSyncedAt: Date.now() / 1000 });
   }
 
   /** 하는 일이 있는지는 보지 않아요. 멈춘 것을 본 바로 그 자리에서 불러요. */
@@ -355,6 +367,22 @@ export class DirectoryService {
       mac: mac && this.shown(mac, person),
       individual: repository !== undefined,
       myMac: myMac && this.shown(myMac, person),
+      mapSync: this.mapSync(known.project),
+    };
+  }
+
+  private mapSync({ id, repository, mapSyncedAt: syncedAt }: Project): MapSyncResponse {
+    if (!repository)
+      return {
+        problem:
+          '기능 맵을 업데이트할 CI가 연결되어 있지 않아요. 앱의 저장소를 GitHub에 올리면 연결할 수 있어요.',
+      };
+    return {
+      syncedAt,
+      problem: syncedAt
+        ? undefined
+        : '기능 맵을 업데이트할 CI가 연결되어 있지 않아요. 프로젝트 설정에 있는 워크플로를 앱의 저장소에 추가하면 연결돼요.',
+      workflow: { path: WORKFLOW_PATH, text: workflowFor(this.settings.url, id) },
     };
   }
 

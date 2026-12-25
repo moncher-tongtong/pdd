@@ -23,6 +23,25 @@ run = [
 description = "서버를 빌드해 127.0.0.1:3000에 실행하고 가짜 GitHub으로 로그인하게 해요. 앱 저장소의 폴더는 맥앱에서 연결해요. 데이터는 .build/dev에 저장해요."
 run = ["npm --prefix node run --silent build", "node node/dist/dev/main.js"]
 
+[tasks.dev-map]
+description = "앱 저장소의 CI 대신 폴더에서 읽은 기능 맵을 개발용 서버로 보내요. 폴더의 origin은 프로젝트에 연결한 GitHub 저장소여야 해요."
+usage = """
+arg "<project>" help="프로젝트의 id예요."
+arg "<folder>" help="앱 저장소의 폴더예요."
+"""
+run = """
+set -euo pipefail
+server=http://127.0.0.1:3000
+cd "$usage_folder"
+repository=$(git remote get-url origin | sed -E 's#^.*github\\.com[:/]##; s#\\.git$##')
+token=$(curl -fsS "http://127.0.0.1:3002/actions/token?audience=$server&repository=$repository" | jq -r .value)
+jq -n --slurpfile definition product/map.json --slurpfile structure <(mise run --quiet structure) \\
+  '{definition: $definition[0], structure: $structure[0]}' |
+  curl -sS --fail-with-body -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \\
+    --data-binary @- "$server/ci/projects/$usage_project/map"
+"""
+shell = "bash -c"
+
 [tasks.admin]
 description = "운영자 화면을 고치면서 보게 http://127.0.0.1:5173 에서 실행해요. `mise run dev`를 먼저 실행해 둬요."
 run = ["npm --prefix admin run --silent api", "npm --prefix admin run dev"]

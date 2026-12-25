@@ -146,14 +146,9 @@ describe('서로 볼 수 없는 조직', () => {
     const id = on.macOf(minji.person);
     const theirs = `/api${minji.at}/runner`;
     const runners = `/api/runners/${id}`;
-    const { body: pass } = await ask(minji, 'put', runners, { name: '민지의 Mac' }).expect(200);
+    await ask(minji, 'put', runners, { name: '민지의 Mac' }).expect(200);
     await ask(harin, 'put', runners, { name: '하린의 Mac' }).expect(200);
     await ask(harin, 'put', theirs, { runner: id }).expect(404);
-    await request(on.server)
-      .put(`/runner${minji.at}/definition`)
-      .set({ Authorization: `Bearer ${pass.token}` })
-      .send({})
-      .expect(204);
     const { body } = await ask(minji, 'get', '/api/directory').expect(200);
     expect(body.organizations[0].workspaces[0].projects).toMatchObject([
       { mac: { id, name: '민지의 Mac', mine: true } },

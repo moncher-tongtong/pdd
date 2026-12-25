@@ -46,6 +46,8 @@ export interface Project {
   unlinkedAt?: number;
   /** 이은 Mac이 알려 준 앱의 GitHub 저장소예요. `소유자/이름`으로 적어요. 있으면 사람마다 자기 Mac에서 AI에게 일을 시켜요. */
   repository?: string;
+  /** 그 저장소의 CI가 마지막으로 맵을 보낸 때예요. 1970년부터 센 초예요. */
+  mapSyncedAt?: number;
   /** 초대한 사람만 있는 줄 알아요. 아니면 워크스페이스의 구성원이 보고 들어와요. */
   private: boolean;
   /** 보관한 때예요. 1970년부터 센 초예요. 보관한 프로젝트는 되살릴 때까지 아무도 볼 수 없어요. */

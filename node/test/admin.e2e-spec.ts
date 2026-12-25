@@ -410,7 +410,6 @@ describe('운영자', () => {
     await vi.waitFor(() => expect([...mac.stopped]).toEqual(expect.arrayContaining([made.id, said.id])));
     mac.holding = [];
     expect(await mac.report(made.id, { end: { problem: '멈췄어요.' } })).toBe(410);
-    expect((await mac.send('PUT', `projects/${project}/definition`, {})).status).toBe(404);
 
     await suspend(`/api/organizations/${organization}`, false);
     await ask(minji, 'get', `${on.at}/api/requests/share/build`).expect(200);

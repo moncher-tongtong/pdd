@@ -4,7 +4,11 @@ import { serve } from './prepared.js';
 import { Settings } from './settings.js';
 
 /** 누구인지는 진짜 GitHub에만 물어요. 환경 변수로도 바꾸지 못해요. */
-const GITHUB = { web: 'https://github.com', api: 'https://api.github.com' };
+const GITHUB = {
+  web: 'https://github.com',
+  api: 'https://api.github.com',
+  actions: 'https://token.actions.githubusercontent.com',
+};
 
 /** 운영자 화면을 빌드한 것이에요. 이미지에서 이 묶음의 폴더 옆에 있어요. */
 const ADMIN_WEB = fileURLToPath(new URL('../admin', import.meta.url));

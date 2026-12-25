@@ -16,7 +16,7 @@ new FakeGitHub().server.listen(GITHUB_PORT, HOST);
 const settings = new Settings(
   DATA,
   `http://${HOST}:${PORT}`,
-  { id: 'dev', secret: 'dev', web: gitHub, api: gitHub },
+  { id: 'dev', secret: 'dev', web: gitHub, api: gitHub, actions: gitHub },
   // 브라우저는 운영자 화면을 띄운 Vite로 열고, Vite가 API를 여기로 넘겨요.
   { url: `http://${HOST}:5173`, operators: [fakeId('operator')] },
 );

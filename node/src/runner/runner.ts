@@ -5,7 +5,6 @@ import { repositoryOf } from '../infrastructure/workspace/github.js';
 import { gone } from './folder.js';
 import { LinkedApp } from './handlers.js';
 import { Progress } from './progress.js';
-import { Relay } from './relay.js';
 import type { Call, CallKind, Handlers, Turn, TurnReport } from './runner.contract.js';
 import { isAccepted, rest, restAfter, sentence, ServerLink, whyFailed } from './server-link.js';
 import type { Answered } from './server-link.js';
@@ -38,13 +37,9 @@ interface Held {
 /** 서버에 할 일이 있는지 묻고, 이 Mac에 이은 폴더에서 해요. */
 export class Runner {
   private link?: ServerLink;
-  private readonly apps = new Map<string, { app: LinkedApp; unlinked: AbortController }>();
+  private readonly apps = new Map<string, LinkedApp>();
   private readonly held = new Map<string, Held>();
   private readonly working = new Set<Promise<void>>();
-  private readonly relay = new Relay(
-    (path, body, signal) => this.send('PUT', path, body, signal),
-    () => this.changed.abort(),
-  );
   private readonly closed = new AbortController();
   /** 서버에 알릴 것이 바뀌었어요. 기다리던 것을 끊고 바로 다시 물어요. */
   private changed = new AbortController();
@@ -58,7 +53,7 @@ export class Runner {
   /** 마지막에 받은 것만 따라요. */
   follow({ server, token, folders }: Order): void {
     this.link = new ServerLink(server, token);
-    for (const [project, { app }] of this.apps) if (folders[project] !== app.folder) this.unlink(project);
+    for (const [project, app] of this.apps) if (folders[project] !== app.folder) this.unlink(project);
     for (const [project, folder] of Object.entries(folders)) {
       if (this.apps.has(project)) continue;
       if (isProject(project)) this.linkApp(project, folder);
@@ -100,16 +95,16 @@ export class Runner {
   private async turn(signal: AbortSignal): Promise<Turn> {
     const report: TurnReport = {
       projects: await Promise.all(
-        [...this.apps].map(async ([id, { app }]) => ({
+        [...this.apps].map(async ([id, app]) => ({
           id,
-          problem: gone(app.folder) ?? this.relay.problem(id),
+          problem: gone(app.folder),
           copies: app.requests(),
           repository: gone(app.folder) ? undefined : await repositoryOf(app.folder, signal),
         })),
       ),
       holding: [...this.held.keys()],
     };
-    const answered = await this.send('POST', '/runner/turns', JSON.stringify(report), signal);
+    const answered = await this.send('/runner/turns', JSON.stringify(report), signal);
     if (!isAccepted(answered)) throw new Error(sentence(answered));
     return JSON.parse(answered.body) as Turn;
   }
@@ -124,7 +119,7 @@ export class Runner {
       isNew = true;
     }
     for (const { project, request, removedAt } of drop) {
-      const app = this.apps.get(project)?.app;
+      const app = this.apps.get(project);
       if (!app?.requests().includes(request)) continue;
       void app.drop(request, removedAt);
       isNew = true;
@@ -155,7 +150,7 @@ export class Runner {
   }
 
   private async work(call: Call, onTold: (told: unknown) => void, signal: AbortSignal): Promise<unknown> {
-    const app = this.apps.get(call.project)?.app;
+    const app = this.apps.get(call.project);
     if (!app) throw new Error('이 Mac에 연결한 프로젝트가 아니에요.');
     const problem = gone(app.folder) ?? refusal(call);
     if (problem) throw new Error(problem);
@@ -170,7 +165,7 @@ export class Runner {
       const report = await progress.next();
       try {
         const path = `/runner/calls/${encodeURIComponent(id)}`;
-        const answered = await this.send('POST', path, JSON.stringify(report), signal);
+        const answered = await this.send(path, JSON.stringify(report), signal);
         // 서버가 모르는 일이에요. 서버가 다시 뜨면서 놓쳤거나 이미 그만둔 것이에요.
         if (answered.status === 410) {
           held.stop.abort();
@@ -193,15 +188,10 @@ export class Runner {
     this.sayWorking();
   }
 
-  private async send(
-    method: 'POST' | 'PUT',
-    path: string,
-    body: string | Buffer,
-    signal: AbortSignal,
-  ): Promise<Answered> {
+  private async send(path: string, body: string, signal: AbortSignal): Promise<Answered> {
     const { link } = this;
     if (!link) throw new Error('로그인이 풀렸어요.');
-    const answered = await link.send(method, path, body, signal);
+    const answered = await link.send(path, body, signal);
     // 새 열쇠를 받은 뒤에 앞의 열쇠로 보낸 것의 답이 올 수도 있어요.
     if (answered.status === 401 && this.link === link) this.signOut();
     if (answered.status === 426 && !this.closed.signal.aborted) {
@@ -227,16 +217,10 @@ export class Runner {
   }
 
   private linkApp(project: string, folder: string): void {
-    const unlinked = new AbortController();
-    this.apps.set(project, {
-      app: new LinkedApp(folder, join(this.copies, project), join(this.keys, project)),
-      unlinked,
-    });
-    void this.relay.watch(project, folder, unlinked.signal);
+    this.apps.set(project, new LinkedApp(folder, join(this.copies, project), join(this.keys, project)));
   }
 
   private unlink(project: string): void {
-    this.apps.get(project)!.unlinked.abort();
     this.apps.delete(project);
     for (const held of this.held.values())
       if (held.project === project)

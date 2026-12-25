@@ -52,8 +52,6 @@ export abstract class RequestBuildRepository {
   abstract merged(requestId: string): boolean;
   /** 먼저 합친 것부터예요. */
   abstract landed(): Landed[];
-  /** 마지막으로 합친 일을 시킨 사람이에요. */
-  abstract lander(): string | undefined;
   /** `main`에 있는 앱의 서버 구성이에요. 구성을 적어 합친 적이 없으면 없어요. */
   abstract hosting(): ServerPlan | undefined;
   /** 마지막으로 시작한 것이에요. 차례를 기다리는 것은 넣지 않아요. */

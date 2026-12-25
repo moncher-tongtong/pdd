@@ -1,23 +1,19 @@
 import { BadRequestException, GoneException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { INestApplicationContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { CallReport, Turn, TurnReport } from '../../runner/runner.contract.js';
 import { isUuid } from '../../utils/check.util.js';
 import { shapeErrors, tidied } from '../../utils/shape.util.js';
 import { acting, hashOf } from '../account/account.service.js';
 import type { Pass } from '../account/entities/account.entity.js';
-import { CodeStructureService } from '../code-structure/code-structure.service.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import type { ProjectResponse } from '../directory/interfaces/directory-response.interface.js';
 import { RunningProjects } from '../directory/interfaces/running-projects.interface.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
-import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
 import { secret } from '../sign-in/sign-in.service.js';
 import { assertIdle, WorkService } from '../work/work.service.js';
 import { RUNNER_SPECS } from './constants/runner.constant.js';
 import type { Runner } from './entities/runner.entity.js';
-import { seatOf } from './interfaces/mac.interface.js';
 import { RunnerRepository } from './interfaces/runner-repository.interface.js';
 import type { RunnerPassResponse } from './interfaces/runner-response.interface.js';
 import { RunnerHub } from './runner.hub.js';
@@ -114,21 +110,6 @@ export class RunnerService {
       throw new GoneException('이 Mac에 요청한 작업이 아니에요.');
   }
 
-  async receiveDefinition(runner: Runner, project: string, definition: unknown): Promise<void> {
-    await this.ask(runner, project, (app) => {
-      if (this.isLatest(runner, project, app)) app.get(ProductDefinitionService).receive(definition);
-    });
-  }
-
-  async receiveStructure(runner: Runner, project: string, structure: unknown): Promise<void> {
-    const errors = await this.ask(runner, project, (app) =>
-      this.isLatest(runner, project, app) ? app.get(CodeStructureService).receive(structure) : [],
-    );
-    // Mac의 화면에 한 줄로 보여서, 스캐너를 고칠 실마리가 될 첫 번째만 알려요.
-    if (errors.length)
-      throw new BadRequestException(`앱 코드를 분석한 결과의 형식이 맞지 않아요. ${errors[0]}`);
-  }
-
   /**
    * 요청을 지웠거나 이미 `main`에 합쳐서 쓸 일이 없는 사본이에요. 서버를 백업으로 되돌리면 그 뒤에 받은 요청의 코드는
    * Mac에만 남아서, 모르는 요청의 사본은 지우게 하지 않아요.
@@ -149,25 +130,6 @@ export class RunnerService {
       this.logger.error(`Mac에 연결한 프로젝트를 열지 못했어요: ${project}`, (error as Error).stack);
       return [];
     }
-  }
-
-  /**
-   * 마지막으로 합친 Mac인지예요. 다른 Mac의 앱 폴더에는 그것이 아직 없어서, 거기서 읽은 것을 받으면 맵이 옛것으로 돌아가요.
-   */
-  private isLatest(runner: Runner, project: string, app: INestApplicationContext): boolean {
-    const lander = app.get(RequestBuildService).lander();
-    const latest = this.runnerHub.linked(project, lander) ?? this.runnerHub.linked(project);
-    return latest !== undefined && seatOf(latest) === seatOf(runner);
-  }
-
-  private ask<Answer>(
-    runner: Runner,
-    project: string,
-    question: (app: INestApplicationContext) => Answer,
-  ): Promise<Answer> {
-    if (!this.runnerRepository.projectsOf(runner).includes(project))
-      throw new NotFoundException('이 Mac에 연결한 프로젝트가 아니에요.');
-    return this.runningProjects.ask(project, question);
   }
 
   /**
