@@ -61,6 +61,25 @@ final class OutsideQA: Scenario {
     try await phone.shows("자물쇠 열림", within: .seconds(10))
   }
 
+  func test_지웠다_깔면_허락한_것은_사라지고_키체인에_넣은_것은_남아요() async throws {
+    try await openPermissions()
+    try await phone.press("알림 받기")
+    try await phone.allow()
+    try await phone.shows("알림 받음")
+    try await phone.press("나머지", in: "허락")
+    try await phone.press("가게")
+    try await phone.press("표 넣어 두기")
+    try await phone.shows("넣어 둔 표 7번")
+    try await phone.reinstall()
+    try await openPermissions()
+    try await phone.press("알림 받기")
+    try await phone.refuse()
+    try await phone.shows("알림 안 받음")
+    try await phone.press("나머지", in: "허락")
+    try await phone.press("가게")
+    try await phone.shows("넣어 둔 표 7번")
+  }
+
   private func openPermissions() async throws {
     try await phone.open()
     try await phone.press("나머지")

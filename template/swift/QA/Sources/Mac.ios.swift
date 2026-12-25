@@ -35,6 +35,11 @@ struct Mac {
     return server
   }
 
+  /// 앱을 지웠다 다시 깔아요.
+  func reinstall() async throws {
+    _ = try await ask("reinstall", Nothing())
+  }
+
   func push(_ payload: Data) async throws {
     _ = try await ask("push", payload)
   }

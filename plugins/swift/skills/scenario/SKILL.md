@@ -31,7 +31,7 @@ final class ChatQA: Scenario {
 
 | 하는 일 | 부르는 것 |
 |---|---|
-| 앱 | `open()`, `quit()`, `leave()`, `comeBack()`, `open("shop://note/3")` |
+| 앱 | `open()`, `quit()`, `leave()`, `comeBack()`, `open("shop://note/3")`, `reinstall()`(지웠다 다시 깔기) |
 | 목록 | `scroll(to: "글자")`, `pullDown()`, `swipe("카드", .left)`, `hold("줄")` |
 | 그림과 지도 | `pinch("지도", by: 2)`, `rotate("사진", by: 45)`, `drag("지도", from: CGPoint(x: 0.5, y: 0.8), to: CGPoint(x: 0.5, y: 0.2))`, `doublePress("사진")`, `slide("소리", to: 0.7)` |
 | 글자로 알 수 없는 변화 | `changes("지도") { try await phone.pinch("지도", by: 2) }` |
@@ -42,9 +42,11 @@ final class ChatQA: Scenario {
 | 연결 | `disconnect()`, `reconnect()` |
 | 오래 걸리는 일 | `shows("다 됐어요", within: .seconds(20))` |
 
+- 지우는 시나리오는 둘을 남기고 하나만 지워요. 하나뿐인 것을 지우면 빈 화면으로 바뀌어서 지운 것이 남는 고장이 가려져요.
+- 위치처럼 화면에 그대로 나오지 않는 값은 위의 `other`처럼 서버에서 읽어 확인해요.
 - 글자가 없는 지도와 그림은 뷰에 `.accessibilityIdentifier("지도")`를 달아 찾아요.
 - 시뮬레이터에는 카메라가 없어요. 어댑터가 허락은 그대로 묻고, `AVCaptureDevice.default(for: .video)`가 없으면 카메라에 보일 만한 이미지를 내놓게 해요. 시뮬레이터에서 Vision의 `DetectBarcodesRequest`는 던지니 이미지의 QR 코드는 `CIDetector`로 읽어요.
-- 결제는 `QA/Sources`에 `.storekit` 파일을 두고 `StoreKitTest`의 `SKTestSession`에 `clearTransactions()`를 부르고 `disableDialogs = true`를 켠 다음 사요. 앱은 켜질 때부터 `Transaction.updates`를 들어요. 가게 화면에서만 들어도 시나리오는 통과해요.
+- 결제는 `QA/Sources`에 `.storekit` 파일을 두고 `StoreKitTest`의 `SKTestSession`에 `clearTransactions()`를 부르고 `disableDialogs = true`를 켠 다음 사요. 사려다 그만두는 것은 `setSimulatedError(.generic(.userCancelled), forAPI: .purchase)`로 일으키고, 다시 사기 전에 `nil`을 넣어 풀어요. `reinstall()`은 이 가게도 지워요. `SKTestSession`을 새로 만들고 `buyProduct(identifier:)`로 산 것을 되살린 다음 앱을 켜요. 앱은 켜질 때부터 `Transaction.updates`를 들어요. 가게 화면에서만 들어도 시나리오는 통과해요.
 - Apple이나 다른 회사의 로그인 창은 시뮬레이터에서 끝까지 갈 수 없어요. 어댑터가 시뮬레이터에서는 창 대신 견본 토큰을 내놓게 하고, 그 토큰을 알아보는 코드는 `Server/test`에만 둬요. 배포하는 서버가 견본 토큰을 알아보면 누구나 남이 될 수 있어요.
 
 `mise run qa --only ChatQA`로 일부만, `mise run qa`로 전부 돌려요. 떨어지면 시나리오의 줄, 그때 보이던 글자, 서버와 주고받은 것, 화면 이미지의 경로를 알려 줘요. 이미지부터 열어 보고 앱이 틀렸는지 시나리오가 틀렸는지 정해요.

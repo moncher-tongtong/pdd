@@ -102,6 +102,12 @@ extension Phone {
     isOpen = false
   }
 
+  /// 앱을 지웠다 다시 깔아요. 저장한 것과 허락한 것, `SKTestSession`이 꾸민 가게는 사라지고 키체인과 서버에 둔 것은 남아요.
+  func reinstall(line: Int = #line) async throws {
+    try await quit(line: line)
+    try await mac.reinstall()
+  }
+
   /// 앱을 켜 둔 채 홈 화면으로 나가요.
   func leave(line: Int = #line) async throws {
     try begin(line)

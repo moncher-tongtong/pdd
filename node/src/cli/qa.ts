@@ -8,9 +8,10 @@ import { QaPhone } from './qa-phone.js';
 import { unsent } from './qa-unsent.js';
 import { usage } from './usage.js';
 
-/** 시험이 Mac에 시키는 일이에요. 앱의 `QA/Sources/Phone.swift`가 불러요. */
+/** 시험이 Mac에 시키는 일이에요. 앱의 `QA/Sources/Mac.swift`가 불러요. */
 interface Asked {
   '/fresh': { simulator: string; bundle: string };
+  '/reinstall': object;
   '/push': { payload: unknown };
   '/face': { isRight: boolean };
   '/network': { isOn: boolean };
@@ -80,10 +81,11 @@ class Session {
   /** 시작한 시나리오마다 `/finish`로 마지막 확인을 거쳤는지예요. */
   readonly checked: boolean[] = [];
   private phone?: QaPhone;
-  /** 앱과 서버를 새로 시작하는 일이에요. */
+  /** 앱을 새로 깔거나 서버를 새로 띄우는 일이에요. */
   private starting: Promise<unknown> = Promise.resolve();
   private readonly answers: { [Path in keyof Asked]: (asked: Asked[Path]) => Promise<unknown> } = {
     '/fresh': (asked) => (this.starting = this.fresh(asked)),
+    '/reinstall': () => (this.starting = this.phone!.reinstall()),
     '/push': async ({ payload }) => this.phone!.push(payload),
     '/face': async ({ isRight }) => this.phone!.showFace(isRight),
     '/network': async ({ isOn }) => this.backend.connect(isOn),

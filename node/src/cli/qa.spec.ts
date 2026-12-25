@@ -169,6 +169,20 @@ describe('pdd qa', () => {
     await end();
   });
 
+  it('앱을 지웠다 다시 깔아도 키체인에 넣은 것은 남아요', async () => {
+    start();
+    await fresh();
+    keychain.exec(`INSERT INTO genp VALUES ('TEAM.${BUNDLE}')`);
+    const before = said().length;
+    expect(await ask('reinstall')).toEqual({});
+    expect(said().slice(before).trim().split('\n')).toEqual([
+      `simctl uninstall ${SIMULATOR} ${BUNDLE}`,
+      `simctl install ${SIMULATOR} ${dirname(plist)}`,
+    ]);
+    expect(keychain.prepare('SELECT agrp FROM genp').all()).toContainEqual({ agrp: `TEAM.${BUNDLE}` });
+    await end();
+  });
+
   it('연결을 끊으면 앱만 서버에 닿지 못하고, 이어서 받던 것도 끊겨요', async () => {
     start();
     const server = await fresh();

@@ -59,10 +59,15 @@ export class QaPhone {
 
   /** 앱을 처음 깐 때로 되돌려요. 저장한 것, 허락한 것, 키체인에 넣은 것이 모두 사라져요. 다른 앱의 것은 그대로예요. */
   async reset(): Promise<void> {
-    await simctl('uninstall', this.simulator, this.bundle);
+    await this.reinstall();
     this.forgetKeychain();
-    await simctl('install', this.simulator, this.app);
     this.since = new Date();
+  }
+
+  /** 사용자가 앱을 지웠다 다시 깐 것처럼 해요. 저장한 것과 허락한 것은 사라지고 키체인에 넣은 것은 남아요. */
+  async reinstall(): Promise<void> {
+    await simctl('uninstall', this.simulator, this.bundle);
+    await simctl('install', this.simulator, this.app);
   }
 
   /** 다 돌린 뒤에 사람이 켜면 원래 부르던 서버를 부르게 해요. */
@@ -93,7 +98,7 @@ export class QaPhone {
     return 'Mac이 남긴 까닭이 없어요.';
   }
 
-  /** 앱을 지워도 키체인은 남아요. `simctl keychain reset`은 다른 앱의 로그인까지 지워서 이 앱의 항목만 지워요. */
+  /** `simctl keychain reset`은 다른 앱의 로그인까지 지워서 이 앱의 항목만 지워요. */
   private forgetKeychain(): void {
     const database = new DatabaseSync(join(this.home, KEYCHAIN), { timeout: 5_000 });
     for (const table of KEYCHAIN_TABLES) {
