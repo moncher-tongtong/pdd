@@ -22,7 +22,8 @@ struct PlacesSheet: View {
         Button("닫기") { window.placeSheet = nil }.keyboardShortcut(.cancelAction)
       }
     }
-    .modifier(ArchiveRefusal(window: window, isCovered: false))
+    // 닫은 시트도 잠깐 남아 있어요. 그때도 알리면 창의 알림과 겹쳐서, 확인을 누를 때 앱이 죽어요.
+    .modifier(ArchiveRefusal(window: window, isCovered: window.placeSheet != .places))
   }
 
   private var projects: some View {

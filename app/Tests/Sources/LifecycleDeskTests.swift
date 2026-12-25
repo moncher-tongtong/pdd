@@ -104,6 +104,7 @@ struct LifecycleDeskTests {
     while main.window.attachedSheet == nil {
       try await main.settle()
     }
+    let places = try #require(main.window.attachedSheet)
     fake.whileAnswering("postArchive") { [window] in
       await MainActor.run { window.placeSheet = nil }
       while await main.window.attachedSheet != nil {
@@ -114,6 +115,7 @@ struct LifecycleDeskTests {
     while main.window.attachedSheet == nil {
       try await main.settle()
     }
+    #expect(places.attachedSheet == nil)
     #expect(window.refusedArchive?.name == "Cafe")
     #expect(window.refusedArchive?.lifecycle.errand.refusal == Self.reason)
     try await main.answer("확인")
