@@ -12,6 +12,13 @@ const featureOf = (file: string): string | undefined => /^src\/features\/([^/]+)
 /** SQL에서 테이블의 이름 바로 앞에 오는 말이에요. `FROM a, b`의 `b`도 찾아요. */
 const BEFORE_TABLE = String.raw`(?:FROM|JOIN|USING)\s+(?:ONLY\s+)?(?:"?\w+"?(?:\s+\w+){0,2}\s*,\s*)*|INTO\s+|UPDATE\s+(?:ONLY\s+)?`;
 
+/** 모양을 손으로 적은 자리예요. 따로 적은 타입, 메서드의 답, 메서드의 인자 순서예요. */
+const WRITTEN_SHAPES = [
+  /^(?:export )?(?:interface|type) \w[^;{]*\{/gm,
+  /^ {2}(?:(?:async )?\w+\(.*)?\): (?:.*[<(&|,]\s*)?\{/gm,
+  /^ {2}(?:async )?\w+\((?:[^(){]*,)?\s*(?:\{[^}]*\}|\w+)\??: (?:[^\n)]*[<(&|] ?)?\{/gm,
+];
+
 /** 상대 경로로 가져온 파일을 `Server`에서 본 경로로 풀어요. */
 const imports = (file: string): string[] =>
   [...read(file).matchAll(/\bfrom '(\.[^']+)'/g)].map(([, path = '']) =>
@@ -61,11 +68,9 @@ describe('LayersServerTests', () => {
     const written = files
       .filter((file) => file.endsWith('.store.ts'))
       .flatMap((file) =>
-        [
-          ...read(file).matchAll(
-            /^(?:(?:export )?(?:interface|type) (\w+)[^;{]*| {2}(\w+)\(.*\): )\{/gm,
-          ),
-        ].map(([, type, method]) => `${file}: ${type ?? method}`),
+        WRITTEN_SHAPES.flatMap((shape) =>
+          [...read(file).matchAll(shape)].map(([found]) => `${file}: ${found}`),
+        ),
       );
     expect(written).toEqual([]);
   });
