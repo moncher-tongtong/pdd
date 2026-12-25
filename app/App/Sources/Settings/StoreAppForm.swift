@@ -24,8 +24,9 @@ struct StoreAppForm: View {
     )
   }
 
+  /// 저장한 것과 같아지면 고친 것으로 치지 않아요. 그래야 다른 사람이 바꾼 것이 가려지지 않아요. 저장하는 동안에는 무엇이 저장될지 몰라서 그대로 둬요.
   private var form: Binding<Form> {
-    Binding { draft ?? saved } set: { draft = $0 }
+    Binding { draft ?? saved } set: { draft = $0 == saved && errand.running == nil ? nil : $0 }
   }
 
   var body: some View {
