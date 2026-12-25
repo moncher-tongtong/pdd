@@ -49,7 +49,8 @@ struct Sight {
       type = node.elementType
       label = node.label
       identifier = node.identifier
-      value = node.value as? String
+      // 지도의 값은 화면에 보이지 않는 수백 자의 JSON이에요.
+      value = node.elementType == .map ? nil : node.value as? String
       placeholder = node.placeholderValue
       isEnabled = node.isEnabled
       isSelected = node.isSelected

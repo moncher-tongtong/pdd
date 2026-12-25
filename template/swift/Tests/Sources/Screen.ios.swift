@@ -28,7 +28,8 @@ final class Screen {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard let scene = scenes.first else { fatalError("앱 안에서 도는 테스트가 아니에요.") }
     window = UIWindow(windowScene: scene)
-    window.frame = CGRect(x: 0, y: 0, width: device == .iPhone ? 440 : 1024, height: 3000)
+    // 세로가 8192픽셀을 넘으면 지도처럼 Metal로 그리는 뷰가 앱을 꺼요. 가장 촘촘한 화면은 1pt가 3픽셀이에요.
+    window.frame = CGRect(x: 0, y: 0, width: device == .iPhone ? 440 : 1024, height: 2700)
     window.traitOverrides.userInterfaceIdiom = device == .iPhone ? .phone : .pad
     window.traitOverrides.horizontalSizeClass = device == .iPhone ? .compact : .regular
     // 직접 띄운 창에는 앱이 앞에 있다는 것이 전해지지 않아요.

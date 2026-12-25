@@ -59,6 +59,9 @@ fs.renameSync('host.new', 'host');
 setInterval(() => fs.existsSync('code') && process.exit(Number(fs.readFileSync('code', 'utf8'))), 20);
 `;
 
+/** 기본값인 1초는 컴퓨터가 바쁘면 모자라요. */
+const until = (done: () => unknown): Promise<unknown> => vi.waitUntil(done, 30_000);
+
 interface Answer {
   server?: string;
   text?: string;
@@ -92,7 +95,7 @@ describe('pdd qa', () => {
     ]);
   };
   const ask = async (path: string, body: object = {}): Promise<Answer> => {
-    await vi.waitUntil(() => existsSync(join(folder, 'host')));
+    await until(() => existsSync(join(folder, 'host')));
     const host = readFileSync(join(folder, 'host'), 'utf8');
     const response = await fetch(`${host}/${path}`, { method: 'POST', body: JSON.stringify(body) });
     return (await response.json()) as Answer;
@@ -192,7 +195,7 @@ describe('pdd qa', () => {
     for (const path of ['die', 'abort']) {
       await fresh();
       await expect(fetch(`${door()}/${path}`)).rejects.toThrow();
-      await vi.waitUntil(async () => (await ask('finish')).problem?.startsWith('서버가 꺼졌어요.'));
+      await until(async () => (await ask('finish')).problem?.startsWith('서버가 꺼졌어요.'));
     }
     await end();
   });
@@ -236,7 +239,7 @@ describe('pdd qa', () => {
   it('시나리오를 시작하는 도중에 끊겨도 다 시작한 다음에 되돌려요', async () => {
     start();
     const starting = fresh().catch(() => {});
-    await vi.waitUntil(() => existsSync(join(folder, 'said')));
+    await until(() => existsSync(join(folder, 'said')));
     await end(1);
     await starting;
     expect(readFileSync(plist, 'utf8')).toBe(PLIST);

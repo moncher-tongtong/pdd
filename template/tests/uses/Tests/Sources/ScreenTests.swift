@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import Testing
 
@@ -480,6 +481,17 @@ struct ScreenTests {
       Tab("모음", systemImage: "folder") { Text("여름") }
     }, on: device)
     await #expect(throws: Screen.Problem.self) { try await screen.showsContent() }
+  }
+
+  @Test
+  func `화면을 가득 채운 지도에서 핀을 찾아 눌러요`() async throws {
+    let screen = Screen(Map {
+      Annotation("서점", coordinate: CLLocationCoordinate2D(latitude: 37.5, longitude: 127)) {
+        Button("서점 보기", systemImage: "book") { log.done.append("서점") }
+      }
+    })
+    try await screen.press("서점 보기")
+    #expect(log.done == ["서점"])
   }
 
   private struct Slow: View {

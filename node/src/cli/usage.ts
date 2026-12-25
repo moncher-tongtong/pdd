@@ -17,7 +17,8 @@ const USAGE = `쓰는 법:
   pdd qa --server <서버 폴더> --derived-data <폴더> [--api <OpenAPI 파일> <소스 폴더>...] -- <시험 명령>...
                                                시험 명령이 도는 동안 진짜 서버를 띄우고, 앱을 처음 깐 때로 되돌리거나
                                                연결을 끊는 것처럼 시험 안에서 할 수 없는 일을 해 줘요. --api를 주면
-                                               앱이 부르는 요청을 시나리오가 모두 겪었는지도 봐요`;
+                                               앱이 부르는 요청을 시나리오가 모두 겪었는지도 봐요
+  pdd crash <앱 이름> --in <폴더> --since <초>   그때부터 그 폴더에 든 앱이 꺼진 까닭과 자리를 보여요`;
 
 export function usage(problem?: string): number {
   console.error(problem ? `${problem}\n\n${USAGE}` : USAGE);

@@ -36,6 +36,7 @@ struct Shot: Sendable, CustomTestStringConvertible {
   /// 권한이 없어도, 화면이 잠겨 있어도 돼요.
   @MainActor
   private static func image(of screen: some View, size: CGSize) async throws -> Data? {
+    NSWindow.crashOnExceptions()
     let window = NSWindow(
       contentRect: CGRect(origin: .zero, size: size),
       styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],

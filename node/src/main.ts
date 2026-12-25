@@ -2,6 +2,7 @@
 import { check } from './cli/check.js';
 import { client } from './cli/client.js';
 import { compatible } from './cli/compatible.js';
+import { crash } from './cli/crash.js';
 import { docs } from './cli/docs.js';
 import { init } from './cli/init.js';
 import { openapi } from './cli/openapi.js';
@@ -18,6 +19,7 @@ const commands: Record<string, (args: string[]) => Promise<number>> = {
   docs,
   untested,
   qa,
+  crash,
 };
 
 async function run(name: string, args: string[]): Promise<number> {

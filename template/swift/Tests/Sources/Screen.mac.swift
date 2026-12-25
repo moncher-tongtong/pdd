@@ -24,6 +24,7 @@ final class Screen {
   private var line = 0
 
   init(_ view: some View, on _: Device = .mac, size: CGSize = CGSize(width: 1000, height: 3000)) {
+    NSWindow.crashOnExceptions()
     // SwiftUI는 손쉬운 사용이 앱에 무언가를 물은 뒤에만 트리를 만들어요. 제 앱에 묻는 데에는 권한이 필요 없어요.
     var role: CFTypeRef?
     AXUIElementCopyAttributeValue(
@@ -335,6 +336,13 @@ final class Screen {
       guard ContinuousClock.now < deadline else { return nil }
       try? await Task.sleep(for: .milliseconds(20))
     }
+  }
+}
+
+extension NSWindow {
+  /// 창을 띄우기 전에 불러요. AppKit이 뷰에서 난 예외를 삼키면 테스트가 끝나지 않아요. 앱을 꺼야 까닭이 남아요.
+  static func crashOnExceptions() {
+    UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
   }
 }
 

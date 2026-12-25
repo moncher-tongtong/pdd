@@ -106,14 +106,24 @@ esac
 case "${usage_only:-}" in Server/*) exit $failed; esac
 [ -n "${usage_only:-}" ] || rm -rf "$SHOTS"
 # ios {
-lockf -k "$HOME/Library/Caches/pdd-simulator.lock" \
+exec 9>"$HOME/Library/Caches/pdd-simulator.lock"
+lockf 9
 # }
+since=$(date +%s)
 xcodebuild test -workspace "$WORKSPACE" -scheme "$SCHEME" \
   -destination "$DESTINATION" -derivedDataPath "$DERIVED_DATA" \
 # ios {
   -skip-testing:__NAME__QA \
 # }
-  ${usage_only:+"-only-testing:$usage_only"} 2>&1 | xcsift --warnings --Werror --exit-on-failure || failed=1
+  ${usage_only:+"-only-testing:$usage_only"} 2>&1 | xcsift --warnings --Werror --exit-on-failure || {
+  failed=1
+  # mac {
+  pdd crash __NAME__ --in "$DERIVED_DATA" --since "$since"
+  # }
+  # ios {
+  pdd crash __NAME__ --in "$HOME/Library/Developer/CoreSimulator/Devices" --since "$since"
+  # }
+}
 exit $failed
 """
 

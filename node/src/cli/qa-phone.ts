@@ -3,11 +3,14 @@ import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as rest } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { crash } from './qa-crash.js';
+import { crashes, described } from './crash.js';
 
 const KEYCHAIN = 'data/Library/Keychains/keychain-2-debug.db';
 const KEYCHAIN_TABLES = ['genp', 'inet', 'cert', 'keys'];
+/** 앱이 꺼진 까닭이 나오기를 이만큼 기다려요. */
+const CRASH_SECONDS = 15;
 
 const execute = promisify(execFile);
 const simctl = (...args: string[]) => execute('xcrun', ['simctl', ...args]);
@@ -20,7 +23,9 @@ const read = (app: string, key: string): string =>
 /** 시뮬레이터에 깔린 앱이에요. 앱 안에서도 시험 안에서도 할 수 없는 일을 Mac에서 해요. */
 export class QaPhone {
   /** 이번 시나리오를 시작한 때예요. */
-  private since = 0;
+  private since = new Date(0);
+  /** 시뮬레이터의 파일이 모두 든 폴더예요. */
+  private readonly home: string;
 
   private constructor(
     private readonly simulator: string,
@@ -29,7 +34,9 @@ export class QaPhone {
     private readonly app: string,
     /** 고치기 전의 `Info.plist`예요. */
     private readonly original: Buffer,
-  ) {}
+  ) {
+    this.home = join(homedir(), 'Library/Developer/CoreSimulator/Devices', simulator);
+  }
 
   /** 빌드한 앱이 `server`를 부르게 고쳐요. 앱을 켤 때 Xcode가 빌드한 것을 다시 깔기도 해서, 깔린 앱을 고치면 사라져요. */
   static async found(
@@ -55,7 +62,7 @@ export class QaPhone {
     await simctl('uninstall', this.simulator, this.bundle);
     this.forgetKeychain();
     await simctl('install', this.simulator, this.app);
-    this.since = Date.now();
+    this.since = new Date();
   }
 
   /** 다 돌린 뒤에 사람이 켜면 원래 부르던 서버를 부르게 해요. */
@@ -76,14 +83,19 @@ export class QaPhone {
   }
 
   /** 앱이 꺼진 까닭이에요. */
-  crash(): Promise<string> {
-    return crash(this.simulator, basename(this.app), this.bundle, this.since);
+  async crash(): Promise<string> {
+    const app = { name: basename(this.app, '.app'), folder: this.home };
+    for (let waited = 0; waited < CRASH_SECONDS; waited++) {
+      const last = (await crashes(app, this.since)).at(-1);
+      if (last) return described(last);
+      await rest(1_000);
+    }
+    return 'Mac이 남긴 까닭이 없어요.';
   }
 
   /** 앱을 지워도 키체인은 남아요. `simctl keychain reset`은 다른 앱의 로그인까지 지워서 이 앱의 항목만 지워요. */
   private forgetKeychain(): void {
-    const devices = join(homedir(), 'Library/Developer/CoreSimulator/Devices');
-    const database = new DatabaseSync(join(devices, this.simulator, KEYCHAIN), { timeout: 5_000 });
+    const database = new DatabaseSync(join(this.home, KEYCHAIN), { timeout: 5_000 });
     for (const table of KEYCHAIN_TABLES) {
       // 묶음의 이름은 `<팀>.<번들 ID>`예요.
       database.prepare(`DELETE FROM ${table} WHERE substr(agrp, instr(agrp, '.') + 1) = ?`).run(this.bundle);
