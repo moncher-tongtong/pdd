@@ -65,8 +65,6 @@ export class SqliteFeatureRequestRepository extends FeatureRequestRepository {
   }
 
   removedAt(id: string): number | undefined {
-    // 요청을 지운 아이디어를 다시 확정하면 같은 id로 돌아와요.
-    if (this.find(id)) return undefined;
     const [row] = this.database.all('SELECT removed_at FROM removed_request WHERE id = ?', id);
     return row?.removed_at as number | undefined;
   }

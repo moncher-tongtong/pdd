@@ -78,7 +78,7 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
   },
   'workspace.shot': { answer: nullable(isText), told: nothing },
   'workspace.map': { answer: isMappedCopy, told: nothing },
-  'workspace.merge': { answer: (value) => typeof value === 'boolean', told: nothing },
+  'workspace.merge': { answer: nullable(isCommit), told: nothing },
   'flags.read': {
     answer: nullable(recordOf((value) => REMOTE_FLAG_STATES.some((state) => state === value))),
     told: nothing,

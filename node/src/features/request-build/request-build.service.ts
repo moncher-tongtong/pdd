@@ -357,9 +357,10 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     try {
       this.assertSettled(running);
       if (!running.range || running.unfixed) await this.build(running, prd, false);
-      const { held, merged, hosting } = await this.land(running, prd);
+      const { held, head, hosting } = await this.land(running, prd);
+      const merged = head !== undefined;
       const serverOnly = merged && isServerOnly(this.requestBuildRepository.changes(requestId));
-      this.requestBuildRepository.finish(id, { held, merged, hosting, serverOnly });
+      this.requestBuildRepository.finish(id, { held, merged, head, hosting, serverOnly });
       if (merged) this.landed.next(requestId);
     } catch (error) {
       const isMoved = abort.signal.reason === MOVED;
@@ -388,10 +389,19 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
     const { requestId, abort } = running;
     const agent = (running.agent ??= this.agentService.chosen());
-    const { label } = this.featureRequestService.find(requestId);
+    const { label, createdAt } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
-    const checked = made ? running.range!.head : undefined;
-    const clashed = await this.appWorkspace.open(requestId, prd, agent.id, checked, abort.signal);
+    const clashed = await this.appWorkspace.open(
+      {
+        request: requestId,
+        createdAt,
+        removedAt: this.featureRequestService.removedAt(requestId),
+        prd,
+        agent: agent.id,
+        checked: made ? running.range!.head : undefined,
+      },
+      abort.signal,
+    );
     // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
     this.assertSettled(running);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
@@ -499,7 +509,10 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 사람이 봐야 하면 합치지 않고 까닭을 `held`로 돌려줘요. 서버 구성을 확정해야 하면 그것부터 물어요. */
-  private async land(running: Running, prd: Prd): Promise<Pick<Build, 'held' | 'merged' | 'hosting'>> {
+  private async land(
+    running: Running,
+    prd: Prd,
+  ): Promise<Pick<Build, 'held' | 'hosting'> & { head?: string }> {
     const { requestId, abort } = running;
     const unseen = running.wanted
       ? '돌려보내면서 적은 것을 고쳤어요.'
@@ -508,22 +521,27 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     let plan: ServerPlan | undefined;
     running.merging = true;
     for (;;) {
-      const { definition, structure, hosting } = await this.appWorkspace.map(requestId, abort.signal);
+      const { head: checked } = running.range!;
+      const { definition, structure, hosting } = await this.appWorkspace.map(
+        requestId,
+        checked,
+        abort.signal,
+      );
       this.assertSettled(running);
       if (hosting && this.requestBuildRepository.changes(requestId).some(isServer))
         ({ plan } = readServerPlan(hosting));
-      if (held || this.isUnconfirmed(requestId, plan)) return { held, merged: false, hosting: plan };
+      if (held || this.isUnconfirmed(requestId, plan)) return { held, hosting: plan };
       this.note(running, 'stage', '`main`에 합쳐요.');
-      if (await this.appWorkspace.merge(requestId, running.range!.head, abort.signal)) {
+      const head = await this.appWorkspace.merge(requestId, checked, abort.signal);
+      if (head) {
         this.productDefinitionService.receive(definition);
         this.codeStructureService.receive(structure);
-        break;
+        this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
+        return { head, hosting: plan };
       }
       this.note(running, 'stage', '그사이 바뀐 `main`과 합쳐서 다시 검사해요.');
       await this.build(running, prd, true);
     }
-    this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
-    return { merged: true, hosting: plan };
   }
 
   /** 서버가 꺼져도 다음 에이전트가 이어받게 적어 둬요. */

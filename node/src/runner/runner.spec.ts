@@ -263,6 +263,7 @@ describe('러너', () => {
   const open = (): Promise<unknown> =>
     server.answered('workspace.open', {
       request: REQUEST,
+      createdAt: 1,
       prd: { can: '보내요.' } as Calls['workspace.open']['ask']['prd'],
       agent: 'codex',
     });
@@ -303,9 +304,10 @@ describe('러너', () => {
     const made = (await server.answered('workspace.made', { request })) as Calls['workspace.made']['answer'];
     expect(made.files.map(({ path }) => path)).toContain('Made.swift');
     expect(await server.answered('workspace.shot', { request, rule: 'on-top' })).toBe('UE5H');
-    expect(await server.answered('workspace.map', { request })).toEqual(mapped);
+    const { head: checked } = made.range;
+    expect(await server.answered('workspace.map', { request, checked })).toEqual(mapped);
     expect(existsSync(join(app, 'Made.swift'))).toBe(false);
-    expect(await server.answered('workspace.merge', { request, checked: made.range.head })).toBe(true);
+    expect(await server.answered('workspace.merge', { request, checked })).toBe(checked);
     expect(readFileSync(join(app, 'Made.swift'), 'utf8')).toBe('made\n');
     expect(server.turns.at(-1)).toMatchObject({
       token: 'Bearer first',
@@ -364,7 +366,9 @@ describe('러너', () => {
       ['workspace.check', null],
       ['workspace.unseen', { request: REQUEST, rules: ['../../../secret'] }],
       ['workspace.shot', { request: REQUEST, rule: '../../../secret' }],
-      ['workspace.open', { request: REQUEST, prd: {}, agent: 'codex', checked: 'main' }],
+      ['workspace.open', { request: REQUEST, createdAt: 1, prd: {}, agent: 'codex', checked: 'main' }],
+      ['workspace.open', { request: REQUEST, createdAt: '--global', prd: {}, agent: 'codex' }],
+      ['workspace.map', { request: REQUEST, checked: `--output=${path}` }],
       ['workspace.merge', { request: REQUEST, checked: `--output=${path}` }],
       ['workspace.merge', { request: REQUEST, checked: 'main' }],
       [

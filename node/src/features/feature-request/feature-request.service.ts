@@ -17,10 +17,16 @@ export class FeatureRequestService {
     return request;
   }
 
-  /** 이 가운데 지운 요청과, 지운 때를 1970년부터 센 초예요. 받은 적이 없는 것은 넣지 않아요. */
+  /** 같은 id의 요청을 마지막으로 지운 때를 1970년부터 센 초예요. 지운 요청의 아이디어를 다시 컨펌하면 같은 id로 돌아와요. */
+  removedAt(id: string): number | undefined {
+    return this.featureRequestRepository.removedAt(id);
+  }
+
+  /** 이 가운데 지워서 없는 요청이에요. 받은 적이 없는 것은 넣지 않아요. */
   removed(ids: string[]): { request: string; removedAt: number }[] {
     return ids.flatMap((request) => {
-      const removedAt = this.featureRequestRepository.removedAt(request);
+      if (this.featureRequestRepository.find(request)) return [];
+      const removedAt = this.removedAt(request);
       return removedAt === undefined ? [] : [{ request, removedAt }];
     });
   }

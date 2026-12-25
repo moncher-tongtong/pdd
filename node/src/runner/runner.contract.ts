@@ -16,11 +16,10 @@ import type {
   Upload,
 } from '../features/release/interfaces/app-store.interface.js';
 import type { BuildStep } from '../features/request-build/entities/request-build.entity.js';
-import type { AppWorkspace } from '../features/request-build/interfaces/app-workspace.interface.js';
+import type { AppWorkspace, Opening } from '../features/request-build/interfaces/app-workspace.interface.js';
 import type { BuildTurn } from '../features/request-build/interfaces/build-agent.interface.js';
 import type { ChatTurn } from '../features/request-chat/interfaces/chat-agent.interface.js';
 import type { PrdSource } from '../features/request-prd/interfaces/prd-writer.interface.js';
-import type { Prd } from '../features/request-prd/entities/request-prd.entity.js';
 
 /** 묻는 것과, 하는 동안 알리는 것과, 답이에요. 모두 JSON으로 보낼 수 있어야 해요. */
 interface Exchange<Ask, Answer, Told = never> {
@@ -53,14 +52,14 @@ export interface Calls {
     { outcome: unknown; session: string },
     Omit<BuildStep, 'at'>
   >;
-  'workspace.open': Workspace<'open', { prd: Prd; agent: AgentId; checked?: string }>;
+  'workspace.open': Workspace<'open', Opening>;
   'workspace.restore': Workspace<'restore'>;
   'workspace.commit': Exchange<{ request: string; message: string }, null>;
   'workspace.check': Workspace<'check'>;
   'workspace.unseen': Workspace<'unseen', { rules: string[] }>;
   'workspace.made': Workspace<'made'>;
   'workspace.shot': Workspace<'shot', { rule: string }>;
-  'workspace.map': Workspace<'map'>;
+  'workspace.map': Workspace<'map', { checked: string }>;
   'workspace.merge': Workspace<'merge', { checked: string }>;
   /** 원격을 잇지 않았으면 `null`이에요. */
   'flags.read': Exchange<Record<string, never>, Record<string, RemoteFlagState> | null>;

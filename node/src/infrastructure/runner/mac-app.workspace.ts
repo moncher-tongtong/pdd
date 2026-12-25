@@ -1,8 +1,6 @@
-import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
 import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { MappedCopy } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
+import type { MappedCopy, Opening } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Mac } from '../../features/runner/interfaces/mac.interface.js';
 
 /** 프로젝트에 이은 Mac에 둔 사본이에요. */
@@ -14,14 +12,8 @@ export class MacAppWorkspace extends AppWorkspace {
     super();
   }
 
-  open(
-    request: string,
-    prd: Prd,
-    agent: AgentId,
-    checked: string | undefined,
-    signal: AbortSignal,
-  ): Promise<string[]> {
-    return this.mac.call(this.project, 'workspace.open', { request, prd, agent, checked }, { signal });
+  open(opening: Opening, signal: AbortSignal): Promise<string[]> {
+    return this.mac.call(this.project, 'workspace.open', opening, { signal });
   }
 
   restore(request: string, signal: AbortSignal): Promise<string[]> {
@@ -48,11 +40,11 @@ export class MacAppWorkspace extends AppWorkspace {
     return this.mac.call(this.project, 'workspace.shot', { request, rule }, { signal });
   }
 
-  map(request: string, signal: AbortSignal): Promise<MappedCopy> {
-    return this.mac.call(this.project, 'workspace.map', { request }, { signal });
+  map(request: string, checked: string, signal: AbortSignal): Promise<MappedCopy> {
+    return this.mac.call(this.project, 'workspace.map', { request, checked }, { signal });
   }
 
-  merge(request: string, checked: string, signal: AbortSignal): Promise<boolean> {
+  merge(request: string, checked: string, signal: AbortSignal): Promise<string | null> {
     return this.mac.call(this.project, 'workspace.merge', { request, checked }, { signal });
   }
 }

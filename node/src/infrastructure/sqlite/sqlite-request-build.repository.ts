@@ -112,17 +112,20 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       problem,
       held,
       merged,
+      head,
       hosting,
       serverOnly = false,
-    }: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> & Partial<Pick<Landed, 'serverOnly'>>,
+    }: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> & Partial<Pick<Landed, 'head' | 'serverOnly'>>,
   ): void {
     const now = Date.now() / 1000;
     this.database.run(
-      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, hosting = ?, server_only = ? WHERE id = ?',
+      `UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, head = coalesce(?, head),
+         hosting = ?, server_only = ? WHERE id = ?`,
       now,
       problem ?? null,
       held ?? null,
       merged ? now : null,
+      head ?? null,
       hosting ? JSON.stringify(hosting) : null,
       Number(serverOnly),
       id,

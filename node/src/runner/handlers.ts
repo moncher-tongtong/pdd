@@ -91,8 +91,7 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
     },
     'build.build': ({ agent, turn, schema }, onTold, signal) =>
       inCopy(turn.request, () => agents[agent].build.build(turn, schema, onTold, signal)),
-    'workspace.open': ({ request, prd, agent, checked }, _, signal) =>
-      inCopy(request, () => workspace.open(request, prd, agent, checked, signal)),
+    'workspace.open': (opening, _, signal) => inCopy(opening.request, () => workspace.open(opening, signal)),
     'workspace.restore': ({ request }, _, signal) =>
       inCopy(request, () => workspace.restore(request, signal)),
     'workspace.commit': async ({ request, message }, _, signal) => {
@@ -105,7 +104,8 @@ function handlersIn(folder: string, copies: string, keys: string, workspace: Git
     'workspace.made': ({ request }, _, signal) => inCopy(request, () => workspace.made(request, signal)),
     'workspace.shot': ({ request, rule }, _, signal) =>
       inCopy(request, () => workspace.shot(request, rule, signal)),
-    'workspace.map': ({ request }, _, signal) => inCopy(request, () => workspace.map(request, signal)),
+    'workspace.map': ({ request, checked }, _, signal) =>
+      inCopy(request, () => workspace.map(request, checked, signal)),
     'workspace.merge': ({ request, checked }, _, signal) =>
       inCopy(request, () => workspace.merge(request, checked, signal)),
     'flags.read': async () => (await flagSourceIn(await miseEnv(folder)).read()) ?? null,

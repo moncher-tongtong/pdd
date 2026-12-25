@@ -17,6 +17,8 @@ const isStoreApp = like(/^\d+$/);
 const isTier = like(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const isPositive: Check = (value) => Number.isInteger(value) && (value as number) > 0;
 const isVersion = like(/^\d+(\.\d+){0,2}$/);
+/** git에 적는 때예요. */
+const isTime: Check = (value) => Number.isFinite(value) && (value as number) >= 0;
 /** 이미지 파일의 이름이 돼요. */
 const isRule: Check = (value) => !shapeErrors({ rule: value }, { ask: { rule: id } }, 'ask', '$').length;
 
@@ -56,14 +58,21 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
     }),
     schema: isObject,
   },
-  'workspace.open': { request: isRequest, prd: isObject, agent: isAgent, checked: optional(isCommit) },
+  'workspace.open': {
+    request: isRequest,
+    createdAt: isTime,
+    removedAt: optional(isTime),
+    prd: isObject,
+    agent: isAgent,
+    checked: optional(isCommit),
+  },
   'workspace.restore': { request: isRequest },
   'workspace.commit': { request: isRequest, message: isText },
   'workspace.check': { request: isRequest },
   'workspace.unseen': { request: isRequest, rules: listOf(isRule) },
   'workspace.made': { request: isRequest },
   'workspace.shot': { request: isRequest, rule: isRule },
-  'workspace.map': { request: isRequest },
+  'workspace.map': { request: isRequest, checked: isCommit },
   'workspace.merge': { request: isRequest, checked: isCommit },
   'flags.read': {},
   'metrics.read': { keys: areTexts },

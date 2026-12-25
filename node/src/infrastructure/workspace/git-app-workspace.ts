@@ -10,16 +10,14 @@ import {
 } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
 import {
   AppWorkspace,
   branchOf,
   SERVER_PLAN_FILE,
 } from '../../features/request-build/interfaces/app-workspace.interface.js';
-import type { MappedCopy } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import type { MappedCopy, Opening } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
-import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
 import { must, run } from './command.js';
 import { fileChanges } from './file-changes.js';
 import { lockedIn } from './locked.js';
@@ -34,6 +32,9 @@ const LOCAL_SETTINGS = 'mise.local.toml';
 
 /** git이 앱 저장소에 워크트리마다 두는 폴더에 사본을 만든 때를 적는 파일이에요. */
 const BORN = 'pdd-born';
+
+/** 브랜치가 언제 받은 요청의 것인지 적는 git 설정이에요. 브랜치를 지우면 git이 함께 지워요. */
+const createdKey = (requestId: string): string => `branch.${branchOf(requestId)}.pdd-created`;
 
 /**
  * 맵의 스캐너는 앱 폴더의 마지막 테스트 결과를 읽어요. 사본에서 통과한 결과를 옮겨야 합친 규칙이 확인된 것으로 나와요.
@@ -71,18 +72,14 @@ export class GitAppWorkspace extends AppWorkspace {
     super();
   }
 
-  async open(
-    requestId: string,
-    prd: Prd,
-    agent: AgentId,
-    checked: string | undefined,
-    signal: AbortSignal,
-  ): Promise<string[]> {
+  async open(opening: Opening, signal: AbortSignal): Promise<string[]> {
+    const { request: requestId, createdAt, removedAt, prd, agent, checked } = opening;
     const copy = this.copy(requestId);
+    if (removedAt !== undefined && !(await this.isSince(requestId, removedAt))) await this.discard(requestId);
     const resumed = await this.follows(copy, signal);
     let clashed: string[] = [];
     if (resumed) clashed = await this.update(requestId, signal);
-    else await this.create(requestId, signal);
+    else await this.create(requestId, createdAt, signal);
     const holds = ['git', 'merge-base', '--is-ancestor'];
     if (checked && !(await run([...holds, checked, 'HEAD'], copy, signal)).ok) throw new Error(ELSEWHERE);
     const written = join(PRDS, `${requestId}.json`);
@@ -138,7 +135,7 @@ export class GitAppWorkspace extends AppWorkspace {
       const { ok, tail } = await run(['mise', 'run', task], copy, signal);
       if (!ok) return { problem: `앱의 검사(\`mise run ${task}\`)에 걸렸어요.\n${tail}` };
     }
-    return this.map(requestId, signal);
+    return this.mapIn(copy, 'HEAD', signal);
   }
 
   async unseen(requestId: string, rules: string[], signal: AbortSignal): Promise<string[]> {
@@ -147,7 +144,7 @@ export class GitAppWorkspace extends AppWorkspace {
   }
 
   async made(requestId: string, signal: AbortSignal): Promise<Omit<Made, 'shots'>> {
-    const head = await this.head(this.copy(requestId), signal);
+    const head = await this.commitOf('HEAD', this.copy(requestId), signal);
     const base = (await must(['git', 'merge-base', MAIN, head], this.app, signal)).trim();
     const diff = ['git', 'diff', '--no-ext-diff', '--no-color', '--find-renames', base, head];
     const [counts, patches] = await Promise.all([
@@ -163,27 +160,20 @@ export class GitAppWorkspace extends AppWorkspace {
     return file && existsSync(file) ? readFile(file, 'base64') : null;
   }
 
-  async map(requestId: string, signal: AbortSignal): Promise<MappedCopy> {
+  async map(requestId: string, checked: string, signal: AbortSignal): Promise<MappedCopy> {
+    if (await this.isMerged(checked, signal)) return this.mapIn(this.app, MAIN, signal);
     const copy = this.copy(requestId);
     if (!(await this.follows(copy, signal))) throw new Error(ELSEWHERE);
-    // `main`과 합치다 멈춘 사본의 파일에는 충돌 표시가 있어서, 합칠 커밋에 든 것을 읽어요.
-    const definition = await must(['git', 'show', `HEAD:${DEFINITION}`], copy, signal);
-    const { ok, stdout } = await run(['git', 'show', `HEAD:${SERVER_PLAN_FILE}`], copy, signal);
-    return {
-      definition: JSON.parse(definition),
-      structure: await this.structure(copy, signal),
-      hosting: ok ? stdout : null,
-    };
+    return this.mapIn(copy, 'HEAD', signal);
   }
 
-  async merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean> {
+  async merge(requestId: string, checked: string, signal: AbortSignal): Promise<string | null> {
+    // 합친 것을 적기 전에 서버가 꺼졌거나, 합치기 전의 백업으로 서버를 되돌린 것이에요.
+    if (await this.isMerged(checked, signal)) return this.commitOf(MAIN, this.app, signal);
     const copy = this.copy(requestId);
-    const head = await this.head(copy, signal);
-    if (head !== checked) return false;
-    const follows = ['git', 'merge-base', '--is-ancestor'];
-    // 합치고 나서 그것을 적기 전에 서버가 꺼졌으면, 그 뒤에 `main`이 더 나아갔어도 이미 합친 것이에요.
-    if ((await run([...follows, head, MAIN], this.app, signal)).ok) return true;
-    if (!(await run([...follows, MAIN, head], this.app, signal)).ok) return false;
+    const head = await this.commitOf('HEAD', copy, signal);
+    if (head !== checked) return null;
+    if (!(await run(['git', 'merge-base', '--is-ancestor', MAIN, head], this.app, signal)).ok) return null;
     const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
     // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
     const move =
@@ -195,18 +185,18 @@ export class GitAppWorkspace extends AppWorkspace {
     const { ok, tail } = await run(move, this.app, never);
     if (!ok)
       throw new Error(`앱 폴더의 변경과 겹쳐서 합치지 못했어요. 커밋하거나 되돌린 뒤 합쳐요.\n${tail}`);
-    return true;
+    return head;
   }
 
   /**
    * 사본에 서버가 모르는 것이 있는지예요. 서버를 백업으로 되돌리면 그 뒤에 만든 것은 이 Mac에만 있어요.
    *
-   * `removedAt`은 요청을 지운 때를 1970년부터 센 초예요. 그 뒤에 만든 사본이면 다시 확정한 것을 서버가 잊은 것이에요. 없으면
-   * 합친 요청이라 `main`에 없는 것이 남았는지 보고, 지금 이은 앱의 사본이 아니면 알 수 없어서 남은 것으로 봐요.
+   * `removedAt`은 요청을 지운 때를 1970년부터 센 초예요. 그 뒤에 받은 요청의 사본이면 다시 컨펌한 것을 서버가 잊은 것이에요.
+   * 없으면 합친 요청이라 `main`에 없는 것이 남았는지 보고, 지금 이은 앱의 사본이 아니면 알 수 없어서 남은 것으로 봐요.
    */
   async isAhead(requestId: string, removedAt?: number): Promise<boolean> {
+    if (removedAt !== undefined) return this.isSince(requestId, removedAt);
     const copy = this.copy(requestId);
-    if (removedAt !== undefined) return bornAt(copy) > removedAt * 1000;
     const { signal } = new AbortController();
     const unmerged = ['git', 'branch', '--no-merged', MAIN, '--list', branchOf(requestId)];
     if (await must(unmerged, this.app, signal)) return true;
@@ -248,8 +238,30 @@ export class GitAppWorkspace extends AppWorkspace {
     return true;
   }
 
-  private async head(copy: string, signal: AbortSignal): Promise<string> {
-    return (await must(['git', 'rev-parse', 'HEAD'], copy, signal)).trim();
+  /** 만들던 것이 `time`이나 그 뒤에 받은 요청의 것인지예요. 둘 다 서버가 적은 때라 이 Mac의 시계가 틀려도 맞아요. */
+  private async isSince(requestId: string, time: number): Promise<boolean> {
+    const { signal } = new AbortController();
+    const read = ['git', 'config', '--default', '0', '--get', createdKey(requestId)];
+    return Number(await must(read, this.app, signal)) >= time;
+  }
+
+  private async isMerged(commit: string, signal: AbortSignal): Promise<boolean> {
+    return (await run(['git', 'merge-base', '--is-ancestor', commit, MAIN], this.app, signal)).ok;
+  }
+
+  private async commitOf(name: string, folder: string, signal: AbortSignal): Promise<string> {
+    return (await must(['git', 'rev-parse', name], folder, signal)).trim();
+  }
+
+  /** `main`과 합치다 멈춘 사본의 파일에는 충돌 표시가 있어서, 제품 정의와 서버 구성은 커밋에 든 것을 읽어요. */
+  private async mapIn(folder: string, commit: string, signal: AbortSignal): Promise<MappedCopy> {
+    const definition = await must(['git', 'show', `${commit}:${DEFINITION}`], folder, signal);
+    const { ok, stdout } = await run(['git', 'show', `${commit}:${SERVER_PLAN_FILE}`], folder, signal);
+    return {
+      definition: JSON.parse(definition),
+      structure: await this.structure(folder, signal),
+      hosting: ok ? stdout : null,
+    };
   }
 
   /** 앱의 검사가 화면으로 확인할 규칙마다 이미지를 남기는 폴더예요. */
@@ -262,7 +274,7 @@ export class GitAppWorkspace extends AppWorkspace {
     return JSON.parse(await must(['mise', 'run', '--quiet', 'structure'], copy, signal)) as CodeStructure;
   }
 
-  private async create(requestId: string, signal: AbortSignal): Promise<void> {
+  private async create(requestId: string, createdAt: number, signal: AbortSignal): Promise<void> {
     const { ok } = await run(['git', 'rev-parse', '--quiet', '--verify', MAIN], this.app, signal);
     if (!ok) throw new Error(NO_MAIN);
     const branch = branchOf(requestId);
@@ -278,6 +290,7 @@ export class GitAppWorkspace extends AppWorkspace {
     await must(['git', 'worktree', 'add', ...from], this.app, signal);
     const place = (await must(['git', 'rev-parse', '--absolute-git-dir'], copy, signal)).trim();
     writeFileSync(join(place, BORN), String(bornAt(copy)));
+    await must(['git', 'config', createdKey(requestId), String(createdAt)], this.app, signal);
   }
 
   /** 폴더만 남았거나 git의 목록에만 남은 사본도 지워요. 목록에 없으면 git이 실패하지만 지울 것도 없어요. */

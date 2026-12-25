@@ -506,6 +506,19 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     expect(await left(mac)).toEqual(['unknown']);
   });
 
+  it('지운 요청의 아이디어를 다시 컨펌하면, Mac이 버린 것과 가리게 지운 때와 받은 때를 함께 알려요', async () => {
+    const mac = macIn(on, url, { script: { ...COPIES, 'build.build': () => MADE } });
+    mac.on();
+    await building('share', SEEN);
+    await until(build(), { state: 'built' });
+    await ask('delete', `${on.at}/api/requests/share`).expect(204);
+    await building();
+    const [first, again] = [await mac.take('workspace.open'), await mac.take('workspace.open', 2)];
+    expect(first.ask.removedAt).toBeUndefined();
+    expect(again.ask.removedAt).toBeGreaterThanOrEqual(first.ask.createdAt);
+    expect(again.ask.createdAt).toBeGreaterThanOrEqual(again.ask.removedAt!);
+  });
+
   it('합친 요청의 사본은 지우게 하고, 다시 확정해서 만드는 요청의 사본은 합칠 때까지 둬요', async () => {
     const mac = macIn(on, url, { script: COPIES });
     mac.on();

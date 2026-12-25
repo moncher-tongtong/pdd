@@ -91,8 +91,8 @@ let checks: ({ problem: string } | MappedCopy | LostCall)[];
 let isCheckStuck: boolean;
 /** 이미지가 없는 규칙을 차례로 내놓을 것이에요. 다 쓰면 모두 있어요. */
 let unseen: string[][];
-/** `main`에 합칠 때마다 차례로 일어날 일이에요. 다 쓰면 합쳐져요. */
-let merges: (() => boolean)[];
+/** `main`에 합칠 때마다 차례로 일어날 일이고, 답은 합친 `main`의 커밋이에요. 다 쓰면 합쳐져요. */
+let merges: (() => string | null)[];
 /** 에이전트가 차례로 고친, 고칠 수 없는 파일이에요. 다 쓰면 고친 것이 없어요. */
 let restores: string[][];
 /** 사본을 열 때마다 차례로 나올, `main`과 부딪힌 파일이에요. 다 쓰면 부딪히지 않아요. */
@@ -172,8 +172,8 @@ function started(): RequestBuildService {
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
-      open: async (id, _prd, agent, checked) => {
-        opened.push([agent, id, checked].filter(Boolean).join(' '));
+      open: async ({ request, agent, checked }) => {
+        opened.push([agent, request, checked].filter(Boolean).join(' '));
         return clashes.shift() ?? [];
       },
       restore: async () => restores.shift() ?? [],
@@ -200,7 +200,7 @@ function started(): RequestBuildService {
         return hasCopies ? btoa(image ?? 'png') : null;
       },
       map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
-      merge: async () => (merges.shift() ?? (() => true))(),
+      merge: async (_id, checked) => (merges.shift() ?? (() => checked))(),
     },
     choosing(() => {
       if (refusal) throw new Error(refusal);
@@ -277,6 +277,18 @@ describe('확정한 PRD 만들기', () => {
       true,
       false,
     ]);
+  });
+
+  it('이미 main에 들어가 있던 것이면 검사한 커밋이 아니라 지금의 main을 배포할 커밋으로 적어요', async () => {
+    merges = [() => 'later'];
+    for (const [index, id] of ['a', 'b'].entries()) {
+      builds.start(id);
+      await asked(index + 1);
+      turns[index].finish(MADE);
+      await vi.waitFor(() => expect(state(id)).toBe('merged'));
+    }
+    const landed = new SqliteRequestBuildRepository(database).landed();
+    expect(landed.map(({ head }) => head)).toEqual(['later', 'b']);
   });
 
   it('참여자가 아니면 만들거나 취소하거나 합치지 못해요', async () => {
@@ -505,7 +517,7 @@ describe('확정한 PRD 만들기', () => {
   });
 
   it('그사이 main이 바뀌었으면 합친 것을 다시 검사하고, 걸리면 고치게 한 뒤에 합쳐요', async () => {
-    merges = [() => false];
+    merges = [() => null];
     checks = [PASSED, { problem: '충돌했어요' }];
     builds.start('a');
     await asked(1);
@@ -519,7 +531,7 @@ describe('확정한 PRD 만들기', () => {
   });
 
   it('바뀐 main과 부딪힌 파일이 있으면 검사가 통과할 것이라도 풀게 한 뒤에 합쳐요', async () => {
-    merges = [() => false];
+    merges = [() => null];
     clashes = [[], ['README.md']];
     builds.start('a');
     await asked(1);
@@ -575,7 +587,7 @@ describe('확정한 PRD 만들기', () => {
     merges = [
       () => {
         prds.add('a', SEEN);
-        return false;
+        return null;
       },
     ];
     builds.start('a');
@@ -621,7 +633,7 @@ describe('확정한 PRD 만들기', () => {
 
   it('합치다 에이전트가 고치는 중에 취소하면 main은 그대로 두고, 다시 합칠 때 마저 고친 뒤에 합쳐요', async () => {
     await built();
-    merges = [() => false];
+    merges = [() => null];
     checks = [{ problem: '충돌했어요' }];
     builds.merge('a', { head: 'a' });
     await asked(2);
@@ -639,13 +651,13 @@ describe('확정한 PRD 만들기', () => {
 
   it('합치는 동안 서버가 꺼지면 다시 띄웠을 때 저절로 이어서 합치고, 고치던 것이 없으면 에이전트 없이 합쳐요', async () => {
     await built();
-    merges = [() => false];
+    merges = [() => null];
     isCheckStuck = true;
     builds.merge('a', { head: 'a' });
     await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toContain('검사를 다시 돌려요'));
     builds.onModuleDestroy();
     isCheckStuck = false;
-    merges = [() => false];
+    merges = [() => null];
     builds = started();
     expect(state()).toBe('merging');
     await vi.waitFor(() => expect(state()).toBe('merged'));
@@ -685,7 +697,7 @@ describe('확정한 PRD 만들기', () => {
     merges = [
       () => {
         isCheckStuck = true;
-        return false;
+        return null;
       },
     ];
     builds.start('a');
@@ -700,7 +712,7 @@ describe('확정한 PRD 만들기', () => {
   });
 
   it('합치다 부딪힌 것을 풀던 중에 서버가 꺼지면 다시 띄웠을 때 마저 풀게 한 뒤에 합쳐요', async () => {
-    merges = [() => false];
+    merges = [() => null];
     clashes = [[], ['product/map.json']];
     builds.start('a');
     await asked(1);
@@ -809,7 +821,7 @@ describe('이은 Mac', () => {
 
     await built(2);
     checks = [new LostCall()];
-    merges = [() => false];
+    merges = [() => null];
     builds.merge('a', { head: 'a' });
     await vi.waitFor(() => expect(state()).toBe('merged'));
     expect(turns).toHaveLength(3);
@@ -881,7 +893,7 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
     await sentBack('a');
     await sentBack('b');
     isCheckStuck = true;
-    merges = [() => false];
+    merges = [() => null];
     for (const id of ['a', 'b']) builds.merge(id, { head: id });
     await vi.waitFor(() => expect(builds.steps('a').at(-1)?.text).toBe('앱의 검사를 다시 돌려요.'));
     expect([state('a'), state('b')]).toEqual(['merging', 'merging']);

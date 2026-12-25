@@ -11,6 +11,19 @@ export interface MappedCopy {
   hosting?: string | null;
 }
 
+/** 사본을 열 요청과 거기서 할 일이에요. */
+export interface Opening {
+  request: string;
+  /** 요청을 받은 때예요. 1970년부터 센 초예요. */
+  createdAt: number;
+  /** 지운 요청의 아이디어를 다시 컨펌했으면 앞의 요청을 지운 때예요. id가 같아서 때로 가려요. */
+  removedAt?: number;
+  prd: Prd;
+  agent: AgentId;
+  /** 이미 검사를 통과해서 합치기만 하면 되는 커밋이에요. */
+  checked?: string;
+}
+
 /** 요청의 사본이 보고 있는 앱 저장소의 브랜치예요. */
 export const branchOf = (requestId: string): string => `request/${requestId}`;
 
@@ -27,15 +40,10 @@ export abstract class AppWorkspace {
    * `agent`가 만들 수 있게 사본을 마련하고, `main`과 합치다 부딪힌 파일을 돌려줘요. 만들던 사본이 있으면 그사이 바뀐
    * `main`을 합쳐서 이어 쓰고, 에이전트가 고칠 수 없는 파일은 `main`의 것으로 되돌려요.
    *
-   * `checked`는 이미 검사를 통과해서 합치기만 하면 되는 커밋이에요. 사본에 그 커밋이 없으면 만든 것 없이 합치지 않게 던져요.
+   * `removedAt`보다 먼저 만들던 사본은 사람이 버린 것이라 이어 쓰지 않아요. 사본에 `checked`가 없으면 만든 것 없이
+   * 합치지 않게 던져요.
    */
-  abstract open(
-    requestId: string,
-    prd: Prd,
-    agent: AgentId,
-    checked: string | undefined,
-    signal: AbortSignal,
-  ): Promise<string[]>;
+  abstract open(opening: Opening, signal: AbortSignal): Promise<string[]>;
   /** 사본을 마련한 뒤로 에이전트가 고칠 수 없는 파일에서 바뀐 것을 되돌리고, 되돌린 파일을 돌려줘요. */
   abstract restore(requestId: string, signal: AbortSignal): Promise<string[]>;
   /** 사본에서 바뀐 것을 모두 커밋해요. */
@@ -52,14 +60,18 @@ export abstract class AppWorkspace {
    * 여러 장을 한 번에 보내면 서버가 받는 크기를 넘을 수 있어서 하나씩 받아요.
    */
   abstract shot(requestId: string, rule: string, signal: AbortSignal): Promise<string | null>;
-  /** 제품 정의와 서버 구성은 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요. */
-  abstract map(requestId: string, signal: AbortSignal): Promise<MappedCopy>;
   /**
-   * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면
-   * 까닭을 던져요.
+   * `checked`를 합친 맵이에요. 제품 정의와 서버 구성은 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요.
    *
-   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `false`를 돌려줘요. 이미 `main`에
-   * 들어가 있으면 `true`라서, 답을 받지 못했으면 다시 불러도 돼요. 옮기기 시작한 뒤에는 멈추라고 해도 끝까지 옮겨요.
+   * 이미 `main`에 들어가 있으면 사본을 지웠거나 다음 것을 만들고 있을 수 있어서 앱의 `main`과 앱 폴더에서 읽어요.
    */
-  abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean>;
+  abstract map(requestId: string, checked: string, signal: AbortSignal): Promise<MappedCopy>;
+  /**
+   * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고 `main`의 커밋을 돌려줘요. 맵이 읽을 테스트 결과도 앱으로
+   * 옮겨요. 합치지 못하면 까닭을 던져요.
+   *
+   * 그 뒤에 `main`이나 사본이 바뀌었으면 검사하지 않은 조합이 되니 합치지 않고 `null`을 돌려줘요. 이미 `main`에
+   * 들어가 있으면 합친 것이라, 답을 받지 못했으면 다시 불러도 돼요. 옮기기 시작한 뒤에는 멈추라고 해도 끝까지 옮겨요.
+   */
+  abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<string | null>;
 }

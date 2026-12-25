@@ -22,10 +22,11 @@ export abstract class RequestBuildRepository {
   abstract leave(id: number, unfixed: string): void;
   /** 검사를 통과한 것을 적고, 그 요청에 앞서 적은 파일과 화면은 지워요. */
   abstract pass(build: Pick<Build, 'id' | 'requestId'>, made: Made): void;
-  /** `serverOnly`는 합친 것이 앱의 서버만 바꿨는지예요. */
+  /** `head`는 합친 `main`의 커밋이고, `serverOnly`는 합친 것이 앱의 서버만 바꿨는지예요. */
   abstract finish(
     id: number,
-    end: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> & Partial<Pick<Landed, 'serverOnly'>>,
+    end: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> &
+      Partial<Pick<Landed, 'head' | 'serverOnly'>>,
   ): void;
   /**
    * 합치지 않은 것에서 앞의 사본에만 있는 커밋과 고칠 것을 비우고, 마친 것은 `problem` 때문에 멈춘 것으로 바꿔요.
