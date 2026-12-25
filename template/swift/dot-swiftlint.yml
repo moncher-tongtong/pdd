@@ -78,6 +78,10 @@ custom_rules:
     regex: '(?<![\w.])(?:Swift\.)?(?:print|debugPrint|dump)\('
     excluded_match_kinds: *not_code
     message: "출시한 앱의 표준 출력은 볼 수 없어요. 그 모듈 안에 `Logger`를 만들어 남겨요."
+  unloaded_shown_as_empty:
+    regex: '\A(?s:(?=.*?\b(?:let|var) (\w+)(?:: [^\n={]+)?\s*[={]\s*(?:[^\n]|\n\s+(?=[.?]))*?\b(\w+)\.value\b(?:[^\n]|\n\s+(?=[.?]))*?\?\? \[\](?:(?!\b(?:let|var) \1\b|\b\1: [\[A-Z]|\b\1(?:, \w+)* in\b).)*?\bif\s[^{]*?(?<![.\w!])\1\.isEmpty\b[^{]*\{\s*(?:Text|ContentUnavailableView)\b)(?!.*(?:\b(?:if|guard)\b[^\n{]*\blet \w+ = [\w.]*\b\2\.value\b|\b\2\.value\b(?!\s*\?))).)'
+    capture_group: 1
+    message: "아직 받지 못했거나 받다가 실패한 것도 비었다고 알리게 돼요. `if let list = model.list.value, list.isEmpty`처럼 받은 뒤에만 비었는지 봐요."
   untyped_dictionary_return:
     regex: '->[^{\n]*\[String\s*:\s*Any\]'
     excluded_match_kinds: *not_code
