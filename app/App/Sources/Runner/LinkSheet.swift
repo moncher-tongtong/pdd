@@ -44,7 +44,7 @@ struct LinkSheet: View {
           손님이라도 요청의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 내고 서버를 띄울 수 있어요. App Store Connect와 Fly.io의 열쇠도 이 Mac에 둬요.
           """)
         fact("arrow.up.circle", "이런 것을 Nod 서버로 보내요", """
-          코드의 구조, 제품 정의, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 화면을 찍은 이미지, 플래그와 지표, App Store Connect의 앱과 심사 상태예요.
+          코드의 구조, 제품 정의, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 화면을 찍은 이미지, 플래그와 지표, App Store Connect의 앱과 심사 상태, 앱 서버의 주소와 구성, API, 실패한 검사와 배포의 출력, 앱 서버의 로그예요.
           """)
         fact("power", "이 Mac에서 Nod를 켜 둔 동안만 일해요")
       }

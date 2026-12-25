@@ -244,6 +244,17 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     expect(fly.images).toEqual([good, broken, good]);
   });
 
+  it('서버를 백업으로 되돌려 나간 것을 잊었어도, 떠 있는 것보다 오래된 서버로 바꾸지 않아요', async () => {
+    const old = git('rev-parse', 'HEAD');
+    const now = commit('Server/main.ts');
+    await serve(now);
+    expect(await serve(old)).toContain('/site');
+    expect(fly.images).toEqual([now]);
+    const next = commit('Server/next.ts');
+    await serve(next);
+    expect(fly.images).toEqual([now, next]);
+  });
+
   it('올렸어도 답하지 않으면 배포하지 않은 것으로 봐요', async () => {
     fly.status = 502;
     await expect(serve(git('rev-parse', 'HEAD'))).rejects.toThrow('서버를 올렸지만 답하지 않아요.');

@@ -12,6 +12,7 @@ import { SERVER_PLAN_FILE } from '../../../features/request-build/interfaces/app
 import { must, run, step } from '../../workspace/command.js';
 import { openRelease } from '../../workspace/reading-copy.js';
 import { KeyFolder } from '../key.folder.js';
+import { isOutdated, keepOut } from '../last-out.js';
 import { FlyApi } from './fly.api.js';
 
 const FLY = 'https://api.machines.dev';
@@ -25,6 +26,9 @@ const FLYCTL = ['mise', 'exec', 'flyctl@0.5.41', '--', 'flyctl'];
 
 /** 앱의 검사(`mise run lint`)가 앞서 배포한 규격과 견주려고 읽는 자리예요. */
 const SERVED_REF = 'refs/nod/server-api';
+
+/** 그 앱의 서버로 마지막에 올린 커밋이에요. */
+const outRef = (app: string): string => `refs/nod/served/${app}`;
 
 /** 앱의 서버가 Postgres의 주소를 읽는 자리예요. */
 const DATABASE = 'DATABASE_URL';
@@ -65,7 +69,9 @@ export class FlyAppHost extends AppHost {
     return { api: JSON.parse(await this.readApi(signal)) as Inspected['api'], changed, hosting };
   }
 
+  /** 더 나중 것이 떠 있으면 이 커밋도 들어 있어서, 되돌리지 않고 그대로 둬요. */
   async serve({ org, app, commit, hosting }: Serving, signal: AbortSignal): Promise<string> {
+    if (await isOutdated(this.app, outRef(app), commit, signal)) return this.site(app);
     const fly = new FlyApi(this.keys.read(TOKEN), this.url);
     await openRelease(this.app, this.copy, commit, signal);
     this.checkPostgres();
@@ -93,6 +99,7 @@ export class FlyAppHost extends AppHost {
       if (isReplaced) await this.deploy(['--image', last], signal);
       throw new Error(isReplaced ? `${why}\n앞의 서버로 되돌렸어요.` : why, { cause: error });
     }
+    await keepOut(this.app, outRef(app), commit, signal);
     await this.keepApi(signal);
     return this.site(app);
   }

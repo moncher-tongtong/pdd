@@ -12,6 +12,7 @@ import { must, run, step } from '../../workspace/command.js';
 import { miseEnv } from '../../workspace/mise-env.js';
 import { openRelease } from '../../workspace/reading-copy.js';
 import { KeyFolder } from '../key.folder.js';
+import { isOutdated, keepOut } from '../last-out.js';
 import { AppStoreConnect } from './app-store-connect.api.js';
 import type { Resource } from './app-store-connect.api.js';
 
@@ -26,6 +27,12 @@ const OLD_APP =
   '앱의 뼈대가 예전 것이라 배포할 수 없어요. PDD의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 제출해요.';
 
 const NO_SERVER = '앱이 부를 서버가 없어요. 설정의 배포에서 앱의 서버를 올릴 Fly.io를 이은 뒤 다시 제출해요.';
+
+const OUTDATED =
+  '이 버전보다 나중에 합친 것을 이미 App Store Connect에 올려서, 앱이 예전으로 돌아가지 않게 멈췄어요. 새로 합친 기능을 배포하면 함께 내요.';
+
+/** 그 앱으로 마지막에 올린 커밋이에요. */
+const outRef = (app: string): string => `refs/nod/uploaded/${app}`;
 
 const ARCHIVE = '.build/release.xcarchive';
 const OPTIONS = '.build/release.plist';
@@ -87,6 +94,7 @@ export class AppleAppStore extends AppStore {
   async upload({ app, commit, version, build, server }: Upload, signal: AbortSignal): Promise<void> {
     const connect = this.open();
     if (await this.find(connect, { app, version, build })) return;
+    if (await isOutdated(this.app, outRef(app), commit, signal)) throw new Error(OUTDATED);
     const { bundleId } = (await connect.one<{ bundleId: string }>(`/v1/apps/${app}`)).attributes;
     const team = await this.team(connect, bundleId);
     await openRelease(this.app, this.copy, commit, signal);
@@ -119,6 +127,7 @@ export class AppleAppStore extends AppStore {
       this.copy,
       signal,
     );
+    await keepOut(this.app, outRef(app), commit, signal);
   }
 
   async submit({ app, version, build, notes, exempt }: Submission, signal: AbortSignal): Promise<Submitted> {

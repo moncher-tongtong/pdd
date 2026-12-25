@@ -261,18 +261,16 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
       throw new BadRequestException(
         '조직은 주소에 나오는 짧은 이름이에요. Fly.io 대시보드의 주소에서 복사해요.',
       );
-    const setting = this.releaseRepository.setting() ?? { exempt: false };
-    const isMoved = setting.host?.org !== org;
-    if (isMoved && this.releaseRepository.server())
-      throw new ConflictException(
-        '이미 나간 앱이 지금 조직의 서버를 불러서 조직을 바꿀 수 없어요. 토큰만 새로 이을 수 있어요.',
-      );
+    this.isMoving(org);
     try {
       await this.appHost.connect({ org, token });
     } catch (error) {
       throw new ConflictException((error as Error).message);
     }
-    const host = isMoved ? { org, app: `app-${randomBytes(8).toString('hex')}` } : setting.host;
+    // Mac의 답을 기다리는 사이에 첫 서버가 떴거나 다른 관리자가 설정을 바꿨을 수도 있어요.
+    const isMoving = this.isMoving(org);
+    const setting = this.releaseRepository.setting() ?? { exempt: false };
+    const host = isMoving ? { org, app: `app-${randomBytes(8).toString('hex')}` } : setting.host;
     this.releaseRepository.addSetting({ ...setting, host }, actor());
     this.wake();
     return this.findSetting();
@@ -295,6 +293,16 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     );
     this.wake();
     return { ...found, app, notes: wanted.notes, exempt: wanted.exempt };
+  }
+
+  /** 조직을 옮기는 것인지예요. 서버를 한 번 띄운 뒤에는 옮기지 못해서 까닭을 던져요. */
+  private isMoving(org: string): boolean {
+    const isMoving = this.releaseRepository.setting()?.host?.org !== org;
+    if (isMoving && this.releaseRepository.server())
+      throw new ConflictException(
+        '이미 나간 앱이 지금 조직의 서버를 불러서 조직을 바꿀 수 없어요. 토큰만 새로 이을 수 있어요.',
+      );
+    return isMoving;
   }
 
   private async apps(): Promise<Pick<ReleaseSettingResponse, 'apps' | 'problem'>> {
@@ -426,7 +434,7 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       if (host && !this.isServed(commit)) await this.replaceServer(host, commit);
     } catch (error) {
-      return this.stopped(id, 'serving', error as Error);
+      return this.stopped(id, 'serving', this.isMoved(host) ? new LostCall() : (error as Error));
     }
     if (lane === 'server') this.releaseRepository.release(id);
     else this.releaseRepository.stage(id, 'uploading');
@@ -453,7 +461,13 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
     const url =
       before && !changed ? before.url : await this.appHost.serve({ ...host, commit, hosting }, signal);
     signal.throwIfAborted();
+    if (this.isMoved(host)) throw new LostCall();
     this.releaseRepository.addServer({ commit, url, api });
+  }
+
+  /** 첫 서버를 띄우는 사이에 조직을 바꿨는지예요. 앱에 주소를 넣은 뒤에는 옮기지 못해서, 그 전에 새 조직에 다시 띄워요. */
+  private isMoved(host?: ServerHost): boolean {
+    return this.releaseRepository.setting()?.host?.app !== host?.app;
   }
 
   /** 떠 있는 서버에 이 커밋이 들어 있는지예요. 더 나중 것이 떠 있으면 되돌리지 않아요. */

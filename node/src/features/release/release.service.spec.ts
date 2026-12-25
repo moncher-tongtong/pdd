@@ -676,6 +676,49 @@ describe('App Store 배포', () => {
       expect(host.servings).toHaveLength(1);
     });
 
+    it.each([
+      ['띄웠어도', async () => 'https://wrong.fly.dev'],
+      ['띄우지 못했어도', () => Promise.reject(new Error('토큰이 달라요'))],
+    ])(
+      '첫 서버를 띄우는 사이에 조직을 바꾸면 앞의 조직에 %s 새 조직에 다시 띄운 뒤에 앱을 내요',
+      async (_, ended) => {
+        await hold();
+        let end = (): void => {};
+        vi.spyOn(host, 'serve').mockImplementationOnce(() =>
+          new Promise<void>((resolve) => (end = resolve)).then(ended),
+        );
+        land('a');
+        press('a');
+        await settle();
+        await service.connectHost({ org: 'other', token: TOKEN });
+        end();
+        await settle();
+        expect(host.servings).toMatchObject([{ org: 'other', commit: commit(1) }]);
+        expect(store.uploads).toMatchObject([{ server: URL }]);
+        expect(await service.findSetting()).toMatchObject({ org: 'other', server: URL });
+      },
+    );
+
+    it('토큰을 확인하는 사이에 첫 서버가 뜨거나 설정이 바뀌면, 조직은 옮기지 않고 설정은 덮지 않아요', async () => {
+      const slowly = (org: string): [Promise<unknown>, () => void] => {
+        let end = (): void => {};
+        vi.spyOn(host, 'connect').mockImplementationOnce(() => new Promise((resolve) => (end = resolve)));
+        return [service.connectHost({ org, token: TOKEN }), end];
+      };
+      const [first, endFirst] = slowly('shop');
+      await service.change({ app: '1', notes: '그사이 고친 글', exempt: false });
+      endFirst();
+      await first;
+      expect(await service.findSetting()).toMatchObject({ org: 'shop', notes: '그사이 고친 글' });
+      const [second, endSecond] = slowly('other');
+      land('b', true);
+      press('b');
+      await settle();
+      endSecond();
+      await expect(second).rejects.toThrow('조직을 바꿀 수 없어요');
+      expect(await service.findSetting()).toMatchObject({ org: 'shop', server: URL });
+    });
+
     it('토큰은 어디에도 적지 않고, 서버를 띄운 뒤에는 다른 조직으로 옮기지 못해요', async () => {
       await expect(service.connectHost({ org: 'https://fly.io', token: TOKEN })).rejects.toThrow('짧은 이름');
       await hold();

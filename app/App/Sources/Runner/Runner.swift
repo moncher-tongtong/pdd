@@ -35,7 +35,7 @@ final class Runner {
   /// 셸이 설정을 다 읽고 러너를 부르기 직전에 찍는 줄이에요. 그 앞은 셸 설정이 남긴 말이라 러너가 꺼진 까닭으로 보여 주지 않고, 셸 설정이 읽어 버리지 않게 열쇠도 그 뒤에 적어 줘요.
   private nonisolated static let handover = "pdd:run"
 
-  /// AI가 이 Mac에서 하고 있는 일의 수예요.
+  /// 이 Mac에서 하고 있는 일의 수예요.
   private(set) var working = 0
   /// 그만 켠 까닭이에요. 세 번 이어서 꺼졌으면 러너가 마지막에 남긴 말이에요.
   private(set) var problem: String?

@@ -230,6 +230,16 @@ describe('이은 Mac의 App Store Connect', () => {
     expect(calls().some((call) => call.includes('archive'))).toBe(false);
   });
 
+  it('서버를 백업으로 되돌려 올린 것을 잊었어도, 올린 것보다 오래된 앱은 올리지 않아요', async () => {
+    const old = commit('App.swift');
+    const now = commit('Now.swift');
+    await upload(now);
+    await expect(upload(old)).rejects.toThrow('앱이 예전으로 돌아가지 않게 멈췄어요');
+    await upload(now);
+    await upload(commit('Next.swift'));
+    expect(calls().filter((call) => call.startsWith('xcodebuild'))).toHaveLength(3);
+  });
+
   it('`main`에 없는 커밋과 다른 앱, 빌드하지 못한 앱은 올리지 않아요', async () => {
     commit('App.swift');
     git('checkout', '--quiet', '-b', 'request/a');
