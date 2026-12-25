@@ -19,6 +19,8 @@ struct Bench: View {
         NavigationLink("대화") { Chat(api: chat) }
         NavigationLink("가게") { Shopfront() }
         NavigationLink("겹치기") { Layers() }
+        NavigationLink("진열장") { Shelves() }
+        NavigationLink("고르는 목록") { Choosing() }
         NavigationLink("허락") { Permissions(place: LivePlace()) }
         Text("연 알림 \(push.opened)")
         Text("연 링크 \(link)")

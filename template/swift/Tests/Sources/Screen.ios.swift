@@ -143,23 +143,30 @@ final class Screen {
     }
   }
 
-  /// 맨 앞의 화면에 이 글자가 나올 때까지 잠시 기다려요. `press`처럼 글자 전체가 같아야 해요. 칸에 적은 글은 치지 않아요.
+  /// 맨 앞의 화면에 이 글자가 나올 때까지 잠시 기다려요. `press`처럼 글자 전체가 같아야 해요. 칸에 적은 글과 탭의 이름은
+  /// 치지 않아요.
   func shows(_ text: String, line: Int = #line) async throws {
     self.line = line
     try await retry {
-      let isShown = openMenu?.menu.actions.contains { $0.title == text }
-        ?? items.contains { $0.isNamed(text) }
+      let shown = items.filter { $0.isShown(text) }
+      let isShown = openMenu?.menu.actions.contains { $0.title == text } ?? !shown.isEmpty
       guard isShown else { throw problem("‘\(text)’ 글자가 보이지 않아요.") }
+      guard openMenu != nil || !shown.allSatisfy(\.isTab)
+      else { throw problem("‘\(text)’ 글자가 탭의 이름으로만 보여요. 그 탭의 화면에 있는 글자로 확인해요.") }
     }
   }
 
-  /// 맨 앞의 화면에서 이 글자가 사라질 때까지 잠시 기다려요. 다른 글자의 일부로 남아 있어도 사라진 것이 아니에요.
+  /// 맨 앞의 화면에서 이 글자가 사라질 때까지 잠시 기다려요. 알림창이 떠 있으면 그 뒤의 화면도 봐요. 다른 글자의 일부로 남아 있어도
+  /// 사라진 것이 아니에요.
   func hides(_ text: String, line: Int = #line) async throws {
     self.line = line
     try await retry {
-      let shown = openMenu?.menu.actions.map(\.title) ?? items.flatMap(\.shownTexts)
+      let behind = (front as? UIAlertController)?.presentingViewController?.viewIfLoaded
+      let shown = openMenu?.menu.actions.map(\.title)
+        ?? (items + (behind.map(items) ?? [])).flatMap(\.shownTexts)
+      let place = behind == nil ? "" : "알림창이나 그 뒤에서 "
       guard !shown.contains(where: { $0.contains(text) })
-      else { throw problem("‘\(text)’ 글자가 사라지지 않았어요.") }
+      else { throw problem("\(place)‘\(text)’ 글자가 사라지지 않았어요.") }
     }
   }
 
@@ -242,8 +249,16 @@ extension Screen {
         + [isValueShown ? object.accessibilityValue ?? "" : ""]
     }
 
+    var isTab: Bool { tabs?.tabs.contains { $0.title == object.accessibilityLabel } == true }
+
     func isNamed(_ name: String) -> Bool {
-      shownTexts.contains { ", \($0), ".contains(", \(name), ") } || placeholder == name
+      isShown(name) || placeholder == name
+    }
+
+    /// 안내 글은 칸이 비어 있을 때만 보여요.
+    func isShown(_ text: String) -> Bool {
+      shownTexts.contains { ", \($0), ".contains(", \(text), ") }
+        || typedText == nil && placeholder == text
     }
 
     /// 세로로 늘어나는 칸은 글이 차면 안내 글을 알려 주지 않아서 그 글을 그린 뷰에서 읽어요.
@@ -261,12 +276,16 @@ extension Screen {
 
   }
 
-  private var items: [Item] {
+  private var front: UIViewController? {
     var front = window.rootViewController
     while let next = front?.presentedViewController {
       front = next
     }
-    return front?.viewIfLoaded.map(items) ?? []
+    return front
+  }
+
+  private var items: [Item] {
+    front?.viewIfLoaded.map(items) ?? []
   }
 
   private func items(in view: UIView) -> [Item] {

@@ -429,6 +429,32 @@ struct ScreenTests {
   }
 
   @Test
+  func `적은 글에 가린 안내 글은 보인다고 하지 않아요`() async throws {
+    @Bindable var log = log
+    log.text = ""
+    let screen = Screen(TextField("이름", text: $log.text, prompt: Text("이름을 적어요")))
+    try await screen.shows("이름을 적어요")
+    try await screen.type("바다", into: "이름을 적어요")
+    try await screen.hides("이름을 적어요")
+    await #expect(throws: Screen.Problem.self) { try await screen.shows("이름을 적어요") }
+    try await screen.type("산", into: "이름을 적어요")
+    #expect(log.text == "산")
+  }
+
+  @Test
+  func `알림창이 떠 있어도 뒤에 남은 글자는 사라졌다고 하지 않아요`() async throws {
+    let screen = Screen(Asking(log: log))
+    try await screen.press("지우기")
+    try await screen.shows("정말 지워요?")
+    try await screen.hides("다 지우기")
+    let problem = await #expect(throws: Screen.Problem.self) { try await screen.hides("첫 책") }
+    #expect(problem?.description.contains("알림창이나 그 뒤에서") == true)
+    try await screen.press("그만두기")
+    try await screen.shows("첫 책")
+    try await screen.hides("정말 지워요?")
+  }
+
+  @Test
   func `늦게 바뀌는 글자를 기다려요`() async throws {
     let screen = Screen(Slow(log: log))
     try await screen.press("저장")
@@ -472,6 +498,8 @@ struct ScreenTests {
     #endif
     try await screen.press("책")
     try await screen.shows("첫 책")
+    let problem = await #expect(throws: Screen.Problem.self) { try await screen.shows("책") }
+    #expect(problem?.description.contains("탭의 이름으로만") == true)
   }
 
   @Test(arguments: Screen.Device.allCases)
@@ -492,6 +520,18 @@ struct ScreenTests {
     })
     try await screen.press("서점 보기")
     #expect(log.done == ["서점"])
+  }
+
+  private struct Asking: View {
+    @Bindable var log: Log
+
+    var body: some View {
+      Text("첫 책")
+      Button("지우기") { log.isOpen = true }
+        .alert("정말 지워요?", isPresented: $log.isOpen) {
+          Button("그만두기", role: .cancel) {}
+        }
+    }
   }
 
   private struct Slow: View {

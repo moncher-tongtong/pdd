@@ -1,7 +1,7 @@
 import CoreGraphics
 import XCTest
 
-/// 화면에서 한 번에 읽은 것이에요. 시트나 알림창이 뒤를 만지지 못하게 막으면 그 뒤에 있는 것은 Xcode가 알려 주지 않아요.
+/// 화면에서 한 번에 읽은 것이에요. 시트, 알림창, 메뉴가 뒤를 만지지 못하게 막으면 그 뒤에 있는 것은 Xcode가 알려 주지 않아요.
 @MainActor
 struct Sight {
   /// 찾는 것이 없는 까닭이에요. 조금 뒤에 다시 보면 있을 수 있어요.
@@ -20,6 +20,7 @@ struct Sight {
     let layer: Int
     var row: CGRect?
     var bar: CGRect?
+    var isInTabs = false
     var scrolls: [CGRect] = []
     var isInside = false
   }
@@ -39,6 +40,8 @@ struct Sight {
     let row: CGRect?
     /// 이것이 든 위아래의 막대예요.
     let bar: CGRect?
+    /// 화면을 고르는 막대의 탭이에요.
+    let isTab: Bool
     /// 이것이 든 스크롤 뷰예요. 안쪽 것부터예요.
     let scrolls: [CGRect]
     /// 이름이 있는 다른 것의 안에 그려진 그림이에요. `plus` 같은 심벌의 이름이라 사용자가 읽는 글자가 아니에요.
@@ -58,6 +61,7 @@ struct Sight {
       layer = path.layer
       row = path.row
       bar = path.bar
+      isTab = path.isInTabs && node.elementType == .button
       scrolls = path.scrolls
       isDecoration = node.elementType == .image && path.isInside
     }
@@ -92,6 +96,11 @@ struct Sight {
         || placeholder == name || identifier == name
     }
 
+    /// 이 이름이 안내 글인데, 적은 글이 있어서 보이지 않아요.
+    func isWrittenOver(_ name: String) -> Bool {
+      placeholder == name && value?.isEmpty == false && value != name && identifier != name
+    }
+
     /// 겹쳐 있어요. 줄 하나는 줄과 그 안의 글자로 두 번 읽혀요.
     func isSame(as other: Item) -> Bool {
       frame.insetBy(dx: -1, dy: -1).contains(other.frame)
@@ -103,17 +112,41 @@ struct Sight {
   /// 막대, 키보드, 위층의 시트처럼 그 층부터 아래에 있는 것을 가리는 자리예요.
   private(set) var covers: [Area] = []
   private var scrolls: [Area] = []
+  /// 목록이나 웹 화면에 붙인 `accessibilityIdentifier`예요. 이런 것은 `items`에 넣지 않아요.
+  private var scrollNames: Set<String> = []
+  /// Apple이 지도에 적은 지명이에요. 누를 수는 있지만 앱의 글자가 아니에요. 앱이 꽂은 핀은 따로 한 번 더 읽혀서 `items`에 있어요.
+  private var landmarks: [Item] = []
   let screen: CGRect
   private(set) var hasKeyboard = false
+  /// 위에 뜬 창 때문에 앱의 화면이 읽히지 않아요. 알림창이 닫히는 동안에는 아무것도 읽히지 않아요.
+  private(set) var isCovered = false
+  /// 앱의 화면을 가린 것이 시트예요.
+  private(set) var isSheet = false
 
   init(_ app: any XCUIElementSnapshot) {
     screen = app.frame
     for (layer, node) in app.children.flatMap(\.children).enumerated() {
+      // 시트는 뒤에 화면보다 넓은 어둠을 깔아요.
+      isSheet = isSheet || node.children.contains { $0.frame.width > screen.width }
       covers += node.children.map(\.frame)
         .filter { layer > 0 && $0.width > screen.width * 0.8 && !$0.contains(screen) }
         .map { Area(frame: $0, layer: layer - 1) }
-      read(node, at: Path(layer: layer))
+      // 닫히는 시트는 화면 아래로 내려간 채로 읽혀요.
+      for part in node.children where part.frame.minY < screen.maxY {
+        read(part, at: Path(layer: layer))
+      }
     }
+    // 앱의 화면은 화면만 한 뷰가 네 겹 넘게 이어져요. 위에 뜬 창은 달력을 빼면 그 전에 작아지거나 끊겨요.
+    var whole = app.children
+    for _ in 1...3 {
+      whole = whole.filter { $0.frame == screen }.flatMap(\.children)
+    }
+    isCovered = hasPopover || !whole.contains { $0.frame == screen }
+  }
+
+  /// 달력이나 말풍선이 떠 있어요. 반만 올라온 시트는 같은 이름을 화면보다 넓게 깔아요.
+  var hasPopover: Bool {
+    items.contains { $0.identifier == "PopoverDismissRegion" && $0.frame == screen }
   }
 
   var texts: [String] {
@@ -121,6 +154,12 @@ struct Sight {
     return items.filter { !$0.isDecoration }
       .flatMap { [$0.label, $0.isToggle ? "" : $0.value ?? $0.placeholder ?? ""] }
       .filter { !$0.isEmpty && seen.insert($0).inserted }
+  }
+
+  /// 이 글자가 다른 글자의 일부로라도 있거나 이 `accessibilityIdentifier`가 있어요. 가려진 것도 쳐요.
+  func has(_ text: String) -> Bool {
+    texts.contains { $0.contains(text) } || items.contains { $0.identifier == text }
+      || scrollNames.contains(text)
   }
 
   private mutating func read(_ node: any XCUIElementSnapshot, at path: Path) {
@@ -132,6 +171,10 @@ struct Sight {
       return
     }
     guard ![.keyboard, .scrollBar, .statusBar].contains(type) else { return }
+    guard node.identifier != "VKPointFeature" else {
+      landmarks.append(Item(node, at: path))
+      return
+    }
     // 단추를 아래에 띄우는 툴바는 화면 전체만 해서 막대가 아니에요.
     let isBar = [.navigationBar, .tabBar].contains(type) || type == .toolbar && frame.height < 120
     let isScroll = [.scrollView, .collectionView, .table, .webView].contains(type)
@@ -150,10 +193,12 @@ struct Sight {
     }
     if isBar {
       inner.bar = frame
+      inner.isInTabs = type == .tabBar
       covers.append(Area(frame: frame, layer: path.layer))
     }
     if isScroll {
       inner.scrolls.insert(frame, at: 0)
+      scrollNames.insert(node.identifier)
       scrolls.append(Area(frame: frame, layer: path.layer))
     }
     let hasScrollBar = isScroll || [.textField, .textView].contains(type)
@@ -178,6 +223,15 @@ extension Sight {
     guard !seen.isNull else { return false }
     return seen.width >= item.frame.width / 2
       && (seen.height >= item.frame.height / 2 || seen.height >= 100)
+  }
+
+  /// `items`에서 보이는 것만 골라요. 하나도 없으면 던져요.
+  func visible(_ items: [Item], _ name: String) throws -> [Item] {
+    let visible = items.filter(isVisible)
+    guard !visible.isEmpty else {
+      throw Miss(reason: "‘\(name)’ 글자가 가려졌거나 화면 밖에 있어요. 내려야 보이면 `scroll(to:)`를 먼저 불러요.")
+    }
+    return visible
   }
 
   /// 이것이 보일 수 있는 곳이에요. 가린 곳과 스크롤 뷰 밖을 빼요.
@@ -230,7 +284,10 @@ extension Sight {
 extension Sight {
   /// 같은 이름이 여럿이면 누를 수 있는 것을 먼저 골라요. `isPicture`면 탭이나 화면의 제목과 이름이 같은 지도처럼, 막대 밖의 누를 수 없는 것을 먼저 골라요.
   func find(_ name: String, in row: String?, isPicture: Bool = false) throws -> Item {
-    let named = items.filter { $0.isNamed(name) && !$0.isDecoration }
+    var named = items.filter { $0.isNamed(name) && !$0.isDecoration }
+    if named.isEmpty {
+      named = landmarks.filter { $0.isNamed(name) }
+    }
     let first = named.filter { isPicture ? !$0.isPressable && $0.bar == nil : $0.isPressable }
     return try only(name, in: row, of: first.isEmpty ? named : first)
   }
@@ -256,8 +313,38 @@ extension Sight {
     return (text ?? item).frame.center
   }
 
-  /// 목록은 보이는 줄만 읽혀요.
-  var hint: String { scrolls.isEmpty ? "" : " 내려야 나오면 `scroll(to:)`를 먼저 불러요." }
+  /// 이 이름인 것 가운데 보이는 것이에요. 카드 하나가 통째로 단추이면 카드가 걸쳐 있어도 그 안의 글자가 보이면 돼요. `row`에 딸린
+  /// 다른 단추는 이름을 모두 적어야 찾아요.
+  func seen(_ name: String, in row: String?) throws -> [Item] {
+    let others = (row.map(buttons(outside:)) ?? []).filter { $0.label != name }
+    let named = items.filter { one in
+      one.isNamed(name) && !one.isDecoration && !others.contains { one.isSame(as: $0) }
+    }
+    let found = Result { try only(name, in: row, of: named.filter(\.isPressable)) }
+      .flatMapError { _ in Result { try only(name, in: row, of: named) } }
+    if case .failure = found, let row, let other = others.first(where: { $0.isNamed(name) }) {
+      throw Miss(
+        reason: "'\(row)' 단추에 없어요: \(name). ‘\(other.label)’ 단추에 있어요. 그것이 ‘\(row)’에 딸린 단추이면 `shows(\"\(other.label)\", in: \"\(row)\")`로 써요."
+      )
+    }
+    let item = try found.get()
+    return try visible(named.filter { $0.isSame(as: item) }, name)
+  }
+
+  /// 누를 수 있거나, 고른 줄이 있는 목록의 줄이에요. `List(selection:)`의 줄은 골라야 고른 것으로 읽혀요.
+  func isChoice(_ item: Item) -> Bool {
+    item.isPressable || items.contains {
+      $0.isSelected && !$0.isPressable && $0.scrolls.first == item.scrolls.first
+    }
+  }
+
+  /// 찾지 못한 까닭에 덧붙일 말이에요. 목록은 보이는 줄만 읽혀요.
+  func hint(for name: String) -> String {
+    let scroll = scrolls.isEmpty ? "" : " 내려야 나오면 `scroll(to:)`를 먼저 불러요."
+    return landmarks.contains { $0.isNamed(name) }
+      ? " Apple이 지도에 적은 지명은 앱의 글자가 아니에요."
+      : scroll
+  }
 
   /// 찾은 것이 여럿이면 `row`의 줄이나 카드에 있는 것이에요. 그래도 하나가 아니면 던져요.
   private func only(_ name: String, in row: String?, of candidates: [Item]) throws -> Item {
@@ -272,7 +359,8 @@ extension Sight {
       places.append(item)
     }
     guard let place = places.first else {
-      throw Miss(reason: row.map { "'\($0)' 줄에 없어요: \(name)." } ?? "화면에 없어요: \(name).")
+      let inRow = row.map { "'\($0)' 줄에 없어요: \(name)." }
+      throw Miss(reason: inRow ?? "화면에 없어요: \(name).\(hint(for: name))")
     }
     guard places.count == 1 else {
       throw Miss(reason: "\(places.count)곳에 있어요. `in`에 그 줄이나 카드, 막대의 제목을 줘요: \(name).")
@@ -283,7 +371,7 @@ extension Sight {
   /// `row`와 같은 줄에 있는 것이에요. 그런 것이 없으면 `row`가 제목인 막대나, 같은 카드에 있는 것이에요.
   private func beside(_ row: String, of candidates: [Item]) throws -> [Item] {
     let named = items.filter { $0.isNamed(row) }
-    guard !named.isEmpty else { throw Miss(reason: "화면에 없어요: \(row).\(hint)") }
+    guard !named.isEmpty else { throw Miss(reason: "화면에 없어요: \(row).\(hint(for: row))") }
     let rows = Set(named.compactMap(\.row).map(\.minY))
     let inRows = candidates.filter { $0.row.map { rows.contains($0.minY) } == true }
     guard inRows.isEmpty else { return inRows }
@@ -299,6 +387,17 @@ extension Sight {
     return titles.flatMap { title in
       Card(title: title.frame, screen: items.map(\.frame)).indices(in: loose.map(\.frame))
         .map { loose[$0] }
+    }
+  }
+
+  /// `row`가 통째로 단추인 카드이면 그 밖에 있는, 글자 여럿이 한 이름으로 읽히는 단추들이에요. 옆 카드인지 그 카드에 붙은 단추인지
+  /// 자리로는 알 수 없어요.
+  private func buttons(outside row: String) -> [Item] {
+    let buttons = items.filter { $0.isPressable && $0.bar == nil }
+    let cards = buttons.filter { $0.isNamed(row) }
+    guard !cards.isEmpty else { return [] }
+    return buttons.filter { one in
+      one.label.contains(", ") && !cards.contains { one.isSame(as: $0) }
     }
   }
 }

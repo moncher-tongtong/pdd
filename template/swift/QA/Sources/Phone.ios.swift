@@ -41,6 +41,10 @@ final class Phone {
   private var line: Int { test.line.withLock(\.self) }
   /// 마지막으로 한 일 다음에 화면을 확인했어요.
   private var isChecked = false
+  /// 위에 뜬 창이 가리기 전에 마지막으로 읽은 화면이에요.
+  private var behind: Sight?
+  /// 그 화면을 가린 시트예요. 알림창이나 메뉴가 뜨면 시트도 가려져요.
+  private var sheet: Sight?
   /// 스스로 끄지 않았으면 떠 있어야 해요.
   private var isOpen = false
 
@@ -354,18 +358,21 @@ extension Phone {
     try await retry(for: limit) { [self] in
       let sight = try look()
       let named = sight.items.filter { $0.isNamed(text) && !$0.isDecoration }
-      guard !named.isEmpty else { throw Sight.Miss(reason: "‘\(text)’ 글자가 보이지 않아요.\(sight.hint)") }
-      guard named.contains(where: sight.isVisible) else {
-        throw Sight.Miss(reason: "‘\(text)’ 글자가 가려졌거나 화면 밖에 있어요. 내려야 보이면 `scroll(to:)`를 먼저 불러요.")
-      }
-      if let row {
-        _ = try sight.find(text, in: row)
+      guard !named.isEmpty
+      else { throw Sight.Miss(reason: "‘\(text)’ 글자가 보이지 않아요.\(sight.hint(for: text))") }
+      let shown = try (row.map { try sight.seen(text, in: $0) } ?? sight.visible(named, text))
+        .filter { !$0.isWrittenOver(text) }
+      guard !shown.isEmpty
+      else { throw Sight.Miss(reason: "칸에 적은 글이 남아 있어서 안내 글 ‘\(text)’ 쪽은 보이지 않아요.") }
+      // 탭에 붙은 숫자는 앱이 바꾸는 글자예요.
+      guard shown.contains(where: { !$0.isTab || $0.value == text }) else {
+        throw Sight.Miss(reason: "‘\(text)’ 글자가 탭의 이름으로만 보여요. 그 탭의 화면에 있는 글자로 확인해요.")
       }
     }
     isChecked = true
   }
 
-  /// 이 글자가 사라질 때까지 기다려요. 다른 글자의 일부로 남아 있어도 사라진 것이 아니에요.
+  /// 이 글자나 `accessibilityIdentifier`가 사라질 때까지 기다려요. 다른 글자의 일부로 남아 있어도 사라진 것이 아니에요.
   func hides(
     _ text: String,
     within limit: Duration = .seconds(5),
@@ -373,8 +380,13 @@ extension Phone {
   ) async throws {
     try note(line)
     try await retry(for: limit) { [self] in
-      guard try !look().texts.contains(where: { $0.contains(text) })
-      else { throw Sight.Miss(reason: "‘\(text)’ 글자가 사라지지 않았어요.") }
+      let sight = try look()
+      guard !sight.has(text) else { throw Sight.Miss(reason: "‘\(text)’ 글자가 사라지지 않았어요.") }
+      guard ![behind, sheet].contains(where: { $0?.has(text) == true }) else {
+        throw Sight.Miss(
+          reason: "위에 뜬 창 뒤에 ‘\(text)’ 글자가 남아 있어도 알 수 없어요. 그 창을 먼저 닫아요. 닫을 수 없거나 뒤에도 있는 글자면, 그 창에 새로 나온 글자를 `shows`로 봐요."
+        )
+      }
     }
     isChecked = true
   }
@@ -384,7 +396,8 @@ extension Phone {
     try note(line)
     try await retry { [self] in
       let sight = try look()
-      guard try sight.find(text, in: nil).frame.midY < sight.find(other, in: nil).frame.midY
+      let places = try [text, other].map { try sight.seen($0, in: nil)[0].frame }
+      guard places[0].midY < places[1].midY
       else { throw Sight.Miss(reason: "‘\(text)’보다 ‘\(other)’ 쪽이 위에 있어요.") }
     }
     isChecked = true
@@ -399,7 +412,11 @@ extension Phone {
   ) async throws {
     try note(line)
     try await retry { [self] in
-      guard try look().find(label, in: row).isOn == isOn
+      let sight = try look()
+      let item = try sight.find(label, in: row)
+      guard isOn || sight.isChoice(item)
+      else { throw Sight.Miss(reason: "켜고 끄는 것인지 알 수 없어요: \(label). 켜진 것을 `isOn: true`로 확인해요.") }
+      guard item.isOn == isOn
       else { throw Sight.Miss(reason: isOn ? "켜져 있지 않아요: \(label)." : "꺼져 있지 않아요: \(label).") }
     }
     isChecked = true
@@ -423,9 +440,13 @@ extension Phone {
   ) async throws {
     try note(line)
     let before = try await picture(of: label)
+    let hadKeyboard = try look().hasKeyboard
     try await action()
     try note(line)
     let after = try await picture(of: label)
+    guard try look().hasKeyboard == hadKeyboard else {
+      throw await problem("키보드가 나오거나 들어가서 달라져 보여요. 앞뒤로 키보드를 똑같이 두고 견줘요: \(label).")
+    }
     guard before.differs(from: after) else {
       throw await problem("하고 나서도 똑같이 보여요: \(label).")
     }
@@ -596,7 +617,14 @@ extension Phone {
   func look() throws -> Sight {
     guard !hasDied else { throw Sight.Miss(reason: "앱이 꺼졌어요.") }
     guard isOpen else { throw Problem(line: line, ["앱을 켜지 않았어요. `open()`을 먼저 불러요."]) }
-    return try Sight(app.snapshot())
+    let sight = try Sight(app.snapshot())
+    if !sight.isCovered {
+      behind = sight
+      sheet = nil
+    } else if sight.isSheet {
+      sheet = sight
+    }
+    return sight
   }
 
   /// 될 때까지 되풀이하고 시간이 다 되면 마지막 까닭을 던져요.
@@ -787,12 +815,15 @@ extension Phone {
 
   private func picture(of label: String) async throws -> Picture {
     let element = try await element(label)
-    var last: Picture?
-    return try await retry(for: .seconds(8)) {
+    var last: (picture: Picture, since: ContinuousClock.Instant)?
+    return try await retry(for: .seconds(10)) {
       let now = Picture(element.screenshot().image)
-      defer { last = now }
-      guard let last, !now.differs(from: last)
-      else { throw Sight.Miss(reason: "그림이 계속 바뀌고 있어요: \(label).") }
+      if last?.picture.differs(from: now) != false {
+        last = (now, .now)
+      }
+      // 지도의 타일이나 사진은 빈 채로 1초 가까이 가만히 있다가 떠요.
+      guard let last, last.since.duration(to: .now) > .seconds(1.5)
+      else { throw Sight.Miss(reason: "그림이 계속 바뀌고 있어요: \(label). 스스로 움직이는 그림이면 글자로 확인해요.") }
       return now
     }
   }

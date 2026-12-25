@@ -24,6 +24,7 @@ struct MemoList: View {
             .onMove { memos.move(fromOffsets: $0, toOffset: $1) }
         }
       }
+      .accessibilityIdentifier("메모 목록")
       .searchable(text: $word, prompt: "메모 찾기")
       .refreshable { pulled += 1 }
       .navigationTitle("메모장")

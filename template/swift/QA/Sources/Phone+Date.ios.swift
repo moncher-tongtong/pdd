@@ -53,16 +53,15 @@ extension Phone {
     }
     guard part.type == .button else { return try await pick(part.frame) }
     finger(point).tap()
-    let edge = "PopoverDismissRegion"
     try await retry { [self] in
-      guard try look().items.contains(where: { $0.identifier == edge })
+      guard try look().hasPopover
       else { throw Sight.Miss(reason: "날짜나 시각을 고를 것이 뜨지 않았어요.") }
     }
     let screen = try await still().screen
     try await pick(screen)
     finger(CGPoint(x: screen.minX + 2, y: screen.midY)).tap()
     try await retry { [self] in
-      guard try !look().items.contains(where: { $0.identifier == edge })
+      guard try !look().hasPopover
       else { throw Sight.Miss(reason: "날짜나 시각을 고르던 것이 닫히지 않았어요.") }
     }
   }

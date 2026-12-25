@@ -165,20 +165,34 @@ final class Screen {
     await settle()
   }
 
-  /// 맨 앞에 뜬 것에 이 글자가 나올 때까지 잠시 기다려요. `press`처럼 글자 전체가 같아야 해요. 입력 칸에 적은 글은 치지 않아요.
+  /// 맨 앞에 뜬 것에 이 글자가 나올 때까지 잠시 기다려요. `press`처럼 글자 전체가 같아야 해요. 입력 칸에 적은 글과 위쪽
+  /// 막대에 있는 탭의 이름은 치지 않아요.
   func shows(_ text: String, line: Int = #line) async throws {
     self.line = line
-    guard await wait({ self.front.contains { $0.shownTexts.includes(text) } ? true : nil }) != nil
-    else { throw problem("‘\(text)’ 글자가 보이지 않아요.") }
+    var isTab = false
+    let isShown = await wait {
+      let shown = self.front.filter { $0.shownTexts.includes(text) }
+      isTab = !shown.isEmpty && shown.allSatisfy(\.isTab)
+      return shown.isEmpty || isTab ? nil : true
+    }
+    guard isShown != nil else {
+      let reason = isTab
+        ? "탭의 이름으로만 보여요. 그 탭의 화면에 있는 글자로 확인해요."
+        : "보이지 않아요."
+      throw problem("‘\(text)’ 글자가 \(reason)")
+    }
   }
 
-  /// 맨 앞에 뜬 것에서 이 글자가 사라질 때까지 잠시 기다려요. 다른 글자의 일부로 남아 있어도 사라진 것이 아니에요.
+  /// 맨 앞에 뜬 것에서 이 글자가 사라질 때까지 잠시 기다려요. 알림창이 떠 있으면 그 뒤도 봐요. 다른 글자의 일부로 남아 있어도 사라진 것이
+  /// 아니에요.
   func hides(_ text: String, line: Int = #line) async throws {
     self.line = line
     let isGone = await wait {
-      self.front.contains { $0.shownTexts.contains { $0.contains(text) } } ? nil : true
+      let shown = self.layers.suffix(self.hasAlert ? 2 : 1).flatMap(self.elements)
+      return shown.contains { $0.shownTexts.contains { $0.contains(text) } } ? nil : true
     }
-    guard isGone != nil else { throw problem("‘\(text)’ 글자가 사라지지 않았어요.") }
+    let place = hasAlert ? "알림창이나 그 뒤에서 " : ""
+    guard isGone != nil else { throw problem("\(place)‘\(text)’ 글자가 사라지지 않았어요.") }
   }
 
   /// 내용이 하나라도 나올 때까지 잠시 기다려요. 사이드바, 도구 막대, 위에 뜬 시트에 있는 글자는 내용이 아니에요.
@@ -223,6 +237,8 @@ final class Screen {
       window.attachedSheet ?? window.childWindows?.last { $0.accessibilityRole() == .popover }
     })
   }
+
+  private var hasAlert: Bool { layers.last?.className == "_NSAlertPanel" }
 
   private static func sidebars(in view: NSView) -> [NSView] {
     let split = (view as? NSSplitView)?.delegate as? NSSplitViewController
@@ -364,12 +380,23 @@ private struct Element {
     return value?() as? String
   }
 
-  /// 입력 칸에 적은 글을 뺀 글자예요. 그림만 보이는 `Menu`의 이름은 제목에만 있어요.
+  /// `TabView`의 위쪽 막대에 있는 탭이에요.
+  var isTab: Bool {
+    let parent = node.accessibilityParent?() as AnyObject?
+    return role == .radioButton && parent?.accessibilityLabel?() == "Navigation Tab Bar"
+  }
+
+  private var placeholder: String? {
+    isField ? node.accessibilityPlaceholderValue?() : nil
+  }
+
+  /// 입력 칸에 적은 글을 뺀 글자예요. 안내 글은 칸이 비어 있을 때만 보여요. 그림만 보이는 `Menu`의 이름은 제목에만 있어요.
   var shownTexts: [String] {
     let label = node.accessibilityLabel?() ?? ""
+    let isWritten = isField && value?.isEmpty == false
     return [
       label.isEmpty ? node.accessibilityTitle?() : label,
-      isField ? node.accessibilityPlaceholderValue?() : value,
+      isWritten ? nil : placeholder ?? value,
     ].compactMap(\.self).filter { !$0.isEmpty }
   }
 
@@ -387,7 +414,7 @@ private struct Element {
     let title = node.accessibilityTitleUIElement?().map {
       Element(node: $0 as AnyObject, window: window, row: nil)
     }
-    return (shownTexts + (title?.shownTexts ?? [])).includes(label)
+    return (shownTexts + [placeholder ?? ""] + (title?.shownTexts ?? [])).includes(label)
   }
 
   var isEnabled: Bool {

@@ -43,6 +43,7 @@ final class ChatQA: Scenario {
 | 오래 걸리는 일 | `shows("다 됐어요", within: .seconds(20))` |
 
 - 지우는 시나리오는 둘을 남기고 하나만 지워요. 하나뿐인 것을 지우면 빈 화면으로 바뀌어서 지운 것이 남는 고장이 가려져요.
+- 목록은 화면에 보이는 줄만 읽혀요. 아래쪽 줄이 없어졌는지는 그 바로 아래에 있던 줄로 `scroll(to:)`를 부른 다음 `hides`로 봐요.
 - 위치처럼 화면에 그대로 나오지 않는 값은 서버에서 읽어 확인해요. `ApiClient(server: phone.serverAsUser)`로 부르면 앱과 같은 사람으로 답을 받아요. 앱이 서버에서 받은 것이 화면에 보인 다음에 써요.
 - 글자가 없는 지도와 그림은 뷰에 `.accessibilityIdentifier("지도")`를 달아 찾아요.
 - 시뮬레이터에는 카메라가 없어요. 어댑터가 허락은 그대로 묻고, `AVCaptureDevice.default(for: .video)`가 없으면 카메라에 보일 만한 이미지를 내놓게 해요. 시뮬레이터에서 Vision의 `DetectBarcodesRequest`는 던지니 이미지의 QR 코드는 `CIDetector`로 읽어요.

@@ -27,6 +27,7 @@ struct Drawing: View {
       .background(.yellow)
       .accessibilityElement()
       .accessibilityLabel("도화지")
+      .accessibilityIdentifier("그림판")
       .gesture(DragGesture(minimumDistance: 0).onChanged(draw))
       Text("선 \(strokes.count)개")
       Slider(value: $level).accessibilityLabel("소리").padding(.horizontal, 40)
