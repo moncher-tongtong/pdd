@@ -2,7 +2,7 @@ import type { BuildTurn } from '../../features/request-build/interfaces/build-ag
 
 /** `locked`는 고치지 못하게 막은 경로이고, `ways`는 쓰는 도구가 달라서 에이전트마다 다르게 알릴 것이에요. */
 export const buildPrompt = (
-  { prd, policies, rework }: BuildTurn,
+  { prd, policies, serverPlan, rework }: BuildTurn,
   locked: string[],
   ways: string[],
 ): string => `\
@@ -14,6 +14,7 @@ export const buildPrompt = (
 - PRD의 규칙은 모두 \`product/map.json\`에 \`id\`와 문장을 그대로 적어요.
 - \`check\`가 \`test\`인 규칙은 하나도 빠짐없이 테스트로 확인하고 맵의 \`tests\`에 적어요. \`HelloTests/인사하면 인사말이 보여요\`처럼 스위트의 이름과 테스트에 적은 이름을 \`/\`로 이어요.
 - \`check\`가 \`screen\`인 규칙은 사람이 이미지로 봐서 맵에 \`tests\` 칸을 두지 않아요. \`Tests/Sources/Shots.swift\`가 있으면 규칙마다 \`Shot("<규칙의 id>")\`로 규칙이 보이는 화면을 남겨요.
+- \`Server/\`를 고쳤으면 ${serverPlan}
 - 만들던 것이 있으면 이어서 해요.
 - 다음은 고치지 않아요. 고치면 PDD가 되돌려요: ${locked.map((path) => `\`${path}\``).join(', ')}
 - 커밋하지 않아요.

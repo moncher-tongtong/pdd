@@ -12,6 +12,8 @@ import type { AgentId } from '../agent/entities/agent.entity.js';
 import type { CodeStructureService } from '../code-structure/code-structure.service.js';
 import type { CodeStructure } from '../code-structure/entities/code-structure.entity.js';
 import { choosing, FROM_IDEA, MANAGER, NO_MAC } from '../../../test/base.js';
+import { isSamePlan } from '../../utils/server-plan.util.js';
+import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { FeatureSwitchService } from '../feature-switch/feature-switch.service.js';
@@ -19,7 +21,13 @@ import type { ProductDefinition } from '../product-definition/entities/product-d
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
 import { LostCall } from '../runner/interfaces/mac.interface.js';
-import type { BuildDecision, BuildTaskKind, PrdStage } from '../task/entities/task.entity.js';
+import type {
+  BuildDecision,
+  BuildQuestion,
+  BuildTaskKind,
+  PrdStage,
+  Task,
+} from '../task/entities/task.entity.js';
 import type { TeamService } from '../team/team.service.js';
 import type { TaskService } from '../task/task.service.js';
 import type { BuildStep } from './entities/request-build.entity.js';
@@ -61,7 +69,11 @@ let prds: SqliteRequestPrdRepository;
 let settled: Subject<string>;
 let resumed: Subject<BuildDecision>;
 /** 요청마다 기다리는 구현의 결정이에요. */
-let waiting: Map<string, { kind: BuildTaskKind; reason: string }>;
+let waiting: Map<string, Partial<Task>>;
+/** 이 요청에서 맡은 역할이 확정한 서버 구성이에요. */
+let confirmed: ServerPlan | undefined;
+/** 사본에 적힌 서버 구성이에요. */
+let hosting: string | null | undefined;
 let stage: PrdStage;
 let builds: RequestBuildService;
 /** 맵에 반영한 것이에요. */
@@ -105,6 +117,8 @@ beforeEach(() => {
   prds = new SqliteRequestPrdRepository(database);
   stage = 'settled';
   waiting = new Map();
+  confirmed = undefined;
+  hosting = undefined;
   hasCopies = true;
   changed = 'Hello.swift';
   away = undefined;
@@ -141,10 +155,11 @@ function started(): RequestBuildService {
       resumed,
       prdStage: () => stage,
       askFromBuild: (id: string, ask: BuildAsk) => answered(id, ask),
-      askToResume: (id: string, kind: BuildTaskKind, reason: string) => {
-        waiting.set(id, { kind, reason });
+      askToResume: (id: string, question: BuildQuestion) => {
+        waiting.set(id, question);
         return { id };
       },
+      isConfirmed: (_id: string, plan: ServerPlan) => !!confirmed && isSamePlan(confirmed, plan),
       decide,
     } as unknown as TaskService,
     {
@@ -164,7 +179,7 @@ function started(): RequestBuildService {
         if (isCheckStuck) return cut(signal);
         const result = checks.shift() ?? PASSED;
         if (result instanceof LostCall) throw result;
-        return result;
+        return 'problem' in result ? result : { ...result, hosting };
       },
       unseen: async () => unseen.shift() ?? [],
       made: async (id, rules) => ({
@@ -177,7 +192,7 @@ function started(): RequestBuildService {
           : [],
         shots: hasCopies ? Object.fromEntries(rules.map((rule) => [rule, btoa('png')])) : {},
       }),
-      map: async (id) => ({ definition: id, structure: STRUCTURE }),
+      map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
       merge: async () => (merges.shift() ?? (() => true))(),
     },
     choosing(() => {
@@ -193,9 +208,10 @@ function started(): RequestBuildService {
 }
 /** 결정할 일에서 받아들이거나, 고칠 것을 적어 돌려보내요. */
 function decide(requestId: string, { note }: { note?: string }): void {
-  const { kind } = waiting.get(requestId)!;
+  const { kind, hosting: asked } = waiting.get(requestId)!;
   waiting.delete(requestId);
-  resumed.next({ requestId, kind, note });
+  if (!note) confirmed = asked?.plan ?? confirmed;
+  resumed.next({ requestId, kind: kind as BuildTaskKind, note });
 }
 const building = (agent: AgentId): BuildAgent => ({
   build: (turn, _schema, step, signal) => {
@@ -1099,5 +1115,111 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(decisions()).toEqual(['built', 'merge']);
     expect(builds.merge('a', { head: 'a' }).state).toBe('merging');
     expect(decisions()).toEqual(['merging', undefined]);
+  });
+});
+
+describe('앱의 서버 구성', () => {
+  const PLAN: ServerPlan = {
+    why: '하루에 천 명쯤 써요.',
+    dailyUsers: 1000,
+    size: 'shared-cpu-1x',
+    memoryMb: 512,
+    machines: 1,
+    database: 'developer',
+    storageGb: 1,
+    trafficGb: 1,
+  };
+  const TWO: ServerPlan = { ...PLAN, machines: 2 };
+  const write = (plan: ServerPlan): string => (hosting = JSON.stringify(plan));
+  /** `count`번째 에이전트가 마친 뒤에 확정을 기다리게 해요. */
+  async function proposed(count: number, id = 'a'): Promise<void> {
+    await asked(count);
+    turns[count - 1].finish(MADE);
+    await vi.waitFor(() => expect(waiting.get(id)?.kind).toBe('hosting'));
+  }
+
+  it('적지 않았거나 틀리면 고치게 하고, 확정하면 다시 만들지 않고 합쳐요', async () => {
+    hosting = null;
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(MADE);
+    await asked(2);
+    expect(turns[1].turn.rework?.problem).toContain('서버 구성(`Server/hosting.json`): 파일이 없어요.');
+    write(PLAN);
+    await proposed(2);
+    expect(waiting.get('a')).toEqual({ kind: 'hosting', hosting: { plan: PLAN, before: undefined } });
+    expect(builds.find('a')).toMatchObject({
+      state: 'asking',
+      problem: '결정할 일에서 서버 구성을 확정하기를 기다려요.',
+    });
+    expect(() => builds.merge('a', { head: 'a' })).toThrow(ConflictException);
+    decide('a', {});
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    expect(turns).toHaveLength(2);
+  });
+
+  it('`main`의 구성과 같으면 묻지 않고, 바뀌면 앞의 것과 함께 물어요', async () => {
+    write(PLAN);
+    builds.start('a');
+    await proposed(1);
+    decide('a', {});
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    confirmed = undefined;
+    write({ ...PLAN, why: '다시 어림했어요.', dailyUsers: 1200 });
+    builds.start('b');
+    await asked(2);
+    turns[1].finish(MADE);
+    await vi.waitFor(() => expect(state('b')).toBe('merged'));
+    write(TWO);
+    builds.start('c');
+    await proposed(3, 'c');
+    expect(waiting.get('c')).toMatchObject({ hosting: { plan: TWO, before: { dailyUsers: 1200 } } });
+  });
+
+  it('돌려보내면 적은 것부터 고치고, 고친 구성을 다시 물어요', async () => {
+    write(TWO);
+    builds.start('a');
+    await proposed(1);
+    clashes = [['Server/hosting.json']];
+    decide('a', { note: '한 대로 시작해요' });
+    await asked(2);
+    const { problem } = turns[1].turn.rework!;
+    expect(problem).toContain('돌려보내면서 적었어요.\n한 대로 시작해요');
+    expect(problem).toContain('부딪힌 파일');
+    write(PLAN);
+    await proposed(2);
+    expect(waiting.get('a')).toMatchObject({ hosting: { plan: PLAN } });
+    decide('a', {});
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+  });
+
+  it('화면으로 볼 규칙이 있으면 구성을 확정한 뒤에 보고 합치게 해요', async () => {
+    prds.add('a', SEEN);
+    write(PLAN);
+    builds.start('a');
+    await proposed(1);
+    decide('a', {});
+    expect(state()).toBe('built');
+    expect(waiting.get('a')).toMatchObject({ kind: 'merge', reason: expect.stringContaining('화면으로') });
+    decide('a', {});
+    await vi.waitFor(() => expect(state()).toBe('merged'));
+    expect(turns).toHaveLength(1);
+  });
+
+  it('확정을 기다리다 서버를 다시 띄워도 그대로 기다려요', async () => {
+    write(PLAN);
+    builds.start('a');
+    await proposed(1);
+    waiting.clear();
+    builds = started();
+    expect(waiting.get('a')).toMatchObject({ kind: 'hosting' });
+    expect(state()).toBe('asking');
+  });
+
+  it('구성을 알려 주지 않는 예전 Mac에서 만든 것은 묻지 않고 합쳐요', async () => {
+    builds.start('a');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state()).toBe('merged'));
   });
 });

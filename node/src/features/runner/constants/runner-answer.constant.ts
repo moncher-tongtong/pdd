@@ -30,6 +30,7 @@ const isCount: Check = (value) => Number.isInteger(value) && (value as number) >
 const isMappedCopy = shaped<MappedCopy>({
   definition: anything,
   structure: (value) => !shapeErrors(value, CODE_STRUCTURE_SPECS, 'structure', '$').length,
+  hosting: optional(nullable(isText)),
 });
 const hasProblem = shaped<{ problem: string }>({ problem: isText });
 
@@ -96,7 +97,11 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
   },
   'host.connect': { answer: anything, told: nothing },
   'host.inspect': {
-    answer: shaped<Inspected>({ api: isObject, changed: (value) => typeof value === 'boolean' }),
+    answer: shaped<Inspected>({
+      api: isObject,
+      changed: (value) => typeof value === 'boolean',
+      hosting: nullable(isText),
+    }),
     told: nothing,
   },
   'host.serve': { answer: like(HOST_URL), told: nothing },

@@ -9,6 +9,8 @@ export interface BuildTurn {
   prd: Prd;
   /** 막혔을 때 맡은 역할에게 물어야 하는 결정이에요. */
   policies: Policy[];
+  /** 앱의 서버를 고쳤을 때 그 구성을 어떻게 정하고 적을지예요. */
+  serverPlan: string;
   /** 만들던 것에서 고칠 것이에요. 처음이면 없어요. `session`이 없으면 만들던 에이전트가 아니라 새로 시작한 에이전트예요. */
   rework?: { session?: string; problem: string };
 }

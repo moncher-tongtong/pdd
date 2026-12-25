@@ -9,7 +9,7 @@ import type { BuildState } from '../entities/request-build.entity.js';
  * - `queued`: 앞의 요청을 만드는 동안 기다려요.
  * - `building`: 에이전트가 코드와 테스트를 쓰고 있어요.
  * - `checking`: 앱의 검사를 돌리고 규칙마다 통과한 테스트가, 셀 행동마다 이벤트가 있는지 봐요.
- * - `asking`: 만들다 막혀서 물은 것의 답을 기다려요. 답하면 저절로 이어서 만들어요.
+ * - `asking`: 만들다 막혀서 물은 것의 답을 기다려요. 답하면 저절로 이어서 만들어요. 서버 구성을 확정하기를 기다릴 때도 여기예요.
  * - `built`: 검사를 모두 통과했지만 아직 `main`에 합치지 않았어요.
  * - `merging`: `main`에 합치고 있어요. 그사이 `main`이 바뀌었으면 합친 것을 다시 검사하느라 오래 걸려요.
  * - `merged`: `main`에 합쳐서 맵에도 나와요.
@@ -31,7 +31,7 @@ export const BUILD_STATES = [
 ] as const;
 
 /** 상태마다 사람에게 올릴 결정이에요. 비어 있으면 저절로 넘어가거나 이미 다른 결정을 기다려요. */
-export const BUILD_DECISIONS: Record<BuildState, BuildTaskKind | undefined> = {
+export const BUILD_DECISIONS: Record<BuildState, Exclude<BuildTaskKind, 'hosting'> | undefined> = {
   none: undefined,
   ready: 'build',
   queued: undefined,

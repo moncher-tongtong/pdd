@@ -1,9 +1,10 @@
+import type { ServerPlanChange } from '../../../utils/server-plan.util.js';
 import type { PrdAsk } from '../../request-prd/entities/request-prd.entity.js';
 import type { PRD_STAGES, TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
 
 export type TaskKind = (typeof TASK_KINDS)[number];
 /** 쉬고 있는 구현을 이어 가려고 받는 결정이에요. */
-export type BuildTaskKind = Extract<TaskKind, 'merge' | 'build'>;
+export type BuildTaskKind = Extract<TaskKind, 'merge' | 'build' | 'hosting'>;
 export type TaskState = (typeof TASK_STATES)[number];
 export type PrdStage = (typeof PRD_STAGES)[number];
 
@@ -16,6 +17,8 @@ export interface Task {
   ask?: PrdAsk;
   /** `merge`나 `build`일 때 저절로 이어 가지 못한 까닭이에요. */
   reason?: string;
+  /** `hosting`일 때 확정할 서버 구성이에요. */
+  hosting?: ServerPlanChange;
   /** 보고 결정할 PRD의 판이에요. 내용이 바뀌면 다른 결정이 돼요. */
   prdVersion: number;
   /** 1970년부터 센 초예요. */
@@ -23,6 +26,10 @@ export interface Task {
   state: TaskState;
   votes: Vote[];
 }
+
+/** 쉬고 있는 구현을 이어 가려고 물을 것이에요. */
+export type BuildQuestion =
+  { kind: 'merge' | 'build'; reason: string } | { kind: 'hosting'; hosting: ServerPlanChange };
 
 /** 쉬고 있던 구현을 어떻게 이어 갈지 정한 것이에요. */
 export interface BuildDecision {

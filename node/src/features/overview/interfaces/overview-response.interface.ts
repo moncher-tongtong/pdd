@@ -7,7 +7,7 @@ import type { Work } from '../../work/entities/work.entity.js';
 export type OverviewProject = Pick<Project, 'id' | 'name'>;
 
 /** 늘어놓을 결정이라 결정하면서 볼 것은 싣지 않아요. */
-export interface OverviewTask extends Omit<TaskResponse, 'prd' | 'toSee'> {
+export interface OverviewTask extends Omit<TaskResponse, 'prd' | 'toSee' | 'serverPlan'> {
   project: OverviewProject;
 }
 

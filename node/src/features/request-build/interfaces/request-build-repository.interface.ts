@@ -1,3 +1,4 @@
+import type { ServerPlan } from '../../../utils/server-plan.util.js';
 import type { Build, BuildStep, FileChange, Landed, Made } from '../entities/request-build.entity.js';
 
 export abstract class RequestBuildRepository {
@@ -24,7 +25,7 @@ export abstract class RequestBuildRepository {
   /** `serverOnly`는 합친 것이 앱의 서버만 바꿨는지예요. */
   abstract finish(
     id: number,
-    end: Pick<Build, 'problem' | 'held' | 'merged'> & Partial<Pick<Landed, 'serverOnly'>>,
+    end: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> & Partial<Pick<Landed, 'serverOnly'>>,
   ): void;
   /**
    * 합치지 않은 것에서 앞의 사본에만 있는 커밋과 고칠 것을 비우고, 마친 것은 `problem` 때문에 멈춘 것으로 바꿔요.
@@ -39,6 +40,8 @@ export abstract class RequestBuildRepository {
   abstract merged(requestId: string): boolean;
   /** 먼저 합친 것부터예요. */
   abstract landed(): Landed[];
+  /** `main`에 있는 앱의 서버 구성이에요. 구성을 적어 합친 적이 없으면 없어요. */
+  abstract hosting(): ServerPlan | undefined;
   /** 마지막으로 시작한 것이에요. 차례를 기다리는 것은 넣지 않아요. */
   abstract latest(requestId: string): Build | undefined;
   /** 마지막으로 검사를 통과한 것에서 바뀐 파일이에요. */

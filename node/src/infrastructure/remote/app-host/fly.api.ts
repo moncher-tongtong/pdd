@@ -1,12 +1,13 @@
 const TIMEOUT_MS = 30_000;
 
-/** 앱마다 하나씩 만드는 Postgres예요. 도쿄에 있고, 처음에는 가장 작은 Developer 요금제예요. */
-const POSTGRES = { region: 'nrt', plan: 'dev-256', pg_major_version: '18', postgis_enabled: false };
+/** 앱마다 하나씩 도쿄에 만드는 Postgres예요. */
+const POSTGRES = { region: 'nrt', pg_major_version: '18', postgis_enabled: false };
 
 interface Postgres {
   id: string;
   name: string;
   status: string;
+  plan: string;
 }
 
 /** Fly.io의 Machines API를 조직 토큰으로 불러요. */
@@ -34,12 +35,12 @@ export class FlyApi {
     );
   }
 
-  /** 떠 있는 서버의 이미지예요. 아직 올린 적이 없으면 없어요. */
-  async image(app: string): Promise<string | undefined> {
+  /** 떠 있는 서버마다 그 이미지예요. 아직 올린 적이 없으면 비어 있어요. */
+  async images(app: string): Promise<string[]> {
     const response = await this.send(`/apps/${app}/machines`);
     await accepted(response);
-    const [machine] = (await response.json()) as { config: { image: string } }[];
-    return machine?.config.image;
+    const machines = (await response.json()) as { config: { image: string } }[];
+    return machines.map(({ config }) => config.image);
   }
 
   async hasSecret(app: string, name: string): Promise<boolean> {
@@ -49,20 +50,19 @@ export class FlyApi {
     return secrets.some((secret) => secret.name === name);
   }
 
-  /** 만들다가 멈춘 것이 있으면 새로 만들지 않고 그것을 써요. */
-  async ensurePostgres(name: string, org: string): Promise<Postgres> {
+  async findPostgres(name: string, org: string): Promise<Postgres | undefined> {
     const listed = await this.send(`/postgres?${new URLSearchParams({ org_slug: org }).toString()}`);
     await accepted(listed);
     const { data } = (await listed.json()) as { data: Postgres[] };
-    return data.find((postgres) => postgres.name === name) ?? this.createPostgres(name, org);
+    return data.find((postgres) => postgres.name === name);
   }
 
   async postgres(id: string): Promise<Postgres> {
     return postgresIn(await this.send(`/postgres/${id}`));
   }
 
-  private async createPostgres(name: string, org: string): Promise<Postgres> {
-    const body = JSON.stringify({ ...POSTGRES, name, org_slug: org });
+  async createPostgres(name: string, org: string, plan: string): Promise<Postgres> {
+    const body = JSON.stringify({ ...POSTGRES, plan, name, org_slug: org });
     return postgresIn(await this.send('/postgres', { method: 'POST', body }));
   }
 

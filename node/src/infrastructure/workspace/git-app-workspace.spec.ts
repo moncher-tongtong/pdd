@@ -221,14 +221,18 @@ describe('앱 저장소의 사본', () => {
     expect(git('merge-base', '--is-ancestor', 'main', branchOf('a'))).toBe('');
   });
 
-  it('맵이 main과 부딪힌 채로 멈춰 있어도 합칠 커밋에 적은 맵을 읽어요', async () => {
+  it('맵이 main과 부딪힌 채로 멈춰 있어도 합칠 커밋에 적은 맵과 서버 구성을 읽어요', async () => {
     commit('product/map.json', '{"title":"맵"}');
     await open();
     put('product/map.json', '{"title":"만든 맵"}');
+    put('Server/hosting.json', '{}');
     await workspace.commit('a', '공유 만듦', signal);
     commit('product/map.json', '{"title":"그사이 바뀐 맵"}');
     expect(await open()).toEqual(['product/map.json']);
-    expect((await workspace.map('a', signal)).definition).toEqual({ title: '만든 맵' });
+    expect(await workspace.map('a', signal)).toMatchObject({
+      definition: { title: '만든 맵' },
+      hosting: '{}',
+    });
   });
 
   it('막은 자리에서만 부딪혔으면 main의 것으로 풀어서 합친 것까지 커밋해요', async () => {
@@ -315,7 +319,11 @@ describe('앱 저장소의 사본', () => {
   it('검사에 걸리면 까닭을, 통과하면 제품 정의와 코드에서 읽은 구조를 돌려줘요', async () => {
     commit('product/map.json', '{"title":"맵"}');
     await open();
-    expect(await workspace.check('a', signal)).toEqual({ definition: { title: '맵' }, structure: STRUCTURE });
+    expect(await workspace.check('a', signal)).toEqual({
+      definition: { title: '맵' },
+      structure: STRUCTURE,
+      hosting: null,
+    });
     put('Failing.swift', '');
     expect(await workspace.check('a', signal)).toEqual({
       problem: '앱의 검사(`mise run check`)에 걸렸어요.\n테스트가 실패했어요',

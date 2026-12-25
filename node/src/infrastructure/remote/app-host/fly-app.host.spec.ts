@@ -7,6 +7,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { json } from 'node:stream/consumers';
+import { FIRST_HOSTING } from '../../../utils/server-plan.util.js';
+import type { Hosting } from '../../../utils/server-plan.util.js';
 import { FlyAppHost } from './fly-app.host.js';
 
 const TOKEN = 'FlyV1 fm2_secret';
@@ -27,6 +29,9 @@ case "$*" in
     curl -sS -X PUT "$FLY/machine" -d "{\\"image\\":\\"$image\\"}"
     [ -f Server/Broken.ts ] && [ "$image" = "$(git rev-parse HEAD)" ] && { echo '검사에 걸렸어요' >&2; exit 1; }
     exit 0 ;;
+  *' scale count '*)
+    [ "$FLY_ACCESS_TOKEN" = '${TOKEN}' ] || exit 1
+    curl -sS -X PUT "$FLY/count" -d "$7" ;;
   *' mpg attach '*)
     [ "$FLY_ACCESS_TOKEN" = '${TOKEN}' ] || exit 1
     curl -sS -X PUT "$FLY/secret" ;;
@@ -39,7 +44,9 @@ class FakeFly {
   readonly apps: object[] = [];
   images: string[] = [];
   /** 만들어 달라고 한 Postgres예요. */
-  readonly postgres: { name: string }[] = [];
+  readonly postgres: { name: string; plan: string }[] = [];
+  /** 떠 있는 서버의 수예요. */
+  machines = 1;
   /** 물을 때마다 하나씩 답하는 Postgres의 상태예요. 마지막 것은 계속 답해요. */
   states = ['ready'];
   secrets: { name: string }[] = [];
@@ -51,6 +58,10 @@ class FakeFly {
       response.writeHead(status).end(JSON.stringify(body));
     };
     if (request.url === '/site') return reply(this.status);
+    if (request.url === '/count') {
+      this.machines = (await json(request)) as number;
+      return reply(200);
+    }
     if (request.url === '/secret') {
       this.secrets.push({ name: 'DATABASE_URL' });
       return reply(200);
@@ -62,9 +73,10 @@ class FakeFly {
     if (request.headers.authorization !== `Bearer ${TOKEN}`) return reply(401);
     const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
     if (pathname.startsWith('/v1/postgres')) {
-      if (request.method === 'POST') this.postgres.push((await json(request)) as { name: string });
+      if (request.method === 'POST')
+        this.postgres.push((await json(request)) as { name: string; plan: string });
       const [status] = this.states;
-      const made = this.postgres.map(({ name }) => ({ id: 'pg1', name, status }));
+      const made = this.postgres.map(({ name, plan }) => ({ id: 'pg1', name, plan, status }));
       if (pathname.endsWith('/pg1') && this.states.length > 1) this.states.shift();
       return reply(200, {
         data: request.method === 'GET' && !pathname.endsWith('/pg1') ? made : made.at(-1),
@@ -78,7 +90,8 @@ class FakeFly {
     if (!this.apps.length) return reply(404);
     if (pathname.endsWith('/secrets')) return reply(200, { secrets: this.secrets });
     if (!pathname.endsWith('/machines')) return reply(200);
-    reply(200, this.images.length ? [{ config: { image: this.images.at(-1) } }] : []);
+    const machine = { config: { image: this.images.at(-1) } };
+    reply(200, this.images.length ? Array.from({ length: this.machines }, () => machine) : []);
   }
 }
 
@@ -97,7 +110,8 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     return git('rev-parse', 'HEAD');
   };
   const calls = (): string[] => readFileSync(join(home, 'calls'), 'utf8').trim().split('\n');
-  const serve = (at: string): Promise<string> => host.serve({ org: 'shop', app: APP, commit: at }, signal);
+  const serve = (at: string, hosting: Partial<Hosting> = {}): Promise<string> =>
+    host.serve({ org: 'shop', app: APP, commit: at, hosting: { ...FIRST_HOSTING, ...hosting } }, signal);
 
   beforeEach(async () => {
     home = mkdtempSync(join(tmpdir(), 'pdd-host-'));
@@ -191,6 +205,29 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     expect(fly.images).toEqual([at]);
   });
 
+  it('확정한 구성대로 서버와 Postgres를 띄우고, 수가 이미 맞으면 다시 맞추지 않아요', async () => {
+    const at = git('rev-parse', 'HEAD');
+    const hosting = { size: 'shared-cpu-2x', memoryMb: 1024, machines: 3, postgres: 'basic' };
+    await serve(at, hosting);
+    expect(fly.postgres).toMatchObject([{ plan: 'basic' }]);
+    expect(fly.machines).toBe(3);
+    const recipe = readFileSync(join(home, 'copies/release/.build/server/fly.toml'), 'utf8');
+    expect(recipe).toContain('size = "shared-cpu-2x"\nmemory = "1024mb"');
+    await serve(at, hosting);
+    expect(calls().filter((call) => call.includes(' scale count '))).toHaveLength(1);
+  });
+
+  it('Postgres의 요금제가 확정한 것보다 작으면 올리기 전에 멈추고, 더 크면 그대로 써요', async () => {
+    const at = git('rev-parse', 'HEAD');
+    await serve(at);
+    const bigger = { postgres: 'basic', smaller: ['dev-256'] };
+    await expect(serve(at, bigger)).rejects.toThrow('대시보드에서 요금제를 basic 이상으로 올린 뒤');
+    expect(fly.images).toEqual([at]);
+    fly.postgres[0].plan = 'launch';
+    await serve(at, bigger);
+    expect(fly.images).toEqual([at, at]);
+  });
+
   it('데이터를 파일에 저장하는 예전 서버는 올리지 않아요', async () => {
     const at = commit('Server/package.json', '{"dependencies":{"hono":"5.0.4"}}');
     await expect(serve(at)).rejects.toThrow('SQLite 파일에 저장해서 배포하면 사라져요');
@@ -219,9 +256,13 @@ describe('이은 Mac에서 올리는 Fly.io', () => {
     expect(await host.inspect({ commit: appOnly, since }, signal)).toEqual({
       api: { paths: {} },
       changed: false,
+      hosting: null,
     });
-    const both = commit('Server/main.ts');
-    expect(await host.inspect({ commit: both, since }, signal)).toMatchObject({ changed: true });
+    const both = commit('Server/hosting.json', '{}');
+    expect(await host.inspect({ commit: both, since }, signal)).toMatchObject({
+      changed: true,
+      hosting: '{}',
+    });
     expect(await host.inspect({ commit: both }, signal)).toMatchObject({ changed: true });
     git('checkout', '--quiet', '-b', 'request/a');
     await expect(host.inspect({ commit: commit('Server/b.ts') }, signal)).rejects.toThrow(

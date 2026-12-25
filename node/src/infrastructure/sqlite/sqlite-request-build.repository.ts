@@ -112,16 +112,18 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       problem,
       held,
       merged,
+      hosting,
       serverOnly = false,
-    }: Pick<Build, 'problem' | 'held' | 'merged'> & Partial<Pick<Landed, 'serverOnly'>>,
+    }: Pick<Build, 'problem' | 'held' | 'merged' | 'hosting'> & Partial<Pick<Landed, 'serverOnly'>>,
   ): void {
     const now = Date.now() / 1000;
     this.database.run(
-      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, server_only = ? WHERE id = ?',
+      'UPDATE build SET finished_at = ?, problem = ?, held = ?, merged_at = ?, hosting = ?, server_only = ? WHERE id = ?',
       now,
       problem ?? null,
       held ?? null,
       merged ? now : null,
+      hosting ? JSON.stringify(hosting) : null,
       Number(serverOnly),
       id,
     );
@@ -183,6 +185,14 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       }));
   }
 
+  hosting(): Build['hosting'] {
+    const [row] = this.database.all(
+      `SELECT hosting FROM build WHERE merged_at IS NOT NULL AND hosting IS NOT NULL
+       ORDER BY merged_at DESC, id DESC LIMIT 1`,
+    );
+    return row && (JSON.parse(row.hosting as string) as Build['hosting']);
+  }
+
   latest(requestId: string): Build | undefined {
     const [row] = this.database.all(
       'SELECT * FROM build WHERE request_id = ? AND started_at IS NOT NULL ORDER BY id DESC LIMIT 1',
@@ -215,6 +225,7 @@ const buildIn = (row: ReturnType<ProjectDatabase['all']>[number]): Build => ({
   problem: (row.problem as string | null) ?? undefined,
   held: (row.held as string | null) ?? undefined,
   merged: row.merged_at !== null,
+  hosting: row.hosting ? (JSON.parse(row.hosting as string) as Build['hosting']) : undefined,
   unfixed: (row.unfixed as string | null) ?? undefined,
   wanted: (row.wanted as string | null) ?? undefined,
   range: row.base === null ? undefined : { base: row.base as string, head: row.head as string },

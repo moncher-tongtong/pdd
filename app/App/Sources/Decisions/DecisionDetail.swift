@@ -35,6 +35,9 @@ struct DecisionDetail: View {
         if decision.state == .waiting, let reason = decision.reason {
           RestingBuild(reason: reason, decision: decision, window: window, project: project)
         }
+        if let plan = decision.serverPlan {
+          ServerPlanCard(plan: plan)
+        }
         if let prd = decision.prd {
           PrdDocument(prd: prd)
         } else if decision.state == .waiting, opened.value == nil {

@@ -3,7 +3,11 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentId } from '../../features/agent/entities/agent.entity.js';
 import type { CodeStructure } from '../../features/code-structure/entities/code-structure.entity.js';
-import { AppWorkspace, branchOf } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import {
+  AppWorkspace,
+  branchOf,
+  SERVER_PLAN_FILE,
+} from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { MappedCopy } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import type { Made } from '../../features/request-build/entities/request-build.entity.js';
 import type { Prd } from '../../features/request-prd/entities/request-prd.entity.js';
@@ -142,7 +146,12 @@ export class GitAppWorkspace extends AppWorkspace {
     const copy = this.copy(requestId);
     // `main`과 합치다 멈춘 사본의 파일에는 충돌 표시가 있어서, 합칠 커밋에 든 것을 읽어요.
     const definition = await must(['git', 'show', `HEAD:${DEFINITION}`], copy, signal);
-    return { definition: JSON.parse(definition), structure: await this.structure(copy, signal) };
+    const { ok, stdout } = await run(['git', 'show', `HEAD:${SERVER_PLAN_FILE}`], copy, signal);
+    return {
+      definition: JSON.parse(definition),
+      structure: await this.structure(copy, signal),
+      hosting: ok ? stdout : null,
+    };
   }
 
   async merge(requestId: string, checked: string, signal: AbortSignal): Promise<boolean> {

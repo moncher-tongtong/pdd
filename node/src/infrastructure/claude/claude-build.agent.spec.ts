@@ -23,6 +23,7 @@ describe('Claude가 만드는 앱', () => {
     request: 'a',
     prd: { can: '사진을 보낼 수 있어요.' } as Prd,
     policies: [],
+    serverPlan: '서버 구성을 적어요.',
     ...rest,
   });
   const received = (name: string): string => readFileSync(join(folder, name), 'utf8');
@@ -74,6 +75,7 @@ describe('Claude가 만드는 앱', () => {
   it('막혔을 때 맡은 역할에게 물을 수 있게 넘길 결정을 알려요', async () => {
     const policies = [{ id: 'business', label: '비즈니스', when: '돈을 받는 것', needs: [] }];
     await agent.build(turn({ policies }), {}, () => {}, signal);
+    expect(received('stdin')).toContain('`Server/`를 고쳤으면 서버 구성을 적어요.');
     expect(received('stdin')).toContain(
       '비즈니스에 들어가는 물음(돈을 받는 것)이면 `topic`에 `business`를 적어요.',
     );

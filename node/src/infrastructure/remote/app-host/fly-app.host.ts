@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as rest } from 'node:timers/promises';
 import { AppHost } from '../../../features/release/interfaces/app-host.interface.js';
@@ -8,7 +8,7 @@ import type {
   Inspecting,
   Serving,
 } from '../../../features/release/interfaces/app-host.interface.js';
-import type { ServerHost } from '../../../features/release/entities/release.entity.js';
+import { SERVER_PLAN_FILE } from '../../../features/request-build/interfaces/app-workspace.interface.js';
 import { must, run, step } from '../../workspace/command.js';
 import { openRelease } from '../../workspace/reading-copy.js';
 import { KeyFolder } from '../key.folder.js';
@@ -60,24 +60,36 @@ export class FlyAppHost extends AppHost {
     await openRelease(this.app, this.copy, commit, signal);
     const same = ['git', 'diff', '--quiet', since ?? commit, commit, '--', 'Server'];
     const changed = !since || !(await run(same, this.app, signal)).ok;
-    return { api: JSON.parse(await this.readApi(signal)) as Inspected['api'], changed };
+    const file = join(this.copy, SERVER_PLAN_FILE);
+    const hosting = existsSync(file) ? readFileSync(file, 'utf8') : null;
+    return { api: JSON.parse(await this.readApi(signal)) as Inspected['api'], changed, hosting };
   }
 
-  async serve({ org, app, commit }: Serving, signal: AbortSignal): Promise<string> {
+  async serve({ org, app, commit, hosting }: Serving, signal: AbortSignal): Promise<string> {
     const fly = new FlyApi(this.keys.read(TOKEN), this.url);
     await openRelease(this.app, this.copy, commit, signal);
     this.checkPostgres();
     await fly.ensureApp(app, org);
-    if (!(await fly.hasSecret(app, DATABASE))) await this.attachPostgres(fly, { org, app }, signal);
-    const last = await fly.image(app);
-    await this.writeRecipe(app, signal);
+    const postgres = await fly.findPostgres(app, org);
+    if (postgres && hosting.smaller.includes(postgres.plan))
+      throw new Error(
+        `확정한 서버 구성보다 지금 Postgres의 요금제가 작아요. Fly.io 대시보드에서 요금제를 ${hosting.postgres} 이상으로 올린 뒤 다시 배포해요.`,
+      );
+    if (!(await fly.hasSecret(app, DATABASE))) {
+      const { id } = postgres ?? (await fly.createPostgres(app, org, hosting.postgres));
+      await this.attachPostgres(fly, id, app, signal);
+    }
+    const [last] = await fly.images(app);
+    await this.writeRecipe(app, hosting, signal);
     try {
       await this.deploy([], signal);
+      if ((await fly.images(app)).length !== hosting.machines)
+        await this.scale(app, hosting.machines, signal);
       await this.wake(app, signal);
     } catch (error) {
       signal.throwIfAborted();
       const why = `${(error as Error).message}\n${await this.logs(app, signal)}`;
-      const isReplaced = last !== undefined && (await fly.image(app)) !== last;
+      const isReplaced = last !== undefined && (await fly.images(app))[0] !== last;
       if (isReplaced) await this.deploy(['--image', last], signal);
       throw new Error(isReplaced ? `${why}\n앞의 서버로 되돌렸어요.` : why, { cause: error });
     }
@@ -97,8 +109,7 @@ export class FlyAppHost extends AppHost {
   }
 
   /** 주소에는 암호가 들어 있어서 까닭으로 보여 줄 출력에 남기지 않아요. */
-  private async attachPostgres(fly: FlyApi, { org, app }: ServerHost, signal: AbortSignal): Promise<void> {
-    const { id } = await fly.ensurePostgres(app, org);
+  private async attachPostgres(fly: FlyApi, id: string, app: string, signal: AbortSignal): Promise<void> {
     await this.ready(fly, id, signal);
     const attach = ['mpg', 'attach', id, '--app', app, '--variable-name', DATABASE];
     await step(
@@ -127,10 +138,10 @@ export class FlyAppHost extends AppHost {
     return must(read, join(this.copy, 'Server'), signal);
   }
 
-  private async writeRecipe(app: string, signal: AbortSignal): Promise<void> {
+  private async writeRecipe(app: string, hosting: Serving['hosting'], signal: AbortSignal): Promise<void> {
     const node = (await must(['mise', 'exec', '--', 'node', '--version'], this.copy, signal)).trim();
     mkdirSync(this.recipe(''), { recursive: true });
-    writeFileSync(this.recipe('fly.toml'), config(app));
+    writeFileSync(this.recipe('fly.toml'), config(app, hosting));
     writeFileSync(this.recipe('Dockerfile'), dockerfile(node.slice(1)));
     writeFileSync(this.recipe('dockerignore'), 'node_modules\ntest\n**/*.spec.ts\n');
   }
@@ -158,6 +169,17 @@ export class FlyAppHost extends AppHost {
     await step(
       '서버를 Fly.io에 올리지 못했어요.',
       [...deploy, '--remote-only', '--ha=false', '--yes', ...image],
+      this.copy,
+      signal,
+    );
+  }
+
+  /** 배포는 떠 있는 서버를 바꿔 끼우기만 해서, 정한 수만큼 띄우거나 끄는 일은 따로 해요. */
+  private async scale(app: string, machines: number, signal: AbortSignal): Promise<void> {
+    const config = ['--app', app, '--config', this.recipe('fly.toml')];
+    await step(
+      `서버를 ${machines}대로 맞추지 못했어요.`,
+      [...this.flyctl(), 'scale', 'count', String(machines), ...config, '--yes'],
       this.copy,
       signal,
     );
@@ -204,7 +226,7 @@ CMD ["node", "src/main.ts"]
 `;
 
 /** Fly.io에는 서울이 없어서 가장 가까운 도쿄에 둬요. */
-const config = (app: string): string => `app = "${app}"
+const config = (app: string, { size, memoryMb }: Serving['hosting']): string => `app = "${app}"
 primary_region = "nrt"
 
 [env]
@@ -217,6 +239,6 @@ auto_stop_machines = "off"
 min_machines_running = 1
 
 [[vm]]
-size = "shared-cpu-1x"
-memory = "512mb"
+size = "${size}"
+memory = "${memoryMb}mb"
 `;

@@ -1,3 +1,4 @@
+import type { ServerPlanSheet } from '../../../utils/server-plan.util.js';
 import type { ScreenRule } from '../../request-prd/entities/request-prd.entity.js';
 import type { PrdResponse } from '../../request-prd/interfaces/request-prd-response.interface.js';
 import type { Task, Vote } from '../entities/task.entity.js';
@@ -7,7 +8,7 @@ export interface VoteResponse extends Vote {
   name: string;
 }
 
-export interface TaskResponse extends Task {
+export interface TaskResponse extends Omit<Task, 'hosting'> {
   votes: VoteResponse[];
   /** 어느 요청의 결정인지예요. */
   label: string;
@@ -29,6 +30,8 @@ export interface TaskResponse extends Task {
   prd?: PrdResponse;
   /** 보고 합칠지 정하는 동안 화면에서 봐야 하는 규칙이에요. */
   toSee?: ScreenRule[];
+  /** 확정할 서버 구성과 예상 비용이에요. */
+  serverPlan?: ServerPlanSheet;
   /** 에이전트가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요. */
   doing?: string;
 }

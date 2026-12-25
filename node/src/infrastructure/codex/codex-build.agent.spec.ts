@@ -34,7 +34,7 @@ describe('Codex가 만드는 앱', () => {
     { signal } = new AbortController(),
   ): Promise<{ outcome: unknown; session: string }> =>
     new CodexBuildAgent(app, dirname(codex.folder)).build(
-      { request: basename(codex.folder), prd: PRD, policies: [], rework },
+      { request: basename(codex.folder), prd: PRD, policies: [], serverPlan: '', rework },
       {},
       (step) => steps.push(step),
       signal,

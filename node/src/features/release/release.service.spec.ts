@@ -65,11 +65,12 @@ class FakeHost implements AppHost {
   servings: Serving[] = [];
   apis = new Map<string, Inspected['api']>();
   changed = true;
+  hosting: string | null = null;
   failure?: Error;
 
   async connect(): Promise<void> {}
   async inspect({ commit }: Inspecting): Promise<Inspected> {
-    return { api: this.apis.get(commit) ?? apiOf('/hello'), changed: this.changed };
+    return { api: this.apis.get(commit) ?? apiOf('/hello'), changed: this.changed, hosting: this.hosting };
   }
   async serve(serving: Serving): Promise<string> {
     const { failure } = this;
@@ -448,6 +449,31 @@ describe('App Store 배포', () => {
       expect(host.servings[0].app).toMatch(/^app-[0-9a-f]{16}$/);
       expect(store.uploads).toMatchObject([{ commit: commit(1), server: URL }]);
       expect(await service.findSetting()).toMatchObject({ org: 'shop', server: URL });
+    });
+
+    it('앱에 적힌 구성대로 띄우고, 구성이 틀렸으면 올리지 않아요', async () => {
+      await hold();
+      host.hosting = JSON.stringify({
+        why: '하루에 천 명쯤 써요.',
+        dailyUsers: 1000,
+        size: 'shared-cpu-2x',
+        memoryMb: 1024,
+        machines: 3,
+        database: 'basic',
+        storageGb: 1,
+        trafficGb: 1,
+      });
+      land('a', true);
+      press('a');
+      await settle();
+      const hosting = { size: 'shared-cpu-2x', memoryMb: 1024, machines: 3, postgres: 'basic' };
+      expect(host.servings).toMatchObject([{ hosting }]);
+      host.hosting = '{}';
+      land('b', true);
+      press('b');
+      await settle();
+      expect(host.servings).toHaveLength(1);
+      expect(service.requests().get('b')?.text).toContain('앱의 서버 구성이 틀려서');
     });
 
     it('서버를 띄우지 못하면 앱도 내지 않고, 다시 하면 이어서 내요', async () => {

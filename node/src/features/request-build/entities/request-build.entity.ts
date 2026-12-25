@@ -1,3 +1,4 @@
+import type { ServerPlan } from '../../../utils/server-plan.util.js';
 import type { BuildAsk } from '../../request-prd/entities/request-prd.entity.js';
 import type { BUILD_STATES, CHANGE_KINDS, STEP_KINDS } from '../constants/request-build.constant.js';
 
@@ -19,6 +20,8 @@ export interface Build {
   held?: string;
   /** `main`에 합쳤는지예요. */
   merged: boolean;
+  /** 앱의 서버를 고쳤을 때 거기에 적힌 서버 구성이에요. 마쳐야 생겨요. */
+  hosting?: ServerPlan;
   /** 에이전트에게 고치라고 했지만 아직 검사를 통과하지 못한 까닭이에요. 이어서 만드는 에이전트가 먼저 고쳐요. */
   unfixed?: string;
   /** 사람이 돌려보내면서 적은 고칠 것이에요. 고친 것을 사람이 볼 때까지 만드는 에이전트에게 다시 알려요. */

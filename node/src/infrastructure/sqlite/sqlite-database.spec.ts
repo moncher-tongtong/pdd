@@ -31,6 +31,7 @@ it('이미 내보낸 표의 순서는 고칠 수 없어요', () => {
   expect(hashed(PROJECT_MIGRATIONS)).toEqual([
     '89a7ecc175b6f62bcfe8b421889c9d388866636e01cdb74cc3358ffa06928bf5',
     'd6733a0aab7f915e25ff0a19ea2d6988a63e29e7610a5127b688d41db492db00',
+    '28d1f146060b04f7c95b0efea0f35f3b97e252fb53d4e0b451f71192e2b1e55f',
   ]);
 });
 

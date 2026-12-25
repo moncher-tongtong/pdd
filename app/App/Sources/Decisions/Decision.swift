@@ -18,6 +18,8 @@ struct Decision: Identifiable, Equatable {
     case merge
     /// 멈춘 구현을 이어서 만들게 해요.
     case build
+    /// 앱의 서버 구성과 비용을 확정해요.
+    case hosting
   }
 
   enum State {
@@ -74,4 +76,6 @@ struct Decision: Identifiable, Equatable {
   let prd: Prd?
   /// 합치기 전에 화면으로 확인할 규칙이에요. 모아 받은 것에는 없어요.
   let toSee: [Components.Schemas.ScreenRuleDto]?
+  /// 확정할 서버 구성이에요. 모아 받은 것에는 없어요.
+  let serverPlan: Components.Schemas.ServerPlanDto?
 }

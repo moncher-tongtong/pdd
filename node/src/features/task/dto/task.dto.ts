@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { ServerPlanRow, ServerPlanSheet } from '../../../utils/server-plan.util.js';
 import { PrdAskDto, PrdDto, ScreenRuleDto } from '../../request-prd/dto/request-prd.dto.js';
 import { TASK_KINDS, TASK_STATES } from '../constants/task.constant.js';
 import type { TaskKind, TaskState } from '../entities/task.entity.js';
@@ -20,6 +21,19 @@ export class NeedProgressDto implements Pick<NeedProgress, keyof NeedProgressDto
   @ApiProperty() label!: string;
   @ApiProperty() count!: number;
   @ApiProperty() done!: number;
+}
+
+export class ServerPlanRowDto implements Pick<ServerPlanRow, keyof ServerPlanRowDto> {
+  @ApiProperty() label!: string;
+  @ApiProperty() value!: string;
+  @ApiPropertyOptional({ description: '바뀌었으면 앞의 값이에요.' }) before?: string;
+}
+
+export class ServerPlanDto implements Pick<ServerPlanSheet, keyof ServerPlanDto> {
+  @ApiProperty({ description: 'AI가 이 구성으로 정한 까닭이에요.' }) why!: string;
+  @ApiProperty({ description: '한 달에 나올 것으로 보는 비용이에요.' }) monthly!: string;
+  @ApiPropertyOptional({ description: '비용이 바뀌었으면 앞의 비용이에요.' }) monthlyBefore?: string;
+  @ApiProperty({ type: [ServerPlanRowDto] }) rows!: ServerPlanRowDto[];
 }
 
 export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
@@ -52,6 +66,8 @@ export class TaskDto implements Pick<TaskResponse, keyof TaskDto> {
     description: '보고 합칠지 정하는 동안 화면에서 봐야 하는 규칙이에요.',
   })
   toSee?: ScreenRuleDto[];
+  @ApiPropertyOptional({ type: ServerPlanDto, description: '확정할 서버 구성과 예상 비용이에요.' })
+  serverPlan?: ServerPlanDto;
   @ApiPropertyOptional({ description: 'AI가 이야기를 PRD에 옮기는 동안 무엇을 하고 있는지예요.' })
   doing?: string;
 }
@@ -61,5 +77,7 @@ type Covers<Dto, Shape> = Exclude<keyof Shape, keyof Dto> extends never ? true :
 export const COVERED: [
   Covers<VoteDto, VoteResponse>,
   Covers<NeedProgressDto, NeedProgress>,
+  Covers<ServerPlanRowDto, ServerPlanRow>,
+  Covers<ServerPlanDto, ServerPlanSheet>,
   Covers<TaskDto, TaskResponse>,
-] = [true, true, true];
+] = [true, true, true, true, true];

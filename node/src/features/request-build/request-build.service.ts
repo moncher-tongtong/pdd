@@ -2,6 +2,8 @@ import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundExce
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
+import { isSamePlan, readServerPlan, SERVER_PLAN_GUIDE } from '../../utils/server-plan.util.js';
+import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
@@ -20,7 +22,7 @@ import type { BuildTaskKind, Task } from '../task/entities/task.entity.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_DECISIONS, BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type { Build, BuildOutcome, BuildStep, FileChange, Made } from './entities/request-build.entity.js';
-import { AppWorkspace, branchOf } from './interfaces/app-workspace.interface.js';
+import { AppWorkspace, branchOf, SERVER_PLAN_FILE } from './interfaces/app-workspace.interface.js';
 import type { MappedCopy } from './interfaces/app-workspace.interface.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type {
@@ -76,7 +78,12 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     taskService.settled.subscribe((requestId) => this.settle(requestId));
     taskService.resumed.subscribe(({ requestId, kind, note }) => {
       if (note) this.sendBack(requestId, kind, note);
-      this.enqueue(requestId, kind === 'merge' && !note);
+      else if (kind === 'hosting' && this.requestBuildRepository.latest(requestId)!.held) {
+        // 구성을 확정했어도 화면은 아직 아무도 보지 않아서, 만든 것을 그대로 두고 보고 합치게 해요.
+        this.askToResume(requestId);
+        return;
+      }
+      this.enqueue(requestId, kind !== 'build' && !note);
     });
   }
 
@@ -233,6 +240,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     if (build?.prdVersion !== version) return { state: 'ready' };
     if (build.problem) return { state: 'stopped', problem: build.problem };
     if (build.merged) return { state: 'merged' };
+    if (this.isUnconfirmed(requestId, build.hosting))
+      return { state: 'asking', problem: '결정할 일에서 서버 구성을 확정하기를 기다려요.' };
     return {
       state: 'built',
       held: build.held,
@@ -248,12 +257,24 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return prd.asks.find(({ fromBuild, answer }) => fromBuild && !answer);
   }
 
+  /** 앱의 서버 구성이 `main`의 것과 다른데 맡은 역할이 아직 확정하지 않았는지예요. */
+  private isUnconfirmed(requestId: string, plan: ServerPlan | undefined): boolean {
+    if (!plan) return false;
+    const before = this.requestBuildRepository.hosting();
+    return !(before && isSamePlan(before, plan)) && !this.taskService.isConfirmed(requestId, plan);
+  }
+
   /** 사람이 정해야 이어 가는 채로 쉬고 있으면 결정할 일에 올려요. */
   private askToResume(requestId: string): Task | undefined {
     const { state, problem, held } = this.now(requestId);
+    if (state === 'asking' && !this.asked(requestId)) {
+      const { hosting: plan } = this.requestBuildRepository.latest(requestId)!;
+      const hosting = { plan: plan!, before: this.requestBuildRepository.hosting() };
+      return this.taskService.askToResume(requestId, { kind: 'hosting', hosting });
+    }
     const kind = BUILD_DECISIONS[state];
     const reason = problem ?? held ?? '확정했지만 아직 만들지 않았어요.';
-    return kind && this.taskService.askToResume(requestId, kind, reason);
+    return kind && this.taskService.askToResume(requestId, { kind, reason });
   }
 
   private waiting(requestId: string): Pick<Build, 'id' | 'merges'> | undefined {
@@ -264,9 +285,14 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private sendBack(requestId: string, kind: BuildTaskKind, note: string): void {
     const { version } = this.requestPrdRepository.latest(requestId)!;
     const last = this.requestBuildRepository.latest(requestId);
-    const wanted = joined(kind === 'build' ? last?.wanted : undefined, note);
+    const isHosting = kind === 'hosting';
+    const wanted = isHosting ? last?.wanted : joined(kind === 'build' ? last?.wanted : undefined, note);
+    // 고친 구성은 맡은 역할이 다시 확정해서, 참여자가 따로 보고 합치지 않게 `wanted`에 넣지 않아요.
+    const unfixed = isHosting
+      ? joined(`서버 구성(\`${SERVER_PLAN_FILE}\`)을 돌려보내면서 적었어요.\n${note}`, last?.unfixed)
+      : last?.unfixed;
     const problem = '고칠 것을 적어 돌려보냈어요. 이어서 만들면 그것부터 고쳐요.';
-    this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed: last?.unfixed, wanted });
+    this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed, wanted });
   }
 
   /** 운영자가 꺼 뒀으면 다시 켜진 뒤에 사람이 시작해요. 기다리던 것을 남겨 두면 차례가 왔을 때 새 PRD를 만들거나 앞의 PRD로 만든 것을 합쳐서, 함께 거둬요. */
@@ -326,9 +352,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     try {
       this.assertSettled(running);
       if (!running.range || running.unfixed) await this.build(running, prd, false);
-      const { held, merged } = await this.land(running, prd);
+      const { held, merged, hosting } = await this.land(running, prd);
       const serverOnly = merged && isServerOnly(this.requestBuildRepository.changes(requestId));
-      this.requestBuildRepository.finish(id, { held, merged, serverOnly });
+      this.requestBuildRepository.finish(id, { held, merged, hosting, serverOnly });
       if (merged) this.landed.next(requestId);
     } catch (error) {
       const isMoved = abort.signal.reason === MOVED;
@@ -363,7 +389,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
     this.assertSettled(running);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
-    if (clash) this.leave(running, clash);
+    if (clash) this.leave(running, joined(clash, running.unfixed));
     if (made && !running.unfixed) {
       this.leave(running, await this.check(running));
       if (!running.unfixed) return this.passed(running, prd);
@@ -376,7 +402,13 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       const rework = problem ? { session, problem } : undefined;
       this.note(running, 'stage', rework ? '걸린 것을 고치게 해요.' : 'PRD를 보고 만들게 해요.');
       const answer = await agent.build.build(
-        { request: requestId, prd, policies: this.teamService.team().policies, rework },
+        {
+          request: requestId,
+          prd,
+          policies: this.teamService.team().policies,
+          serverPlan: SERVER_PLAN_GUIDE,
+          rework,
+        },
         SCHEMA,
         (step) => this.keep(running, step),
         abort.signal,
@@ -397,10 +429,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         refused('답이 규격에 맞지 않아요.', errors);
       problem =
         refusal ||
-        (await this.check(running, async ({ definition, structure }) => [
+        (await this.check(running, async ({ definition, structure, hosting }) => [
           ...uncovered(prd, definition as ProductDefinition, structure),
           ...unsent(prd, said.counted, structure),
           ...(await this.unseen(running, prd)),
+          ...(await this.unplanned(running, hosting)),
         ]));
       this.leave(running, problem);
       if (!problem) return this.passed(running, prd);
@@ -436,6 +469,14 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
   }
 
+  /** 앱의 서버를 고쳤는데 그것을 띄울 구성을 적지 않았거나 틀리게 적은 것이에요. */
+  private async unplanned({ requestId, abort }: Running, hosting: MappedCopy['hosting']): Promise<string[]> {
+    if (hosting === undefined) return [];
+    const { files } = await this.appWorkspace.made(requestId, [], abort.signal);
+    if (!files.some(isServer)) return [];
+    return readServerPlan(hosting).errors.map((error) => `서버 구성(\`${SERVER_PLAN_FILE}\`): ${error}`);
+  }
+
   /** 검사를 통과한 것을 적어 둬요. */
   private async passed(running: Running, prd: Prd): Promise<void> {
     const { requestId, abort } = running;
@@ -447,18 +488,22 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     running.range = made.range;
   }
 
-  /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 사람이 봐야 하면 합치지 않고 까닭을 `held`로 돌려줘요. */
-  private async land(running: Running, prd: Prd): Promise<Pick<Build, 'held' | 'merged'>> {
+  /** 확인을 모두 마친 것을 `main`에 합치고 맵에 반영해요. 사람이 봐야 하면 합치지 않고 까닭을 `held`로 돌려줘요. 서버 구성을 확정해야 하면 그것부터 물어요. */
+  private async land(running: Running, prd: Prd): Promise<Pick<Build, 'held' | 'merged' | 'hosting'>> {
     const { requestId, abort } = running;
     const unseen = running.wanted
       ? '돌려보내면서 적은 것을 고쳤어요.'
       : screenRules(prd).length && '화면으로 확인할 규칙이 남아 있어요.';
-    if (!running.merges && unseen) return { held: `${unseen} 만든 것을 보고 합쳐요.`, merged: false };
+    const held = !running.merges && unseen ? `${unseen} 만든 것을 보고 합쳐요.` : undefined;
+    let plan: ServerPlan | undefined;
     running.merging = true;
     for (;;) {
-      this.note(running, 'stage', '`main`에 합쳐요.');
-      const { definition, structure } = await this.appWorkspace.map(requestId, abort.signal);
+      const { definition, structure, hosting } = await this.appWorkspace.map(requestId, abort.signal);
       this.assertSettled(running);
+      if (hosting && this.requestBuildRepository.changes(requestId).some(isServer))
+        ({ plan } = readServerPlan(hosting));
+      if (held || this.isUnconfirmed(requestId, plan)) return { held, merged: false, hosting: plan };
+      this.note(running, 'stage', '`main`에 합쳐요.');
       if (await this.appWorkspace.merge(requestId, running.range!.head, abort.signal)) {
         this.productDefinitionService.receive(definition);
         this.codeStructureService.receive(structure);
@@ -468,7 +513,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       await this.build(running, prd, true);
     }
     this.note(running, 'stage', '`main`에 합치고 기능 맵에 반영했어요.');
-    return { merged: true };
+    return { merged: true, hosting: plan };
   }
 
   /** 서버가 꺼져도 다음 에이전트가 이어받게 적어 둬요. */
@@ -487,9 +532,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   }
 }
 
+const isServer = ({ path }: FileChange): boolean => path.startsWith('Server/');
+
 /** 앱의 화면과 상관없는 제품 정의와 문서는 함께 바뀌어도 돼요. */
 const isServerOnly = (files: FileChange[]): boolean =>
-  files.some(({ path }) => path.startsWith('Server/')) &&
+  files.some(isServer) &&
   files.every(({ path, was = path }) => [path, was].every((name) => /^(Server|product)\/|\.md$/.test(name)));
 
 const joined = (...texts: (string | undefined)[]): string => texts.filter(Boolean).join('\n\n');

@@ -458,6 +458,7 @@ struct NarrowWindowTests {
     let screens: [(name: String, view: any View)] = [
       ("결정할 일의 목록", DecisionList(window: window)),
       ("결정", DecisionDetail(decision: decision, window: window, project: window.project)),
+      ("서버 구성", ServerPlanCard(plan: .twoServers)),
       ("프로젝트와 워크스페이스 고르기", PlacesSheet(session: session, window: window)),
       ("제목 아래의 이름", SpotBar(projectName: window.projectName, status: session.live.status)),
       ("만들기", ComposeSheet(composing: Composing(kind: .work), window: window)),

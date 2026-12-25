@@ -1,6 +1,6 @@
 import { AGENTS } from '../features/agent/constants/agent.constant.js';
 import { HOST_APP, HOST_URL, KEY_ID, ORG } from '../features/release/constants/release.constant.js';
-import { areTexts, isCommit, isText, isUuid, like, optional, shaped } from '../utils/check.util.js';
+import { areTexts, isCommit, isText, isUuid, like, listOf, optional, shaped } from '../utils/check.util.js';
 import type { Check, Checks } from '../utils/check.util.js';
 import { isObject, shapeErrors } from '../utils/shape.util.js';
 import type { Call, CallKind, Calls } from './runner.contract.js';
@@ -13,6 +13,9 @@ export const isRequest = like(/^[0-9a-f]{8}$/);
 export const isProject = like(/^[0-9a-f-]{8,36}$/);
 /** App Store Connect의 주소가 돼요. */
 const isStoreApp = like(/^\d+$/);
+/** Fly.io가 서버의 크기와 요금제를 부르는 이름이에요. 서버의 설정 파일에도 적어요. */
+const isTier = like(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const isPositive: Check = (value) => Number.isInteger(value) && (value as number) > 0;
 const isVersion = like(/^\d+(\.\d+){0,2}$/);
 /** 이미지 파일의 이름이 돼요. */
 const areRules: Check = (value) =>
@@ -44,6 +47,7 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
       request: isRequest,
       prd: isObject,
       policies: Array.isArray,
+      serverPlan: isText,
       rework: optional(
         shaped<NonNullable<Calls['build.build']['ask']['turn']['rework']>>({
           session: optional(isUuid),
@@ -82,7 +86,18 @@ const CHECKS: { [Kind in CallKind]: Checks<Calls[Kind]['ask']> } = {
   },
   'host.connect': { org: like(ORG), token: isText },
   'host.inspect': { commit: isCommit, since: optional(isCommit) },
-  'host.serve': { org: like(ORG), app: like(HOST_APP), commit: isCommit },
+  'host.serve': {
+    org: like(ORG),
+    app: like(HOST_APP),
+    commit: isCommit,
+    hosting: shaped<Calls['host.serve']['ask']['hosting']>({
+      size: isTier,
+      memoryMb: isPositive,
+      machines: isPositive,
+      postgres: isTier,
+      smaller: listOf(isTier),
+    }),
+  },
 };
 
 /** 시킨 일을 하지 않을 까닭이에요. */

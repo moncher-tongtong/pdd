@@ -13,6 +13,7 @@ extension Components.Schemas.TaskDto {
     reason: String? = nil,
     prd: Prd? = nil,
     toSee: [Components.Schemas.ScreenRuleDto]? = nil,
+    serverPlan: Components.Schemas.ServerPlanDto? = nil,
   ) -> Self {
     .init(
       id: id,
@@ -31,6 +32,7 @@ extension Components.Schemas.TaskDto {
       mine: state == .waiting,
       prd: prd.map { .init(value1: $0) },
       toSee: toSee,
+      serverPlan: serverPlan.map { .init(value1: $0) },
     )
   }
 }

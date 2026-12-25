@@ -10,6 +10,7 @@ import {
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { filter } from 'rxjs';
 import type { Subscription } from 'rxjs';
+import { FIRST_HOSTING, hostingOf, readServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { brokenCalls } from '../../utils/api-change.util.js';
 import { isUuid } from '../../utils/check.util.js';
@@ -408,13 +409,22 @@ export class ReleaseService implements OnApplicationBootstrap, OnModuleDestroy {
   private async replaceServer(host: ServerHost, commit: string): Promise<void> {
     const { signal } = this.closed;
     const before = this.releaseRepository.server();
-    const { api, changed } = await this.appHost.inspect({ commit, since: before?.commit }, signal);
+    const {
+      api,
+      changed,
+      hosting: written,
+    } = await this.appHost.inspect({ commit, since: before?.commit }, signal);
     const broken = before ? brokenCalls(before.api, api) : [];
     if (broken.length)
       throw new Error(
         `이미 배포한 앱에서 깨지는 곳이 있어서 서버를 올리지 않았어요. 예전 요청도 받게 고친 뒤 다시 배포해요.\n${broken.join('\n')}`,
       );
-    const url = before && !changed ? before.url : await this.appHost.serve({ ...host, commit }, signal);
+    const { plan, errors } = readServerPlan(written);
+    if (written !== null && !plan)
+      throw new Error(`앱의 서버 구성이 틀려서 서버를 올리지 않았어요.\n${errors.join('\n')}`);
+    const hosting = plan ? hostingOf(plan) : FIRST_HOSTING;
+    const url =
+      before && !changed ? before.url : await this.appHost.serve({ ...host, commit, hosting }, signal);
     signal.throwIfAborted();
     this.releaseRepository.addServer({ commit, url, api });
   }

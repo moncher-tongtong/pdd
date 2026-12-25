@@ -11,6 +11,7 @@ extension Decision {
       case .prd: .prd
       case .merge: .merge
       case .build: .build
+      case .hosting: .hosting
       }
     state =
       switch task.state.value1 {
@@ -41,5 +42,6 @@ extension Decision {
     doing = task.doing
     prd = nil
     toSee = nil
+    serverPlan = nil
   }
 }

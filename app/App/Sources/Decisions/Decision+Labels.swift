@@ -5,6 +5,7 @@ extension Decision.Kind {
     case .prd: "checkmark.circle"
     case .merge: "arrow.triangle.merge"
     case .build: "hammer"
+    case .hosting: "server.rack"
     }
   }
 
@@ -12,7 +13,8 @@ extension Decision.Kind {
   var approval: String {
     switch self {
     case .ask: "이대로 정하기"
-    case .prd: "확정하기"
+    case .prd,
+         .hosting: "확정하기"
     case .merge: "main에 합치기"
     case .build: "이어서 만들기"
     }
@@ -22,7 +24,8 @@ extension Decision.Kind {
   var approved: String {
     switch self {
     case .ask: "답을 정했어요"
-    case .prd: "확정했어요"
+    case .prd,
+         .hosting: "확정했어요"
     case .merge: "합치라고 했어요"
     case .build: "이어서 만들라고 했어요"
     }
@@ -33,7 +36,8 @@ extension Decision.Kind {
     switch self {
     case .ask,
          .prd: nil
-    case .merge: .changes
+    case .merge,
+         .hosting: .changes
     case .build: .steps
     }
   }

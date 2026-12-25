@@ -7,10 +7,15 @@ import type { Made } from '../entities/request-build.entity.js';
 export interface MappedCopy {
   definition: unknown;
   structure: CodeStructure;
+  /** 앱의 서버 구성을 적은 파일의 내용이에요. 파일이 없으면 `null`이고, 0.0.4까지의 Mac은 알려 주지 않아요. */
+  hosting?: string | null;
 }
 
 /** 요청의 사본이 보고 있는 앱 저장소의 브랜치예요. */
 export const branchOf = (requestId: string): string => `request/${requestId}`;
+
+/** 앱을 만드는 에이전트가 적고, 확정하면 배포가 그대로 띄우는 앱의 서버 구성이에요. */
+export const SERVER_PLAN_FILE = 'Server/hosting.json';
 
 /**
  * 요청마다 앱 저장소의 사본을 따로 두고 그 안에서 만들어요. 사람이 쓰는 폴더는 건드리지 않아요.
@@ -33,7 +38,7 @@ export abstract class AppWorkspace {
   abstract unseen(requestId: string, rules: string[], signal: AbortSignal): Promise<string[]>;
   /** 아직 `main`에 없는 것과, `rules`가 보이는 화면을 찍은 PNG예요. PNG는 base64로 적어요. */
   abstract made(requestId: string, rules: string[], signal: AbortSignal): Promise<Made<string>>;
-  /** 제품 정의는 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요. */
+  /** 제품 정의와 서버 구성은 사본의 마지막 커밋에서, 코드 구조는 사본의 파일에서 읽어요. */
   abstract map(requestId: string, signal: AbortSignal): Promise<MappedCopy>;
   /**
    * 검사를 통과한 커밋 `checked`를 앱의 `main`에 합치고, 맵이 읽을 테스트 결과도 앱으로 옮겨요. 합치지 못하면

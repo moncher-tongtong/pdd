@@ -252,7 +252,12 @@ describe('러너', () => {
   });
   const build = (): Calls['build.build']['ask'] => ({
     agent: 'claude',
-    turn: { request: REQUEST, prd: {} as Calls['build.build']['ask']['turn']['prd'], policies: [] },
+    turn: {
+      request: REQUEST,
+      prd: {} as Calls['build.build']['ask']['turn']['prd'],
+      policies: [],
+      serverPlan: '',
+    },
     schema: {},
   });
   const open = (): Promise<unknown> =>
@@ -287,7 +292,11 @@ describe('러너', () => {
     expect(await server.answered('workspace.restore', { request })).toEqual([]);
     expect(await server.answered('workspace.commit', { request, message: '--amend' })).toBe(null);
     go();
-    const mapped = { definition: { title: '맵' }, structure: { nodes: [], links: [], tests: [] } };
+    const mapped = {
+      definition: { title: '맵' },
+      structure: { nodes: [], links: [], tests: [] },
+      hosting: null,
+    };
     expect(await server.answered('workspace.check', { request })).toEqual(mapped);
     const rules = ['on-top', 'rule-0a'];
     expect(await server.answered('workspace.unseen', { request, rules })).toEqual(['rule-0a']);
@@ -359,6 +368,15 @@ describe('러너', () => {
       ['workspace.made', { request: REQUEST, rules: ['../../../secret'] }],
       ['workspace.merge', { request: REQUEST, checked: `--output=${path}` }],
       ['workspace.merge', { request: REQUEST, checked: 'main' }],
+      [
+        'host.serve',
+        {
+          org: 'shop',
+          app: 'app-0123456789abcdef',
+          commit: 'a'.repeat(40),
+          hosting: { size: 'x"\n[deploy]', memoryMb: 512, machines: 1, postgres: 'basic', smaller: [] },
+        },
+      ],
     ];
     const ids = wrong.map(([kind, ask]) => server.give(kind as 'flags.read', ask as Record<string, never>));
     order();

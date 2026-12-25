@@ -29,7 +29,7 @@ export class OverviewProjectDto
   implements Pick<OverviewProject, keyof OverviewProjectDto> {}
 
 export class OverviewTaskDto
-  extends OmitType(TaskDto, ['prd', 'toSee'])
+  extends OmitType(TaskDto, ['prd', 'toSee', 'serverPlan'])
   implements Pick<OverviewTask, keyof OverviewTaskDto>
 {
   @ApiProperty() project!: OverviewProjectDto;

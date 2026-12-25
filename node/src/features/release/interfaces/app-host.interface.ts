@@ -1,3 +1,4 @@
+import type { Hosting } from '../../../utils/server-plan.util.js';
 import type { AppServer, ServerHost } from '../entities/release.entity.js';
 
 export interface HostKey {
@@ -16,10 +17,13 @@ export interface Inspected {
   api: AppServer['api'];
   /** `since` 뒤로 서버의 코드가 바뀌었는지예요. */
   changed: boolean;
+  /** 앱의 서버 구성을 적은 파일의 내용이에요. 파일이 없으면 `null`이에요. */
+  hosting: string | null;
 }
 
 export interface Serving extends ServerHost {
   commit: string;
+  hosting: Hosting;
 }
 
 /** 프로젝트의 앱이 부르는 서버를 올리는 고객의 클라우드예요. 토큰은 이은 Mac에만 있어요. */

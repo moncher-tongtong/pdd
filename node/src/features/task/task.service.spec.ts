@@ -16,6 +16,7 @@ import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/s
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
 import { ALL_ON, choosing, FROM_IDEA, MANAGER, teamIn } from '../../../test/base.js';
+import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
@@ -118,13 +119,24 @@ function minji(roles: string[] = []): string {
   return member;
 }
 /** 다른 사람은 아직 서버에 들어올 수 없어서 저장소에 바로 적어요. */
-function votes(member: string, note: string): void {
+function votes(member: string, note?: string): void {
   const { id: task } = first();
   const saved = repository.findAll().find((item) => item.id === task)!;
   const vote = { member, roles: [], approve: true, note, createdAt: 9e9 };
   repository.save({ ...saved, votes: [...saved.votes, vote] });
 }
 const me = (): string => team.find().members[0].name;
+
+const PLAN: ServerPlan = {
+  why: '하루에 천 명쯤 써요.',
+  dailyUsers: 1000,
+  size: 'shared-cpu-1x',
+  memoryMb: 512,
+  machines: 1,
+  database: 'developer',
+  storageGb: 1,
+  trafficGb: 1,
+};
 
 describe('PRD 확정', () => {
   it('즉시 배포를 바꾸면 앞의 확정을 거두고 새로 올리고, 모두 확정한 뒤에는 바꾸지 못해요', () => {
@@ -484,8 +496,8 @@ describe('쉬고 있는 구현의 결정', () => {
 
   it('까닭과 함께 한 번만 올라오고, 참여자 한 명만 받아들여도 이어 가요', () => {
     minji();
-    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
-    expect(tasks.askToResume(id, 'merge', HELD).id).toBe(asked);
+    const { id: asked } = tasks.askToResume(id, { kind: 'merge', reason: HELD });
+    expect(tasks.askToResume(id, { kind: 'merge', reason: HELD }).id).toBe(asked);
     expect(first()).toMatchObject({
       kind: 'merge',
       topic: '보고 합치기',
@@ -500,14 +512,17 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(tasks.decide(asked, { approve: true })).toMatchObject({ state: 'approved', votes: [{}] });
     expect(resumed).toEqual([{ requestId: id, kind: 'merge', note: undefined }]);
     expect(chat.find(id).messages).toHaveLength(said);
-    expect(tasks.askToResume(id, 'build', '빌드가 깨졌어요').id).not.toBe(asked);
+    expect(tasks.askToResume(id, { kind: 'build', reason: '빌드가 깨졌어요' }).id).not.toBe(asked);
     expect(first()).toMatchObject({ topic: '멈춘 구현', reason: '빌드가 깨졌어요' });
   });
 
   it('기다리는 사이에 까닭이 바뀌면 앞의 것을 거두고 새로 물어요', () => {
-    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
-    const { id: moved } = tasks.askToResume(id, 'build', '다른 Mac으로 옮겨서 다시 만들어야 해요.');
-    const { id: broken } = tasks.askToResume(id, 'build', '빌드가 깨졌어요');
+    const { id: asked } = tasks.askToResume(id, { kind: 'merge', reason: HELD });
+    const { id: moved } = tasks.askToResume(id, {
+      kind: 'build',
+      reason: '다른 Mac으로 옮겨서 다시 만들어야 해요.',
+    });
+    const { id: broken } = tasks.askToResume(id, { kind: 'build', reason: '빌드가 깨졌어요' });
     expect([asked, moved].map((old) => tasks.find(old).id)).toEqual([broken, broken]);
     expect(tasks.waitingIn(id)).toMatchObject([{ id: broken, reason: '빌드가 깨졌어요' }]);
     tasks.decide(broken, { approve: true });
@@ -515,7 +530,7 @@ describe('쉬고 있는 구현의 결정', () => {
   });
 
   it('돌려보내면 적은 것을 대화가 아니라 만드는 쪽에 넘기고, PRD의 확정은 그대로예요', () => {
-    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    const { id: asked } = tasks.askToResume(id, { kind: 'merge', reason: HELD });
     const said = chat.find(id).messages.length;
     expect(() => tasks.decide(asked, { approve: false })).toThrow(BadRequestException);
     const returned = tasks.decide(asked, { approve: false, note: ' 버튼을 더 크게요 ' });
@@ -527,7 +542,7 @@ describe('쉬고 있는 구현의 결정', () => {
 
   it('참여자가 아니면 누구를 기다리는지 보기만 하고 결정하지 못해요', () => {
     joined(minji());
-    const { id: asked } = tasks.askToResume(id, 'build', '빌드가 깨졌어요');
+    const { id: asked } = tasks.askToResume(id, { kind: 'build', reason: '빌드가 깨졌어요' });
     const blocked = '참여자만 결정할 수 있어요.';
     expect(tasks.waitingIn(id)).toMatchObject([{ mine: false, blocked }]);
     expect(() => tasks.decide(asked, { approve: true })).toThrow(new ForbiddenException(blocked));
@@ -551,11 +566,11 @@ describe('쉬고 있는 구현의 결정', () => {
     next = () => ({ ...PRD, rules: [...PRD.rules, { ...seen, check: 'screen' }] });
     await talked('버튼은 사진 옆에 있어요');
     tasks.decide(first().id, { approve: true });
-    expect(tasks.find(tasks.askToResume(id, 'merge', HELD).id).toSee).toEqual([seen]);
+    expect(tasks.find(tasks.askToResume(id, { kind: 'merge', reason: HELD }).id).toSee).toEqual([seen]);
   });
 
   it('PRD가 바뀌면 앞의 것으로 만든 것에 대한 결정을 거두고, 이야기만 나눴으면 그대로 둬요', async () => {
-    const { id: asked } = tasks.askToResume(id, 'merge', HELD);
+    const { id: asked } = tasks.askToResume(id, { kind: 'merge', reason: HELD });
     await talked('고마워요');
     expect(tasks.find(asked).state).toBe('waiting');
     next = () => FASTER;
@@ -563,5 +578,32 @@ describe('쉬고 있는 구현의 결정', () => {
     expect(listed()).toMatchObject([{ kind: 'prd', state: 'waiting' }, { kind: 'prd' }]);
     expect(tasks.find(asked)).toEqual(first());
     expect(() => tasks.decide(asked, { approve: true })).toThrow(ConflictException);
+  });
+
+  it('서버 구성은 기술 결정을 맡은 역할이 비용과 바뀐 것을 보고 모두 모여야 확정해요', () => {
+    const cto = team.addRole({ label: 'CTO' }).roles[1].id;
+    const member = minji([cto]);
+    team.addMember({ name: '준', roles: [cto], manages: false });
+    team.editPolicy('tech', { label: '기술', when: '언제나', needs: [{ role: cto, count: 2 }] });
+    const hosting = { plan: { ...PLAN, machines: 2 }, before: PLAN };
+    const { id: asked } = tasks.askToResume(id, { kind: 'hosting', hosting });
+    expect(tasks.askToResume(id, { kind: 'hosting', hosting }).id).toBe(asked);
+    expect(first()).toMatchObject({
+      topic: '서버 구성 확정',
+      needs: [{ label: 'CTO', count: 2, done: 0 }],
+      blocked: 'CTO 역할을 맡은 사람만 결정할 수 있어요.',
+      serverPlan: { monthly: '월 약 $13.70', monthlyBefore: '월 약 $8.87' },
+    });
+    expect(first()).not.toHaveProperty('hosting');
+    expect(() => tasks.decide(asked, { approve: true })).toThrow(ForbiddenException);
+    team.editMember(MANAGER, { roles: [...team.find().members[0].roles, cto], manages: true });
+    expect(tasks.decide(asked, { approve: true }).state).toBe('waiting');
+    expect(resumed).toEqual([]);
+    expect(tasks.isConfirmed(id, hosting.plan)).toBe(false);
+    votes(member);
+    expect(tasks.decide(asked, { approve: true }).state).toBe('approved');
+    expect(resumed).toEqual([{ requestId: id, kind: 'hosting', note: undefined }]);
+    expect(tasks.isConfirmed(id, { ...hosting.plan, why: '다르게 적었어요.' })).toBe(true);
+    expect(tasks.isConfirmed(id, PLAN)).toBe(false);
   });
 });
