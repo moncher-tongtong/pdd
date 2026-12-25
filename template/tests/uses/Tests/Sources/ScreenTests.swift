@@ -372,6 +372,9 @@ struct ScreenTests {
       .pickerStyle(.menu)
       Menu("더 보기") {
         Button("복사") { log.done.append("복사") }
+        Menu("보내기") {
+          Button("메일") { log.done.append("메일") }
+        }
       }
       Text("사진").contextMenu {
         Button("지우기") { log.done.append("지우기") }
@@ -380,10 +383,26 @@ struct ScreenTests {
     try await screen.press("알림")
     try await screen.choose("배", from: "과일")
     try await screen.choose("복사", from: "더 보기")
+    try await screen.choose("메일", from: "더 보기")
     try await screen.choose("지우기", from: "사진")
     #expect(log.isOn)
     #expect(log.fruit == "배")
-    #expect(log.done == ["복사", "지우기"])
+    #expect(log.done == ["복사", "메일", "지우기"])
+  }
+
+  @Test
+  func `함께 뜬 두 화면에서 저마다의 메뉴를 골라요`() async throws {
+    func screen(_ name: String) -> Screen {
+      Screen(Menu("더 보기") {
+        Button(name) { log.done.append(name) }
+      })
+    }
+    let sea = screen("바다")
+    let forest = screen("숲")
+    async let first: Void = sea.choose("바다", from: "더 보기")
+    async let second: Void = forest.choose("숲", from: "더 보기")
+    _ = try await (first, second)
+    #expect(Set(log.done) == ["바다", "숲"])
   }
 
   @Test

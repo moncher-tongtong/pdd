@@ -32,7 +32,7 @@ final class Screen {
       kAXRoleAttribute as CFString,
       &role,
     )
-    window = NSWindow(
+    window = TallWindow(
       contentRect: CGRect(origin: .zero, size: size),
       styleMask: [.titled, .resizable],
       backing: .buffered,
@@ -135,7 +135,7 @@ final class Screen {
       let pickers = named.filter(\.isPicker)
       return pickers.isEmpty ? named.filter { $0.contextMenu != nil } : pickers
     }
-    if let menu = element.menu {
+    if let menu = await menu(of: element) {
       // SwiftUI는 메뉴를 열 때 항목을 만들고 그 단추를 다시 그릴 때 채워요.
       menu.delegate?.menuWillOpen?(menu)
       (element.node as? NSCell)?.controlView?.invalidateIntrinsicContentSize()
@@ -152,6 +152,13 @@ final class Screen {
       throw problem("‘\(label)’ 메뉴에 ‘\(option)’ 항목이 없어요: \(element.children.flatMap(\.texts))")
     }
     await settle()
+  }
+
+  private func menu(of element: Element) async -> NSMenu? {
+    guard element.isMenuMadeOnPress else { return element.menu }
+    let catcher = await wait { MenuCatcher.current == nil ? MenuCatcher() : nil }
+    _ = element.node.accessibilityPerformPress?()
+    return await wait { catcher?.menu }
   }
 
   /// 목록에서 `row`를 끌어 `other`의 자리에 놓아요.
@@ -355,6 +362,13 @@ final class Screen {
   }
 }
 
+/// Mac의 화면이 작아도 정한 크기 그대로 떠요. macOS가 창을 줄이면 목록의 윗줄이 창 밖으로 나가요.
+private final class TallWindow: NSWindow {
+  override func constrainFrameRect(_ frameRect: CGRect, to _: NSScreen?) -> CGRect {
+    frameRect
+  }
+}
+
 extension NSWindow {
   /// 창을 띄우기 전에 불러요. AppKit이 뷰에서 난 예외를 삼키면 테스트가 끝나지 않아요. 앱을 꺼야 까닭이 남아요.
   static func crashOnExceptions() {
@@ -375,27 +389,39 @@ private struct Element {
     node.accessibilityRole?()
   }
 
+  private var label: String? {
+    text(#selector(NSView.accessibilityLabel))
+  }
+
   private var value: String? {
-    let value: (() -> Any?)? = node.accessibilityValue
-    return value?() as? String
+    text(#selector(NSView.accessibilityValue))
+  }
+
+  /// macOS 27은 `NSAttributedString`으로 주기도 해요. `String`을 주는 함수로 부르면 앱이 꺼져요.
+  private func text(_ name: Selector) -> String? {
+    guard node.responds?(to: name) == true else { return nil }
+    let text = node.perform?(name)?.takeUnretainedValue()
+    return text as? String ?? (text as? NSAttributedString)?.string
   }
 
   /// `TabView`의 위쪽 막대에 있는 탭이에요.
   var isTab: Bool {
-    let parent = node.accessibilityParent?() as AnyObject?
-    return role == .radioButton && parent?.accessibilityLabel?() == "Navigation Tab Bar"
+    let parent = node.accessibilityParent?().map {
+      Element(node: $0 as AnyObject, window: window, row: nil)
+    }
+    return role == .radioButton && parent?.label == "Navigation Tab Bar"
   }
 
   private var placeholder: String? {
-    isField ? node.accessibilityPlaceholderValue?() : nil
+    isField ? text(#selector(NSView.accessibilityPlaceholderValue)) : nil
   }
 
   /// 입력 칸에 적은 글을 뺀 글자예요. 안내 글은 칸이 비어 있을 때만 보여요. 그림만 보이는 `Menu`의 이름은 제목에만 있어요.
   var shownTexts: [String] {
-    let label = node.accessibilityLabel?() ?? ""
+    let label = label ?? ""
     let isWritten = isField && value?.isEmpty == false
     return [
-      label.isEmpty ? node.accessibilityTitle?() : label,
+      label.isEmpty ? text(#selector(NSView.accessibilityTitle)) : label,
       isWritten ? nil : placeholder ?? value,
     ].compactMap(\.self).filter { !$0.isEmpty }
   }
@@ -426,7 +452,7 @@ private struct Element {
   }
 
   var isPicker: Bool {
-    node is NSPopUpButtonCell || role == .radioGroup
+    [.popUpButton, .menuButton, .radioGroup].contains(role)
   }
 
   func isButton(_ label: String) -> Bool {
@@ -469,6 +495,11 @@ private struct Element {
     let view = field ?? node as? NSTextView
     view?.window?.makeFirstResponder(view)
     return field?.currentEditor() as? NSTextView ?? view as? NSTextView
+  }
+
+  /// macOS 27의 `Picker`와 `Menu`는 `NSPopUpButton`이 아니에요.
+  var isMenuMadeOnPress: Bool {
+    [.popUpButton, .menuButton].contains(role) && !(node is NSCell)
   }
 
   var menu: NSMenu? {
@@ -577,6 +608,41 @@ private struct Row: Equatable {
         ) == .move
     else { return false }
     return list.outlineView?(table, acceptDrop: drag, item: section, childIndex: place) ?? false
+  }
+}
+
+/// 앱에서 뜨는 메뉴를 받아 바로 닫아요. 함께 도는 테스트가 띄운 것을 받지 않게 한 번에 하나만 둬요.
+@MainActor
+private final class MenuCatcher: NSObject {
+  private(set) static weak var current: MenuCatcher?
+  private(set) var menu: NSMenu?
+
+  override init() {
+    super.init()
+    Self.current = self
+    for (selector, name) in [
+      (#selector(close), NSMenu.didBeginTrackingNotification),
+      (#selector(take), NSMenu.didEndTrackingNotification),
+    ] {
+      NotificationCenter.default.addObserver(self, selector: selector, name: name, object: nil)
+    }
+  }
+
+  /// 메뉴가 다 뜨기 전에 닫으면 SwiftUI는 그 창에서 메뉴를 더 띄우지 않아요.
+  @objc
+  private func close(_ notification: Notification) {
+    (notification.object as? NSMenu)?.perform(
+      #selector(NSMenu.cancelTrackingWithoutAnimation),
+      with: nil,
+      afterDelay: 0,
+      inModes: [.eventTracking],
+    )
+  }
+
+  /// 메뉴가 다 닫히기 전에 다른 메뉴를 띄우면 뜨지 않아요.
+  @objc
+  private func take(_ notification: Notification) {
+    menu = notification.object as? NSMenu
   }
 }
 
