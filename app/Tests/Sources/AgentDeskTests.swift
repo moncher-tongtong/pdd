@@ -200,15 +200,3 @@ extension AgentChoice {
     .init(agent: .init(value1: .claude), model: model, effort: effort.map { .init(value1: $0) })
   }
 }
-
-extension ViewWindow {
-  /// 고칠 수 있는 글의 칸이에요. 위에 있는 것부터예요.
-  fileprivate var editors: [NSTextView] {
-    func editors(in view: NSView) -> [NSTextView] {
-      [view as? NSTextView].compactMap(\.self) + view.subviews.flatMap(editors)
-    }
-    return (window.contentView.map(editors) ?? []).sorted {
-      $0.convert(CGPoint.zero, to: nil).y > $1.convert(CGPoint.zero, to: nil).y
-    }
-  }
-}

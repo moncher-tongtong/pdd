@@ -76,6 +76,16 @@ struct ViewWindow {
     return [text].compactMap(\.self) + (children ?? []).flatMap { texts(key, in: $0) }
   }
 
+  /// 고칠 수 있는 글의 칸이에요. 위에 있는 것부터예요.
+  var editors: [NSTextView] {
+    func editors(in view: NSView) -> [NSTextView] {
+      [view as? NSTextView].compactMap(\.self) + view.subviews.flatMap(editors)
+    }
+    return (window.contentView.map(editors) ?? []).sorted {
+      $0.convert(CGPoint.zero, to: nil).y > $1.convert(CGPoint.zero, to: nil).y
+    }
+  }
+
   /// 시트가 떠 있으면 시트가 받아요.
   func press(_ key: String) async throws {
     guard let event = event(key) else { return }

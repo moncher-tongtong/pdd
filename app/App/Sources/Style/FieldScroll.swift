@@ -12,13 +12,9 @@ struct FieldScroll<Content: View>: View {
 }
 
 extension View {
-  /// iOS의 `TextField`는 커져도 둘러싼 스크롤을 밀지 않아서 적는 줄이 자판에 가려져요. `FieldScroll` 안에서 대신 밀어요.
+  /// 글칸은 커져도 둘러싼 스크롤을 밀지 않아서 적는 줄이 창 밖이나 자판 뒤로 나가요. `FieldScroll` 안에서 대신 밀어요.
   func followsTyping(while isTyping: Bool) -> some View {
-    #if os(macOS)
-    self
-    #else
     modifier(FollowsTyping(isTyping: isTyping))
-    #endif
   }
 }
 
@@ -26,7 +22,6 @@ extension EnvironmentValues {
   @Entry fileprivate var fieldScroll: ScrollViewProxy?
 }
 
-#if !os(macOS)
 private struct FollowsTyping: ViewModifier {
   let isTyping: Bool
   @Namespace private var lastLine
@@ -35,7 +30,7 @@ private struct FollowsTyping: ViewModifier {
   func body(content: Content) -> some View {
     content
       .background(alignment: .bottom) {
-        Color.clear.frame(height: Device.hitSize).id(lastLine)
+        Color.clear.frame(height: 44).id(lastLine)
       }
       .onGeometryChange(for: CGSize.self, of: \.size) { _ in
         if isTyping {
@@ -44,4 +39,3 @@ private struct FollowsTyping: ViewModifier {
       }
   }
 }
-#endif
