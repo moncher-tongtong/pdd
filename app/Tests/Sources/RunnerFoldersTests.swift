@@ -88,6 +88,23 @@ final class RunnerFoldersTests {
   }
 
   @Test
+  func `내가 시킨 일만 하던 Mac의 연결을 끊으면 프로젝트의 Mac은 그대로 둬요`() async throws {
+    let project = Components.Schemas.ProjectDto.fixture(
+      mac: .fixture(id: "other", mine: false),
+      individual: true,
+      myMac: .fixture(id: Self.mac),
+    )
+    try await show([project])
+    try fake.answer("deleteMyRunner", status: 204, with: "")
+    folders.link("/tmp/Shop", to: "shop", by: "minji")
+    #expect(runner().served == ["shop": "/tmp/Shop"])
+    try await runner().unlink("shop")
+    #expect(runner().linked.isEmpty)
+    #expect(fake.receivedCount(of: "deleteMyRunner") == 1)
+    #expect(fake.receivedCount(of: "deleteProjectRunner") == 0)
+  }
+
+  @Test
   func `이제 관리하지 않는 프로젝트여도 이 Mac에서는 끊을 수 있어요`() async throws {
     try await show([.fixture(mac: .fixture(id: Self.mac))])
     folders.link("/tmp/Shop", to: "shop", by: "minji")

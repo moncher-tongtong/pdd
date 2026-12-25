@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { isProject, refusal } from './checks.js';
+import { repositoryOf } from '../infrastructure/workspace/github.js';
 import { gone } from './folder.js';
 import { LinkedApp } from './handlers.js';
 import { Progress } from './progress.js';
@@ -98,11 +99,14 @@ export class Runner {
 
   private async turn(signal: AbortSignal): Promise<Turn> {
     const report: TurnReport = {
-      projects: [...this.apps].map(([id, { app }]) => ({
-        id,
-        problem: gone(app.folder) ?? this.relay.problem(id),
-        copies: app.requests(),
-      })),
+      projects: await Promise.all(
+        [...this.apps].map(async ([id, { app }]) => ({
+          id,
+          problem: gone(app.folder) ?? this.relay.problem(id),
+          copies: app.requests(),
+          repository: gone(app.folder) ? undefined : await repositoryOf(app.folder, signal),
+        })),
+      ),
       holding: [...this.held.keys()],
     };
     const answered = await this.send('POST', '/runner/turns', JSON.stringify(report), signal);

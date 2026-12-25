@@ -13,11 +13,11 @@ import { RunningProjects } from '../directory/interfaces/running-projects.interf
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import { RequestBuildService } from '../request-build/request-build.service.js';
-import { RequestChatService } from '../request-chat/request-chat.service.js';
 import { secret } from '../sign-in/sign-in.service.js';
 import { assertIdle, WorkService } from '../work/work.service.js';
 import { RUNNER_SPECS } from './constants/runner.constant.js';
 import type { Runner } from './entities/runner.entity.js';
+import { seatOf } from './interfaces/mac.interface.js';
 import { RunnerRepository } from './interfaces/runner-repository.interface.js';
 import type { RunnerPassResponse } from './interfaces/runner-response.interface.js';
 import { RunnerHub } from './runner.hub.js';
@@ -56,19 +56,18 @@ export class RunnerService {
   }
 
   async link(project: string, form: unknown, person: string): Promise<ProjectResponse> {
-    const { runner: last } = this.directoryService.linkable(project, person);
+    const { runner: last, unlinkedAt, repository } = this.directoryService.linkable(project, person);
     const mac = this.owned(person, shaped<{ runner: string }>(form, 'link').runner);
     const isOther = last?.person !== person || last.id !== mac.id;
     // 같은 Mac에 다시 이으면 앱의 폴더를 바꾸는 거예요. 지금 그 폴더에서 일하지 않으면 멈출 일이 없어요.
     if (!isOther && this.runnerHub.away(project)) this.directoryService.link(project, mac);
     else
-      await this.whenIdle(project, person, isOther ? 'Mac을 바꿔요.' : '폴더를 바꿔요.', (app) => {
-        if (isOther) {
-          // 마지막으로 이었던 Mac에만 있는 대화 자리와 커밋이에요.
-          app.get(RequestChatService).forgetSessions();
-          app.get(RequestBuildService).remake();
-        }
+      await this.whenIdle(project, person, isOther ? 'Mac을 바꿔요.' : '폴더를 바꿔요.', () => {
         this.directoryService.link(project, mac);
+        this.runnerRepository.leave(project, person);
+        // 앞의 주인은 프로젝트의 Mac이 아니게 돼도, 자기가 시킨 일은 계속 자기 Mac에서 해요.
+        if (repository && last && !unlinkedAt && last.person !== person)
+          this.runnerRepository.join(project, last);
       });
     this.runnerHub.relinked(project);
     return this.directoryService.one(project, person);
@@ -80,10 +79,30 @@ export class RunnerService {
     this.runnerHub.relinked(project);
   }
 
+  /** 이 사람이 시킨 일만 이 사람의 Mac이 해요. 프로젝트의 Mac은 그대로예요. */
+  join(project: string, form: unknown, person: string): ProjectResponse {
+    this.directoryService.assertJoinable(project, person);
+    this.runnerRepository.join(project, this.owned(person, shaped<{ runner: string }>(form, 'link').runner));
+    this.runnerHub.relinked(project);
+    return this.directoryService.one(project, person);
+  }
+
+  leave(project: string, person: string): void {
+    this.directoryService.assertJoinable(project, person);
+    this.runnerRepository.leave(project, person);
+    this.runnerHub.relinked(project);
+  }
+
   /** 맡은 프로젝트의 앱을 띄워서 기다리던 일이 이어지게 하고, 할 일이 생길 때까지 붙잡아 둬요. */
   async turn(runner: Runner, report: TurnReport): Promise<Turn> {
     const mine = this.runnerRepository.projectsOf(runner);
     const opened = report.projects.filter(({ id }) => mine.includes(id));
+    for (const { id, repository } of opened)
+      if (
+        repository !== undefined &&
+        this.directoryService.settleRepository(id, runner, repository ?? undefined)
+      )
+        this.runnerHub.relinked(id);
     const drop = (await Promise.all(opened.map(({ id, copies }) => this.leftovers(id, copies)))).flat();
     return { ...(await this.runnerHub.turn(runner, report, !drop.length)), drop };
   }
@@ -93,11 +112,15 @@ export class RunnerService {
   }
 
   async receiveDefinition(runner: Runner, project: string, definition: unknown): Promise<void> {
-    await this.ask(runner, project, (app) => app.get(ProductDefinitionService).receive(definition));
+    await this.ask(runner, project, (app) => {
+      if (this.isLatest(runner, project, app)) app.get(ProductDefinitionService).receive(definition);
+    });
   }
 
   async receiveStructure(runner: Runner, project: string, structure: unknown): Promise<void> {
-    const errors = await this.ask(runner, project, (app) => app.get(CodeStructureService).receive(structure));
+    const errors = await this.ask(runner, project, (app) =>
+      this.isLatest(runner, project, app) ? app.get(CodeStructureService).receive(structure) : [],
+    );
     // Mac의 화면에 한 줄로 보여서, 스캐너를 고칠 실마리가 될 첫 번째만 알려요.
     if (errors.length) throw new BadRequestException(`스캐너가 약속과 다른 모양을 보냈어요. ${errors[0]}`);
   }
@@ -124,6 +147,15 @@ export class RunnerService {
     }
   }
 
+  /**
+   * 마지막으로 합친 Mac인지예요. 다른 Mac의 앱 폴더에는 그것이 아직 없어서, 거기서 읽은 것을 받으면 맵이 옛것으로 돌아가요.
+   */
+  private isLatest(runner: Runner, project: string, app: INestApplicationContext): boolean {
+    const lander = app.get(RequestBuildService).lander();
+    const latest = this.runnerHub.linked(project, lander) ?? this.runnerHub.linked(project);
+    return latest !== undefined && seatOf(latest) === seatOf(runner);
+  }
+
   private ask<Answer>(
     runner: Runner,
     project: string,
@@ -140,17 +172,12 @@ export class RunnerService {
    *
    * 일할 Mac이 없거나 꺼졌으면 남은 일도 Mac을 기다리기만 해서 있어도 바꿔요.
    */
-  private whenIdle(
-    project: string,
-    person: string,
-    then: string,
-    change: (app: INestApplicationContext) => void,
-  ): Promise<void> {
+  private whenIdle(project: string, person: string, then: string, change: () => void): Promise<void> {
     return this.runningProjects.askWhenIdle(project, (app) =>
       acting.run({ member: person }, () => {
         this.directoryService.linkable(project, person);
         if (this.runnerHub.linked(project)?.online) assertIdle(app.get(WorkService).list(), then, true);
-        change(app);
+        change();
       }),
     );
   }

@@ -389,8 +389,9 @@ describe('러너', () => {
       expect(problem).toMatch(/^이 Mac의 Nod가 모르는 일이에요|^서버가 시킨 일의 모양이 약속과 달라서/);
     }
     await pidOf('codemap');
-    // 스캐너를 띄운 것 말고는 아무 명령도 부르지 않았어요.
-    expect(readFileSync(join(home, 'calls'), 'utf8')).toBe('mise exec\n');
+    // 스캐너를 띄우고 앱의 저장소를 알아본 것 말고는 아무 명령도 부르지 않았어요.
+    const calls = readFileSync(join(home, 'calls'), 'utf8').trim().split('\n');
+    expect(new Set(calls)).toEqual(new Set(['mise exec', 'git config']));
     expect(readdirSync(home).toSorted()).toEqual(['Shop', 'bin', 'calls', 'codemap-pid']);
   });
 

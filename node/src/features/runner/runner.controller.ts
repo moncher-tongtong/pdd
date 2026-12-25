@@ -61,6 +61,29 @@ export class RunnerController {
     return this.runnerService.link(id, body, actor());
   }
 
+  @Put('projects/:id/runner/mine')
+  @ApiOperation({
+    operationId: 'putMyRunner',
+    summary: '이 프로젝트에서 내가 AI에게 시킨 일을 내 Mac이 하게 해요. 앱의 저장소가 GitHub에 있어야 해요.',
+  })
+  @ApiBody({ type: ProjectRunnerFormDto })
+  @ApiOkResponse({ type: ProjectDto })
+  @ApiConflictResponse({ description: '앱의 저장소가 GitHub에 없어요.' })
+  putMyRunner(@Param('id') id: string, @Body() body: unknown): ProjectResponse {
+    return this.runnerService.join(id, body, actor());
+  }
+
+  @Delete('projects/:id/runner/mine')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'deleteMyRunner',
+    summary: '이 프로젝트에서 내가 시킨 일을 내 Mac이 그만하게 해요.',
+  })
+  @ApiNoContentResponse()
+  deleteMyRunner(@Param('id') id: string): void {
+    this.runnerService.leave(id, actor());
+  }
+
   @Delete('projects/:id/runner')
   @HttpCode(204)
   @ApiOperation({ operationId: 'deleteProjectRunner', summary: '프로젝트와 Mac의 연결을 끊어요.' })

@@ -19,7 +19,7 @@ const now = (): number => Date.now() / 1000;
 const LEFT = '탈퇴한 사람';
 
 /** 사람을 지울 때 함께 지우는 것이에요. 모두 주인을 `person`에 적어요. */
-const OWNED = ['session', 'sign_in', 'mute', 'runner'];
+const OWNED = ['session', 'sign_in', 'mute', 'member_runner', 'runner'];
 
 /** 자리만 만들어 두었거나 한 번도 쓰지 않고 지운, 어느 조직에도 없는 사람이에요. 쓴 적이 있으면 지운 뒤에도 쓴 때가 남아서 들지 않아요. */
 const UNSEATED = 'github_id IS NULL AND seen_at IS NULL AND id NOT IN (SELECT person FROM seat)';
@@ -131,7 +131,7 @@ export class SqliteAdminRepository extends AdminRepository {
     const workspaces = 'SELECT id FROM workspace WHERE organization_id = ?';
     const projects = `SELECT id FROM project WHERE workspace_id IN (${workspaces})`;
     this.acted('organization.delete', act, () => {
-      for (const table of ['mute', 'project_member', 'team'])
+      for (const table of ['mute', 'member_runner', 'project_member', 'team'])
         this.database.run(`DELETE FROM ${table} WHERE project_id IN (${projects})`, target);
       for (const table of ['project', 'workspace_member'])
         this.database.run(`DELETE FROM ${table} WHERE workspace_id IN (${workspaces})`, target);

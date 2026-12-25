@@ -91,3 +91,8 @@ export abstract class AppWorkspace {
    */
   abstract merge(requestId: string, checked: string, signal: AbortSignal): Promise<string | null>;
 }
+
+export abstract class AppWorkspaces {
+  /** `person`이 시킨 일을 할 Mac의 사본이에요. 없으면 프로젝트의 Mac의 것이에요. */
+  abstract of(person: string | undefined): AppWorkspace;
+}

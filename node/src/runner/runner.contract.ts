@@ -92,8 +92,11 @@ export interface Call<Kind extends CallKind = CallKind> {
 
 /** Mac이 할 일이 있는지 물으면서 알리는 것이에요. */
 export interface TurnReport {
-  /** 이 Mac이 맡은 프로젝트예요. `copies`는 사본이 남아 있는 요청의 id예요. */
-  projects: { id: string; problem?: string; copies: string[] }[];
+  /**
+   * 이 Mac이 맡은 프로젝트예요. `copies`는 사본이 남아 있는 요청의 id예요. `repository`는 앱의 GitHub 저장소이고, GitHub에
+   * 없으면 `null`, 폴더가 없어져서 모르면 없어요.
+   */
+  projects: { id: string; problem?: string; copies: string[]; repository?: string | null }[];
   /** 하고 있거나, 했지만 서버가 답을 받았는지 모르는 일이에요. */
   holding: string[];
 }

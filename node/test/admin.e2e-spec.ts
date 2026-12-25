@@ -102,7 +102,7 @@ const isAnywhere = (word: string): boolean =>
 function working(agent?: Partial<Agent>): void {
   const never = () => new Promise<never>(() => {});
   const agents = choosing(() => ({ id: 'claude', chat: { reply: never }, ...agent }));
-  vi.spyOn(AgentService.prototype, 'chosen').mockImplementation(() => agents.chosen());
+  vi.spyOn(AgentService.prototype, 'chosen').mockImplementation((person) => agents.chosen(person));
 }
 
 /** 하린이 민지에게 받은 초대 코드로 Shop과 그 워크스페이스에 들어와요. */
@@ -331,7 +331,9 @@ describe('운영자', () => {
     const app = await raised(on);
     const tasks = app.get<TaskRepository>(TaskRepository);
     tasks.save({ ...tasks.findAll()[0], state: 'approved' });
-    app.get<RequestBuildRepository>(RequestBuildRepository).wait('share', 1, false);
+    app
+      .get<RequestBuildRepository>(RequestBuildRepository)
+      .wait({ requestId: 'share', prdVersion: 1, merges: false });
     await on.app.get(ProjectApps).close(project);
     const works = async (): Promise<unknown> =>
       (await ask(minji, 'get', `/api/workspaces/${on.workspace}/works`).expect(200)).body;

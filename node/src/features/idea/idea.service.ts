@@ -123,7 +123,8 @@ export class IdeaService implements OnModuleDestroy {
   /** 아이디어를 정리하기 시작해요. 앞서 정리하던 것이 있으면 버려요. */
   summarize(id: string): IdeaResponse {
     const idea = this.unconfirmed(id);
-    acting.exit(() => void this.write(idea));
+    const { me } = this.teamService.find();
+    acting.exit(() => void this.write(idea, me));
     return this.one(id);
   }
 
@@ -146,11 +147,11 @@ export class IdeaService implements OnModuleDestroy {
     this.closed.abort();
   }
 
-  private async write({ id, label, body, figma, place }: Idea): Promise<void> {
+  private async write({ id, label, body, figma, place }: Idea, person: string): Promise<void> {
     const writing = { startedAt: now() };
     this.writings.set(id, writing);
     try {
-      const writer = this.agentService.chosen().idea;
+      const writer = this.agentService.chosen(person).idea;
       const summary = await writer.write({ label, body, figma, place }, SCHEMA, this.closed.signal);
       if (this.writings.get(id) !== writing) return;
       const errors = shapeErrors(summary, IDEA_SPECS, 'summary', '$');

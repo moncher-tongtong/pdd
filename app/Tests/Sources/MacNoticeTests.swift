@@ -54,6 +54,19 @@ final class MacNoticeTests {
   }
 
   @Test
+  func `사람마다 자기 Mac에서 일하면 프로젝트의 Mac이 아니라 내 Mac을 두고 알려요`() async throws {
+    let theirs = Components.Schemas.ProjectMacDto.fixture(mine: false, online: false)
+    let unlinked = Components.Schemas.ProjectDto.fixture(mac: theirs, individual: true)
+    #expect(try await texts(on: .ideas, of: [unlinked]).contains("내 Mac을 잇지 않았어요"))
+    let own = Components.Schemas.ProjectDto.fixture(
+      mac: theirs,
+      individual: true,
+      myMac: .fixture(id: "own", name: "내 맥북"),
+    )
+    #expect(try await !texts(on: .ideas, of: [own]).contains { $0.contains("Mac") })
+  }
+
+  @Test
   func `프로젝트가 여럿이면 어느 프로젝트의 Mac인지 적어요`() async throws {
     let away = Components.Schemas.ProjectDto.fixture(mac: .fixture(online: false))
     let cafe = Components.Schemas.ProjectDto.fixture(id: "cafe", name: "Cafe")

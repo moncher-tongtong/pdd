@@ -370,7 +370,9 @@ describe('여러 프로젝트에서 모은 것', () => {
   async function replying(at: string, Cookie: string): Promise<void> {
     const chat = { reply: () => new Promise<never>(() => {}) };
     const agents = choosing(() => ({ id: 'claude', chat }));
-    vi.spyOn((await projectAt(on, at)).get(AgentService), 'chosen').mockImplementation(() => agents.chosen());
+    vi.spyOn((await projectAt(on, at)).get(AgentService), 'chosen').mockImplementation((person) =>
+      agents.chosen(person),
+    );
     await say(at, Cookie).expect(201);
   }
 
@@ -455,7 +457,9 @@ describe('여러 프로젝트에서 모은 것', () => {
     await change('archive', Owner).expect(204);
     const reply = vi.fn(() => new Promise<never>(() => {}));
     const agents = choosing(() => ({ id: 'claude', chat: { reply } }));
-    const chosen = vi.spyOn(AgentService.prototype, 'chosen').mockImplementation(() => agents.chosen());
+    const chosen = vi
+      .spyOn(AgentService.prototype, 'chosen')
+      .mockImplementation((person) => agents.chosen(person));
     const create = NestFactory.create.bind(NestFactory);
     const slow = vi.spyOn(NestFactory, 'create');
     slow.mockImplementation((...given) => setTimeout(50).then(() => create(...given)));

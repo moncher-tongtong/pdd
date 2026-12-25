@@ -9,10 +9,18 @@ extension Runner {
     let problem: String?
   }
 
-  /// 이 프로젝트의 일을 이 Mac이 맡았는지예요. 같은 Mac을 쓰는 다른 사람이 이은 것은 아니에요.
+  /// 이 프로젝트의 일이나 거기서 내가 시킨 일을 이 Mac이 맡았는지예요. 같은 Mac을 쓰는 다른 사람이 이은 것은 아니에요.
   func serves(_ project: Components.Schemas.ProjectDto) -> Bool {
-    guard let mac = project.mac?.value1 else { return false }
-    return mac.mine && mac.id == folders.mac
+    leads(project) || isThis(project.myMac?.value1)
+  }
+
+  /// 프로젝트의 Mac이 이 Mac인지예요.
+  func leads(_ project: Components.Schemas.ProjectDto) -> Bool {
+    isThis(project.mac?.value1)
+  }
+
+  private func isThis(_ mac: Components.Schemas.ProjectMacDto?) -> Bool {
+    mac.map { $0.mine && $0.id == folders.mac } ?? false
   }
 
   /// 이 Mac이 일을 맡은 프로젝트의 id에서 그 앱의 폴더로 가요. 다른 Mac으로 옮겼거나 이제 볼 수 없는 프로젝트의 것은 서버가 받지 않아서 빼요.
@@ -83,6 +91,13 @@ extension Runner {
           body: .json(.init(runner: folders.mac)),
         )
         .ok.body.json
+
+      case .mine(let existing):
+        try await client.putMyRunner(
+          path: .init(id: existing.id),
+          body: .json(.init(runner: folders.mac)),
+        )
+        .ok.body.json
       }
     folders.link(app.folder, to: project.id, by: person)
     await session.directory.refresh()
@@ -94,7 +109,12 @@ extension Runner {
     guard let person = session.me?.id else { return }
     if let project = session.directory.value?.project(id), serves(project) {
       do {
-        _ = try await session.server.client.deleteProjectRunner(path: .init(id: id)).noContent
+        let client = session.server.client
+        if leads(project) {
+          _ = try await client.deleteProjectRunner(path: .init(id: id)).noContent
+        } else {
+          _ = try await client.deleteMyRunner(path: .init(id: id)).noContent
+        }
       } catch where [.forbidden, .notFound].contains(error.status) {
         // 이제 관리하지 않는 프로젝트여도, 이 Mac이 그만 일하게는 할 수 있어야 해요.
       }

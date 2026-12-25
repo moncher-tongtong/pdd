@@ -15,7 +15,7 @@ import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqli
 import { SqliteProductDefinitionRepository } from '../../infrastructure/sqlite/sqlite-product-definition.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
 import { SqliteRequestPrdRepository } from '../../infrastructure/sqlite/sqlite-request-prd.repository.js';
-import { ALL_ON, choosing, FROM_IDEA, LEADING, led, MANAGER, teamIn } from '../../../test/base.js';
+import { ALL_ON, choosing, FROM_IDEA, LEADING, led, MANAGER, NO_MAC, teamIn } from '../../../test/base.js';
 import type { ServerPlan } from '../../utils/server-plan.util.js';
 import { Place } from '../../place.js';
 import { acting } from '../account/account.service.js';
@@ -89,9 +89,10 @@ beforeEach(async () => {
     new SqliteRequestPrdRepository(database),
     agents,
   );
-  chat = new RequestChatService(requests, chats, agents, prds, team);
+  const place = new Place('shop', 'maker', root);
+  chat = new RequestChatService(requests, chats, agents, prds, team, NO_MAC, place);
   repository = new SqliteTaskRepository(database);
-  tasks = new TaskService(repository, team, requests, chat, prds, new Place('shop', 'maker', root), ALL_ON);
+  tasks = new TaskService(repository, team, requests, chat, prds, place, ALL_ON);
   deploys = new RequestDeployService(requests, team, tasks);
   id = requests.open({ id: 'a', label: '공유', idea: '보내고 싶어요.', ...FROM_IDEA }).id;
   next = () => PRD;

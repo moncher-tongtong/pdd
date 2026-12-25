@@ -7,12 +7,18 @@ const GITHUB_MAIN = 'refs/remotes/origin/main';
 /** 앱 저장소마다 마지막으로 받은 것이에요. 대화와 만들기가 함께 받으면 git이 같은 ref를 고치다 실패해서 하나씩 받아요. */
 const last = new Map<string, Promise<unknown>>();
 
-/** `origin`이 GitHub인지예요. SSH 설정에서 `github-work`처럼 바꿔 부른 것도 맞아요. 이 컴퓨터의 폴더를 가리키면 아니에요. */
-export async function isOnGitHub(app: string, signal: AbortSignal): Promise<boolean> {
+/**
+ * `origin`이 GitHub이면 `소유자/이름`이에요. SSH 설정에서 `github-work`처럼 바꿔 부른 것도 맞아요. 이 컴퓨터의 폴더를
+ * 가리키면 없어요.
+ */
+export async function repositoryOf(app: string, signal: AbortSignal): Promise<string | null> {
   const { stdout } = await run(['git', 'config', '--get', 'remote.origin.url'], app, signal);
-  const [, host = ''] = /^(?:\w+:\/\/)?(?:[^@/]+@)?([^:/]+)/.exec(stdout.trim()) ?? [];
-  return /github/i.test(host);
+  const parts = /^(?:\w+:\/\/)?(?:[^@/]+@)?([^:/]+)(?::\d+)?[:/]+(.+?)(?:\.git)?\/?$/.exec(stdout.trim());
+  return parts && /github/i.test(parts[1]) ? parts[2].toLowerCase() : null;
 }
+
+export const isOnGitHub = async (app: string, signal: AbortSignal): Promise<boolean> =>
+  (await repositoryOf(app, signal)) !== null;
 
 /** 앱의 `main`이에요. GitHub에 있는 앱이면 마지막으로 받은 GitHub의 `main`이에요. */
 export const mainOf = async (app: string, signal: AbortSignal): Promise<string> =>

@@ -18,6 +18,7 @@ import { AccountRepository } from '../account/interfaces/account-repository.inte
 import { MuteRepository } from '../notice/interfaces/mute-repository.interface.js';
 import type { Runner } from '../runner/entities/runner.entity.js';
 import { Mac } from '../runner/interfaces/mac.interface.js';
+import type { LinkedMac } from '../runner/interfaces/mac.interface.js';
 import { TeamRepository } from '../team/interfaces/team-repository.interface.js';
 import { foundedBy, withChiefs } from '../team/team.service.js';
 import { DIRECTORY_SPECS } from './constants/directory.constant.js';
@@ -27,6 +28,7 @@ import { DirectoryRepository } from './interfaces/directory-repository.interface
 import type {
   DirectoryOrganizationResponse,
   DirectoryResponse,
+  ProjectMacResponse,
   ProjectResponse,
   WorkspaceResponse,
 } from './interfaces/directory-response.interface.js';
@@ -290,6 +292,23 @@ export class DirectoryService {
     return project;
   }
 
+  /** 사람마다 자기 Mac에서 일하는 프로젝트가 아니면 던져요. */
+  assertJoinable(id: string, person: string): void {
+    const refusal = this.refusal(id, person);
+    if (refusal) throw refusal;
+    if (!this.directoryRepository.project(id)!.repository)
+      throw new ConflictException('앱의 저장소가 GitHub에 있어야 사람마다 자기 Mac에서 일할 수 있어요.');
+  }
+
+  /** 프로젝트의 Mac이 알려 준 앱의 GitHub 저장소를 적고, 바뀌었는지 돌려줘요. 다른 Mac이 알린 것은 적지 않아요. */
+  settleRepository(id: string, by: Runner, repository: string | undefined): boolean {
+    const project = this.directoryRepository.project(id)!;
+    if (project.repository === repository) return false;
+    if (project.runner?.person !== by.person || project.runner.id !== by.id) return false;
+    this.directoryRepository.keepProject({ ...project, repository });
+    return true;
+  }
+
   /** 하는 일이 있는지는 보지 않아요. 멈춘 것을 본 바로 그 자리에서 불러요. */
   link(id: string, runner: Runner): void {
     const project = this.directoryRepository.project(id)!;
@@ -314,9 +333,10 @@ export class DirectoryService {
   }
 
   private told(known: KnownProject, person: string): ProjectResponse {
-    const { id, name, private: closed } = known.project;
+    const { id, name, private: closed, repository } = known.project;
     const archivable = settles(known.standing);
     const mac = this.mac.linked(id);
+    const myMac = this.mac.linked(id, person);
     return {
       id,
       name,
@@ -329,15 +349,14 @@ export class DirectoryService {
         title: workspace.name,
       })),
       muted: this.muteRepository.has(id, person),
-      mac: mac && {
-        id: mac.id,
-        name: mac.name,
-        owner: this.accountRepository.person(mac.person)!.name,
-        mine: mac.person === person,
-        online: mac.online,
-        problem: mac.problem,
-      },
+      mac: mac && this.shown(mac, person),
+      individual: repository !== undefined,
+      myMac: myMac && this.shown(myMac, person),
     };
+  }
+
+  private shown({ person: owner, ...mac }: LinkedMac, person: string): ProjectMacResponse {
+    return { ...mac, owner: this.accountRepository.person(owner)!.name, mine: owner === person };
   }
 
   /** 이 사람이 프로젝트를 옮길 수 있는 곳이에요. 다른 조직으로는 옮기지 않아요. */

@@ -10,6 +10,10 @@ export interface Build {
   requestId: string;
   /** 만든 PRD의 판이에요. */
   prdVersion: number;
+  /** 이 일을 시킨 사람이에요. 없으면 프로젝트의 Mac에서 만든 것이에요. */
+  person?: string;
+  /** 만들던 사본이 있는 Mac이에요. 사본을 열어야 생겨요. */
+  seat?: string;
   /** 사람이 만든 것을 보고 합치라고 했는지예요. */
   merges: boolean;
   /** 시작한 때예요. 1970년부터 센 초예요. */
@@ -28,7 +32,7 @@ export interface Build {
   wanted?: string;
   /** 만들면서 바뀐 범위예요. 검사를 통과해야 생겨요. */
   range?: ChangeRange;
-  /** 만든 것을 올린 GitHub PR의 주소예요. */
+  /** 만든 것을 올린 GitHub PR의 주소예요. `range` 없이 있으면 다른 Mac이 만들어 올린 것을 이어받은 것이에요. */
   pull?: string;
 }
 

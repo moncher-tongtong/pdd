@@ -353,6 +353,56 @@ describe('프로젝트의 일을 맡은 Mac', () => {
     await ask('post', '/api/projects', form).expect(409);
   });
 
+  it('앱이 GitHub에 있으면 사람마다 자기 Mac을 이어서 시킨 일을 하고, 마지막으로 합친 Mac이 읽은 맵만 받아요', async () => {
+    const Jimin = await joined({ manages: false });
+    const { me } = await read<{ me: { id: string } }>('/api/session', Jimin);
+    const own = `/api${on.at}/runner/mine`;
+    const link = (runner = on.macOf(me.id)): request.Test => ask('put', own, { runner }, Jimin);
+    await link().expect(409);
+    const repository = 'team/shop';
+    const mac = macIn(on, url, { repository });
+    const theirs = macIn(on, url, {
+      person: me.id,
+      repository,
+      script: { ...COPIES, 'build.build': () => MADE },
+    });
+    mac.on();
+    await vi.waitFor(async () => expect(await shop(Jimin)).toMatchObject({ individual: true }));
+    expect((await shop(Jimin)).myMac).toBeUndefined();
+    await link(on.macOf(on.person)).expect(404);
+    await link().expect(200);
+    theirs.on();
+    await vi.waitFor(async () =>
+      expect(await shop(Jimin)).toMatchObject({ mac: { mine: false }, myMac: { mine: true, online: true } }),
+    );
+    const define = async (by: ScriptedMac, title: string): Promise<void> => {
+      const sent = { ...split().definition, title };
+      expect((await by.send('PUT', `${on.at.slice(1)}/definition`, sent)).status).toBe(204);
+    };
+    const title = async (): Promise<string> =>
+      (await read<{ map: { title: string } }>(`${on.at}/api/map`)).map.title;
+    await scanned(on, on.at, split().structure);
+    await define(mac, '프로젝트의 Mac');
+    await define(theirs, '지민의 Mac');
+    expect(await title()).toBe('프로젝트의 Mac');
+
+    const app = await projectAt(on, on.at);
+    const text = { label: '공유', idea: '보내고 싶어요.', direct: false };
+    app.get(FeatureRequestService).open({ ...text, id: 'share', author: me.id, participants: [on.person] });
+    app.get<RequestPrdRepository>(RequestPrdRepository).add('share', PRD);
+    await confirmed('share');
+    await until(build(), { state: 'merged' });
+    expect(theirs.given[0].kind).toBe('workspace.open');
+    expect(mac.given).toEqual([]);
+    await scanned(on, on.at, split().structure);
+    await define(theirs, '지민의 Mac');
+    await define(mac, '프로젝트의 Mac');
+    expect(await title()).toBe('지민의 Mac');
+
+    await ask('delete', own, undefined, Jimin).expect(204);
+    expect((await shop(Jimin)).myMac).toBeUndefined();
+  });
+
   it('하고 있는 일이 있으면 다른 Mac으로 바꾸지 않고, 바꾸면 합치지 않은 것은 다시 만들게 해요', async () => {
     const mac = macIn(on, url, { script: COPIES });
     mac.on();

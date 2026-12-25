@@ -2,11 +2,18 @@ import type { Runner } from '../../features/runner/entities/runner.entity.js';
 import { RunnerRepository } from '../../features/runner/interfaces/runner-repository.interface.js';
 import type { SharedDatabase } from './shared-database.js';
 
-/** 보관하거나 Mac을 끊지 않았고, 조직이 멈추지 않았고, 그 Mac을 이은 사람이 아직 들어가 있는 프로젝트예요. */
+/** 사람마다 자기 일을 시킬 Mac이에요. 프로젝트의 Mac은 그 주인의 일도 하고, `leads`가 1이에요. */
+const LINK = `(
+  SELECT id AS project_id, runner_person AS person, runner_id, 1 AS leads FROM project WHERE unlinked_at IS NULL
+  UNION ALL
+  SELECT project_id, person, runner_id, 0 FROM member_runner
+) AS link`;
+
+/** 보관하지 않았고, 조직이 멈추지 않았고, 그 Mac을 이은 사람이 아직 들어가 있는 프로젝트예요. */
 const LINKED = `
-  runner JOIN project ON runner_person = runner.person AND runner_id = runner.id
-      AND archived_at IS NULL AND unlinked_at IS NULL
-    JOIN project_member ON project_id = project.id AND project_member.person = runner.person
+  runner JOIN ${LINK} ON link.person = runner.person AND link.runner_id = runner.id
+    JOIN project ON project.id = link.project_id AND archived_at IS NULL AND (leads OR repository IS NOT NULL)
+    JOIN project_member ON project_member.project_id = project.id AND project_member.person = runner.person
     JOIN workspace ON workspace.id = workspace_id
     JOIN organization ON organization.id = organization_id AND suspended_at IS NULL
 `;
@@ -44,22 +51,47 @@ export class SqliteRunnerRepository extends RunnerRepository {
     );
   }
 
-  linked(project: string): (Runner & { signedIn: boolean }) | undefined {
+  linked(
+    project: string,
+    person?: string,
+  ): (Runner & { signedIn: boolean; repository?: string }) | undefined {
     const rows = this.database.all(
-      `SELECT runner.*, expires_at FROM ${LINKED} LEFT JOIN session ON session.hash = session_hash
-         WHERE project.id = ?`,
+      `SELECT runner.*, expires_at, repository FROM ${LINKED} LEFT JOIN session ON session.hash = session_hash
+         WHERE project.id = ? AND iif(? IS NULL OR repository IS NULL, leads, runner.person = ?)
+         ORDER BY leads DESC LIMIT 1`,
       project,
+      person ?? null,
+      person ?? null,
     );
     const runner = runnerIn(rows);
     return (
-      runner && { ...runner, signedIn: ((rows[0].expires_at as number | null) ?? 0) >= Date.now() / 1000 }
+      runner && {
+        ...runner,
+        signedIn: ((rows[0].expires_at as number | null) ?? 0) >= Date.now() / 1000,
+        repository: (rows[0].repository as string | null) ?? undefined,
+      }
     );
+  }
+
+  join(project: string, { person, id }: Pick<Runner, 'person' | 'id'>): void {
+    this.database.run(
+      'INSERT OR REPLACE INTO member_runner (project_id, person, runner_id) VALUES (?, ?, ?)',
+      project,
+      person,
+      id,
+    );
+    this.database.tellOrganizationOf(project);
+  }
+
+  leave(project: string, person: string): void {
+    this.database.run('DELETE FROM member_runner WHERE project_id = ? AND person = ?', project, person);
+    this.database.tellOrganizationOf(project);
   }
 
   projectsOf({ person, id }: Runner): string[] {
     return this.database
       .all(
-        `SELECT project.id FROM ${LINKED} WHERE runner.person = ? AND runner.id = ? ORDER BY project.rowid`,
+        `SELECT DISTINCT project.id FROM ${LINKED} WHERE runner.person = ? AND runner.id = ? ORDER BY project.rowid`,
         person,
         id,
       )

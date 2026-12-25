@@ -64,7 +64,7 @@ async function filled({ organization, workspace, person, at }: Party, id: string
   tasks.save({ id, kind: 'prd', requestId: id, prdVersion: 1, createdAt: 0, state: 'waiting', votes: [] });
 
   const builds = app.get<RequestBuildRepository>(RequestBuildRepository);
-  builds.wait(id, 1, false);
+  builds.wait({ requestId: id, prdVersion: 1, merges: false });
   const [build] = builds.waiting();
   builds.start(build.id, 1, {});
   builds.pass(build, {

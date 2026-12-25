@@ -9,13 +9,17 @@ export interface LinkedMac extends Runner {
   problem?: string;
 }
 
-/** 프로젝트마다 이은 Mac이에요. 앱의 코드가 있어야 하는 일은 모두 여기에 시켜요. */
+/**
+ * 프로젝트마다 이은 Mac이에요. 앱의 코드가 있어야 하는 일은 모두 여기에 시켜요.
+ *
+ * `person`을 주면 그 사람이 시킨 일을 할 Mac이에요. 앱이 GitHub에 있으면 그 사람의 Mac이고, 아니면 프로젝트의 Mac이에요.
+ */
 export abstract class Mac {
   /** 이은 Mac이 바뀌거나 켜지고 꺼지면 그 프로젝트의 id를 알려요. */
   abstract readonly changes: Observable<string>;
-  abstract linked(project: string): LinkedMac | undefined;
+  abstract linked(project: string, person?: string): LinkedMac | undefined;
   /** 지금 일을 시킬 수 없는 까닭이에요. */
-  abstract away(project: string): string | undefined;
+  abstract away(project: string, person?: string): string | undefined;
   /**
    * 기다릴 수 있는 일은 Mac이 켜질 때까지 기다리고, 나머지는 `away`의 까닭으로 바로 던져요.
    *
@@ -25,9 +29,12 @@ export abstract class Mac {
     project: string,
     kind: Kind,
     ask: Calls[Kind]['ask'],
-    options?: { signal?: AbortSignal; onTold?: (told: Calls[Kind]['told']) => void },
+    options?: { person?: string; signal?: AbortSignal; onTold?: (told: Calls[Kind]['told']) => void },
   ): Promise<Calls[Kind]['answer']>;
 }
+
+/** Mac의 id는 그 사람의 것끼리만 달라서, 누구의 것인지까지 적어야 하나를 가리켜요. */
+export const seatOf = ({ person, id }: Pick<Runner, 'person' | 'id'>): string => `${person} ${id}`;
 
 /** 시킨 Mac에서 답이 오지 않아요. Nod가 다시 떠서 하던 일을 놓쳤거나, 그 Mac이 프로젝트를 더 맡지 않아요. */
 export class LostCall extends Error {

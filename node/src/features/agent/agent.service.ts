@@ -14,7 +14,8 @@ import type { Agent } from './interfaces/agents.interface.js';
 /** 이 프로젝트의 일을 어느 에이전트에게 맡길지 정해요. */
 @Injectable()
 export class AgentService {
-  private asked?: { at: number; away?: string; statuses: Promise<AgentStatus[]> };
+  /** 물어본 사람마다예요. */
+  private readonly asked = new Map<string, { at: number; away?: string; statuses: Promise<AgentStatus[]> }>();
 
   constructor(
     private readonly agentRepository: AgentRepository,
@@ -25,12 +26,12 @@ export class AgentService {
     private readonly featureSwitchService: FeatureSwitchService,
   ) {}
 
-  /** 일을 시작할 때 한 번만 불러요. 도중에 다시 고르거나 운영자가 꺼도 시작한 에이전트가 마쳐야 해요. */
-  chosen(): Agent & { id: AgentId } {
+  /** `person`이 시킨 일을 할 에이전트예요. 일을 시작할 때 한 번만 불러요. 도중에 다시 고르거나 운영자가 꺼도 시작한 에이전트가 마쳐야 해요. */
+  chosen(person: string | undefined): Agent & { id: AgentId } {
     const id = this.latest();
     const off = this.off(id);
     if (off) throw new ConflictException(off);
-    return { ...this.agents[id], id };
+    return { ...this.agents.of(person)[id], id };
   }
 
   async find(): Promise<AgentResponse> {
@@ -64,21 +65,22 @@ export class AgentService {
     return id === 'codex' ? this.featureSwitchService.blocked(id, this.place.organization) : undefined;
   }
 
-  /** 명령을 띄워서 묻는 것이라 화면을 그릴 때마다 묻지 않게 잠깐 기억해요. 이은 Mac이 켜지거나 꺼지면 바로 다시 물어요. */
+  /** 명령을 띄워서 묻는 것이라 화면을 그릴 때마다 묻지 않게 잠깐 기억해요. 보는 사람의 일을 할 Mac이 켜지거나 꺼지면 바로 다시 물어요. */
   private statuses(): Promise<AgentStatus[]> {
+    const { me } = this.teamService.find();
     const at = Date.now();
-    const away = this.mac.away(this.place.id);
-    if (!this.asked || away !== this.asked.away || at - this.asked.at > STATUS_MS)
-      this.asked = { at, away, statuses: this.ask() };
-    return this.asked.statuses;
+    const away = this.mac.away(this.place.id, me);
+    const last = this.asked.get(me);
+    if (last && away === last.away && at - last.at <= STATUS_MS) return last.statuses;
+    const statuses = this.ask(me);
+    this.asked.set(me, { at, away, statuses });
+    return statuses;
   }
 
-  private ask(): Promise<AgentStatus[]> {
+  private ask(person: string): Promise<AgentStatus[]> {
+    const agents = this.agents.of(person);
     return Promise.all(
-      AGENTS.map(async (id) => {
-        const { name } = this.agents[id];
-        return { id, name, blocked: await this.agents[id].blocked() };
-      }),
+      AGENTS.map(async (id) => ({ id, name: agents[id].name, blocked: await agents[id].blocked() })),
     );
   }
 }

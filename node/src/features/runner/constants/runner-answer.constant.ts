@@ -110,7 +110,12 @@ export const ANSWERS: { [Kind in CallKind]: { answer: Check; told: Check } } = {
 
 export const isTurnReport = shaped<TurnReport>({
   projects: listOf(
-    shaped<TurnReport['projects'][number]>({ id: isText, problem: optional(isText), copies: areTexts }),
+    shaped<TurnReport['projects'][number]>({
+      id: isText,
+      problem: optional(isText),
+      copies: areTexts,
+      repository: optional(nullable(isText)),
+    }),
   ),
   holding: areTexts,
 });

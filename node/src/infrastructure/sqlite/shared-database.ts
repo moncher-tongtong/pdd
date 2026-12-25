@@ -211,6 +211,17 @@ export const SHARED_MIGRATIONS = [
       JOIN workspace ON workspace.id = workspace_id
       JOIN organization_chief USING (organization_id);
 `,
+  `
+  ALTER TABLE project ADD COLUMN repository TEXT;
+  CREATE TABLE member_runner (
+    project_id TEXT NOT NULL REFERENCES project (id),
+    person TEXT NOT NULL,
+    runner_id TEXT NOT NULL,
+    PRIMARY KEY (project_id, person),
+    FOREIGN KEY (person, runner_id) REFERENCES runner (person, id)
+  ) STRICT;
+  CREATE INDEX member_runner_runner ON member_runner (person, runner_id);
+`,
 ];
 
 /** 이 서버를 쓰는 사람과, 조직부터 프로젝트까지 누가 어디에 들어가는지를 두는 파일이에요. */

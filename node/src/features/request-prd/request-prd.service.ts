@@ -95,12 +95,12 @@ export class RequestPrdService implements OnModuleDestroy {
 
   /** 지금까지의 대화를 PRD로 옮겨 적기 시작해요. 앞서 적던 것이 있으면 버려요. */
   rewrite(requestId: string): RequestPrdResponse {
-    this.begin(requestId);
+    this.begin(requestId, this.teamService.find().me);
     return this.find(requestId);
   }
 
-  /** `rewrite`와 같지만 누가 보는지 묻지 않아요. 서버가 대화의 답을 마치고 스스로 불러요. */
-  begin(requestId: string): void {
+  /** `rewrite`와 같지만 누가 보는지 묻지 않아요. 서버가 `person`이 받은 답을 마치고 스스로 불러요. */
+  begin(requestId: string, person: string): void {
     const request = this.featureRequestService.find(requestId);
     const messages = this.teamService.named(this.requestChatRepository.messages(requestId));
     if (!messages.length) throw new BadRequestException('아직 나눈 이야기가 없어요.');
@@ -112,7 +112,8 @@ export class RequestPrdService implements OnModuleDestroy {
     const kept = rules.map(({ id, text }) => ({ id, text }));
     const prd = this.requestPrdRepository.latest(requestId)?.prd;
     const { policies } = this.teamService.team();
-    acting.exit(() => void this.write({ request, messages, prd, lines, products, rules: kept, policies }));
+    const source = { request, messages, prd, lines, products, rules: kept, policies };
+    acting.exit(() => void this.write(source, person));
   }
 
   /** 사람이 바로 고친 것을 적어요. 에이전트가 적은 것과 똑같이 확정을 다시 받아요. */
@@ -158,13 +159,13 @@ export class RequestPrdService implements OnModuleDestroy {
     this.closed.abort();
   }
 
-  private async write(source: PrdSource): Promise<void> {
+  private async write(source: PrdSource, person: string): Promise<void> {
     const { id } = source.request;
     const writing = { startedAt: Date.now() / 1000 };
     this.writings.set(id, writing);
     this.requestPrdRepository.beginWriting(id);
     try {
-      const writer = this.agentService.chosen().prd;
+      const writer = this.agentService.chosen(person).prd;
       const prd = checked(tidied(await writer.write(source, SCHEMA, this.closed.signal)));
       if (this.writings.get(id) !== writing) return;
       this.writings.delete(id);

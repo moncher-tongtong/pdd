@@ -13,25 +13,27 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     super();
   }
 
-  wait(requestId: string, prdVersion: number, merges: boolean): void {
+  wait({ requestId, prdVersion, merges, person }: Parameters<RequestBuildRepository['wait']>[0]): void {
     this.database.run(
-      `INSERT INTO build (request_id, prd_id, created_at, merges) VALUES (?, ?, ?, ?)
+      `INSERT INTO build (request_id, prd_id, created_at, merges, person) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (request_id) WHERE started_at IS NULL
-       DO UPDATE SET prd_id = excluded.prd_id, merges = excluded.merges`,
+       DO UPDATE SET prd_id = excluded.prd_id, merges = excluded.merges, person = excluded.person`,
       requestId,
       prdVersion,
       Date.now() / 1000,
       Number(merges),
+      person ?? null,
     );
   }
 
-  waiting(): Pick<Build, 'id' | 'requestId' | 'merges'>[] {
+  waiting(): Pick<Build, 'id' | 'requestId' | 'merges' | 'person'>[] {
     return this.database
-      .all('SELECT id, request_id, merges FROM build WHERE started_at IS NULL ORDER BY id')
+      .all('SELECT id, request_id, merges, person FROM build WHERE started_at IS NULL ORDER BY id')
       .map((row) => ({
         id: row.id as number,
         requestId: row.request_id as string,
         merges: row.merges === 1,
+        person: (row.person as string | null) ?? undefined,
       }));
   }
 
@@ -42,36 +44,43 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
   start(
     id: number,
     prdVersion: number,
-    { range, unfixed, wanted }: Pick<Build, 'range' | 'unfixed' | 'wanted'>,
+    { range, unfixed, wanted, pull, seat }: Parameters<RequestBuildRepository['start']>[2],
   ): void {
     this.database.run(
-      'UPDATE build SET started_at = ?, prd_id = ?, base = ?, head = ?, unfixed = ?, wanted = ? WHERE id = ?',
+      `UPDATE build SET started_at = ?, prd_id = ?, base = ?, head = ?, unfixed = ?, wanted = ?, pull = ?, seat = ?
+         WHERE id = ?`,
       Date.now() / 1000,
       prdVersion,
       range?.base ?? null,
       range?.head ?? null,
       unfixed ?? null,
       wanted ?? null,
+      pull ?? null,
+      seat ?? null,
       id,
     );
   }
 
-  unfinished(): Build | undefined {
-    const [row] = this.database.all(
-      'SELECT * FROM build WHERE started_at IS NOT NULL AND finished_at IS NULL',
-    );
-    return row && buildIn(row);
+  unfinished(): Build[] {
+    return this.database
+      .all('SELECT * FROM build WHERE started_at IS NOT NULL AND finished_at IS NULL ORDER BY id')
+      .map(buildIn);
+  }
+
+  sit(id: number, seat: string): void {
+    this.database.run('UPDATE build SET seat = ? WHERE id = ?', seat, id);
   }
 
   sendBack(
     requestId: string,
     prdVersion: number,
-    { problem, unfixed, wanted }: Pick<Build, 'problem' | 'unfixed' | 'wanted'>,
+    { problem, unfixed, wanted, person, seat }: Parameters<RequestBuildRepository['sendBack']>[2],
   ): void {
     const now = Date.now() / 1000;
     this.database.run(
-      `INSERT INTO build (request_id, prd_id, created_at, started_at, finished_at, problem, unfixed, wanted)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO build (request_id, prd_id, created_at, started_at, finished_at, problem, unfixed, wanted,
+         person, seat)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       requestId,
       prdVersion,
       now,
@@ -80,6 +89,8 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       problem ?? null,
       unfixed ?? null,
       wanted ?? null,
+      person ?? null,
+      seat ?? null,
     );
   }
 
@@ -136,15 +147,16 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
     );
   }
 
-  remake(problem: string): void {
+  remake(requestId: string, problem: string): void {
     this.database.run(
       `UPDATE build SET problem = iif(finished_at IS NULL, NULL, ?), held = NULL, base = NULL, head = NULL,
-         unfixed = NULL, merges = 0, wanted = iif(merges, (
+         unfixed = NULL, pull = NULL, seat = NULL, merges = 0, wanted = iif(merges, (
            SELECT wanted FROM build AS seen WHERE seen.request_id = build.request_id AND seen.id < build.id
              ORDER BY seen.id DESC LIMIT 1
          ), wanted)
-         WHERE merged_at IS NULL`,
+         WHERE merged_at IS NULL AND request_id = ?`,
       problem,
+      requestId,
     );
   }
 
@@ -192,6 +204,13 @@ export class SqliteRequestBuildRepository extends RequestBuildRepository {
       }));
   }
 
+  lander(): string | undefined {
+    const [row] = this.database.all(
+      'SELECT person FROM build WHERE merged_at IS NOT NULL ORDER BY merged_at DESC, id DESC LIMIT 1',
+    );
+    return (row?.person as string | null | undefined) ?? undefined;
+  }
+
   hosting(): Build['hosting'] {
     const [row] = this.database.all(
       `SELECT hosting FROM build WHERE merged_at IS NOT NULL AND hosting IS NOT NULL
@@ -227,6 +246,8 @@ const buildIn = (row: ReturnType<ProjectDatabase['all']>[number]): Build => ({
   id: row.id as number,
   requestId: row.request_id as string,
   prdVersion: row.prd_id as number,
+  person: (row.person as string | null) ?? undefined,
+  seat: (row.seat as string | null) ?? undefined,
   merges: row.merges === 1,
   startedAt: row.started_at as number,
   problem: (row.problem as string | null) ?? undefined,

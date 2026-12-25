@@ -173,9 +173,10 @@ export function macIn(
     person = on.person,
     ats = [on.at],
     id = on.macOf(person),
-  }: { script?: Script; person?: string; ats?: string[]; id?: string } = {},
+    repository,
+  }: { script?: Script; person?: string; ats?: string[]; id?: string; repository?: string } = {},
 ): ScriptedMac {
-  const projects = ats.map((at) => ({ id: at.slice('/projects/'.length), copies: [] }));
+  const projects = ats.map((at) => ({ id: at.slice('/projects/'.length), copies: [], repository }));
   const mac = new ScriptedMac(url, admitted(on.app, person, id, '작업실 Mac'), projects, script);
   on.closing.push(() => mac.off());
   return mac;

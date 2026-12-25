@@ -1,7 +1,7 @@
 import PDDServerApi
 import SwiftUI
 
-/// 이 프로젝트의 일을 할 Mac이 없거나 꺼져 있거나 일하지 못하면, 보던 화면 위에서 알려요.
+/// 이 프로젝트에서 내가 시킨 일을 할 Mac이 없거나 꺼져 있거나 일하지 못하면, 보던 화면 위에서 알려요.
 struct MacNotice: View {
   let project: Components.Schemas.ProjectDto?
   let window: WindowDesk
@@ -57,12 +57,16 @@ struct MacNotice: View {
   }
 
   private func remedy(for project: Components.Schemas.ProjectDto) -> String? {
-    guard let mac = project.mac?.value1 else {
-      return "프로젝트의 관리자가 설정에서 Mac을 이으면 AI가 일해요."
+    guard let mac = project.myMac?.value1 else {
+      return project.mac == nil
+        ? "프로젝트의 관리자가 설정에서 Mac을 이으면 AI가 일해요."
+        : "Mac의 Nod에서 이 프로젝트의 설정을 열어 내 Mac을 이으면, 내가 시킨 일을 AI가 해요."
     }
     #if os(macOS)
     if isMissing(project) {
-      return "프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 이어서 일해요."
+      return runner.leads(project)
+        ? "프로젝트의 관리자가 설정에서 폴더를 다시 고르면 AI가 이어서 일해요."
+        : "설정에서 폴더를 다시 고르면 AI가 이어서 일해요."
     }
     if runner.serves(project) {
       return nil
@@ -82,7 +86,7 @@ struct MacNotice: View {
   }
 
   private func isStarting(_ project: Components.Schemas.ProjectDto) -> Bool {
-    runner.served[project.id] != nil && runner.isOn && project.mac?.value1.online == false
+    runner.served[project.id] != nil && runner.isOn && project.myMac?.value1.online == false
   }
   #endif
 }

@@ -149,7 +149,14 @@ describe('내가 들어간 곳', () => {
       });
 
     const cafe = created('Cafe');
-    const settled = { private: true, archivable: true, linkable: true, destinations: [], muted: false };
+    const settled = {
+      private: true,
+      archivable: true,
+      linkable: true,
+      destinations: [],
+      muted: false,
+      individual: false,
+    };
     expect(directory.find(MANAGER)).toEqual({
       organizations: [
         {

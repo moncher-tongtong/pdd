@@ -4,12 +4,12 @@ import { MetricSource } from '../../features/event-metric/interfaces/metric-sour
 import { FlagSource } from '../../features/remote-flag/interfaces/flag-source.interface.js';
 import { AppHost } from '../../features/release/interfaces/app-host.interface.js';
 import { AppStore } from '../../features/release/interfaces/app-store.interface.js';
-import { AppWorkspace } from '../../features/request-build/interfaces/app-workspace.interface.js';
+import { AppWorkspaces } from '../../features/request-build/interfaces/app-workspace.interface.js';
 import { Mac } from '../../features/runner/interfaces/mac.interface.js';
 import { Place } from '../../place.js';
 import { MacAppHost } from './mac-app.host.js';
 import { MacAppStore } from './mac-app.store.js';
-import { MacAppWorkspace } from './mac-app.workspace.js';
+import { MacAppWorkspaces } from './mac-app.workspace.js';
 import { MacFlagSource, MacMetricSource } from './mac-remote.source.js';
 import { MacAgents } from './mac.agents.js';
 
@@ -22,9 +22,9 @@ import { MacAgents } from './mac.agents.js';
       useFactory: (mac: Mac, { id }: Place) => new MacAgents(mac, id),
     },
     {
-      provide: AppWorkspace,
+      provide: AppWorkspaces,
       inject: [Mac, Place],
-      useFactory: (mac: Mac, { id }: Place) => new MacAppWorkspace(mac, id),
+      useFactory: (mac: Mac, { id }: Place) => new MacAppWorkspaces(mac, id),
     },
     {
       provide: FlagSource,
@@ -47,6 +47,6 @@ import { MacAgents } from './mac.agents.js';
       useFactory: (mac: Mac, { id }: Place) => new MacAppStore(mac, id),
     },
   ],
-  exports: [Agents, AppHost, AppStore, AppWorkspace, FlagSource, MetricSource],
+  exports: [Agents, AppHost, AppStore, AppWorkspaces, FlagSource, MetricSource],
 })
 export class MacModule {}

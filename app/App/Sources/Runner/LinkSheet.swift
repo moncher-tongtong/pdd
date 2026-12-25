@@ -16,6 +16,19 @@ struct LinkSheet: View {
     errand.running != nil
   }
 
+  /// 프로젝트의 Mac은 그대로 두고 내가 시킨 일만 이 Mac이 하는지예요.
+  private var isMine: Bool {
+    if case .mine = target { true } else { false }
+  }
+
+  private var askers: String {
+    if isMine {
+      "내가 시킨 대화, 요약, PRD 쓰기, 구현만 해요."
+    } else {
+      "앱의 저장소가 GitHub에 있으면 내가 시킨 대화, 요약, PRD 쓰기, 구현만 하고, 없으면 프로젝트에 있는 사람이 시킨 것을 모두 해요."
+    }
+  }
+
   init(app: AppFolder, target: LinkTarget, open: @escaping (String) -> Void) {
     self.app = app
     self.target = target
@@ -35,14 +48,16 @@ struct LinkSheet: View {
       destination
       VStack(alignment: .leading, spacing: 12) {
         fact("person.badge.key", "내 Claude나 Codex 로그인으로 일해요", """
-          프로젝트에 있는 사람은 누구나 대화, 요약, PRD 쓰기, 구현을 시킬 수 있어요.
+          \(askers) 내가 시작한 구현은 다른 참여자가 이어 가도 이 Mac에서 해요.
           """)
         fact("hammer", "AI가 쓴 코드를 샌드박스 없이 돌려요", """
           앱의 저장소가 GitHub에 있으면 이 Mac의 GitHub 계정으로 브랜치를 올리고 PR을 만들어 합쳐요. 없으면 이 Mac의 main에만 합쳐요.
           """)
-        fact("paperplane", "배포를 설정하면 앱과 서버도 내보내요", """
-          손님이라도 요청의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 내고 서버를 띄울 수 있어요. App Store Connect와 Fly.io의 열쇠도 이 Mac에 둬요.
-          """)
+        if !isMine {
+          fact("paperplane", "배포를 설정하면 앱과 서버도 내보내요", """
+            손님이라도 요청의 참여자면 관리자의 승인 없이 이 Mac에서 앱을 App Store 심사에 내고 서버를 띄울 수 있어요. App Store Connect와 Fly.io의 열쇠도 이 Mac에 둬요.
+            """)
+        }
         fact("arrow.up.circle", "이런 것을 Nod 서버로 보내요", """
           코드의 구조, 제품 정의, 대화, PRD, AI가 파일에 쓴 글, 바뀐 코드, 화면을 찍은 이미지, 플래그와 지표, App Store Connect의 앱과 심사 상태, 앱 서버의 주소와 구성, API, 실패한 검사와 배포의 출력, 앱 서버의 로그예요.
           """)
@@ -79,13 +94,16 @@ struct LinkSheet: View {
 
     case .existing(let project):
       Text("프로젝트: \(project.name)")
-      if !runner.serves(project) {
+      if !runner.leads(project) {
         fact("arrow.left.arrow.right", project.mac.map {
           "지금은 다른 Mac에 이어져 있어요: \($0.value1.name)"
         } ?? "다른 Mac에서 일하던 프로젝트라면", """
-          먼저 그 Mac에서 main을 푸시해요. 합치지 않은 구현은 이 Mac에서 다시 만들어요.
+          먼저 그 Mac에서 main을 푸시해요. PR에 올리지 않은 구현은 이 Mac에서 다시 만들어요.
           """)
       }
+
+    case .mine(let project):
+      Text("프로젝트: \(project.name)")
     }
   }
 

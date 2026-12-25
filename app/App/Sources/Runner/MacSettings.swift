@@ -58,7 +58,8 @@ struct MacSettings: View {
     if !runner.serves(project) {
       return "\(path)\n지금은 이 Mac에 이어져 있지 않아요."
     }
-    return [path, project.mac?.value1.problem].compactMap(\.self).joined(separator: "\n")
+    return [path, (runner.leads(project) ? project.mac?.value1 : project.myMac?.value1)?.problem]
+      .compactMap(\.self).joined(separator: "\n")
   }
 
   private func unlink(_ linked: LinkedFolder) async {

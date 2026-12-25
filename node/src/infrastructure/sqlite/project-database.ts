@@ -196,6 +196,11 @@ export const PROJECT_MIGRATIONS = [
   `
   ALTER TABLE build ADD COLUMN pull TEXT;
 `,
+  `
+  ALTER TABLE chat_session ADD COLUMN seat TEXT;
+  ALTER TABLE build ADD COLUMN person TEXT;
+  ALTER TABLE build ADD COLUMN seat TEXT;
+`,
 ];
 
 /** 적는 말에서 바뀌는 표의 이름을 읽어요. */

@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import { Place } from '../../place.js';
 import { WatchedMap } from '../../utils/watched-map.util.js';
 import { acting } from '../account/account.service.js';
 import { AgentService } from '../agent/agent.service.js';
 import type { FeatureRequest } from '../feature-request/entities/feature-request.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import { RequestPrdService } from '../request-prd/request-prd.service.js';
+import { Mac, seatOf } from '../runner/interfaces/mac.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { RequestChatRepository } from './interfaces/request-chat-repository.interface.js';
 import type { RequestChatResponse } from './interfaces/request-chat-response.interface.js';
@@ -37,6 +39,8 @@ export class RequestChatService implements OnModuleDestroy {
     private readonly agentService: AgentService,
     private readonly requestPrdService: RequestPrdService,
     private readonly teamService: TeamService,
+    private readonly mac: Mac,
+    private readonly place: Place,
   ) {}
 
   find(requestId: string): RequestChatResponse {
@@ -74,7 +78,7 @@ export class RequestChatService implements OnModuleDestroy {
     if (this.find(requestId).state === 'replying') throw new ConflictException('답을 다 쓴 뒤에 보내요.');
     const { me } = this.teamService.find();
     this.requestChatRepository.add(requestId, { author: 'person', member: me, text: text.trim() });
-    acting.exit(() => void this.reply(request));
+    acting.exit(() => void this.reply(request, me));
     return this.find(requestId);
   }
 
@@ -83,7 +87,8 @@ export class RequestChatService implements OnModuleDestroy {
     const request = this.featureRequestService.find(requestId);
     const { state } = this.find(requestId);
     if (state === 'replying' || state === 'ready') throw new ConflictException('새로 답할 말이 없어요.');
-    acting.exit(() => void this.reply(request));
+    const { me } = this.teamService.find();
+    acting.exit(() => void this.reply(request, me));
     return this.find(requestId);
   }
 
@@ -104,27 +109,24 @@ export class RequestChatService implements OnModuleDestroy {
     this.requestPrdService.forget(requestId);
   }
 
-  /** 대화하던 자리는 그 Mac에만 있어서, 다른 Mac에 이으면 다음에는 처음부터 들려줘요. */
-  forgetSessions(): void {
-    this.requestChatRepository.dropSessions();
-  }
-
   onModuleDestroy(): void {
     this.closed.abort();
   }
 
-  private async reply(request: FeatureRequest): Promise<void> {
+  private async reply(request: FeatureRequest, person: string): Promise<void> {
     const reply: Reply = { text: '', startedAt: Date.now() / 1000, abort: new AbortController() };
     const signal = AbortSignal.any([reply.abort.signal, this.closed.signal]);
     this.replies.set(request.id, reply);
     try {
       const { left, waiting } = this.requestPrdService.standing(request.id);
-      const { id: agent, chat } = this.agentService.chosen();
+      const { id: agent, chat } = this.agentService.chosen(person);
+      const mac = this.mac.linked(this.place.id, person);
+      const seat = mac && seatOf(mac);
       const { text, session } = await chat.reply(
         {
           request,
           messages: this.teamService.named(this.requestChatRepository.messages(request.id)),
-          session: this.requestChatRepository.session(request.id, agent),
+          session: seat && this.requestChatRepository.session(request.id, agent, seat),
           prd: this.requestPrdService.latest(request.id),
           left: [...left, ...waiting.map((question) => `결정을 기다려요: ${question}`)],
           policies: this.teamService.team().policies,
@@ -137,9 +139,9 @@ export class RequestChatService implements OnModuleDestroy {
       );
       if (signal.aborted) return;
       this.requestChatRepository.add(request.id, { author: 'agent', text });
-      this.requestChatRepository.keepSession(request.id, agent, session);
+      if (seat) this.requestChatRepository.keepSession(request.id, { agent, seat, session });
       this.replies.delete(request.id);
-      this.requestPrdService.begin(request.id);
+      this.requestPrdService.begin(request.id, person);
     } catch (error) {
       if (!signal.aborted) this.stop(request.id, (error as Error).message);
     }

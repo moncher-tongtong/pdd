@@ -4,6 +4,7 @@ import { SharedDatabase } from '../../infrastructure/sqlite/shared-database.js';
 import { SqliteAccountRepository } from '../../infrastructure/sqlite/sqlite-account.repository.js';
 import { SqliteDirectoryRepository } from '../../infrastructure/sqlite/sqlite-directory.repository.js';
 import { SqliteRunnerRepository } from '../../infrastructure/sqlite/sqlite-runner.repository.js';
+import { SqliteTeamRepository } from '../../infrastructure/sqlite/sqlite-team.repository.js';
 import type { Turn, TurnReport } from '../../runner/runner.contract.js';
 import { ONLINE_MILLISECONDS } from './constants/runner.constant.js';
 import { LostCall } from './interfaces/mac.interface.js';
@@ -13,10 +14,12 @@ const RUNNER = { person: MANAGER, id: 'mac', name: '작업실 Mac' };
 const OPENED: TurnReport['projects'] = [{ id: 'shop', copies: [] }];
 const CHECK = { request: '0123abcd' };
 
+let teams: SqliteTeamRepository;
 let accounts: SqliteAccountRepository;
 let directory: SqliteDirectoryRepository;
 let shop: Project;
 let hub: RunnerHub;
+let runners: SqliteRunnerRepository;
 /** 이은 Mac이 바뀌었다고 알린 프로젝트예요. */
 let changed: string[];
 
@@ -24,9 +27,11 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const database = new SharedDatabase(':memory:');
   shop = projectIn(database, founded(database).id, 'Shop', 'shop');
+  teams = new SqliteTeamRepository(database);
   accounts = new SqliteAccountRepository(database);
   accounts.addSession({ hash: 'session', person: MANAGER, expiresAt: Infinity });
-  hub = new RunnerHub(new SqliteRunnerRepository(database));
+  runners = new SqliteRunnerRepository(database);
+  hub = new RunnerHub(runners);
   hub.admit(RUNNER, { token: 'token', session: 'session' });
   directory = new SqliteDirectoryRepository(database);
   directory.keepProject({ ...shop, runner: RUNNER });
@@ -88,6 +93,16 @@ describe('Mac에 시킬 일', () => {
     expect((await turn(OPENED, [id])).stop).toEqual([id]);
   });
 
+  it('다른 Mac에 이으면 아직 아무도 맡지 않은 일을 그 Mac이 붙잡아 둔 물음에 바로 넘겨요', async () => {
+    const other = { ...RUNNER, id: 'other' };
+    hub.admit(other, { token: 'other', session: 'session' });
+    const holding = hub.turn(other, { projects: OPENED, holding: [] }, true);
+    void hub.call('shop', 'workspace.check', CHECK).catch(() => {});
+    directory.keepProject({ ...shop, runner: other });
+    hub.relinked('shop');
+    expect((await holding).start).toMatchObject([{ kind: 'workspace.check' }]);
+  });
+
   it('켜지고 꺼지거나 일하지 못하는 까닭이 달라질 때만 알리고, 로그아웃한 Mac도 꺼졌다고 알려요', async () => {
     await turn();
     await turn();
@@ -106,5 +121,52 @@ describe('Mac에 시킬 일', () => {
     vi.advanceTimersByTime(ONLINE_MILLISECONDS);
     await expect(reading).rejects.toThrow('이은 Mac에 Nod가 켜져 있어야 해요.');
     expect(changed).toHaveLength(5);
+  });
+});
+
+describe('GitHub에 있는 앱에서 사람마다 시킬 일', () => {
+  const HERS = { person: 'minji', id: 'mac', name: '민지의 Mac' };
+  const [mine, hers] = [RUNNER, HERS].map((runner) => ({
+    turn: (repository: string | null = 'team/shop') =>
+      hub.turn(runner, { projects: [{ id: 'shop', copies: [], repository }], holding: [] }, false),
+  }));
+
+  beforeEach(() => {
+    accounts.add({ id: 'minji', name: '민지' });
+    accounts.addSession({ hash: 'hers', person: 'minji', expiresAt: Infinity });
+    const team = teams.latest('shop');
+    const minji = { id: 'minji', name: '민지', roles: [], manages: false };
+    teams.add('shop', { ...team, members: [...team.members, minji] }, MANAGER);
+    hub.admit(HERS, { token: 'hers', session: 'hers' });
+    directory.keepProject({ ...shop, runner: RUNNER, repository: 'team/shop' });
+  });
+
+  it('시킨 사람의 Mac에만 시키고, 시킨 사람이 없는 일은 프로젝트의 Mac에 시켜요', async () => {
+    runners.join('shop', HERS);
+    void hub.call('shop', 'workspace.check', CHECK, { person: 'minji' }).catch(() => {});
+    void hub.call('shop', 'workspace.unseen', { ...CHECK, rules: [] }, { person: MANAGER }).catch(() => {});
+    void hub.call('shop', 'workspace.made', CHECK).catch(() => {});
+    const kinds = ({ start }: Pick<Turn, 'start'>): string[] => start.map(({ kind }) => kind);
+    expect(kinds(await hers.turn())).toEqual(['workspace.check']);
+    expect(kinds(await mine.turn())).toEqual(['workspace.unseen', 'workspace.made']);
+  });
+
+  it('자기 Mac을 잇지 않은 사람의 일은 다른 사람의 Mac이 대신하지 않아요', async () => {
+    await mine.turn();
+    const unjoined = '이 일을 시킨 사람의 Mac이 프로젝트에 이어져 있지 않아요.';
+    expect(hub.away('shop', 'minji')).toContain(unjoined);
+    await expect(hub.call('shop', 'flags.read', {}, { person: 'minji' })).rejects.toThrow(unjoined);
+    directory.keepProject({ ...shop, runner: RUNNER });
+    expect(hub.away('shop', 'minji')).toBeUndefined();
+  });
+
+  it('다른 저장소의 폴더를 이은 Mac에는 시키지 않아요', async () => {
+    runners.join('shop', HERS);
+    for (const other of ['minji/shop', null]) {
+      await hers.turn(other);
+      expect(hub.away('shop', 'minji')).toContain('이 프로젝트의 GitHub 저장소가 아니에요.');
+    }
+    await hers.turn();
+    expect(hub.away('shop', 'minji')).toBeUndefined();
   });
 });

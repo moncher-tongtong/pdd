@@ -55,6 +55,15 @@ export class ProjectDto extends ProjectFormDto implements Pick<ProjectResponse, 
       '이 프로젝트의 일을 하는 Mac이에요. 잇지 않았거나, 이은 사람이 프로젝트에서 나갔으면 없어요.',
   })
   mac?: ProjectMacDto;
+  @ApiProperty({
+    description: '앱이 GitHub에 있어서, 사람마다 자기 Mac에서 AI에게 일을 시키는지예요.',
+  })
+  individual!: boolean;
+  @ApiPropertyOptional({
+    description:
+      '내가 시킨 일을 하는 Mac이에요. 앱이 GitHub에 있으면 내가 이은 내 Mac이고, 아니면 프로젝트의 Mac이에요.',
+  })
+  myMac?: ProjectMacDto;
 }
 
 export class ArchivedProjectDto

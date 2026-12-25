@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Subject } from 'rxjs';
+import { filter, Subject } from 'rxjs';
+import type { Subscription } from 'rxjs';
 import { jsonSchema, shapeErrors, tidied } from '../../utils/shape.util.js';
 import { isSamePlan, readServerPlan, SERVER_PLAN_GUIDE } from '../../utils/server-plan.util.js';
 import type { ServerPlan } from '../../utils/server-plan.util.js';
@@ -16,14 +17,14 @@ import type { ProductDefinition } from '../product-definition/entities/product-d
 import type { Prd, PrdAsk } from '../request-prd/entities/request-prd.entity.js';
 import { RequestPrdRepository } from '../request-prd/interfaces/request-prd-repository.interface.js';
 import { screenRules } from '../request-prd/request-prd.service.js';
-import { LostCall, Mac } from '../runner/interfaces/mac.interface.js';
-import { heldBy, TeamService } from '../team/team.service.js';
+import { LostCall, Mac, seatOf } from '../runner/interfaces/mac.interface.js';
+import { heldBy, nameOf, TeamService } from '../team/team.service.js';
 import type { BuildTaskKind, Task } from '../task/entities/task.entity.js';
 import { TaskService } from '../task/task.service.js';
 import { BUILD_DECISIONS, BUILD_SPECS, MAX_REWORKS } from './constants/request-build.constant.js';
 import type { Build, BuildOutcome, BuildStep, FileChange, Made } from './entities/request-build.entity.js';
-import { AppWorkspace, branchOf, SERVER_PLAN_FILE } from './interfaces/app-workspace.interface.js';
-import type { MappedCopy } from './interfaces/app-workspace.interface.js';
+import { AppWorkspaces, branchOf, SERVER_PLAN_FILE } from './interfaces/app-workspace.interface.js';
+import type { AppWorkspace, MappedCopy } from './interfaces/app-workspace.interface.js';
 import { pullText } from './request-build-pull.js';
 import { RequestBuildRepository } from './interfaces/request-build-repository.interface.js';
 import type {
@@ -34,10 +35,10 @@ import type {
 
 const SCHEMA = jsonSchema(BUILD_SPECS, 'outcome');
 
+const MOVED = '다른 Mac으로 옮겨서 다시 만들어야 해요.';
+
 /** 사람이 취소해서 멈춘 것이에요. 서버가 꺼져서 멈춘 것과 갈라요. */
 const CANCELED = new Error('사람이 취소했어요.');
-/** 다른 Mac에 이어서, 앞의 Mac을 기다리던 것을 끊은 것이에요. */
-const MOVED = new Error('다른 Mac으로 옮겨서 처음부터 다시 만들어요.');
 
 type Doing = Pick<BuildStep, 'kind' | 'text'>;
 
@@ -47,6 +48,7 @@ const CANCELING: Doing = { kind: 'stage', text: '하던 일을 취소하고 있�
 interface Running extends Build {
   /** 처음 시킬 때 골라요. 그 뒤에 다시 고르더라도 시작한 에이전트가 마쳐요. */
   agent?: ReturnType<AgentService['chosen']>;
+  copy: AppWorkspace;
   state: 'building' | 'checking';
   /** 검사까지 마친 것을 합치고 있는지예요. 합치다 다시 만들거나 검사해도 그대로예요. */
   merging: boolean;
@@ -54,12 +56,14 @@ interface Running extends Build {
   abort: AbortController;
 }
 
-/** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 프로젝트마다 한 번에 하나만 만들어요. */
+/** 확정한 PRD를 앱으로 만들어요. 시뮬레이터를 함께 써서 Mac마다 한 번에 하나만 만들어요. */
 @Injectable()
 export class RequestBuildService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 방금 `main`에 합친 요청의 id예요. */
   readonly landed = new Subject<string>();
-  private running?: Running;
+  /** 요청마다 지금 만들고 있는 것이에요. */
+  private readonly running = new Map<string, Running>();
+  private readonly watching: Subscription;
   private readonly logger = new Logger(RequestBuildService.name);
 
   constructor(
@@ -70,7 +74,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     private readonly teamService: TeamService,
     private readonly productDefinitionService: ProductDefinitionService,
     private readonly codeStructureService: CodeStructureService,
-    private readonly appWorkspace: AppWorkspace,
+    private readonly appWorkspaces: AppWorkspaces,
     private readonly agentService: AgentService,
     private readonly mac: Mac,
     private readonly place: Place,
@@ -84,8 +88,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         this.askToResume(requestId);
         return;
       }
-      this.enqueue(requestId, kind !== 'build' && !note);
+      this.enqueue(requestId, kind !== 'build' && !note, this.worker(requestId, this.teamService.find().me));
     });
+    this.watching = mac.changes
+      .pipe(filter((project) => project === place.id))
+      .subscribe(() => this.trying(() => this.follow()));
   }
 
   /**
@@ -94,9 +101,15 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
    * 데이터가 깨진 프로젝트도 보관할 수 있게, 읽지 못해도 던지지 않아요.
    */
   onApplicationBootstrap(): void {
-    try {
-      this.proceed();
+    this.trying(() => {
+      this.follow();
       for (const { id } of this.featureRequestService.list()) this.askToResume(id);
+    });
+  }
+
+  private trying(proceed: () => void): void {
+    try {
+      proceed();
     } catch (error) {
       this.logger.error(`만들던 것을 이어 가지 못했어요: ${this.place.id}`, (error as Error).stack);
     }
@@ -119,10 +132,12 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private now(requestId: string): RequestBuildResponse {
-    const away = this.mac.away(this.place.id);
+    const running = this.running.get(requestId);
+    const waiting = this.waiting(requestId);
+    const away = this.mac.away(this.place.id, (running ?? waiting)?.person);
     const waitingForMac: Doing | undefined = away ? { kind: 'stage', text: away } : undefined;
-    if (this.running?.requestId === requestId) {
-      const { state, merging, doing, startedAt, abort } = this.running;
+    if (running) {
+      const { state, merging, doing, startedAt, abort } = running;
       if (abort.signal.aborted)
         return { state: 'canceling', cancelingMerge: merging, doing: CANCELING, cancelable: false };
       return {
@@ -132,7 +147,6 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         cancelable: true,
       };
     }
-    const waiting = this.waiting(requestId);
     if (waiting)
       return {
         state: waiting.merges ? 'merging' : 'queued',
@@ -188,6 +202,9 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
 
   /** 어느 화면에서 눌러도 결정할 일에 누가 정했는지 남게, 올라온 결정을 받아들여요. */
   private resume(requestId: string): RequestBuildResponse {
+    const { me } = this.teamService.find();
+    if (this.isUnjoined(this.worker(requestId, me)))
+      throw new ConflictException(this.mac.away(this.place.id, me));
     this.taskService.decide(this.askToResume(requestId)!.id, { approve: true });
     return this.find(requestId);
   }
@@ -197,10 +214,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     if (!this.unlocked(requestId).cancelable) throw new ConflictException('지금은 취소할 것이 없어요.');
     const waiting = this.waiting(requestId);
     if (waiting) this.requestBuildRepository.drop(waiting.id);
-    if (this.running?.requestId === requestId) {
-      this.running.abort.abort(CANCELED);
+    const running = this.running.get(requestId);
+    if (running) {
+      running.abort.abort(CANCELED);
       // 하던 일이 꺼지기 전에 서버가 꺼져도, 다시 띄웠을 때 취소한 것을 이어서 만들지 않게 먼저 적어요.
-      this.requestBuildRepository.finish(this.running.id, stopped(this.running, canceled(this.running)));
+      this.requestBuildRepository.finish(running.id, stopped(running, canceled(running)));
     } else {
       this.askToResume(requestId);
     }
@@ -209,7 +227,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
 
   /** 만들던 것을 지울 수 없는 까닭이에요. */
   kept(requestId: string): string | undefined {
-    if (this.running?.requestId === requestId || this.waiting(requestId))
+    if (this.running.has(requestId) || this.waiting(requestId))
       return '만들고 있어서 지울 수 없어요. 취소한 뒤에 지워요.';
     return this.requestBuildRepository.merged(requestId)
       ? '이미 main에 합친 기능이라 지울 수 없어요.'
@@ -221,19 +239,57 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     return ids.filter((id) => this.now(id).state === 'merged');
   }
 
-  /**
-   * 만들던 사본이 앞의 Mac에만 있어서, 다른 Mac에 이으면 합치지 않은 것을 모두 다시 만들게 해요.
-   *
-   * 앞의 Mac을 기다리던 것은 새 Mac에서 저절로 처음부터 만들어요.
-   */
-  remake(): void {
-    this.requestBuildRepository.remake('다른 Mac으로 옮겨서 다시 만들어야 해요.');
-    this.running?.abort.abort(MOVED);
-    for (const { id } of this.featureRequestService.list()) this.askToResume(id);
+  /** 마지막으로 합친 일을 시킨 사람이에요. */
+  lander(): string | undefined {
+    return this.requestBuildRepository.lander();
   }
 
   onModuleDestroy(): void {
-    this.running?.abort.abort();
+    this.watching.unsubscribe();
+    for (const { abort } of this.running.values()) abort.abort();
+  }
+
+  /**
+   * 이은 Mac이 바뀌었으면, 앞의 Mac에만 있는 것을 다시 만들게 해요. GitHub에 올려 둔 것은 새 Mac이 이어받아서 그대로 둬요.
+   *
+   * 앞의 Mac을 기다리던 것은 `work`가 놓친 것으로 보고 새 Mac에서 저절로 이어요.
+   */
+  private follow(): void {
+    for (const { id } of this.featureRequestService.list()) {
+      const last = this.requestBuildRepository.latest(id);
+      if (this.running.has(id) || !last || last.merged || !this.isMoved(last) || isPushed(last)) continue;
+      this.requestBuildRepository.remake(id, MOVED);
+      this.askToResume(id);
+    }
+    this.proceed();
+  }
+
+  /** 만들던 사본이 지금 이 일을 할 Mac이 아니라 다른 Mac에 있는지예요. */
+  private isMoved({ person, seat }: Pick<Build, 'person' | 'seat'>): boolean {
+    const now = this.seat(person);
+    return seat !== undefined && now !== undefined && seat !== now;
+  }
+
+  private seat(person: string | undefined): string | undefined {
+    const mac = this.mac.linked(this.place.id, person);
+    return mac && seatOf(mac);
+  }
+
+  /** 프로젝트의 Mac은 있지만 이 사람이 시킨 일을 할 Mac은 없는지예요. */
+  private isUnjoined(person: string | undefined): boolean {
+    return !this.seat(person) && this.seat(undefined) !== undefined;
+  }
+
+  /**
+   * `me`가 만들거나 합치라고 하면 누구의 Mac이 하는지예요. 만들던 사람의 Mac이 켜져 있으면 거기서 이어 가고, 꺼져 있으면
+   * `me`의 Mac이 이어받아요.
+   */
+  private worker(requestId: string, me: string): string | undefined {
+    const last = this.requestBuildRepository.latest(requestId);
+    const isOnline = (person: string | undefined): boolean =>
+      this.mac.linked(this.place.id, person)?.online === true;
+    if (!last || this.isUnjoined(last.person)) return me;
+    return isOnline(me) && !isOnline(last.person) ? me : last.person;
   }
 
   /** 만들지도 기다리지도 않을 때의 상태예요. */
@@ -280,11 +336,18 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       return this.taskService.askToResume(requestId, { kind: 'hosting', hosting });
     }
     const kind = BUILD_DECISIONS[state];
-    const reason = problem ?? held ?? '확정했지만 아직 만들지 않았어요.';
+    const reason = problem ?? held ?? this.unstarted(requestId);
     return kind && this.taskService.askToResume(requestId, { kind, reason });
   }
 
-  private waiting(requestId: string): Pick<Build, 'id' | 'merges'> | undefined {
+  private unstarted(requestId: string): string {
+    const { author } = this.featureRequestService.find(requestId);
+    if (!this.isUnjoined(author)) return '확정했지만 아직 만들지 않았어요.';
+    const name = nameOf(author, this.teamService.team());
+    return `${name} 님의 Mac이 이 프로젝트에 이어져 있지 않아서 만들지 않았어요. 자기 Mac을 이은 참여자가 이어 가면 그 사람의 Mac에서 만들어요.`;
+  }
+
+  private waiting(requestId: string): Pick<Build, 'id' | 'merges' | 'person'> | undefined {
     return this.requestBuildRepository.waiting().find((build) => build.requestId === requestId);
   }
 
@@ -299,13 +362,16 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       ? joined(`서버 구성(\`${SERVER_PLAN_FILE}\`)을 돌려보내면서 적었어요.\n${note}`, last?.unfixed)
       : last?.unfixed;
     const problem = '고칠 것을 적어 돌려보냈어요. 이어서 만들면 그것부터 고쳐요.';
-    this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed, wanted });
+    const { person, seat } = last ?? {};
+    this.requestBuildRepository.sendBack(requestId, version, { problem, unfixed, wanted, person, seat });
   }
 
   /** 운영자가 꺼 뒀으면 다시 켜진 뒤에 사람이 시작해요. 기다리던 것을 남겨 두면 차례가 왔을 때 새 PRD를 만들거나 앞의 PRD로 만든 것을 합쳐서, 함께 거둬요. */
   private settle(requestId: string): void {
-    if (!this.featureSwitchService.blocked('build', this.place.organization)) {
-      this.enqueue(requestId, false);
+    const last = this.requestBuildRepository.latest(requestId);
+    const person = last ? last.person : this.featureRequestService.find(requestId).author;
+    if (!this.featureSwitchService.blocked('build', this.place.organization) && !this.isUnjoined(person)) {
+      this.enqueue(requestId, false, person);
       return;
     }
     const waiting = this.waiting(requestId);
@@ -313,29 +379,17 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     this.askToResume(requestId);
   }
 
-  private enqueue(requestId: string, merges: boolean): void {
-    this.requestBuildRepository.wait(requestId, this.requestPrdRepository.latest(requestId)!.version, merges);
-    if (!this.running) this.proceed();
+  private enqueue(requestId: string, merges: boolean, person: string | undefined): void {
+    const { version: prdVersion } = this.requestPrdRepository.latest(requestId)!;
+    this.requestBuildRepository.wait({ requestId, prdVersion, merges, person });
+    this.proceed();
   }
 
-  /** 만들다 만 것이 있으면 그것부터, 없으면 차례를 기다리던 것을 만들기 시작해요. */
+  /** 쉬고 있는 Mac마다 만들다 만 것이 있으면 그것부터, 없으면 차례를 기다리던 것을 만들기 시작해요. */
   private proceed(): void {
-    const build = this.requestBuildRepository.unfinished() ?? this.next();
-    if (!build) return;
-    acting.exit(() => {
-      this.running = {
-        ...build,
-        state: 'building',
-        merging: build.range !== undefined,
-        abort: new AbortController(),
-      };
-      void this.work(this.running);
-    });
-  }
-
-  /** 차례를 기다리던 것 가운데 만들 수 있는 첫 번째를 시작한 것으로 적어요. */
-  private next(): Build | undefined {
-    for (const { id, requestId, merges } of this.requestBuildRepository.waiting()) {
+    for (const build of this.requestBuildRepository.unfinished()) if (this.isFree(build)) this.launch(build);
+    for (const { id, requestId, merges, person } of this.requestBuildRepository.waiting()) {
+      if (!this.isFree({ requestId, person })) continue;
       // 기다리는 사이에 다시 이야기해서 바뀐 PRD는 확정하면, 막혀서 물은 것은 답하면 다시 들어와요.
       if (this.taskService.prdStage(requestId) !== 'settled' || this.asked(requestId)) {
         this.requestBuildRepository.drop(id);
@@ -344,13 +398,54 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       const last = this.requestBuildRepository.latest(requestId);
       this.requestBuildRepository.start(id, this.requestPrdRepository.latest(requestId)!.version, {
         range: merges ? last?.range : undefined,
+        pull: merges ? last?.pull : undefined,
         // 고친 것을 아직 보지 않았으면, 그사이 PRD를 다시 확정했어도 보고 합치게 이어받아요.
         wanted: merges ? undefined : last?.wanted,
         unfixed: last?.unfixed,
+        seat: last?.seat,
       });
-      return this.requestBuildRepository.unfinished();
+      this.launch(this.requestBuildRepository.latest(requestId)!);
     }
-    return undefined;
+  }
+
+  /** 그 일을 할 Mac이 쉬고 있는지예요. */
+  private isFree({ requestId, person }: Pick<Build, 'requestId' | 'person'>): boolean {
+    const seat = this.seat(person);
+    return (
+      !this.running.has(requestId) &&
+      ![...this.running.values()].some((running) => this.seat(running.person) === seat)
+    );
+  }
+
+  private launch(started: Build): void {
+    const build = this.isMoved(started) ? this.handOver(started) : started;
+    acting.exit(() => {
+      const running: Running = {
+        ...build,
+        state: 'building',
+        merging: build.range !== undefined,
+        abort: new AbortController(),
+        copy: this.appWorkspaces.of(build.person),
+      };
+      this.running.set(build.requestId, running);
+      if (build !== started)
+        this.note(
+          running,
+          'stage',
+          build.pull
+            ? '다른 Mac이 GitHub에 올려 둔 것을 이어받아요.'
+            : '다른 Mac으로 옮겨서 처음부터 다시 만들어요.',
+        );
+      void this.work(running);
+    });
+  }
+
+  /** 다른 Mac에서 만들던 것을 지금의 Mac이 이어받게 고쳐 적어요. 앞의 Mac에만 있던 것은 처음부터 다시 만들어요. */
+  private handOver(build: Build): Build {
+    const { id, requestId, prdVersion, pull, unfixed, wanted } = build;
+    if (isPushed(build)) this.requestBuildRepository.start(id, prdVersion, { pull, unfixed, wanted });
+    else this.requestBuildRepository.remake(requestId, MOVED);
+    return this.requestBuildRepository.latest(requestId)!;
   }
 
   private async work(running: Running): Promise<void> {
@@ -358,17 +453,19 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     const { prd } = this.requestPrdRepository.latest(requestId)!;
     try {
       this.assertSettled(running);
-      if (!running.range || running.unfixed) await this.build(running, prd, false);
+      if (!running.range || running.unfixed) {
+        const isDone = running.pull !== undefined && !running.unfixed && !running.wanted;
+        await this.build(running, prd, isDone);
+      }
       const { held, head, hosting } = await this.land(running, prd);
       const merged = head !== undefined;
       const serverOnly = merged && isServerOnly(this.requestBuildRepository.changes(requestId));
       this.requestBuildRepository.finish(id, { held, merged, head, hosting, serverOnly });
       if (merged) this.landed.next(requestId);
     } catch (error) {
-      const isMoved = abort.signal.reason === MOVED;
-      if (isMoved || error instanceof LostCall) {
-        this.note(running, 'stage', isMoved ? MOVED.message : 'Mac에서 하던 일이 끊겨서 이어 해요.');
-        this.running = undefined;
+      if (error instanceof LostCall && !abort.signal.aborted) {
+        this.note(running, 'stage', 'Mac에서 하던 일이 끊겨서 이어 해요.');
+        this.running.delete(requestId);
         this.proceed();
         return;
       }
@@ -377,7 +474,7 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
       this.note(running, 'failed', why);
       this.requestBuildRepository.finish(id, stopped(running, why));
     }
-    this.running = undefined;
+    this.running.delete(requestId);
     this.askToResume(requestId);
     this.proceed();
   }
@@ -390,20 +487,22 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
    */
   private async build(running: Running, prd: Prd, made: boolean): Promise<void> {
     const { requestId, abort } = running;
-    const agent = (running.agent ??= this.agentService.chosen());
+    const agent = (running.agent ??= this.agentService.chosen(running.person));
     const { label, createdAt } = this.featureRequestService.find(requestId);
     this.note(running, 'stage', '앱 저장소의 사본을 준비해요.');
-    const clashed = await this.appWorkspace.open(
+    const clashed = await running.copy.open(
       {
         request: requestId,
         createdAt,
         removedAt: this.featureRequestService.removedAt(requestId),
         prd,
         agent: agent.id,
-        checked: made ? running.range!.head : undefined,
+        checked: made ? running.range?.head : undefined,
       },
       abort.signal,
     );
+    const seat = this.seat(running.person);
+    if (seat) this.requestBuildRepository.sit(running.id, seat);
     // Mac이 켜지기를 기다리는 사이에 PRD를 다시 정했을 수도 있어요.
     this.assertSettled(running);
     const clash = refused('`main`과 합치다 부딪힌 파일이에요. 두 쪽의 뜻을 모두 살려서 풀어요.', clashed);
@@ -432,8 +531,8 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
         abort.signal,
       );
       session = answer.session;
-      const restored = await this.appWorkspace.restore(requestId, abort.signal);
-      await this.appWorkspace.commit(requestId, `${label} 만듦`, abort.signal);
+      const restored = await running.copy.restore(requestId, abort.signal);
+      await running.copy.commit(requestId, `${label} 만듦`, abort.signal);
       this.assertSettled(running);
       const said = tidied(answer.outcome) as BuildOutcome;
       const errors = shapeErrors(said, BUILD_SPECS, 'outcome', '$');
@@ -474,23 +573,26 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   ): Promise<string> {
     running.state = 'checking';
     this.note(running, 'stage', '앱의 검사를 다시 돌려요.');
-    const result = await this.appWorkspace.check(running.requestId, running.abort.signal);
+    const result = await running.copy.check(running.requestId, running.abort.signal);
     const problem = 'problem' in result ? result.problem : (await more(result)).join('\n');
     if (!problem) this.note(running, 'stage', '검사를 모두 통과했어요.');
     return problem;
   }
 
   /** 화면으로 확인할 규칙인데 검사가 이미지를 남기지 않은 것이에요. 사람이 볼 것이 없어요. */
-  private async unseen({ requestId, abort }: Running, prd: Prd): Promise<string[]> {
+  private async unseen({ requestId, abort, copy }: Running, prd: Prd): Promise<string[]> {
     const rules = screenRules(prd).map(({ id }) => id);
-    const unseen = await this.appWorkspace.unseen(requestId, rules, abort.signal);
+    const unseen = await copy.unseen(requestId, rules, abort.signal);
     return unseen.map((rule) => `규칙(${rule})이 보이는 화면의 이미지가 없어요.`);
   }
 
   /** 앱의 서버를 고쳤는데 그것을 띄울 구성을 적지 않았거나 틀리게 적은 것이에요. */
-  private async unplanned({ requestId, abort }: Running, hosting: MappedCopy['hosting']): Promise<string[]> {
+  private async unplanned(
+    { requestId, abort, copy }: Running,
+    hosting: MappedCopy['hosting'],
+  ): Promise<string[]> {
     if (hosting === undefined) return [];
-    const { files } = await this.appWorkspace.made(requestId, abort.signal);
+    const { files } = await copy.made(requestId, abort.signal);
     if (!files.some(isServer)) return [];
     return readServerPlan(hosting).errors.map((error) => `서버 구성(\`${SERVER_PLAN_FILE}\`): ${error}`);
   }
@@ -499,11 +601,11 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
   private async passed(running: Running, prd: Prd): Promise<void> {
     const { requestId, abort } = running;
     const rules = screenRules(prd).map(({ id }) => id);
-    const made = await this.appWorkspace.made(requestId, abort.signal);
+    const made = await running.copy.made(requestId, abort.signal);
     const shots: Made['shots'] = {};
     // 받는 사이에 취소하거나 서버가 꺼져도 앞서 만든 것이 반만 바뀌지 않게, 모두 받은 뒤에 적어요.
     for (const rule of rules) {
-      const image = await this.appWorkspace.shot(requestId, rule, abort.signal);
+      const image = await running.copy.shot(requestId, rule, abort.signal);
       if (image !== null) shots[rule] = Buffer.from(image, 'base64');
     }
     this.requestBuildRepository.pass(running, { ...made, shots });
@@ -524,20 +626,16 @@ export class RequestBuildService implements OnApplicationBootstrap, OnModuleDest
     running.merging = true;
     for (;;) {
       const { head: checked } = running.range!;
-      const { definition, structure, hosting } = await this.appWorkspace.map(
-        requestId,
-        checked,
-        abort.signal,
-      );
+      const { definition, structure, hosting } = await running.copy.map(requestId, checked, abort.signal);
       this.assertSettled(running);
       if (hosting && this.requestBuildRepository.changes(requestId).some(isServer))
         ({ plan } = readServerPlan(hosting));
       const { label } = this.featureRequestService.find(requestId);
-      const pull = await this.appWorkspace.propose(requestId, checked, pullText(label, prd), abort.signal);
+      const pull = await running.copy.propose(requestId, checked, pullText(label, prd), abort.signal);
       if (pull) this.requestBuildRepository.propose(running.id, pull);
       if (held || this.isUnconfirmed(requestId, plan)) return { held, hosting: plan };
       this.note(running, 'stage', '`main`에 합쳐요.');
-      const head = await this.appWorkspace.merge(requestId, checked, abort.signal);
+      const head = await running.copy.merge(requestId, checked, abort.signal);
       if (head) {
         this.productDefinitionService.receive(definition);
         this.codeStructureService.receive(structure);
@@ -571,6 +669,9 @@ const isServer = ({ path }: FileChange): boolean => path.startsWith('Server/');
 const isServerOnly = (files: FileChange[]): boolean =>
   files.some(isServer) &&
   files.every(({ path, was = path }) => [path, was].every((name) => /^(Server|product)\/|\.md$/.test(name)));
+
+/** 검사까지 통과한 것을 GitHub에 올려 둬서 다른 Mac이 이어받을 수 있는지예요. */
+const isPushed = ({ range, pull }: Build): boolean => range !== undefined && pull !== undefined;
 
 const joined = (...texts: (string | undefined)[]): string => texts.filter(Boolean).join('\n\n');
 

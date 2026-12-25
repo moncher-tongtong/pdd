@@ -21,6 +21,7 @@ import type { ProductDefinition } from '../product-definition/entities/product-d
 import type { ProductDefinitionService } from '../product-definition/product-definition.service.js';
 import type { BuildAsk, Prd } from '../request-prd/entities/request-prd.entity.js';
 import { LostCall } from '../runner/interfaces/mac.interface.js';
+import type { LinkedMac } from '../runner/interfaces/mac.interface.js';
 import type {
   BuildDecision,
   BuildQuestion,
@@ -116,6 +117,16 @@ let hasCopies: boolean;
 let changed: string;
 /** 이은 Mac에 지금 일을 시킬 수 없는 까닭이에요. */
 let away: string | undefined;
+/** 사람마다 이은 Mac이에요. 프로젝트의 Mac은 `PROJECT`에 있어요. */
+let macs: Record<string, LinkedMac>;
+/** 앱이 GitHub에 있는지예요. 없으면 모두 프로젝트의 Mac에서 해요. */
+let isOnGitHub: boolean;
+/** 이은 Mac이 바뀐 프로젝트예요. */
+let changes: Subject<string>;
+/** Mac에서 하던 일을 놓치게 해요. */
+let lost: Subject<void>;
+/** 사본을 열 때마다 시킨 사람이에요. */
+let askers: (string | undefined)[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-build-'));
@@ -128,6 +139,11 @@ beforeEach(() => {
   hasCopies = true;
   changed = 'Hello.swift';
   away = undefined;
+  macs = {};
+  isOnGitHub = true;
+  changes = new Subject();
+  lost = new Subject();
+  askers = [];
   turns = [];
   checks = [];
   isCheckStuck = false;
@@ -171,51 +187,60 @@ function started(): RequestBuildService {
       decide,
     } as unknown as TaskService,
     {
-      find: () => ({ members: [{ id: MANAGER }, { id: 'minji' }], me: actor() }),
-      team: () => ({ policies: [] }),
+      find: () => ({ members: MEMBERS, me: actor() }),
+      team: () => ({ members: MEMBERS, policies: [] }),
     } as unknown as TeamService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as ProductDefinitionService,
     { receive: (value: unknown) => mapped.push(value) } as unknown as CodeStructureService,
     {
-      open: async ({ request, agent, checked }) => {
-        opened.push([agent, request, checked].filter(Boolean).join(' '));
-        return clashes.shift() ?? [];
-      },
-      restore: async () => restores.shift() ?? [],
-      commit: async () => {},
-      check: async (_id, signal) => {
-        if (isCheckStuck) return cut(signal);
-        const result = checks.shift() ?? PASSED;
-        if (result instanceof LostCall) throw result;
-        return 'problem' in result ? result : { ...result, hosting };
-      },
-      unseen: async () => unseen.shift() ?? [],
-      made: async (id) => ({
-        range: { base: 'main', head: id },
-        files: hasCopies
-          ? [
-              { path: `Server/main..${id}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
-              { path: changed, kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
-            ]
-          : [],
+      of: (person) => ({
+        open: async ({ request, agent, checked }) => {
+          askers.push(person);
+          opened.push([agent, request, checked].filter(Boolean).join(' '));
+          return clashes.shift() ?? [];
+        },
+        restore: async () => restores.shift() ?? [],
+        commit: async () => {},
+        check: async (_id, signal) => {
+          if (isCheckStuck) return cut(signal);
+          const result = checks.shift() ?? PASSED;
+          if (result instanceof LostCall) throw result;
+          return 'problem' in result ? result : { ...result, hosting };
+        },
+        unseen: async () => unseen.shift() ?? [],
+        made: async (id) => ({
+          range: { base: 'main', head: id },
+          files: hasCopies
+            ? [
+                { path: `Server/main..${id}`, kind: 'modified', added: 1, removed: 0, patch: '+새 줄' },
+                { path: changed, kind: 'modified', added: 2, removed: 3, patch: '-옛 줄' },
+              ]
+            : [],
+        }),
+        shot: async (_id, _rule, signal) => {
+          const image = shots.shift();
+          if (image === null) return cut(signal);
+          return hasCopies ? btoa(image ?? 'png') : null;
+        },
+        map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
+        propose: async (_id, checked, text) => {
+          proposed.push(text);
+          if (!isOnGitHub) return null;
+          return `https://github.com/t/app/pull/${checked.length}`;
+        },
+        merge: async (_id, checked) => (merges.shift() ?? (() => checked))(),
       }),
-      shot: async (_id, _rule, signal) => {
-        const image = shots.shift();
-        if (image === null) return cut(signal);
-        return hasCopies ? btoa(image ?? 'png') : null;
-      },
-      map: async (id) => ({ definition: id, structure: STRUCTURE, hosting }),
-      propose: async (_id, checked, text) => {
-        proposed.push(text);
-        return `https://github.com/t/app/pull/${checked.length}`;
-      },
-      merge: async (_id, checked) => (merges.shift() ?? (() => checked))(),
     },
     choosing(() => {
       if (refusal) throw new Error(refusal);
       return { id: chosen, build: building(chosen) };
     }),
-    { ...NO_MAC, away: () => away },
+    {
+      ...NO_MAC,
+      changes,
+      linked: (_id, person) => macs[isOnGitHub && person ? person : PROJECT],
+      away: () => away,
+    },
     new Place('shop', 'maker', root),
     { blocked: () => off } as unknown as FeatureSwitchService,
   );
@@ -239,7 +264,21 @@ const building = (agent: AgentId): BuildAgent => ({
 });
 /** 끊으면 던지고 그때까지는 끝나지 않아요. */
 const cut = (signal: AbortSignal): Promise<never> =>
-  new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('끊었어요.'))));
+  new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('끊었어요.')));
+    lost.subscribe(() => reject(new LostCall()));
+  });
+const PROJECT = 'project';
+const MEMBERS = [
+  { id: MANAGER, name: '나' },
+  { id: 'minji', name: '민지' },
+];
+/** `owner`의 Mac을 `id`로 이어요. 앞의 Mac에서 하던 일은 놓쳐요. */
+function link(owner: string, id: string, online = true): void {
+  macs[owner] = { id, person: owner === PROJECT ? MANAGER : owner, name: id, online };
+  lost.next();
+  changes.next('shop');
+}
 /** 구현하다 막힌 물음이 붙은 PRD예요. `answer`가 있으면 답도 붙어요. */
 const answered = (id: string, ask: BuildAsk, answer?: string): void =>
   prds.add(id, { ...PRD, asks: [{ ...ask, id: 'build-1', fromBuild: true, answer }] });
@@ -856,6 +895,8 @@ describe('이은 Mac', () => {
   });
 
   it('바뀌면 합친 것은 그대로 두고, 다 만들었거나 만들다 만 것은 다시 만들게 해요', async () => {
+    isOnGitHub = false;
+    link(PROJECT, 'old');
     await built();
     checks = [{ problem: '하나' }, { problem: '둘' }, { problem: '셋' }];
     builds.start('b');
@@ -869,7 +910,7 @@ describe('이은 Mac', () => {
     turns[4].finish(MADE);
     await vi.waitFor(() => expect(state('c')).toBe('merged'));
 
-    builds.remake();
+    link(PROJECT, 'new');
     const problem = '다른 Mac으로 옮겨서 다시 만들어야 해요.';
     for (const id of ['a', 'b']) {
       expect(builds.find(id)).toMatchObject({ state: 'stopped', problem });
@@ -884,12 +925,14 @@ describe('이은 Mac', () => {
 
 describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
   it('만들던 것은 고칠 것을 잊고 처음부터 저절로 다시 만들어요', async () => {
+    isOnGitHub = false;
+    link(PROJECT, 'old');
     checks = [{ problem: '빌드가 깨졌어요' }];
     builds.start('a');
     await asked(1);
     turns[0].finish(MADE);
     await asked(2);
-    builds.remake();
+    link(PROJECT, 'new');
     await asked(3);
     expect(turns[2].turn.rework).toBeUndefined();
     expect(waiting.get('a')).toBeUndefined();
@@ -898,6 +941,8 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
   });
 
   it('합치라고 한 것도 돌려보내면서 적은 것부터 다시 만들고, 만든 것을 보고 합치게 해요', async () => {
+    isOnGitHub = false;
+    link(PROJECT, 'old');
     const sentBack = async (id: string): Promise<void> => {
       const before = turns.length;
       builds.start(id);
@@ -919,7 +964,7 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
     expect([state('a'), state('b')]).toEqual(['merging', 'merging']);
 
     isCheckStuck = false;
-    builds.remake();
+    link(PROJECT, 'new');
     for (const [at, id] of ['a', 'b'].entries()) {
       await asked(5 + at);
       expect(turns[4 + at].turn).toMatchObject({
@@ -930,6 +975,84 @@ describe('앞의 Mac을 기다리다 다른 Mac에 이으면', () => {
       await vi.waitFor(() => expect(builds.find(id)).toMatchObject({ state: 'built', head: id }));
     }
     expect(mapped).toEqual([]);
+  });
+});
+
+describe('시킨 사람의 Mac', () => {
+  /** 민지가 올리고 나와 함께 확정한 요청이에요. */
+  beforeEach(() => {
+    link(PROJECT, 'mine');
+    link(MANAGER, 'mine');
+    const requests = new FeatureRequestService(new SqliteFeatureRequestRepository(database));
+    const from = { author: 'minji', participants: [MANAGER, 'minji'], direct: false };
+    requests.open({ id: 'd', label: 'd', idea: '찍고 싶어요.', ...from });
+    prds.add('d', SEEN);
+  });
+
+  it('기능을 올린 사람의 Mac에서 저절로 만들고, 다른 사람의 Mac이 하는 일을 기다리지 않아요', async () => {
+    link('minji', 'hers');
+    for (const id of ['a', 'b', 'd']) settled.next(id);
+    await asked(2);
+    expect(askers).toEqual([MANAGER, 'minji']);
+    expect(['a', 'b', 'd'].map(state)).toEqual(['building', 'queued', 'building']);
+    turns[1].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    expect(state('b')).toBe('queued');
+  });
+
+  it('올린 사람이 Mac을 잇지 않았으면 까닭을 알리고, Mac이 있는 참여자가 시작하면 그 사람의 Mac에서 만들어요', async () => {
+    settled.next('d');
+    expect(state('d')).toBe('ready');
+    expect(waiting.get('d')).toMatchObject({ reason: expect.stringContaining('민지 님의 Mac') });
+    away = '자기 Mac을 이어요';
+    expect(() => acting.run({ member: 'minji' }, () => builds.start('d'))).toThrow(
+      new ConflictException(away),
+    );
+    builds.start('d');
+    await asked(1);
+    expect(askers).toEqual([MANAGER]);
+  });
+
+  it('만든 사람의 Mac이 꺼져 있으면 합치라고 한 사람의 Mac이 PR에서 이어받아 검사만 하고 합쳐요', async () => {
+    link('minji', 'hers');
+    settled.next('d');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    link('minji', 'hers', false);
+    expect(state('d')).toBe('built');
+    builds.merge('d', { head: 'd' });
+    await vi.waitFor(() => expect(state('d')).toBe('merged'));
+    expect(askers).toEqual(['minji', MANAGER]);
+    expect(turns).toHaveLength(1);
+    expect(builds.lander()).toBe(MANAGER);
+  });
+
+  it('만든 사람의 Mac이 켜져 있으면 다른 사람이 돌려보내도 거기서 이어서 고쳐요', async () => {
+    link('minji', 'hers');
+    settled.next('d');
+    await asked(1);
+    turns[0].finish(MADE);
+    await vi.waitFor(() => expect(state('d')).toBe('built'));
+    decide('d', { note: '버튼을 더 크게요' });
+    await asked(2);
+    expect(askers).toEqual(['minji', 'minji']);
+  });
+
+  it('PR에 올리기 전에 멈춘 것은 이어받을 수 없어서 새 Mac이 처음부터 만들어요', async () => {
+    link('minji', 'hers');
+    settled.next('d');
+    await asked(1);
+    builds.cancel('d');
+    await vi.waitFor(() => expect(state('d')).toBe('stopped'));
+    link('minji', 'hers', false);
+    builds.start('d');
+    await asked(2);
+    expect(askers).toEqual(['minji', MANAGER]);
+    expect(turns[1].turn.rework).toBeUndefined();
+    expect(builds.steps('d').map(({ text }) => text)).toContain(
+      '다른 Mac으로 옮겨서 처음부터 다시 만들어요.',
+    );
   });
 });
 

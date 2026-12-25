@@ -5,12 +5,14 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { ProjectDatabase } from '../../infrastructure/sqlite/project-database.js';
 import { SqliteFeatureRequestRepository } from '../../infrastructure/sqlite/sqlite-feature-request.repository.js';
 import { SqliteRequestChatRepository } from '../../infrastructure/sqlite/sqlite-request-chat.repository.js';
-import { choosing, FROM_IDEA, MANAGER } from '../../../test/base.js';
+import { choosing, FROM_IDEA, MANAGER, NO_MAC } from '../../../test/base.js';
+import { Place } from '../../place.js';
 import type { AgentId } from '../agent/entities/agent.entity.js';
 import { FeatureRequestService } from '../feature-request/feature-request.service.js';
 import type { Prd } from '../request-prd/entities/request-prd.entity.js';
 import type { RequestPrdResponse } from '../request-prd/interfaces/request-prd-response.interface.js';
 import type { RequestPrdService } from '../request-prd/request-prd.service.js';
+import type { LinkedMac } from '../runner/interfaces/mac.interface.js';
 import { TeamService } from '../team/team.service.js';
 import { ChatAgent } from './interfaces/chat-agent.interface.js';
 import type { ChatTurn } from './interfaces/chat-agent.interface.js';
@@ -47,6 +49,8 @@ let latest: Prd | undefined;
 let me: string;
 /** 사람마다 지금 쓰는 이름이에요. */
 let names: Record<string, string>;
+/** 시킨 사람의 일을 할 Mac이에요. */
+let mac: LinkedMac | undefined;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pdd-chat-'));
   agent = new FakeAgent();
@@ -55,6 +59,7 @@ beforeEach(() => {
   prd = { state: 'new', left: [], waiting: [] };
   latest = undefined;
   me = MANAGER;
+  mac = { id: 'one', person: MANAGER, name: '맥북', online: true };
   names = { [MANAGER]: '나', harin: '나' };
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -80,6 +85,8 @@ function started(): { requests: FeatureRequestService; chat: RequestChatService 
         name: (id: string) => names[id],
         team: () => ({ policies: [] }),
       }),
+      { ...NO_MAC, linked: () => mac },
+      new Place('shop', 'maker', root),
     ),
   };
 }
@@ -180,6 +187,23 @@ describe('요청을 두고 나누는 대화', () => {
     agent.finish('몇 명이요?');
     await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
     chosen = 'codex';
+    chat.say(id, { text: '한 명이요' });
+    expect(agent.turns[2].session).toBe('first');
+  });
+
+  it('다른 사람이 말하면 그 사람의 Mac에는 앞의 자리가 없어서, 대화를 처음부터 들려줘요', async () => {
+    const { id, chat } = requested();
+    const answered = async (): Promise<void> => {
+      agent.finish('누구에게 보내요?');
+      await vi.waitFor(() => expect(chat.find(id).state).toBe('ready'));
+    };
+    chat.ask(id);
+    await answered();
+    mac = { id: 'one', person: 'harin', name: '하린의 맥북', online: true };
+    me = 'harin';
+    chat.say(id, { text: '친구요' });
+    expect(agent.turns[1].session).toBeUndefined();
+    await answered();
     chat.say(id, { text: '한 명이요' });
     expect(agent.turns[2].session).toBe('first');
   });

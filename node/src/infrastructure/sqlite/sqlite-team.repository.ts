@@ -39,6 +39,11 @@ export class SqliteTeamRepository extends TeamRepository {
         now,
         project,
       );
+      this.database.run(
+        `DELETE FROM member_runner WHERE project_id = ? AND person NOT IN (
+           SELECT person FROM project_member WHERE project_id = member_runner.project_id)`,
+        project,
+      );
     });
     this.database.tellOrganizationOf(project);
   }

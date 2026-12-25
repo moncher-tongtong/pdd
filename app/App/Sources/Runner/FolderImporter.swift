@@ -47,7 +47,8 @@ private struct FolderImporter: ViewModifier {
       case (.new, let linked?):
         open(linked.id)
 
-      case (.existing(let project), let linked?) where linked.id != project.id:
+      case (.existing(let project), let linked?) where linked.id != project.id,
+           (.mine(let project), let linked?) where linked.id != project.id:
         throw ServerRefusal(errorDescription: "이미 다른 프로젝트에 이은 폴더예요: \(linked.name)")
 
       default:

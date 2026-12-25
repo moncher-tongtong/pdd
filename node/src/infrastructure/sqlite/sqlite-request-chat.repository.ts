@@ -37,29 +37,30 @@ export class SqliteRequestChatRepository extends RequestChatRepository {
     return last?.author === 'agent' ? (last.created_at as number) : undefined;
   }
 
-  session(requestId: string, agent: AgentId): string | undefined {
+  session(requestId: string, agent: AgentId, seat: string): string | undefined {
     const [row] = this.database.all(
-      'SELECT session FROM chat_session WHERE request_id = ? AND agent = ?',
+      'SELECT session FROM chat_session WHERE request_id = ? AND agent = ? AND seat = ?',
       requestId,
       agent,
+      seat,
     );
     return (row?.session as string | null | undefined) ?? undefined;
   }
 
-  keepSession(requestId: string, agent: AgentId, session: string): void {
+  keepSession(
+    requestId: string,
+    { agent, seat, session }: { agent: AgentId; seat: string; session: string },
+  ): void {
     this.database.run(
-      'INSERT OR REPLACE INTO chat_session (request_id, agent, session) VALUES (?, ?, ?)',
+      'INSERT OR REPLACE INTO chat_session (request_id, agent, seat, session) VALUES (?, ?, ?, ?)',
       requestId,
       agent,
+      seat,
       session,
     );
   }
 
   dropSession(requestId: string): void {
     this.database.run('DELETE FROM chat_session WHERE request_id = ?', requestId);
-  }
-
-  dropSessions(): void {
-    this.database.run('DELETE FROM chat_session');
   }
 }

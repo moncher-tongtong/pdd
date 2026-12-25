@@ -96,6 +96,8 @@ extension Components.Schemas.ProjectDto {
     destinations: [Components.Schemas.DestinationDto] = [],
     muted: Bool = false,
     mac: Components.Schemas.ProjectMacDto? = .fixture(),
+    individual: Bool = false,
+    myMac: Components.Schemas.ProjectMacDto? = nil,
   ) -> Self {
     .init(
       name: name,
@@ -106,6 +108,8 @@ extension Components.Schemas.ProjectDto {
       destinations: destinations,
       muted: muted,
       mac: mac.map(Components.Schemas.ProjectDto.MacPayload.init),
+      individual: individual,
+      myMac: (individual ? myMac : mac).map(Components.Schemas.ProjectDto.MyMacPayload.init),
     )
   }
 }
@@ -115,9 +119,17 @@ extension Components.Schemas.ProjectMacDto {
   static func fixture(
     id: String = "mac",
     name: String = "작업실 Mac",
+    mine: Bool = true,
     online: Bool = true,
     problem: String? = nil,
   ) -> Self {
-    .init(id: id, name: name, owner: "민지", mine: true, online: online, problem: problem)
+    .init(
+      id: id,
+      name: name,
+      owner: mine ? "민지" : "하린",
+      mine: mine,
+      online: online,
+      problem: problem,
+    )
   }
 }

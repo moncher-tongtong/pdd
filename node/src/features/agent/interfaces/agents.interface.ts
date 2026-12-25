@@ -11,12 +11,11 @@ export interface Agent {
   chat: ChatAgent;
   prd: PrdWriter;
   build: BuildAgent;
-  /** 이 프로젝트를 맡은 Mac에서 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 없어요. */
+  /** 이 일을 할 Mac에서 지금 쓸 수 없는 까닭이에요. 쓸 수 있으면 없어요. */
   blocked(): Promise<string | undefined>;
 }
 
-/** 고를 수 있는 에이전트마다 하나씩 있어야 해요. */
-export abstract class Agents implements Record<AgentId, Agent> {
-  abstract readonly claude: Agent;
-  abstract readonly codex: Agent;
+export abstract class Agents {
+  /** `person`이 시킨 일을 할 Mac의 에이전트예요. 없으면 프로젝트의 Mac의 것이에요. */
+  abstract of(person: string | undefined): Record<AgentId, Agent>;
 }

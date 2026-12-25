@@ -87,7 +87,7 @@ final class LinkSheetTests {
     let text = try await window.written().joined(separator: "\n")
     for fact in [
       "Claude나 Codex",
-      "누구나",
+      "프로젝트에 있는 사람이 시킨 것을 모두",
       "샌드박스 없이",
       "main",
       "PR을 만들어 합쳐요",
@@ -127,5 +127,21 @@ final class LinkSheetTests {
     #expect(forms == [.init(runner: Self.mac), .init(runner: Self.mac)])
     #expect(fake.receivedCount(of: "postProject") == 0)
     #expect(linked == ["shop": "/tmp/Shop"])
+  }
+
+  @Test
+  func `내 Mac으로 이으면 프로젝트의 Mac은 바꾸지 않고, 내가 시킨 일만 한다고 알려요`() async throws {
+    try fake.answer("putMyRunner", with: Components.Schemas.ProjectDto.fixture())
+    let window = try await open(.mine(.fixture(mac: .fixture(mine: false), individual: true)))
+    let text = try await window.written().joined(separator: "\n")
+    #expect(text.contains("내가 시킨 대화, 요약, PRD 쓰기, 구현만 해요."))
+    #expect(!text.contains("App Store 심사"))
+    #expect(!text.contains("main을 푸시해요"))
+    try await press("\r", in: window)
+    let forms = try fake.received("putMyRunner", as: Components.Schemas.ProjectRunnerFormDto.self)
+    #expect(forms == [.init(runner: Self.mac)])
+    #expect(fake.receivedCount(of: "putProjectRunner") == 0)
+    #expect(linked == ["shop": "/tmp/Shop"])
+    window.window.close()
   }
 }
