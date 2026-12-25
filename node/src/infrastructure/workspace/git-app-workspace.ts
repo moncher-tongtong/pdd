@@ -75,8 +75,9 @@ const UNPUSHED = `앱 폴더의 \`${MAIN}\`에 GitHub에 없는 커밋이 있어
 const OLD_APP =
   '앱의 템플릿이 예전 버전이라 구현할 수 없어요. PDD 저장소의 README에 있는 "0.0.4까지의 앱 고치기"를 따라 고친 뒤 다시 시도해 주세요.';
 
-const OVERLAPPED =
-  '앱 폴더에 있는 커밋하지 않은 변경과 겹쳐서 합치지 못했어요. 변경을 커밋하거나 되돌린 뒤 다시 합쳐 주세요.';
+const OVERLAPPED = `앱 저장소의 \`${MAIN}\` 브랜치를 연 폴더에 있는 커밋하지 않은 변경과 겹쳐서 합치지 못했어요. 변경을 커밋하거나 되돌린 뒤 다시 합쳐 주세요.`;
+
+const UNMOVED = `앱 저장소의 \`${MAIN}\` 브랜치에 합치지 못했어요. 아래 이유를 해결한 뒤 다시 합쳐 주세요.`;
 
 const ELSEWHERE =
   '구현한 코드가 지금 연결한 앱 폴더에 없어서 합치지 못했어요. 구현할 때 연결했던 폴더를 다시 연결하거나 수정을 요청해서 다시 구현하게 해 주세요.';
@@ -201,16 +202,16 @@ export class GitAppWorkspace extends AppWorkspace {
     if (head !== checked) return null;
     const theirs = await theirBranch(this.app, branchOf(requestId), signal);
     for (const ref of [main, MAIN, theirs]) if (ref && !(await this.holds(head, ref, signal))) return null;
-    const opened = (await must(['git', 'branch', '--show-current'], this.app, signal)).trim();
-    // 앱 폴더에서 다른 브랜치를 보고 있으면 그 폴더는 두고 main만 옮겨요.
-    const move = (to: string): string[] =>
-      opened === MAIN
-        ? ['git', 'merge', '--quiet', '--ff-only', to]
-        : ['git', 'fetch', '--quiet', '.', `${to}:${MAIN}`];
+    const opened = await this.openedMain(signal);
     const { signal: never } = new AbortController();
+    // 연 폴더가 없으면 main만 옮겨요. 열어 둔 브랜치를 그렇게 옮기면 그 폴더의 파일은 옛것으로 남아서, git이 거절해요.
+    const move = (to: string): ReturnType<typeof run> =>
+      opened
+        ? run(['git', 'merge', '--quiet', '--ff-only', to], opened, never)
+        : run(['git', 'fetch', '--quiet', '.', `${to}:${MAIN}`], this.app, never);
     await must(['mise', 'exec', '--', 'sh', '-c', SHARE_RESULTS, this.app], copy, never);
     if (await isOnGitHub(this.app, signal)) {
-      if (opened === MAIN && (await this.overlaps(head, never))) throw new Error(OVERLAPPED);
+      if (opened && (await this.overlaps(head, opened, never))) throw new Error(OVERLAPPED);
       const pull = ['gh', 'pr', 'merge', branchOf(requestId), '--merge', '--match-head-commit', head];
       const { ok, tail } = await run(pull, this.app, never);
       await latestMain(this.app, never);
@@ -221,12 +222,12 @@ export class GitAppWorkspace extends AppWorkspace {
         );
       }
       // 이미 GitHub에 합쳐서, 앱 폴더를 맞추지 못해도 합친 것이에요.
-      const moved = await run(move(main), this.app, never);
+      const moved = await move(main);
       if (!moved.ok) console.error(`앱 폴더의 \`${MAIN}\`을 GitHub에 맞추지 못했어요.\n${moved.tail}`);
       return this.commitOf(main, this.app, never);
     }
-    const { ok, tail } = await run(move(head), this.app, never);
-    if (!ok) throw new Error(`${OVERLAPPED}\n${tail}`);
+    const { ok, tail } = await move(head);
+    if (!ok) throw new Error(`${opened ? OVERLAPPED : UNMOVED}\n${tail}`);
     return head;
   }
 
@@ -330,10 +331,17 @@ export class GitAppWorkspace extends AppWorkspace {
     return this.holds(await mainOf(this.app, signal), commit, signal);
   }
 
-  /** `head`가 바꾸는 파일을 앱 폴더에서 사람이 고치고 있는지예요. GitHub에 합친 뒤에는 되돌릴 수 없어서 먼저 봐요. */
-  private async overlaps(head: string, signal: AbortSignal): Promise<boolean> {
+  /** `main`을 연 폴더예요. 앱 폴더에서 다른 브랜치를 보고 있으면 사람이 만든 다른 워크트리일 수 있어요. */
+  private async openedMain(signal: AbortSignal): Promise<string | undefined> {
+    const listed = ['git', 'for-each-ref', '--format=%(worktreepath)', `refs/heads/${MAIN}`];
+    const folder = (await must(listed, this.app, signal)).trim();
+    return existsSync(folder) ? folder : undefined;
+  }
+
+  /** `head`가 바꾸는 파일을 `opened`에서 사람이 고치고 있는지예요. GitHub에 합친 뒤에는 되돌릴 수 없어서 먼저 봐요. */
+  private async overlaps(head: string, opened: string, signal: AbortSignal): Promise<boolean> {
     const listed = async (...command: string[]): Promise<string[]> =>
-      (await must(['git', ...command, '-z'], this.app, signal)).split('\0').filter(Boolean);
+      (await must(['git', ...command, '-z'], opened, signal)).split('\0').filter(Boolean);
     const coming = new Set(await listed('diff', '--name-only', '--no-renames', MAIN, head));
     const editing = [
       ...(await listed('diff', '--name-only', '--no-renames', 'HEAD')),

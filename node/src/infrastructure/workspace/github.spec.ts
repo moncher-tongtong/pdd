@@ -175,6 +175,20 @@ describe('GitHub에 있는 앱의 사본', () => {
     expect(gitIn(hub, 'log', '--format=%s', 'main')).toBe('App.swift');
   });
 
+  it('main을 다른 워크트리에서 보고 있으면 그 폴더도 GitHub과 같아지고, 거기서 고치던 것과 겹치면 합치지 않아요', async () => {
+    await make();
+    await propose();
+    gitIn(app, 'switch', '--quiet', '-c', 'mine-only');
+    const elsewhere = join(home, 'elsewhere');
+    gitIn(app, 'worktree', 'add', '--quiet', elsewhere, 'main');
+    writeFileSync(join(elsewhere, 'Feature.swift'), '적던 것');
+    await expect(merge()).rejects.toThrow('커밋하지 않은 변경과 겹쳐서');
+    expect(gitIn(hub, 'log', '--format=%s', 'main')).toBe('App.swift');
+    rmSync(join(elsewhere, 'Feature.swift'));
+    expect(await merge()).toBe(gitIn(elsewhere, 'rev-parse', 'HEAD'));
+    expect(readFileSync(join(elsewhere, 'Feature.swift'), 'utf8')).toBe('made');
+  });
+
   it('다른 Mac에서는 PR에 올려 둔 것을 이어서 만들고, 지웠다 다시 컨펌한 요청이면 새로 시작해요', async () => {
     await make();
     await propose();

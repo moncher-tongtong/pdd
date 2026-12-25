@@ -594,6 +594,27 @@ describe('앱 저장소의 사본', () => {
       expect(git('rev-parse', 'main')).toBe(git('rev-parse', branchOf('a')));
     });
 
+    it('main을 다른 워크트리에서 보고 있으면 거기에 합치고, 고치던 것과 겹치면 지켜요', async () => {
+      git('switch', '--quiet', '-c', 'mine');
+      const elsewhere = join(home, 'elsewhere');
+      git('worktree', 'add', '--quiet', elsewhere, 'main');
+      writeFileSync(join(elsewhere, 'Feature.swift'), '적던 것');
+      await expect(merge()).rejects.toThrow('커밋하지 않은 변경과 겹쳐서');
+      expect(readFileSync(join(elsewhere, 'Feature.swift'), 'utf8')).toBe('적던 것');
+      rmSync(join(elsewhere, 'Feature.swift'));
+      expect(await merge()).toBe(head());
+      expect(readFileSync(join(elsewhere, 'Feature.swift'), 'utf8')).toBe('made');
+      expect(existsSync(join(app, 'Feature.swift'))).toBe(false);
+    });
+
+    it('main을 보던 워크트리의 폴더가 없으면 겹쳤다고 하지 않고 어느 폴더 때문인지 말해요', async () => {
+      git('switch', '--quiet', '-c', 'mine');
+      const gone = join(home, 'gone');
+      git('worktree', 'add', '--quiet', gone, 'main');
+      rmSync(gone, { recursive: true });
+      await expect(merge()).rejects.toThrow(/브랜치에 합치지 못했어요[^]*\/gone'/);
+    });
+
     it('main에 없는 것이 남은 사본은 커밋하지 않았어도 서버보다 앞선 것으로 봐요', async () => {
       expect(await workspace.isAhead('a')).toBe(true);
       await merge();
